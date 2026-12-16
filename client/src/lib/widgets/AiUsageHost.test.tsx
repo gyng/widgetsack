@@ -31,6 +31,21 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 describe('AI usage refresh lifetime', () => {
+	it.each([true, false])(
+		'shows Claude sign-in and recovers on the next poll (compact=%s)',
+		async (compact) => {
+			const providers = [{ source: 'claude', account: '1' }];
+			vi.mocked(readAiUsage).mockRejectedValueOnce(
+				'Claude login expired. Sign in to Claude Code again.'
+			);
+			render(<AiUsageHost providers={providers} compact={compact} />);
+			await act(async () => {});
+			expect(screen.getByText('Sign in')).toBeVisible();
+			await act(async () => vi.advanceTimersByTimeAsync(900000));
+			expect(screen.queryByText('Sign in')).toBeNull();
+			expect(screen.getByText('58%')).toBeVisible();
+		}
+	);
 	it('waits one minute after session and weekly resets before checking stale boundaries once each', async () => {
 		const reset = Date.now() + 30000;
 		vi.mocked(readAiUsage).mockResolvedValue({

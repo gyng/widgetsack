@@ -102,6 +102,10 @@ export default function AiUsage({
 					const reading = readings[usageSourceKey(p)];
 					const metrics = visibleUsageMetrics(reading?.snapshot?.metrics ?? [], p);
 					const dense = minimal || (p.compact === 'inherit' ? compact : p.compact === 'compact');
+					const staleLabel =
+						p.source === 'claude' && reading?.error.includes('Sign in to Claude Code')
+							? 'Sign in'
+							: 'Stale';
 					const stale =
 						!!reading?.error ||
 						(reading?.at !== undefined && now - reading.at > Math.max(120, interval * 2) * 1000);
@@ -284,7 +288,7 @@ export default function AiUsage({
 										<path fill="none" stroke="currentColor" strokeWidth="2" d={graphPath} />
 									</svg>
 								)}
-								{stale && <span>Stale</span>}
+								{stale && <span>{staleLabel}</span>}
 								{reading?.error ? (
 									<span className="usage-inline-status" role="status" title={reading.error}>
 										?
@@ -311,7 +315,7 @@ export default function AiUsage({
 									{reading?.busy
 										? 'Refreshing…'
 										: stale
-											? 'Stale'
+											? staleLabel
 											: reading?.at === undefined
 												? 'Waiting'
 												: `Updated ${duration(Math.max(0, now - reading.at) / 3600000)} ago`}
