@@ -2,7 +2,11 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AiUsageHost from './AiUsageHost';
 import { readAiUsage } from './plugins/ai-usage-commands';
-import { approveUsageCommand, saveUsageHistory } from './plugins/ai-usage-source';
+import {
+	approveUsageCommand,
+	requestUsageRefresh,
+	saveUsageHistory
+} from './plugins/ai-usage-source';
 import { usageProviders, type UsageSnapshot } from '../core/aiUsage';
 vi.mock('./plugins/ai-usage-commands', () => ({ readAiUsage: vi.fn() }));
 const snapshot = {
@@ -156,6 +160,44 @@ describe('AI usage refresh lifetime', () => {
 		await act(async () => approveUsageCommand(providers[0]));
 		expect(readAiUsage).toHaveBeenCalledTimes(1);
 	});
+	it('runs commands activated in another window, which only sees the storage write', async () => {
+		const providers = usageProviders([
+			{ source: 'command', id: 'custom', command: 'Get-Usage', label: 'Custom' }
+		]);
+		render(<AiUsageHost providers={providers} />);
+		await act(async () => {});
+		expect(readAiUsage).not.toHaveBeenCalled();
+		localStorage.setItem('np.aiusage.commands', JSON.stringify(['Get-Usage']));
+		await act(async () => {
+			window.dispatchEvent(new StorageEvent('storage', { key: 'np.aiusage.unrelated' }));
+		});
+		expect(readAiUsage).not.toHaveBeenCalled();
+		await act(async () => {
+			window.dispatchEvent(new StorageEvent('storage', { key: 'np.aiusage.refresh' }));
+		});
+		expect(readAiUsage).toHaveBeenCalledTimes(1);
+	});
+	it('runs a refresh requested mid-poll once that poll settles, without overlapping', async () => {
+		let finish!: (value: UsageSnapshot) => void;
+		vi.mocked(readAiUsage).mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			})
+		);
+		render(<AiUsageHost providers={[{ source: 'codex' }]} />);
+		await act(async () => {});
+		await act(async () => {
+			requestUsageRefresh();
+			requestUsageRefresh();
+		});
+		expect(localStorage.getItem('np.aiusage.refresh')).toMatch(/\.\d+$/);
+		expect(readAiUsage).toHaveBeenCalledTimes(1);
+		await act(async () => finish(snapshot));
+		await act(async () => vi.advanceTimersByTimeAsync(0));
+		expect(readAiUsage).toHaveBeenCalledTimes(2);
+		await act(async () => vi.advanceTimersByTimeAsync(899999));
+		expect(readAiUsage).toHaveBeenCalledTimes(2);
+	});
 	it('ignores late responses from an old provider and prevents overlapping polls', async () => {
 		let finish!: (value: typeof snapshot) => void;
 		vi.mocked(readAiUsage).mockReturnValueOnce(
@@ -164,9 +206,7 @@ describe('AI usage refresh lifetime', () => {
 			})
 		);
 		const view = render(<AiUsageHost providers={[{ source: 'codex' }]} />);
-		await act(async () => {
-			window.dispatchEvent(new Event('aiusage:approval'));
-		});
+		await act(async () => requestUsageRefresh());
 		expect(readAiUsage).toHaveBeenCalledTimes(1);
 		view.rerender(<AiUsageHost providers={[{ source: 'claude' }]} />);
 		await act(async () => {});

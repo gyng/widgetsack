@@ -8,7 +8,7 @@ import {
 	type UsageSource
 } from '../core/aiUsage';
 import { readAiUsage } from './plugins/ai-usage-commands';
-import { approveUsageCommand } from './plugins/ai-usage-source';
+import { approveUsageCommand, requestUsageRefresh } from './plugins/ai-usage-source';
 import './UsageProvidersEditor.css';
 import UsageItemSettingsEditor from './UsageItemSettingsEditor';
 import { providerIcons, type ProviderIconChoice } from '../core/providerIcons';
@@ -67,7 +67,9 @@ export default function UsageProvidersEditor({
 		setTest({ key, text: '', busy: true });
 		try {
 			const result = await readAiUsage(p);
+			// Activation also refreshes; a built-in test wakes widgets so they show the new reading.
 			if (p.command || p.source === 'command') approveUsageCommand(p);
+			else requestUsageRefresh();
 			setTest({
 				key,
 				text: `Valid response · ${result.metrics.length} readings${p.command ? ' · command activated locally' : ''}`,
@@ -332,6 +334,9 @@ export default function UsageProvidersEditor({
 					}
 				>
 					Add provider
+				</button>
+				<button type="button" onClick={requestUsageRefresh}>
+					Refresh now
 				</button>
 			</div>
 		</div>

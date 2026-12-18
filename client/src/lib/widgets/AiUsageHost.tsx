@@ -9,7 +9,12 @@ import {
 	type UsageSnapshot
 } from '../core/aiUsage';
 import { readAiUsage } from './plugins/ai-usage-commands';
-import { commandApproved, loadUsageHistory, saveUsageHistory } from './plugins/ai-usage-source';
+import {
+	commandApproved,
+	loadUsageHistory,
+	onUsageRefresh,
+	saveUsageHistory
+} from './plugins/ai-usage-source';
 import AiUsage, { type AiUsageOptions, type UsageReading } from './meters/AiUsage';
 
 export default function AiUsageHost({
@@ -30,6 +35,8 @@ export default function AiUsageHost({
 		let alive = true;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let running = false;
+		// A refresh requested mid-poll runs once that poll settles instead of being dropped.
+		let queued = false;
 		let nextPoll = 0;
 		const refreshMs = Math.max(60, Math.min(3600, Number(interval) || 900)) * 1000;
 		const initial: Record<string, UsageReading> = {};
@@ -99,7 +106,10 @@ export default function AiUsageHost({
 			);
 			running = false;
 			if (alive) {
-				nextPoll = nextUsagePollAt([...snapshots.values()], attemptedAt, Date.now(), refreshMs);
+				nextPoll = queued
+					? 0
+					: nextUsagePollAt([...snapshots.values()], attemptedAt, Date.now(), refreshMs);
+				queued = false;
 				timer = setTimeout(() => {
 					void poll();
 				}, nextPoll - Date.now());
@@ -113,14 +123,15 @@ export default function AiUsageHost({
 		document.addEventListener('visibilitychange', refresh);
 		const activate = () => {
 			nextPoll = 0;
-			refresh();
+			if (running) queued = true;
+			else refresh();
 		};
-		window.addEventListener('aiusage:approval', activate);
+		const stopRefresh = onUsageRefresh(activate);
 		return () => {
 			alive = false;
 			clearTimeout(timer);
 			document.removeEventListener('visibilitychange', refresh);
-			window.removeEventListener('aiusage:approval', activate);
+			stopRefresh();
 		};
 	}, [spec, interval, timeout]);
 	return (

@@ -47,6 +47,10 @@ widget-wide Behaviour settings.
   that exact command locally. Imported layouts do not activate commands. Overlays may execute
   only exact commands present in their saved layout; Studio can test unsaved edits.
 
+A successful **Test / activate** and the **Refresh now** button below the providers poll every
+AI Usage widget at once, overlays included. A refresh requested while a poll is in flight runs
+when it settles. Rust reuses a reading under a minute old, so an immediate repeat returns it.
+
 ## Custom JSON contract
 
 Print one object to stdout, with diagnostics on stderr and exit status zero. Use environment
