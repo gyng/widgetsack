@@ -3,6 +3,30 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.74
+
+Widgetsack can bring widgets back after a WebView2 crash. You can also refresh every overlay
+from the tray without closing Studio. AI Usage now lets you refresh readings on demand and
+shows when a Claude account needs a new sign-in.
+
+### Added
+
+- **Refresh overlays** in the tray menu rebuilds all overlays from the saved layout.
+- **Refresh now** in AI Usage provider settings updates widgets across windows. A successful
+  **Test / activate** also refreshes them.
+
+### Changed
+
+- AI Usage shows reset times under three days in hours instead of rounding down to days.
+- Updated Rust and frontend dependencies, including Tauri, CodeMirror, Vite and Playwright.
+
+### Fixed
+
+- Reload crashed overlay renderers and rebuild overlays after a browser process exit. Recovery
+  stops after three attempts to avoid repeated restarts.
+- Show **Sign in** for expired Claude logins and pause rejected renewals until the profile
+  changes or Widgetsack restarts.
+
 ## 0.0.73
 
 Claude rows in the AI Usage widget no longer go stale when a Claude Code profile hasn't been used

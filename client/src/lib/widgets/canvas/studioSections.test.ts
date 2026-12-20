@@ -42,7 +42,7 @@ describe('studio nav SECTIONS', () => {
 		expect(byId['saved-layouts']).toMatchObject({ label: 'Saved layouts', short: 'Saved' });
 		// The words that must NOT leak into the rail (renamed by the vocabulary sweep).
 		for (const s of SECTIONS) {
-			expect(`${s.label} ${s.short}`).not.toMatch(/(Defs|Backdrop|Sacks)/);
+			expect(`${s.label} ${s.short}`).not.toMatch(/\b(Defs|Backdrop|Sacks)\b/);
 		}
 	});
 

@@ -87,7 +87,8 @@ test('Network: up histogram above down, fixed equal-height rows, up-rate left of
 	);
 	expect(Math.abs(g.up.w - g.down.w), 'histograms same width (stretch)').toBeLessThan(2);
 	expect(g.upRate.x, 'up rate sits left of down rate').toBeLessThan(g.downRate.x);
-	expect(g.upRate.justify, 'up value right-anchored').toBe('flex-end');
-	expect(g.downRate.justify, 'down value left-anchored').not.toBe('flex-end');
+	// Chromium 161 serializes flex-end as flow-end.
+	expect(g.upRate.justify, 'up value right-anchored').toMatch(/^(flex|flow)-end$/);
+	expect(g.downRate.justify, 'down value left-anchored').not.toMatch(/^(flex|flow)-end$/);
 	expect(g.upRate.tnum, 'tabular digits (no horizontal shift)').toContain('tabular-nums');
 });
