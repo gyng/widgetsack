@@ -27,7 +27,28 @@ export function approveUsageCommand(p: UsageProvider): void {
 		/* start a fresh local list */
 	}
 	localStorage.setItem(approvals, JSON.stringify([...new Set([...values, p.command])]));
-	window.dispatchEvent(new Event('aiusage:approval'));
+	requestUsageRefresh();
+}
+// Studio and overlays are separate windows on one origin: a storage write wakes the others, the
+// window event wakes this one (storage events never fire in the writing window).
+const refreshKey = 'np.aiusage.refresh';
+const usageRefreshEvent = 'aiusage:refresh';
+let refreshes = 0;
+export function requestUsageRefresh(): void {
+	// Unique per request: rewriting an unchanged value fires no storage event.
+	localStorage.setItem(refreshKey, `${Date.now()}.${++refreshes}`);
+	window.dispatchEvent(new Event(usageRefreshEvent));
+}
+export function onUsageRefresh(listener: () => void): () => void {
+	const storage = (e: StorageEvent) => {
+		if (e.key === refreshKey) listener();
+	};
+	window.addEventListener(usageRefreshEvent, listener);
+	window.addEventListener('storage', storage);
+	return () => {
+		window.removeEventListener(usageRefreshEvent, listener);
+		window.removeEventListener('storage', storage);
+	};
 }
 export function loadUsageHistory(p: UsageProvider): {
 	history: UsagePoint[];

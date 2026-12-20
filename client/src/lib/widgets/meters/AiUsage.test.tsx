@@ -159,7 +159,7 @@ describe('AI usage meter', () => {
 			/>
 		);
 		expect(screen.getByText('Stale')).toBeVisible();
-		expect(screen.getByText('2d')).toBeVisible();
+		expect(screen.getByText('48h')).toBeVisible();
 		view.rerender(
 			<AiUsage providers={[p]} readings={reading([quota])} now={now} resetDisplay="date" />
 		);
