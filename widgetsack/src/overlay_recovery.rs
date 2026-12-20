@@ -30,6 +30,13 @@ struct Recovery {
 }
 
 impl Recovery {
+    fn ignore_exit(&self, now: Instant) -> bool {
+        self.rebuilding
+            && !self.last_failure.is_some_and(|last| {
+                self.attempts == BACKOFF.len() && now.duration_since(last) >= QUIET
+            })
+    }
+
     fn begin_rebuild(&mut self) -> u64 {
         self.rebuilding = true;
         self.ticket += 1;
@@ -71,7 +78,8 @@ impl Recovery {
         let delay = *BACKOFF.get(self.attempts)?;
         self.attempts += 1;
         self.ticket += 1;
-        self.pending.insert(label.into(), browser);
+        self.pending
+            .insert(label.into(), browser || self.rebuilding);
         Some((self.ticket, Duration::from_secs(delay)))
     }
 
@@ -128,12 +136,26 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
             match action {
                 Some(Action::Reload(labels)) => {
                     for label in labels {
-                        if let Some(window) = app.get_webview_window(&label)
-                            && let Err(err) = window.reload()
+                        let Some(window) = app.get_webview_window(&label) else {
+                            continue;
+                        };
+                        // Tauri's reload() reports dispatch errors only. Check the native
+                        // result too so a dead controller escalates to a full rebuild.
+                        let handle = app.clone();
+                        let target = label.clone();
+                        if window
+                            .with_webview(move |view| {
+                                let result = unsafe {
+                                    view.controller()
+                                        .CoreWebView2()
+                                        .and_then(|core| core.Reload())
+                                };
+                                if result.is_err() {
+                                    schedule(&handle, &target, true, "WebView2 reload failed");
+                                }
+                            })
+                            .is_err()
                         {
-                            crate::log::warn("overlay", "renderer reload failed")
-                                .field("error", err)
-                                .emit();
                             schedule(&app, &label, true, "rebuild after reload failure");
                         }
                     }
@@ -202,7 +224,7 @@ pub fn watch(webview: tauri::Webview) {
         let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
             // Notifications from controllers already being torn down must not
             // supersede the pending rebuild.
-            if rebuilding() {
+            if RECOVERY.lock().unwrap().ignore_exit(Instant::now()) {
                 return Ok(());
             }
             if let Some(args) = args {
@@ -293,6 +315,24 @@ mod tests {
         assert_eq!(delay, Duration::from_secs(1));
         assert_eq!(state.take(old), None);
         assert!(state.take(fresh).is_some());
+    }
+
+    #[test]
+    fn failed_teardown_does_not_disable_future_crash_detection() {
+        let mut state = Recovery::default();
+        let now = Instant::now();
+        state.begin_rebuild();
+        assert!(state.ignore_exit(now));
+        for _ in 0..3 {
+            let (ticket, _) = state.fail("main", true, now).unwrap();
+            state.take(ticket);
+            state.begin_rebuild();
+        }
+        assert_eq!(state.fail("main", true, now), None);
+        let later = now + QUIET;
+        assert!(!state.ignore_exit(later));
+        let (ticket, _) = state.fail("overlay-2", false, later).unwrap();
+        assert_eq!(state.take(ticket), Some(Action::Rebuild));
     }
 
     #[test]
