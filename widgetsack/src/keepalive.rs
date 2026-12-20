@@ -110,7 +110,8 @@ pub fn on_zero_windows(app: &tauri::AppHandle) {
             RESPAWN_PENDING.store(false, Ordering::SeqCst);
             // A window may have appeared meanwhile (tray-opened studio, watch_layout respawn,
             // single-instance second launch) — then the reconcile driver is alive; stand down.
-            if !handle.webview_windows().is_empty() {
+            // Crash recovery owns its temporary zero-window gap and its retry limit.
+            if !handle.webview_windows().is_empty() || crate::overlay_recovery::rebuilding() {
                 return;
             }
             crate::command::windows::respawn_main_hidden(&handle, "zero-window keep-alive");

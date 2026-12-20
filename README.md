@@ -43,6 +43,12 @@ For an update, save your Studio changes and exit Widgetsack from the tray before
 Edits appear immediately on the desktop. Select **Cancel** to restore the saved layout.
 Use **Presets** to save a monitor's layout under a name and load it later.
 
+If widgets go blank, right-click the tray icon and choose **Refresh overlays** to rebuild
+all monitors from the saved layout. Studio stays open. Use **Re-fit overlays to monitors**
+if only the positions are wrong. After a WebView2 renderer or browser crash, Widgetsack
+tries automatic recovery after 1, 3, then 10 seconds. Two minutes without a failure or a
+manual refresh resets the three-attempt limit shared across monitors.
+
 <p align="center">
   <img src="docs/img/studio.png" alt="Studio with the layout outline, canvas, and widget Inspector" width="900">
 </p>

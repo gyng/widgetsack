@@ -1,0 +1,318 @@
+//! Native WebView2 crash handling. A dead renderer can leave a perfectly valid HWND,
+//! so window enumeration (and a refit event sent to JavaScript) cannot detect it.
+use std::collections::BTreeMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+use tauri::Manager;
+
+const BACKOFF: [u64; 3] = [1, 3, 10];
+const QUIET: Duration = Duration::from_secs(120);
+
+#[derive(Debug, PartialEq)]
+enum Action {
+    Reload(Vec<String>),
+    Rebuild,
+}
+
+fn overlay(label: &str) -> bool {
+    label == "main" || label.starts_with("overlay-")
+}
+
+// A shared browser failure can notify every monitor. Charge one attempt per batch,
+// retaining the budget across webview recreation and successful page loads.
+#[derive(Default)]
+struct Recovery {
+    pending: BTreeMap<String, bool>,
+    ticket: u64,
+    rebuilding: bool,
+    attempts: usize,
+    last_failure: Option<Instant>,
+}
+
+impl Recovery {
+    fn begin_rebuild(&mut self) -> u64 {
+        self.rebuilding = true;
+        self.ticket += 1;
+        self.ticket
+    }
+
+    fn should_spawn(&self, ticket: u64) -> bool {
+        self.rebuilding && self.ticket == ticket
+    }
+
+    fn ready(&mut self, label: &str) {
+        if label == "main" && self.rebuilding {
+            self.rebuilding = false;
+            self.pending.clear();
+        }
+    }
+
+    fn reset(&mut self) {
+        self.pending.clear();
+        self.attempts = 0;
+        self.last_failure = None;
+    }
+
+    fn fail(&mut self, label: &str, browser: bool, now: Instant) -> Option<(u64, Duration)> {
+        if !overlay(label) {
+            return None;
+        }
+        if self
+            .last_failure
+            .is_some_and(|last| now.duration_since(last) >= QUIET)
+        {
+            self.reset();
+        }
+        self.last_failure = Some(now);
+        if !self.pending.is_empty() {
+            *self.pending.entry(label.into()).or_default() |= browser;
+            return None;
+        }
+        let delay = *BACKOFF.get(self.attempts)?;
+        self.attempts += 1;
+        self.ticket += 1;
+        self.pending.insert(label.into(), browser);
+        Some((self.ticket, Duration::from_secs(delay)))
+    }
+
+    fn closed(&mut self, label: &str) {
+        // A late Destroyed after a teardown timeout must not cancel the
+        // scheduled replacement of the primary reconciliation driver.
+        if !self.rebuilding {
+            self.pending.remove(label);
+        }
+    }
+
+    fn take(&mut self, ticket: u64) -> Option<Action> {
+        if self.ticket != ticket || self.pending.is_empty() {
+            return None;
+        }
+        let pending = std::mem::take(&mut self.pending);
+        Some(if pending.values().any(|browser| *browser) {
+            Action::Rebuild
+        } else {
+            Action::Reload(pending.into_keys().collect())
+        })
+    }
+}
+
+static RECOVERY: LazyLock<Mutex<Recovery>> = LazyLock::new(Mutex::default);
+
+pub fn rebuilding() -> bool {
+    RECOVERY.lock().unwrap().rebuilding
+}
+
+pub fn closed(label: &str) {
+    RECOVERY.lock().unwrap().closed(label);
+}
+
+fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static str) {
+    let mut state = RECOVERY.lock().unwrap();
+    let plan = state.fail(label, browser, Instant::now());
+    let exhausted = state.pending.is_empty();
+    drop(state);
+    crate::log::warn("overlay", reason)
+        .field("label", label)
+        .field("rebuild", browser)
+        .field("delay_s", plan.map_or(0, |(_, delay)| delay.as_secs()))
+        .field("recovery_exhausted", exhausted)
+        .emit();
+    let Some((ticket, delay)) = plan else { return };
+    let handle = app.clone();
+    // Never tear down a controller inside its own COM callback.
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(delay).await;
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            let action = RECOVERY.lock().unwrap().take(ticket);
+            match action {
+                Some(Action::Reload(labels)) => {
+                    for label in labels {
+                        if let Some(window) = app.get_webview_window(&label)
+                            && let Err(err) = window.reload()
+                        {
+                            crate::log::warn("overlay", "renderer reload failed")
+                                .field("error", err)
+                                .emit();
+                            schedule(&app, &label, true, "rebuild after reload failure");
+                        }
+                    }
+                }
+                Some(Action::Rebuild) => rebuild(&app),
+                None => {}
+            }
+        });
+    });
+}
+
+pub fn refresh(app: &tauri::AppHandle) {
+    RECOVERY.lock().unwrap().reset();
+    rebuild(app);
+}
+
+// A browser exit invalidates the controllers themselves. Let a fresh hidden main
+// run the existing saved-layout reconciliation, including empty-primary reclaim.
+fn rebuild(app: &tauri::AppHandle) {
+    let ticket = RECOVERY.lock().unwrap().begin_rebuild();
+    for (label, window) in app.webview_windows() {
+        if overlay(&label)
+            && let Err(err) = window.destroy()
+        {
+            crate::log::warn("overlay", "failed to destroy overlay")
+                .field("label", label)
+                .field("error", err)
+                .emit();
+        }
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Tauri releases labels asynchronously after Destroyed.
+        for _ in 0..20 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            if !handle.webview_windows().keys().any(|label| overlay(label)) {
+                break;
+            }
+        }
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            if !RECOVERY.lock().unwrap().should_spawn(ticket) {
+                return;
+            }
+            if app.webview_windows().keys().any(|label| overlay(label)) {
+                schedule(&app, "main", true, "overlay teardown timed out");
+                return;
+            }
+            crate::command::windows::respawn_main_hidden(&app, "overlay refresh");
+            if app.get_webview_window("main").is_none() {
+                schedule(&app, "main", true, "overlay creation failed");
+            }
+        });
+    });
+}
+
+pub fn watch(webview: tauri::Webview) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
+    let label = webview.label().to_owned();
+    if !overlay(&label) {
+        return;
+    }
+    RECOVERY.lock().unwrap().ready(&label);
+    let app = webview.app_handle().clone();
+    if let Err(err) = webview.with_webview(move |view| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+            // Notifications from controllers already being torn down must not
+            // supersede the pending rebuild.
+            if rebuilding() {
+                return Ok(());
+            }
+            if let Some(args) = args {
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                unsafe { args.ProcessFailedKind(&mut kind)? };
+                match kind {
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => {
+                        schedule(&app, &label, true, "WebView2 browser exited")
+                    }
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => {
+                        schedule(&app, &label, false, "WebView2 renderer exited")
+                    }
+                    _ => {}
+                }
+            }
+            Ok(())
+        }));
+        // The controller owns the handler until close. Install once per webview, not on reload.
+        let mut token = 0;
+        let result = unsafe {
+            view.controller()
+                .CoreWebView2()
+                .and_then(|core| core.add_ProcessFailed(&handler, &mut token))
+        };
+        if let Err(err) = result {
+            crate::log::warn("overlay", "cannot subscribe to WebView2 failures")
+                .field("error", err)
+                .emit();
+        }
+    }) {
+        crate::log::warn("overlay", "cannot access WebView2 controller")
+            .field("error", err)
+            .emit();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reloads_only_failed_renderers_once_per_batch() {
+        let mut state = Recovery::default();
+        let now = Instant::now();
+        let (ticket, _) = state.fail("overlay-2", false, now).unwrap();
+        assert_eq!(state.fail("overlay-2", false, now), None);
+        assert_eq!(state.fail("overlay-3", false, now), None);
+        assert_eq!(
+            state.take(ticket),
+            Some(Action::Reload(vec!["overlay-2".into(), "overlay-3".into()]))
+        );
+    }
+
+    #[test]
+    fn coalesces_shared_failures_and_drops_closed_windows() {
+        let mut state = Recovery::default();
+        let now = Instant::now();
+        assert_eq!(state.fail("studio", true, now), None);
+        let (ticket, delay) = state.fail("main", false, now).unwrap();
+        assert_eq!(delay, Duration::from_secs(1));
+        assert_eq!(state.fail("overlay-2", true, now), None);
+        state.closed("main");
+        assert_eq!(state.take(ticket), Some(Action::Rebuild));
+        assert_eq!(state.take(ticket), None);
+        let (ticket, _) = state.fail("overlay-2", false, now).unwrap();
+        state.closed("overlay-2");
+        assert_eq!(state.take(ticket), None);
+    }
+
+    #[test]
+    fn backs_off_then_stops_until_quiet_or_manual_refresh() {
+        let mut state = Recovery::default();
+        let now = Instant::now();
+        for seconds in [1, 3, 10] {
+            let (ticket, delay) = state.fail("main", false, now).unwrap();
+            assert_eq!(delay, Duration::from_secs(seconds));
+            assert_eq!(
+                state.take(ticket),
+                Some(Action::Reload(vec!["main".into()]))
+            );
+        }
+        assert_eq!(state.fail("main", true, now), None);
+        let later = now + Duration::from_secs(120);
+        let (old, delay) = state.fail("main", true, later).unwrap();
+        assert_eq!(delay, Duration::from_secs(1));
+        state.reset();
+        let (fresh, delay) = state.fail("main", false, later).unwrap();
+        assert_eq!(delay, Duration::from_secs(1));
+        assert_eq!(state.take(old), None);
+        assert!(state.take(fresh).is_some());
+    }
+
+    #[test]
+    fn keepalive_cannot_bypass_failed_rebuild_limit() {
+        let mut state = Recovery::default();
+        assert!(!state.rebuilding);
+        let first = state.begin_rebuild();
+        let second = state.begin_rebuild();
+        assert!(!state.should_spawn(first));
+        assert!(state.should_spawn(second));
+        let now = Instant::now();
+        for _ in 0..3 {
+            let (ticket, _) = state.fail("main", true, now).unwrap();
+            state.closed("main");
+            assert_eq!(state.take(ticket), Some(Action::Rebuild));
+            state.begin_rebuild();
+        }
+        assert_eq!(state.fail("main", true, now), None);
+        assert!(state.rebuilding);
+        state.ready("main");
+        assert!(!state.rebuilding);
+    }
+}
