@@ -12,8 +12,10 @@
 //! Tokens never leave Rust and are never logged.
 use serde_json::{Value, json};
 use std::{
+    collections::HashMap,
     io::ErrorKind,
     path::{Path, PathBuf},
+    sync::{LazyLock, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -45,7 +47,7 @@ fn refresh_body(oauth: &Value) -> Result<Value, String> {
     let token = oauth["refreshToken"]
         .as_str()
         .filter(|t| !t.is_empty())
-        .ok_or("Claude login expired. Sign in to Claude Code again.")?;
+        .ok_or(SIGN_IN)?;
     let scope = oauth["scopes"]
         .as_array()
         .map(|s| {
@@ -178,7 +180,36 @@ async fn write_credentials(path: &Path, credentials: &Value) -> Result<(), Strin
     })
 }
 
-async fn post_refresh(body: &Value) -> Result<Value, String> {
+const SIGN_IN: &str = "Claude login expired. Sign in to Claude Code again.";
+
+// Remember only the rejected file version. A CLI sign-in replaces it, and an
+// unavailable timestamp must never prevent another attempt.
+#[derive(Default)]
+struct RejectedLogins(HashMap<PathBuf, SystemTime>);
+
+impl RejectedLogins {
+    fn contains(&self, dir: &Path, modified: Option<SystemTime>) -> bool {
+        modified.is_some_and(|at| self.0.get(dir) == Some(&at))
+    }
+
+    fn record(&mut self, dir: &Path, modified: Option<SystemTime>, raw: &[u8]) -> bool {
+        if !serde_json::from_slice::<Value>(raw).is_ok_and(|v| v["error"] == "invalid_grant") {
+            return false;
+        }
+        if let Some(at) = modified {
+            self.0.insert(dir.to_owned(), at);
+        }
+        true
+    }
+}
+
+static REJECTED: LazyLock<Mutex<RejectedLogins>> = LazyLock::new(Mutex::default);
+
+async fn post_refresh(
+    body: &Value,
+    dir: &Path,
+    modified: Option<SystemTime>,
+) -> Result<Value, String> {
     let client = super::http::install_http_client()?;
     let response = client
         .post(TOKEN_URL)
@@ -189,7 +220,16 @@ async fn post_refresh(body: &Value) -> Result<Value, String> {
         .map_err(|_| "Claude token refresh request failed".to_string())?;
     let status = response.status();
     if status == reqwest::StatusCode::BAD_REQUEST || status == reqwest::StatusCode::UNAUTHORIZED {
-        return Err("Claude login expired. Sign in to Claude Code again.".into());
+        let raw = super::http::read_body_capped(response).await?;
+        if REJECTED.lock().unwrap().record(dir, modified, &raw) {
+            crate::log::warn(
+                "ai-usage",
+                "Claude login rejected (invalid_grant). Sign in to Claude Code again.",
+            )
+            .emit();
+            return Err(SIGN_IN.into());
+        }
+        return Err(format!("Claude token refresh returned HTTP {status}"));
     }
     if !status.is_success() {
         return Err(format!("Claude token refresh returned HTTP {status}"));
@@ -205,7 +245,7 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
     let credentials = read_credentials(&path).await?;
     let oauth = &credentials["claudeAiOauth"];
     if !oauth.is_object() {
-        return Err("Claude subscription login not found".into());
+        return Err("Claude subscription login not found. Sign in to Claude Code.".into());
     }
     let seen = oauth["accessToken"].as_str().unwrap_or("").to_string();
     if !force && !needs_refresh(oauth, now_ms()) {
@@ -214,13 +254,20 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
 
     let _locks = lock_profile(dir).await?;
     // Another process may have refreshed while we waited for the lock.
+    let modified = tokio::fs::metadata(&path)
+        .await
+        .and_then(|m| m.modified())
+        .ok();
+    if REJECTED.lock().unwrap().contains(dir, modified) {
+        return Err(SIGN_IN.into());
+    }
     let mut credentials = read_credentials(&path).await?;
     let oauth = &credentials["claudeAiOauth"];
     let current = oauth["accessToken"].as_str().unwrap_or("");
     if current != seen && !needs_refresh(oauth, now_ms()) {
         return Ok(current.to_string());
     }
-    let response = post_refresh(&refresh_body(oauth)?).await?;
+    let response = post_refresh(&refresh_body(oauth)?, dir, modified).await?;
     apply_refresh(&mut credentials["claudeAiOauth"], &response, now_ms())?;
     write_credentials(&path, &credentials).await?;
     crate::log::info("ai-usage", "claude login refreshed").emit();
@@ -233,6 +280,20 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_invalid_grants_pause_renewal_until_that_profile_changes() {
+        let mut rejected = RejectedLogins::default();
+        let dir = Path::new("profile");
+        let at = Some(UNIX_EPOCH);
+        rejected.record(dir, at, br#"{"error":"invalid_scope"}"#);
+        assert!(!rejected.contains(dir, at));
+        rejected.record(dir, at, br#"{"error":"invalid_grant"}"#);
+        assert!(rejected.contains(dir, at));
+        assert!(!rejected.contains(Path::new("other"), at));
+        assert!(!rejected.contains(dir, None));
+        assert!(!rejected.contains(dir, Some(UNIX_EPOCH + Duration::from_secs(1))));
+    }
 
     #[test]
     fn refreshes_only_missing_expired_or_nearly_expired_tokens() {

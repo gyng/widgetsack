@@ -49,6 +49,7 @@ pub mod mqtt;
 pub mod navguard;
 pub mod netconn;
 pub mod overlay_diag;
+mod overlay_recovery;
 pub mod ping;
 pub mod process_diag;
 pub mod recyclebin;
@@ -213,6 +214,11 @@ async fn main() -> Result<(), ()> {
         }))
     };
     builder
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("overlay-recovery")
+                .on_webview_ready(overlay_recovery::watch)
+                .build(),
+        )
         // "Launch at login" support. The Settings toggle enables/disables it via the granted
         // autostart:* commands (overlay.json capability); registering it here just makes them work.
         .plugin(tauri_plugin_autostart::init(
@@ -261,6 +267,7 @@ async fn main() -> Result<(), ()> {
         // geometry on launch, so eagerly persisting theirs isn't worth the disk churn.
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
+                overlay_recovery::closed(window.label());
                 let active = window.app_handle().state::<sensors::ActiveSensors>();
                 sensors::remove_active_window(&active, window.label());
                 // Its interactive rects die with it, or the cursor watcher never idles again.
@@ -584,7 +591,7 @@ async fn main() -> Result<(), ()> {
             // every 6h; feeds the tray "Update available" item + the studio badge. See update.rs.
             update::init(app.handle().clone());
 
-            // Tray menu (right-click): open the studio, the two overlay utilities, a launch-at-login
+            // Tray menu (right-click): open the studio, overlay utilities, a launch-at-login
             // toggle, then Quit (separated). Edit mode is NOT here — it lives on Ctrl+E and the global
             // hotkey; a tray toggle for it read as confusing chrome.
             let designer_item = MenuItemBuilder::with_id("designer", "Open studio").build(app)?;
@@ -594,6 +601,8 @@ async fn main() -> Result<(), ()> {
             // at runtime (no per-window scale-change event fires for that, so overlays go stale).
             let refit_item =
                 MenuItemBuilder::with_id("refit", "Re-fit overlays to monitors").build(app)?;
+            let refresh_item =
+                MenuItemBuilder::with_id("refresh", "Refresh overlays").build(app)?;
             // "Launch at login" — a check item mirroring the Settings toggle (the durable HKCU pref). Read
             // the current state for the initial check; the handler flips it via the same autostart path.
             let autostart_on =
@@ -615,6 +624,7 @@ async fn main() -> Result<(), ()> {
                 .item(&designer_item)
                 .item(&arrange_item)
                 .item(&refit_item)
+                .item(&refresh_item)
                 .item(&autostart_item)
                 .separator()
                 .item(&update_item)
@@ -643,6 +653,7 @@ async fn main() -> Result<(), ()> {
                         // Each overlay snaps the windows matching ITS monitor's zone rules.
                         let _ = app.emit(bridge::ARRANGE_ZONES_EVENT, ());
                     }
+                    "refresh" => overlay_recovery::refresh(app),
                     "refit" => {
                         overlay_diag::log_snapshot(app, "before tray refit");
                         overlay_diag::log_after(app, "after tray refit");

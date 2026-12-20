@@ -440,7 +440,15 @@ export function useLayoutSession({
 			else dispatch({ type: 'replaceMonitor', monitor: previousMonitor });
 			window.alert('Could not load that monitor’s layout. Staying on the current monitor.');
 		},
-		[studio, dispatch, revertDraftToDisk, reloadLayout, flushPreviewWrite, setMyMonitor]
+		[
+			studio,
+			dispatch,
+			revertDraftToDisk,
+			reloadLayout,
+			flushPreviewWrite,
+			setMyMonitor,
+			setExternalChange
+		]
 	);
 	// A switch awaits disk work and confirms: a second request while one is in flight is ignored,
 	// or both would revert/reload and race over myMonitor.
@@ -473,7 +481,7 @@ export function useLayoutSession({
 			clearPreviewWrite(); // a still-debouncing edit is kept in memory, not written over it
 			setExternalChange(true);
 		}
-	}, [previewPending, reloadLayout, clearPreviewWrite]);
+	}, [previewPending, reloadLayout, clearPreviewWrite, setExternalChange]);
 	const reloadExternal = useCallback(() => {
 		holdPreview.current = false;
 		setExternalChange(false);
@@ -488,13 +496,13 @@ export function useLayoutSession({
 			}
 		});
 		void reloadLayout();
-	}, [clearPreviewWrite, dispatch, reloadLayout]);
+	}, [clearPreviewWrite, dispatch, reloadLayout, setExternalChange]);
 	// Keep mine: the next preview write / Save reasserts this editor's state over the external edit.
 	const keepMine = useCallback(() => {
 		holdPreview.current = false;
 		setExternalChange(false);
 		schedulePreviewWrite();
-	}, [schedulePreviewWrite]);
+	}, [schedulePreviewWrite, setExternalChange]);
 	const onForeignLayoutChangeRef = useRef(onForeignLayoutChange); // mirrored in the effect below
 	const reloadExternalRef = useRef(reloadExternal); // mirrored in the effect below
 

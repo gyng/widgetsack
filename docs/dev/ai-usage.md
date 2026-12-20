@@ -21,7 +21,11 @@ widget-wide Behaviour settings.
   writes the rotated pair back to that profile's `.credentials.json`. It takes the CLI's own
   refresh locks (`<config>/.oauth_refresh.lock` and `<config>.lock`) and re-reads the file inside
   them, so it never races a CLI refresh; a running CLI reloads the file when it changes. An
-  expired or revoked refresh token still needs a fresh sign-in. Session and weekly quotas refresh separately from local token activity.
+  expired or revoked refresh token still needs a fresh sign-in. If Claude returns `invalid_grant`,
+  the widget displays **Sign in** beside the last readings and stops submitting that login until
+  the credentials file changes or widgetsack restarts. Sign in through Claude Code using the
+  affected profile. The next scheduled poll picks up the new login.
+  Session and weekly quotas refresh separately from local token activity.
   Observed tokens count complete new assistant usage records in local CLI logs while this
   widgetsack process runs; tracking starts at EOF, includes cache reads/writes, and deduplicates
   streaming updates by message ID. It does not backfill old conversations or cover other devices.
@@ -42,6 +46,10 @@ widget-wide Behaviour settings.
   terminal, with bounded output and timeout. **Test / activate** validates output and activates
   that exact command locally. Imported layouts do not activate commands. Overlays may execute
   only exact commands present in their saved layout; Studio can test unsaved edits.
+
+A successful **Test / activate** and the **Refresh now** button below the providers poll every
+AI Usage widget at once, overlays included. A refresh requested while a poll is in flight runs
+when it settles. Rust reuses a reading under a minute old, so an immediate repeat returns it.
 
 ## Custom JSON contract
 

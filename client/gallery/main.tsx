@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { freezeClock, seedMedia } from './seed';
 import Gallery from './Gallery';
 import { mediaStore } from '../src/stores/stores';
+import { COMMANDS } from '../src/lib/bridge/contract';
 
 // Minimal Tauri stub: listeners settle cleanly, the media snapshot preserves the seeded track,
 // and command-backed widgets receive canned data without accessing devices or the network.
@@ -52,6 +53,22 @@ const GALLERY_INVOKE: Record<string, unknown> = {
 
 async function boot(): Promise<void> {
 	freezeClock();
+	GALLERY_INVOKE[COMMANDS.readAiUsage] = {
+		version: 1,
+		metrics: [
+			{
+				id: 'weekly',
+				label: 'Weekly',
+				kind: 'quota',
+				unit: '%',
+				period: 'week',
+				scope: 'demo account',
+				used: 42,
+				limit: 100,
+				resetsAt: Date.now() + 48 * 3600000
+			}
+		]
+	};
 	for (const [id, tasks] of Object.entries({
 		'dashboard-work-2': [
 			{ id: 'review', text: 'Review today’s agenda', done: true },

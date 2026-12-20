@@ -121,6 +121,27 @@ describe('usage provider configuration', () => {
 		);
 		expect(screen.getByText('Error: Invalid JSON')).toBeVisible();
 	});
+	it('wakes usage widgets after a successful test and on Refresh now', async () => {
+		const wake = vi.fn();
+		window.addEventListener('aiusage:refresh', wake);
+		render(<Editor />);
+		vi.mocked(readAiUsage).mockRejectedValueOnce(new Error('Offline'));
+		await act(async () =>
+			fireEvent.click(
+				within(screen.getByRole('group', { name: 'Codex' })).getByText('Test / activate')
+			)
+		);
+		expect(wake).not.toHaveBeenCalled();
+		await act(async () =>
+			fireEvent.click(
+				within(screen.getByRole('group', { name: 'Codex' })).getByText('Test / activate')
+			)
+		);
+		expect(wake).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }));
+		expect(wake).toHaveBeenCalledTimes(2);
+		window.removeEventListener('aiusage:refresh', wake);
+	});
 });
 it('reorders selected readings independently for each provider and retains order while hidden', () => {
 	render(<Editor />);
