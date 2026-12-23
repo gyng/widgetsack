@@ -76,11 +76,6 @@ test('compact Layouts keeps canvas tools and properties visible', async ({ page 
 	expect((await properties(page).boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(
 		380
 	);
-	await tools.getByRole('button', { name: 'Canvas options' }).click();
-	const grids = page.getByRole('checkbox', { name: 'Into grids', exact: true });
-	await expect(grids).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(grids).not.toBeVisible();
 });
 
 test('catalog stays docked, remembers collapsed sections and keeps search visible', async ({

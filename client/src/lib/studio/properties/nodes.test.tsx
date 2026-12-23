@@ -1,9 +1,11 @@
 // Widgets, containers and groups in the properties column: which fields show, and the op each sends.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { container, group, leaf, type Container, type WidgetDef } from '../../core/layoutTree';
 import { createWidget, type ConfigField } from '../../core/widget';
+import { createTelemetryHub } from '../../core/telemetry';
 import Inspector from '../../widgets/Inspector';
+import { TelemetryHubContext } from '../../widgets/telemetryContext';
 
 // CodeMirror never loads in happy-dom. This stand-in keeps the contract: the text arrives on blur.
 vi.mock('../../widgets/CssEditor', () => ({
@@ -29,6 +31,10 @@ const typeAndLeave = (name: string, value: string) => {
 	fireEvent.blur(input);
 };
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const choose = (name: string) => {
+	press('More');
+	fireEvent.click(screen.getByRole('menuitem', { name }));
+};
 const pick = (name: string, option: string) => {
 	fireEvent.click(screen.getByRole('combobox', { name }));
 	fireEvent.click(screen.getByText(option, { selector: '.np-select-opt-label' }));
@@ -38,7 +44,7 @@ const dirty = (name: string) => !!screen.getByLabelText(name).closest('[data-dir
 beforeEach(() => {
 	onOp.mockReset();
 	localStorage.clear();
-	const open = ['Appearance', 'Formulas', 'Visibility', 'Linked copies', 'Code'];
+	const open = ['Appearance', 'Visibility', 'Linked copies', 'Code'];
 	localStorage.setItem(
 		'widgetsack.studio.sections',
 		JSON.stringify(Object.fromEntries(open.map((name) => [name, true])))
@@ -49,18 +55,23 @@ const clock = { ...createWidget('clock', 'w1'), rect: { x: 1, y: 2, w: 160, h: 4
 const gauge = createWidget('gauge', 'w1');
 
 describe('widget', () => {
-	it('puts looks and formulas in their sections and the rest under the title', () => {
+	it('puts looks in their section, a formula with the sensor, and the rest under the title', () => {
 		const fields: ConfigField[] = [
 			{ key: 'label', label: 'title', kind: 'text', group: 'Data' },
 			{ key: 'color', label: 'colour', kind: 'color', group: 'Appearance' },
 			{ key: 'value', label: 'value', kind: 'expr', result: 'number', group: 'Appearance' },
 			{ key: 'x', label: 'hidden', kind: 'text', showWhen: () => false }
 		];
-		render(<Column widget={clock} configFields={fields} />);
+		render(<Column widget={gauge} configFields={fields} />);
 		const section = (name: string) => screen.getByRole('textbox', { name }).closest('.st-section');
 		expect(section('title')).toBeNull();
 		expect(section('colour')).toHaveTextContent(/^Appearance/);
-		expect(section('value')).toHaveTextContent(/^Formulas/);
+		press('Formula for value');
+		expect(section('value')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Formula for value' })).toHaveAttribute(
+			'aria-expanded',
+			'true'
+		);
 		expect(screen.queryByLabelText('hidden')).toBeNull();
 	});
 
@@ -70,7 +81,8 @@ describe('widget', () => {
 		expect(last()).toEqual({
 			op: 'patchWidget',
 			id: 'w1',
-			patch: { rect: { x: 50, y: 2, w: 160, h: 40 } }
+			patch: { rect: { x: 50, y: 2, w: 160, h: 40 } },
+			coalesce: 'patchWidget:w1:rect.x'
 		});
 		expect(screen.queryByRole('combobox', { name: /size along/ })).toBeNull();
 		expect(screen.queryByLabelText('Margin all sides')).toBeNull();
@@ -112,17 +124,38 @@ describe('widget', () => {
 			['Reset', 'resetWidget'],
 			['Remove', 'remove']
 		]) {
-			press(name);
+			choose(name);
 			expect(last()).toEqual({ op, id: 'w1' });
+			expect(screen.queryByRole('menu')).toBeNull();
 		}
-		press('Arrange');
+		choose('Duplicate');
+		expect(last()).toEqual({ op: 'duplicate', ids: ['w1'] });
+		choose('Arrange…');
 		expect(onArrange).toHaveBeenCalledOnce();
 		view.rerender(<Column {...props} placement="flow" />);
-		press('Float');
+		choose('Float');
 		expect(last()).toEqual({ op: 'float', id: 'w1' });
 		view.rerender(<Column widget={clock} />);
-		for (const name of ['Float', 'Snap into layout', 'Arrange', 'Position'])
-			expect(screen.queryByRole('button', { name })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Position' })).toBeNull();
+		press('More');
+		for (const name of ['Float', 'Snap into layout', 'Arrange…'])
+			expect(screen.queryByRole('menuitem', { name })).toBeNull();
+	});
+
+	it('shows what the sensor reads now, and says when there is no such sensor', () => {
+		const hub = createTelemetryHub();
+		const bound = { ...gauge, sensor: 'cpu.total' };
+		const ui = (sensors: string[]) => (
+			<TelemetryHubContext.Provider value={hub}>
+				<Column widget={bound} sensors={sensors} />
+			</TelemetryHubContext.Provider>
+		);
+		const view = render(ui(['cpu.total']));
+		expect(screen.getByText('No reading yet')).toBeVisible();
+		act(() => hub.ingest({ sensor: 'cpu.total', ts_ms: 1, value: { kind: 'scalar', value: 42 } }));
+		expect(screen.getByText('Now 42%')).toBeVisible();
+		view.rerender(ui(['mem.used']));
+		expect(screen.getByRole('status')).toHaveTextContent('Unknown sensor');
 	});
 
 	it('writes theme overrides, CSS and a preset, and counts the overrides', () => {
@@ -153,7 +186,8 @@ describe('widget', () => {
 		view.rerender(<Column widget={gauge} baseWidget={gauge} placement="floating" />);
 		expect(['sensor', 'x', 'y'].map(dirty)).toEqual([false, false, false]);
 		view.rerender(<Column widget={gauge} baseWidget={gauge} nodeIsNew placement="floating" />);
-		expect(['sensor', 'x', 'y'].map(dirty)).toEqual([true, true, true]);
+		// All of a new widget is unsaved, so no single field stands out.
+		expect(['sensor', 'x', 'y'].map(dirty)).toEqual([false, false, false]);
 	});
 });
 
@@ -267,7 +301,7 @@ describe('container', () => {
 		expect(patch()).toEqual({ cols: 3 });
 		type('Rows', '2');
 		expect(patch()).toEqual({ rows: 2 });
-		press('Even out cells');
+		choose('Even out cells');
 		expect(last()).toEqual({ op: 'distributeEvenly', containerId: 'c1' });
 	});
 
@@ -297,9 +331,9 @@ describe('container', () => {
 
 	it('saves and removes itself', () => {
 		render(<Column container={box()} />);
-		press('Save to My widgets');
+		choose('Save to My widgets');
 		expect(last()).toEqual({ op: 'makeWidget', id: 'c1' });
-		press('Remove');
+		choose('Remove');
 		expect(last()).toEqual({ op: 'remove', id: 'c1' });
 	});
 
@@ -479,10 +513,10 @@ describe('group', () => {
 		const view = render(
 			<Column groupUnit={linked} def={def} onEditDefinition={onEditDefinition} />
 		);
-		press('Edit shared widget');
+		choose('Edit shared widget');
 		expect(onEditDefinition).toHaveBeenCalledWith('d1');
 		view.rerender(<Column groupUnit={linked} def={def} />);
-		press('Edit shared widget');
+		choose('Edit shared widget');
 		expect(last()).toEqual({ op: 'editDef', defId: 'd1' });
 		view.rerender(<Column groupUnit={unit} />);
 		for (const [name, op] of [
@@ -490,7 +524,7 @@ describe('group', () => {
 			['Ungroup', 'ungroup'],
 			['Remove', 'remove']
 		]) {
-			press(name);
+			choose(name);
 			expect(last()).toEqual({ op, id: 'g1' });
 		}
 	});

@@ -28,7 +28,7 @@ test('Studio uses readable local typography while widget theme fonts remain inde
 		)
 	).toBe(true);
 
-	await openPart(inspector, 'Formulas');
+	await inspector.getByRole('button', { name: 'Formula for value' }).click();
 	expect(
 		await inspector
 			.locator('textarea')

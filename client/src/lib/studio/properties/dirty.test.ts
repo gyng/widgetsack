@@ -44,13 +44,19 @@ it('compares the name, CSS and parameters of a group', () => {
 	expect(keys({ group: now }, { group: saved }, false)).toEqual(['css', 'name', 'param.q']);
 });
 
-it('counts everything as unsaved when the node is new or has no baseline', () => {
+it('counts everything as unsaved without a baseline, and marks nothing on a new node', () => {
 	const widget = { ...base, config: { a: 1 } };
-	const all = keys({ widget }, { widget }, true);
-	expect(all).toEqual(['config.a', 'css', 'rect.h', 'rect.w', 'rect.x', 'rect.y', 'sensor']);
-	expect(keys({ widget }, {}, false)).toEqual(all);
-	const box = container('c', 'row', []);
-	expect(keys({ container: box }, { container: box }, true)).toContain('kind');
+	expect(keys({ widget }, {}, false)).toEqual([
+		'config.a',
+		'css',
+		'rect.h',
+		'rect.w',
+		'rect.x',
+		'rect.y',
+		'sensor'
+	]);
+	expect(keys({ container: container('c', 'row', []) }, {}, false)).toContain('kind');
 	const unit = group('g', { w: 1, h: 1 }, leaf(base), { params: { p: '1' } });
-	expect(keys({ group: unit }, { group: unit }, true)).toEqual(['css', 'name', 'param.p']);
+	expect(keys({ group: unit }, {}, false)).toEqual(['css', 'name', 'param.p']);
+	expect(keys({ widget }, {}, true)).toEqual([]);
 });

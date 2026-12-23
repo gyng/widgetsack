@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { resolveUsageLayout } from '../../core/aiUsageSettings';
 import type { WidgetInstance } from '../../core/layoutTree';
 import { normalizeMacro } from '../../core/macro';
-import { exprRefs, templateRefs } from '../../core/textTemplate';
 import type { ConfigField } from '../../core/widget';
 import ColorField from '../../widgets/ColorField';
 import MacroEditor from '../../widgets/MacroEditor';
@@ -12,6 +11,7 @@ import Select, { type SelectOption } from '../../widgets/Select';
 import UsageProvidersEditor from '../../widgets/UsageProvidersEditor';
 import { Action, Field, Input, Label, Switch, TextArea } from '../kit';
 import { differs } from './dirty';
+import FormulaRow, { type Formula } from './FormulaRow';
 import { optionLabel, sentence, textOf } from './text';
 
 type Device = { id: string; name: string };
@@ -28,29 +28,16 @@ export type ConfigContext = {
 	setConfig: (key: string, value: unknown, typed?: boolean) => void;
 };
 
-/** The sensors a formula reads. One that is not in the catalog is marked, as it may be a typo. */
-function FormulaSensors({ sensors, known }: { sensors: string[]; known: string[] }) {
-	return (
-		<span data-refs>
-			Reads{' '}
-			{sensors.map((id, i) => (
-				<span key={id} data-unknown={!known.includes(id) || undefined}>
-					{i > 0 && ', '}
-					{id}
-					{!known.includes(id) && ' (not found)'}
-				</span>
-			))}
-		</span>
-	);
-}
-
 export default function ConfigFieldRow({
 	widget,
 	field,
+	formula,
 	context
 }: {
 	widget: WidgetInstance;
 	field: ConfigField;
+	/** A formula that can stand in for this setting. */
+	formula?: Formula;
 	context: ConfigContext;
 }) {
 	const { setConfig, showHelp } = context;
@@ -63,22 +50,26 @@ export default function ConfigFieldRow({
 	const help = sentence([field.help, field.details].filter(Boolean).join(' '));
 	const canReset = fallback !== undefined && differs(value ?? fallback, fallback);
 
-	const row = (control: ReactNode, extra?: { stack?: boolean; note?: ReactNode }) => (
-		<Field
-			label={label}
-			dirty={dirty}
-			stack={extra?.stack}
-			help={
-				(extra?.note || (showHelp && help)) && (
-					<>
-						{extra?.note} {showHelp && help}
-					</>
-				)
-			}
-		>
-			{control}
-		</Field>
-	);
+	const explained = showHelp && help;
+
+	const row = (control: ReactNode, extra?: { stack?: boolean }) =>
+		formula ? (
+			<FormulaRow
+				label={label}
+				name={field.label}
+				dirty={dirty}
+				formula={formula}
+				widget={widget}
+				context={context}
+				help={explained}
+			>
+				{control}
+			</FormulaRow>
+		) : (
+			<Field label={label} dirty={dirty} stack={extra?.stack} help={explained}>
+				{control}
+			</Field>
+		);
 	// An editor with several controls of its own: a named group, not one labelled control.
 	const block = (editor: ReactNode) => (
 		<div role="group" aria-label={field.label}>
@@ -141,7 +132,11 @@ export default function ConfigFieldRow({
 					<Input
 						type="number"
 						aria-label={field.label}
+						min={field.min}
+						max={field.max}
+						step={field.step ?? 'any'}
 						value={text}
+						placeholder={textOf(fallback)}
 						onInput={(e) =>
 							setConfig(
 								key,
@@ -174,23 +169,9 @@ export default function ConfigFieldRow({
 					/>
 				);
 			}
-			case 'expr': {
-				const refs = field.result === 'text' ? templateRefs(text) : exprRefs(text);
-				return row(
-					<TextArea
-						code
-						rows={2}
-						aria-label={field.label}
-						value={text}
-						placeholder={field.result === 'text' ? 'text + {expression}' : 'expression'}
-						onInput={(e) => typed(e.currentTarget.value)}
-					/>,
-					{
-						stack: true,
-						note: refs.length > 0 && <FormulaSensors sensors={refs} known={context.sensors} />
-					}
-				);
-			}
+			/* v8 ignore next 2 -- FormulaRow draws these, with the setting they replace. */
+			case 'expr':
+				return null;
 			case 'text':
 				return field.multiline
 					? row(

@@ -59,6 +59,7 @@ describe('MultiInspector header + item list', () => {
 	it('the remove button reports the count and fires onDelete', () => {
 		const onDelete = vi.fn();
 		const { getByText } = render(<MultiInspector {...baseProps} onDelete={onDelete} />);
+		fireEvent.click(getByText('More'));
 		const del = getByText('Remove 2');
 		fireEvent.click(del);
 		expect(onDelete).toHaveBeenCalledTimes(1);
@@ -278,14 +279,22 @@ it('offers arrangement and a reusable widget for a valid multi-selection', () =>
 	const view = render(
 		<MultiInspector {...baseProps} onArrange={onArrange} onOp={onOp} canSaveSelection />
 	);
-	fireEvent.click(view.getByRole('button', { name: 'Arrange' }));
+	const more = () => fireEvent.click(view.getByText('More'));
+	more();
+	fireEvent.click(view.getByText('Arrange…'));
 	expect(onArrange).toHaveBeenCalledOnce();
-	fireEvent.click(view.getByRole('button', { name: 'Save to My widgets' }));
+	more();
+	fireEvent.click(view.getByRole('menuitem', { name: 'Save to My widgets' }));
 	expect(onOp).toHaveBeenCalledWith({ op: 'saveSelectionWidget', ids: ['w1', 'w2'] });
 	view.rerender(
 		<MultiInspector {...baseProps} fields={[field(textField, 'label')]} onArrange={onArrange} />
 	);
-	fireEvent.click(view.getByRole('button', { name: 'Arrange' }));
+	more();
+	fireEvent.click(view.getByText('Arrange…'));
 	expect(onArrange).toHaveBeenCalledTimes(2);
-	expect(view.getByRole('button', { name: 'Save to My widgets' })).toBeDisabled();
+	more();
+	expect(view.getByRole('menuitem', { name: 'Save to My widgets' })).toBeDisabled();
+	view.rerender(<MultiInspector {...baseProps} onOp={onOp} />);
+	fireEvent.click(view.getByText('Duplicate'));
+	expect(onOp).toHaveBeenLastCalledWith({ op: 'duplicate', ids: baseProps.items.map((i) => i.id) });
 });

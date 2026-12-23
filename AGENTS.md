@@ -147,7 +147,9 @@ client/                     React frontend
         layoutEdit.ts               pure tree edit ops (insert/move/remove …)
         editorReducer.ts / editorState.ts   selection, modes, undo/redo, saved baseline
         layoutDocument.ts           shared layout decoding + recovery classification
-        dropFeedback.ts / spacingGuard.ts   pure editor geometry
+        dropPlan.ts / spacingGuard.ts   where a drag lands and what it shows; spacing limits
+        dragPhysics.ts              lean, spring and gap of a dragged widget (screen side: canvas/dragMotion.ts)
+        nodeName.ts                 what a layout node is called in the Studio
         solve.ts                    layout solver → rects + renderables
         widget.ts                   widget meta API (ConfigField, getMeta, registerMeta)
         sack.ts                     shareable bundles (pack/unpack/mergeLibrary)

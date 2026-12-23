@@ -52,7 +52,7 @@ describe('built-in widgets', () => {
 		});
 		expect(row).toHaveAttribute('draggable', 'true');
 		fireEvent.dragStart(row, { dataTransfer: { setData } });
-		expect(setData).toHaveBeenCalledWith('text/x-widget-type', 'gauge');
+		expect(setData).toHaveBeenCalledWith('text/x-catalog-item', '{"type":"gauge"}');
 	});
 	it('says where a click adds, and can clear a pinned target', () => {
 		const onClearAddTarget = vi.fn();

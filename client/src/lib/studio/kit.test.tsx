@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Action,
 	Actions,
@@ -10,6 +10,7 @@ import {
 	InsetInput,
 	Item,
 	Label,
+	MoreMenu,
 	Note,
 	Pair,
 	Range,
@@ -114,4 +115,91 @@ it('titles a row only from plain text, which is what can be cut off', () => {
 	render(<Item name={<b>Bold</b>} meta={<i>note</i>} />);
 	expect(screen.getByText('Bold').parentElement).not.toHaveAttribute('title');
 	expect(screen.getByText('note').parentElement).not.toHaveAttribute('title');
+});
+
+describe('MoreMenu', () => {
+	it('opens under its button, runs one action and closes', () => {
+		const run = vi.fn();
+		render(<MoreMenu name="Widget actions" items={[false, { label: 'Float', onSelect: run }]} />);
+		const more = screen.getByRole('button', { name: 'More' });
+		fireEvent.click(more);
+		expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Float' }));
+		expect(run).toHaveBeenCalledOnce();
+		expect(screen.queryByRole('menu')).toBeNull();
+	});
+
+	it('closes on Escape without the Studio hearing it, or on a press outside', () => {
+		const studio = vi.fn();
+		window.addEventListener('keydown', studio);
+		render(
+			<MoreMenu name="Actions" items={[{ label: 'Remove', danger: true, onSelect: vi.fn() }]} />
+		);
+		const more = screen.getByRole('button', { name: 'More' });
+		fireEvent.click(more);
+		fireEvent.keyDown(screen.getByRole('menu', { name: 'Actions' }), { key: 'Escape' });
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(studio).not.toHaveBeenCalled();
+		window.removeEventListener('keydown', studio);
+		fireEvent.click(more);
+		fireEvent.click(document.querySelector('.st-backdrop')!);
+		expect(screen.queryByRole('menu')).toBeNull();
+	});
+});
+
+describe('dragging a number by its name', () => {
+	const change = vi.fn();
+	const drag = (name: string, clientX: number, keys = {}) => {
+		const el = screen.getByText(name);
+		el.setPointerCapture = () => undefined;
+		fireEvent.pointerDown(el, { button: 0, clientX: 0 });
+		fireEvent.pointerMove(el, { clientX, ...keys });
+		fireEvent.pointerUp(el);
+		const followed = fireEvent.click(el);
+		return [change.mock.lastCall?.[0], followed];
+	};
+	beforeEach(() => change.mockReset());
+
+	it('steps by the field, ten times with Shift, and stops at its limits', () => {
+		render(
+			<Field label="Gap">
+				<Input
+					type="number"
+					min="0"
+					max="60"
+					step="2"
+					defaultValue={8}
+					onInput={(e) => change(e.currentTarget.value)}
+				/>
+			</Field>
+		);
+		expect(drag('Gap', 12)).toEqual(['14', false]);
+		expect(drag('Gap', -4, { shiftKey: true })).toEqual(['0', false]);
+		expect(drag('Gap', 4000)).toEqual(['60', false]);
+	});
+
+	it('starts from the default when empty, and leaves a click and other fields alone', () => {
+		render(
+			<>
+				<InsetInput
+					label="w"
+					aria-label="w"
+					type="number"
+					placeholder="40"
+					onInput={(e) => change(e.currentTarget.value)}
+				/>
+				<Field label="Name">
+					<Input onInput={(e) => change(e.currentTarget.value)} />
+				</Field>
+			</>
+		);
+		expect(drag('w', 2)).toEqual([undefined, true]);
+		expect(drag('Name', 40)).toEqual([undefined, true]);
+		expect(drag('w', 40)).toEqual(['50', false]);
+		const w = screen.getByText('w');
+		fireEvent.pointerDown(w, { button: 0, clientX: 0 });
+		fireEvent.pointerCancel(w);
+		fireEvent.pointerMove(w, { clientX: 400 });
+		expect(change).toHaveBeenCalledOnce();
+	});
 });

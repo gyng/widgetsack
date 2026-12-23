@@ -13,7 +13,9 @@ export function formatSensorValue(v: SensorValue | null): string {
 		const last = v.value.at(-1);
 		return last == null ? '[ ]' : `${Number.isInteger(last) ? last : last.toFixed(1)} ⋯`;
 	}
-	return JSON.stringify(v.value).slice(0, 48);
+	// A Home Assistant entity: its state says more than the start of its JSON.
+	const { state } = (v.value ?? {}) as { state?: unknown };
+	return typeof state === 'string' ? state : JSON.stringify(v.value).slice(0, 48);
 }
 
 /** Like formatSensorValue, but uses the sensor id's naming convention to render scalars in their

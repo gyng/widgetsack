@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignRects, distributeRects, snapRectToPeers } from './align';
+import { alignRects, distributeRects, snapRectToPeers, boundsOf, snapResizeToPeers } from './align';
 
 const peer = { x: 100, y: 100, w: 50, h: 50 }; // edges x:100,125,150 / y:100,125,150
 
@@ -133,4 +133,34 @@ describe('distributeRects (multi-select distribute)', () => {
 			)
 		).toEqual([]);
 	});
+});
+
+describe('snapResizeToPeers', () => {
+	const peers = [{ x: 100, y: 100, w: 100, h: 100 }];
+	const near = { x: 97, y: 98, w: 106, h: 101 };
+	it.each([
+		['nw', { x: 100, y: 100, w: 103, h: 99 }, [100], [100]],
+		['se', { x: 97, y: 98, w: 103, h: 102 }, [200], [200]],
+		['s', { x: 97, y: 98, w: 106, h: 102 }, [], [200]],
+		['e', { x: 97, y: 98, w: 103, h: 101 }, [200], []]
+	] as const)('%s moves only its own edges', (handle, rect, guideXs, guideYs) => {
+		expect(snapResizeToPeers(near, handle, peers, 5)).toEqual({ rect, guideXs, guideYs });
+	});
+	it('leaves an edge alone when nothing is near, or it would shrink to nothing', () => {
+		const far = { x: 300, y: 300, w: 40, h: 40 };
+		expect(snapResizeToPeers(far, 'se', peers, 5).rect).toEqual(far);
+		const thin = { x: 95, y: 95, w: 10, h: 10 };
+		for (const handle of ['nw', 'se'] as const)
+			expect(snapResizeToPeers(thin, handle, peers, 6).rect).toEqual(thin);
+	});
+});
+
+it('bounds a set of rects', () => {
+	expect(boundsOf([])).toBeNull();
+	expect(
+		boundsOf([
+			{ x: 10, y: 20, w: 10, h: 10 },
+			{ x: 0, y: 25, w: 5, h: 50 }
+		])
+	).toEqual({ x: 0, y: 20, w: 20, h: 55 });
 });

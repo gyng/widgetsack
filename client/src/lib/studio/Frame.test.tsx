@@ -79,11 +79,7 @@ describe('BottomBar', () => {
 		redo: vi.fn(),
 		zoom: 0.424,
 		fit: vi.fn(),
-		zoomToContent: vi.fn(),
-		dropIntoFlow: false,
-		dropIntoCells: true,
-		onDropIntoFlow: vi.fn(),
-		onDropIntoCells: vi.fn()
+		zoomToContent: vi.fn()
 	});
 	const save = { justSaved: false, onSave: vi.fn(), onRevert: vi.fn() };
 
@@ -113,11 +109,7 @@ describe('BottomBar', () => {
 		expect(controls.undo).toHaveBeenCalledOnce();
 		expect(controls.fit).toHaveBeenCalledOnce();
 		expect(controls.zoomToContent).toHaveBeenCalledOnce();
-		fireEvent.click(screen.getByLabelText('Into grids'));
-		fireEvent.click(screen.getByLabelText('Into cells'));
 		fireEvent.click(screen.getByText('Copy debug info'));
-		expect(controls.onDropIntoFlow).toHaveBeenCalledWith(true);
-		expect(controls.onDropIntoCells).toHaveBeenCalledWith(false);
 		expect(controls.copyDebug).toHaveBeenCalledOnce();
 	});
 });

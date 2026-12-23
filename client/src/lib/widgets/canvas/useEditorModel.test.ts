@@ -135,7 +135,9 @@ describe('alignSelected / distributeSelected (handleOp)', () => {
 		act(() => result.current.dispatch({ type: 'resetHistory' }));
 		const ids: string[] = [];
 		for (const x of [0, 110, 400]) {
-			act(() => result.current.handleOp({ op: 'addWidgetAt', widgetType: 'gauge', x, y: 500 }));
+			act(() =>
+				result.current.handleOp({ op: 'placeNew', item: { type: 'gauge' }, to: { x, y: 448 } })
+			);
 			ids.push(result.current.state.selectedId!);
 		}
 		// Nudge the last one down so an align has something to move.
@@ -604,10 +606,12 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		expect(result.current.state.monitor.root.children.map((c) => c.id)).toContain(bId);
 	});
 
-	it('addWidgetAt / float / dock move a leaf between the flow and floating layers', () => {
+	it('placeNew / float / dock move a leaf between the flow and floating layers', () => {
 		const { result } = renderHook(() => useEditorModel(true, []));
 		// Drop a floating widget on the stage.
-		act(() => result.current.handleOp({ op: 'addWidgetAt', widgetType: 'text', x: 100, y: 50 }));
+		act(() =>
+			result.current.handleOp({ op: 'placeNew', item: { type: 'text' }, to: { x: 100, y: 50 } })
+		);
 		const id = result.current.state.selectedId!;
 		expect(result.current.state.monitor.floating.map((l) => l.id)).toContain(id);
 
@@ -739,17 +743,24 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		expect(isContainer(col3) && col3.children.every((c) => isLeaf(c) && c.basis)).toBe(true);
 	});
 
-	it('dropWidget / addBeside place containers/widgets next to a target', () => {
+	it('placeNew / addBeside place containers/widgets next to a target', () => {
 		const { result } = renderHook(() => useEditorModel(true, []));
 		act(() => result.current.handleOp({ op: 'addContainer', kind: 'col' }));
 		const colId = result.current.state.selectedId!;
-		// dropWidget into the col.
+		// Into the column.
 		act(() =>
-			result.current.handleOp({ op: 'dropWidget', containerId: colId, widgetType: 'text' })
+			result.current.handleOp({
+				op: 'placeNew',
+				item: { type: 'text' },
+				to: { parentId: colId, index: 0 }
+			})
 		);
 		const dropped = result.current.state.selectedId!;
 		const col = result.current.state.monitor.root.children.find((c) => c.id === colId)!;
 		expect(isContainer(col) && col.children.map((c) => c.id)).toContain(dropped);
+
+		act(() => result.current.handleOp({ op: 'duplicate', ids: [dropped] }));
+		expect(result.current.state.selectedId).not.toBe(dropped);
 
 		// addBeside the col → a sibling under the root.
 		act(() => result.current.handleOp({ op: 'addBeside', id: colId, kind: 'row' }));

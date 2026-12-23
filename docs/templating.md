@@ -3,7 +3,8 @@
 <!-- Generated from the expression helpers, value formats, and widget registry. -->
 
 Use formulas to calculate numeric values. Use text templates to combine text with sensor readings.
-Enter these values in the fields marked **(formula)** in the right column of Studio.
+In Studio, select a widget and press **fx** beside **Sensor**, **Min** or **Max** in the right column.
+The formula then replaces that setting. Press **fx** again to remove it.
 
 | Input | Use | Example |
 | --- | --- | --- |
@@ -62,7 +63,7 @@ Use a text template when you need labels, calculations, or several readings.
 
 ## Fields that accept formulas and templates
 
-Studio marks these fields **(formula)**:
+These settings accept a formula:
 
 | widget | field | accepts | notes |
 | --- | --- | --- | --- |

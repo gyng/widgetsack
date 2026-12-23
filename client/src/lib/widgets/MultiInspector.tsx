@@ -2,7 +2,7 @@
 // them at once), alignment, sizing and bulk actions. Presentational: canvas/multiSelect.ts merges the
 // fields, and Canvas applies each change as one undo step.
 import type { AlignEdge, DistributeAxis } from '../core/align';
-import { Action, Actions, Field, Head, Input, Item, Note, Switch } from '../studio/kit';
+import { Action, Field, Head, Input, Item, MoreMenu, Note, Switch } from '../studio/kit';
 import Part from '../studio/properties/Part';
 import { optionLabel, sentence, textOf } from '../studio/properties/text';
 import '../studio/properties/properties.css';
@@ -111,7 +111,28 @@ export default function MultiInspector({
 			aria-label="Properties"
 			className={['st', 'st-props', 'inspector', docked && 'docked'].filter(Boolean).join(' ')}
 		>
-			<Head title={`${items.length} selected`} />
+			<Head title={`${items.length} selected`}>
+				<MoreMenu
+					name="Selection actions"
+					items={[
+						{
+							label: 'Duplicate',
+							onSelect: () => onOp?.({ op: 'duplicate', ids: items.map((item) => item.id) })
+						},
+						!!onArrange && { label: 'Arrange…', onSelect: onArrange },
+						{
+							label: 'Save to My widgets',
+							disabled: !canSaveSelection,
+							title: canSaveSelection
+								? 'Save these items as one reusable widget'
+								: 'Select floating widgets or items in the same container',
+							onSelect: () =>
+								onOp?.({ op: 'saveSelectionWidget', ids: items.map((item) => item.id) })
+						},
+						{ label: `Remove ${items.length}`, danger: true, onSelect: onDelete }
+					]}
+				/>
+			</Head>
 			<div className="st-scroll">
 				{shared.length > 0 ? (
 					shared.map((merged) => (
@@ -172,28 +193,6 @@ export default function MultiInspector({
 						<Item key={it.id} name={sentence(it.label)} onClick={() => onFocus(it.id)} />
 					))}
 				</Part>
-				<Actions>
-					<Action
-						tone="quiet"
-						disabled={!canSaveSelection}
-						title={
-							canSaveSelection
-								? 'Save these items as one reusable widget'
-								: 'Select floating widgets or items in the same container'
-						}
-						onClick={() => onOp?.({ op: 'saveSelectionWidget', ids: items.map((item) => item.id) })}
-					>
-						Save to My widgets
-					</Action>
-					{onArrange && (
-						<Action tone="quiet" onClick={onArrange}>
-							Arrange
-						</Action>
-					)}
-					<Action tone="danger" onClick={onDelete}>
-						Remove {items.length}
-					</Action>
-				</Actions>
 			</div>
 		</section>
 	);

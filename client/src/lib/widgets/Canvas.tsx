@@ -148,6 +148,8 @@ import { boundingBox, useZoomFit } from './canvas/useZoomFit';
 import { useCanvasPointer } from './canvas/useCanvasPointer';
 import { useKeyboard } from './canvas/useKeyboard';
 import { useControls } from './canvas/useControls';
+import { catalogDrag } from './canvas/catalogDrag';
+import DragHint from './canvas/DragHint';
 import { clampMenuToViewport, contextMenuAnchor } from './canvas/menuPosition';
 import { buildMenuPreview } from './canvas/menuPreview';
 import { innermostContainerAt } from './canvas/containerAt';
@@ -219,6 +221,7 @@ const INTERACTIVE_SELECTOR =
 // any of these is the panel's own (e.g. the Outline's container drop), so the stage-level handlers
 // bail on it. Shared with the marquee's empty-canvas test so the two can't disagree.
 const PANEL_SEL = PANEL_SELECTOR;
+const place = (r: Rect) => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 
 // Dispatch ONE control action: a thin lookup into the plugin action-handler registry (the
 // side-effecting Tauri calls live in the plugins' command adapters, AGENTS.md §5/§6). The
@@ -1613,23 +1616,24 @@ export default function Canvas({ studio = false }: Props) {
 	const {
 		guideXs,
 		guideYs,
-		dropBar,
-		dropZone,
-		dragHint,
-		dropIntoFlow,
-		setDropIntoFlow,
-		dropIntoCells,
-		setDropIntoCells,
+		line: dropLine,
+		area: dropArea,
+		hint: dragHint,
 		onChange,
 		onCommit,
 		onCancel,
 		onDragOver,
-		onDrop
+		onDrop,
+		onNewOver,
+		newAt,
+		clearDrag
 	} = useCanvasDrag({
 		solvedRef,
-		renderablesRef,
 		monitorForDragRef,
 		selectedIdsRef,
+		stage: stageSize,
+		worldRef,
+		zoom: studio ? zoom : 1,
 		toWorld,
 		toCanvas,
 		floatingGroupBox,
@@ -1890,29 +1894,44 @@ export default function Canvas({ studio = false }: Props) {
 		},
 		[studio, navSection, designing, containerAt, toWorld, consumeSuppressCtx]
 	);
-	// Drag a palette widget (the Inspector "Add" buttons set text/x-widget-type) onto the stage to
-	// drop a new floating widget at the cursor (item 7). Drops over a docked rail belong to that
-	// panel (the Outline's own dropWidget), so bail when the target is inside one.
-	const onCanvasDragOver = useCallback(
+	// Drag something out of the catalog onto the stage. Drops over a docked rail belong to that panel (the
+	// Outline handles its own), so bail when the target is inside one.
+	const catalogOver = useCallback(
 		(event: React.DragEvent) => {
-			if (!studio || !editModeRef.current || previewingRef.current) return;
-			if (!event.dataTransfer.types.includes('text/x-widget-type')) return;
-			if ((event.target as HTMLElement | null)?.closest(PANEL_SEL)) return;
-			event.preventDefault();
-			event.dataTransfer.dropEffect = 'copy';
+			if (!studio || !editModeRef.current || previewingRef.current) return null;
+			if ((event.target as HTMLElement | null)?.closest(PANEL_SEL)) return null;
+			return catalogDrag(event);
 		},
 		[studio]
 	);
+	const onCanvasDragOver = useCallback(
+		(event: React.DragEvent) => {
+			const dragged = catalogOver(event);
+			if (!dragged) return;
+			event.preventDefault();
+			event.dataTransfer.dropEffect = 'copy';
+			const keys = { free: event.altKey, share: event.shiftKey };
+			onNewOver(dragged.size, event.clientX, event.clientY, keys);
+		},
+		[catalogOver, onNewOver]
+	);
+	const onCanvasDragLeave = useCallback(
+		(event: React.DragEvent) => {
+			const to = event.relatedTarget as Element | null;
+			if (!to || !event.currentTarget.contains(to) || to.closest(PANEL_SEL)) clearDrag();
+		},
+		[clearDrag]
+	);
 	const onCanvasDrop = useCallback(
 		(event: React.DragEvent) => {
-			if (!studio || !editModeRef.current || previewingRef.current) return;
-			const wt = event.dataTransfer.getData('text/x-widget-type');
-			if (!wt || (event.target as HTMLElement | null)?.closest(PANEL_SEL)) return;
+			const dragged = catalogOver(event);
+			if (!dragged) return;
 			event.preventDefault();
-			const { x, y } = toWorld(event.clientX, event.clientY);
-			handleOp({ op: 'addWidgetAt', widgetType: wt, x, y });
+			const keys = { free: event.altKey, share: event.shiftKey };
+			const to = newAt(dragged.size, event.clientX, event.clientY, keys);
+			handleOp({ op: 'placeNew', item: dragged.item, to });
 		},
-		[studio, toWorld, handleOp]
+		[catalogOver, newAt, handleOp]
 	);
 
 	const menuAct = useCallback(
@@ -2058,6 +2077,11 @@ export default function Canvas({ studio = false }: Props) {
 			'studio.save': commitSave,
 			'studio.undo': undo,
 			'studio.redo': redo,
+			'studio.duplicate': () =>
+				handleOp({
+					op: 'duplicate',
+					ids: selectedIds.length ? selectedIds : selectedId ? [selectedId] : []
+				}),
 			'studio.delete': deleteSelected,
 			'studio.selectAll': selectAll,
 			'studio.sectionNext': () => cycleSection(1),
@@ -2438,6 +2462,7 @@ export default function Canvas({ studio = false }: Props) {
 				onContextMenu={onCanvasContextMenu}
 				onMouseDown={onCanvasMouseDown}
 				onDragOver={onCanvasDragOver}
+				onDragLeave={onCanvasDragLeave}
 				onDrop={onCanvasDrop}
 			>
 				<StyleLayer css={styleCss} />
@@ -2671,23 +2696,8 @@ export default function Canvas({ studio = false }: Props) {
 								{guideYs.map((gy) => (
 									<div key={`h${gy}`} className="guide h" style={{ top: gy }} />
 								))}
-								{dropBar && (
-									<div
-										className="dropbar"
-										style={{ left: dropBar.x, top: dropBar.y, width: dropBar.w, height: dropBar.h }}
-									/>
-								)}
-								{dropZone && (
-									<div
-										className="dropzone"
-										style={{
-											left: dropZone.x,
-											top: dropZone.y,
-											width: dropZone.w,
-											height: dropZone.h
-										}}
-									/>
-								)}
+								{dropLine && <div className="dropbar" style={place(dropLine)} />}
+								{dropArea && <div className="dropzone" style={place(dropArea)} />}
 							</>
 						)}
 					</div>
@@ -2789,10 +2799,6 @@ export default function Canvas({ studio = false }: Props) {
 														zoom,
 														fit,
 														zoomToContent,
-														dropIntoFlow,
-														dropIntoCells,
-														onDropIntoFlow: setDropIntoFlow,
-														onDropIntoCells: setDropIntoCells,
 														copyDebug: developerMode ? () => void copyDebug() : undefined
 													}
 												: undefined
@@ -2873,11 +2879,7 @@ export default function Canvas({ studio = false }: Props) {
 								/>
 							</Suspense>
 						)}
-						{dragHint && (
-							<div className="drag-hint" style={{ left: dragHint.x, top: dragHint.y }}>
-								{dragHint.text}
-							</div>
-						)}
+						{dragHint && <DragHint {...dragHint} />}
 						{editingDefId && (
 							<div className="st def-banner" data-preview={previewing || undefined}>
 								<span>

@@ -22,7 +22,7 @@ import { isOpen, rememberOpen } from '../studio/properties/remembered';
 import { useConfigDraft } from '../studio/properties/useConfigDraft';
 import { useNodeJson } from '../studio/properties/useNodeJson';
 import WidgetProperties from '../studio/properties/WidgetProperties';
-import { Action, Head, Note } from '../studio/kit';
+import { Action, Head, MoreMenu, Note, type MenuItem } from '../studio/kit';
 import { readOverlayPrefs } from './canvas/overlayPrefs';
 import type { LayoutOp } from './ops';
 import WidgetCatalog from './WidgetCatalog';
@@ -194,23 +194,48 @@ export default function Inspector({
 	const json = useNodeJson(node, (next) => op({ op: 'replaceNode', id: next.id, node: next }));
 	const code: Code = { node, json, onCopy, onOp: op };
 
-	const arrange = workspace && node && onArrange && (
-		<Action tone="quiet" onClick={onArrange}>
-			Arrange
-		</Action>
-	);
-	const helpAction = configFields.some((field) => field.help || field.details) && (
-		<Action
-			tone="quiet"
-			aria-pressed={showHelp}
-			onClick={() => {
-				setShowHelp(!showHelp);
-				rememberOpen('Help', !showHelp);
-			}}
-		>
-			Explain settings
-		</Action>
-	);
+	// The actions of whatever is selected, in one place and one order for widgets, groups and containers.
+	const menu = (id: string): (MenuItem | false)[] => {
+		const does = (label: string, next: LayoutOp, title?: string): MenuItem => ({
+			label,
+			title,
+			onSelect: () => op(next)
+		});
+		const evened = container && (container.colFr?.length || container.rowFr?.length);
+		return [
+			!!def && {
+				label: 'Edit shared widget',
+				onSelect: () =>
+					onEditDefinition ? onEditDefinition(def.id) : op({ op: 'editDef', defId: def.id })
+			},
+			does('Duplicate', { op: 'duplicate', ids: [id] }),
+			!container && placement === 'floating' && does('Snap into layout', { op: 'dock', id }),
+			!container && placement === 'flow' && does('Float', { op: 'float', id }),
+			workspace && !!node && !!onArrange && { label: 'Arrange…', onSelect: onArrange },
+			!!evened &&
+				does(
+					'Even out cells',
+					{ op: 'distributeEvenly', containerId: id },
+					'Undo dragged column and row sizes'
+				),
+			!!groupUnit && does('Ungroup', { op: 'ungroup', id }, 'Split into separate widgets'),
+			!def && does('Save to My widgets', { op: 'makeWidget', id }),
+			!!widget &&
+				does(
+					'Reset',
+					{ op: 'resetWidget', id },
+					"Restore this widget's default settings, CSS and sensor"
+				),
+			configFields.some((field) => field.help || field.details) && {
+				label: showHelp ? 'Hide explanations' : 'Explain settings',
+				onSelect: () => {
+					setShowHelp(!showHelp);
+					rememberOpen('Help', !showHelp);
+				}
+			},
+			{ label: 'Remove', danger: true, onSelect: () => op({ op: 'remove', id }) }
+		];
+	};
 
 	const title = (): ReactNode => {
 		if (container)
@@ -294,7 +319,11 @@ export default function Inspector({
 							))}
 						</nav>
 					)}
-					{selected && <Head title={title()} />}
+					{selected && (
+						<Head title={title()}>
+							<MoreMenu name="Widget actions" items={menu(selected.id)} />
+						</Head>
+					)}
 					<div className="st-scroll">
 						{developer && selected && <Note>{selected.id}</Note>}
 						{container ? (
@@ -306,7 +335,6 @@ export default function Inspector({
 								isGridCell={isGridCell}
 								sensors={sensors}
 								code={code}
-								arrange={arrange}
 								onAddInside={() => {
 									onSetAddTarget?.(container.id);
 									setAddOpen(true);
@@ -337,8 +365,6 @@ export default function Inspector({
 								valign={widgetValign}
 								draft={draft}
 								code={code}
-								arrange={arrange}
-								helpAction={helpAction}
 								onOp={op}
 							/>
 						) : groupUnit ? (
@@ -359,8 +385,6 @@ export default function Inspector({
 									onRefresh: onRefreshUsage
 								}}
 								code={code}
-								arrange={arrange}
-								onEditDefinition={onEditDefinition}
 								onOp={op}
 							/>
 						) : (

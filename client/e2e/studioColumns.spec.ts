@@ -46,14 +46,14 @@ test('a template preview offers nothing that edits it', async ({ page }) => {
 	await expect(leftColumn(page).getByRole('tree')).toHaveCount(0);
 });
 
-test('Escape closes the Dropping menu and keeps the selection', async ({ page }) => {
+test('Escape closes the More menu and keeps the selection', async ({ page }) => {
 	await gotoStudio(page);
 	const clock = await addWidget(page, 'Clock');
-	await page.getByRole('button', { name: 'Canvas options' }).click();
-	const option = page.getByRole('checkbox', { name: 'Into grids', exact: true });
-	await expect(option).toBeVisible();
+	await properties(page).getByRole('button', { name: 'More', exact: true }).click();
+	const menu = page.getByRole('menu', { name: 'Widget actions' });
+	await expect(menu).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(option).toBeHidden();
+	await expect(menu).toBeHidden();
 	await expect(clock).toHaveClass(/selected/);
 });
 

@@ -326,8 +326,7 @@ export function dropTarget(
 	for (const lf of flowLeaves(root)) {
 		if (lf.id === draggingId) continue;
 		const r = solved.get(lf.id);
-		if (!r) continue;
-		if (point.x < r.x || point.x >= r.x + r.w || point.y < r.y || point.y >= r.y + r.h) continue;
+		if (!r || !contains(r, point)) continue;
 		// flowLeaves only yields descendants of the container root, so every result has a parent.
 		const parent = findParent(root, lf.id)!;
 		const after = parent.kind === 'col' ? point.y >= r.y + r.h / 2 : point.x >= r.x + r.w / 2;
@@ -336,32 +335,40 @@ export function dropTarget(
 		return { parentId: parent.id, index: ti + (after ? 1 : 0) };
 	}
 	// Not over a leaf: fall into the DEEPEST non-root container the point is inside (e.g. an
-	// empty grid/row/col the user just added), appending at its end. The root is excluded so a
+	// empty grid/row/col the user just added). The root is excluded so a
 	// drop on bare canvas still floats. Container boxes come from the solver (it emits them).
-	// `best` is a holder object so its fields survive the closure (TS can't narrow a let here).
-	const best = { id: '', depth: -1, count: 0, found: false };
+	let best: Container | null = null;
+	let bestDepth = -1;
 	const walk = (node: LayoutNode, depth: number): void => {
 		if (!isContainer(node)) return;
-		const r = solved.get(node.id);
 		// The root is normally excluded (a bare-canvas drop floats) — EXCEPT a grid root, whose
 		// cells are explicit drop targets, so dropping into it should dock, not float.
 		if (
 			(node.id !== root.id || node.kind === 'grid') &&
 			node.id !== draggingId &&
-			r &&
-			point.x >= r.x &&
-			point.x < r.x + r.w &&
-			point.y >= r.y &&
-			point.y < r.y + r.h &&
-			depth > best.depth
+			depth > bestDepth &&
+			contains(solved.get(node.id), point)
 		) {
-			best.id = node.id;
-			best.depth = depth;
-			best.count = node.children.filter((c) => c.id !== draggingId).length;
-			best.found = true;
+			best = node;
+			bestDepth = depth;
 		}
 		for (const c of node.children) walk(c, depth + 1);
 	};
 	walk(root, 0);
-	return best.found ? { parentId: best.id, index: best.count } : null;
+	const into = best as Container | null;
+	if (!into) return null;
+	const siblings = into.children.filter((c) => c.id !== draggingId);
+	// In a gap, or past the last child of a row or column, land between the nearest neighbours.
+	const after =
+		into.kind === 'grid'
+			? -1
+			: siblings.findIndex((child) => {
+					const r = solved.get(child.id)!;
+					return into.kind === 'col' ? point.y < r.y + r.h / 2 : point.x < r.x + r.w / 2;
+				});
+	return { parentId: into.id, index: after < 0 ? siblings.length : after };
+}
+
+export function contains(r: Rect | undefined, p: { x: number; y: number }): boolean {
+	return !!r && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }

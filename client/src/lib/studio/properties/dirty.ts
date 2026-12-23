@@ -37,10 +37,11 @@ export type Selection = {
 	group?: Group | null;
 };
 
-/** `isNew`: the node did not exist at the last save, so all of it is unsaved. */
+/** `isNew`: the node did not exist at the last save. All of it is unsaved, so no single field stands out. */
 export function dirtyKeys(now: Selection, saved: Selection, isNew: boolean): Set<string> {
 	const dirty = new Set<string>();
-	const base: Selection = isNew ? {} : saved;
+	if (isNew) return dirty;
+	const base = saved;
 	const { widget, container, group } = now;
 	if (widget) {
 		const b = base.widget;

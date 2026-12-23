@@ -243,7 +243,7 @@
 .canvas .dropzone {
 	position: absolute;
 	box-sizing: border-box;
-	border: 1px solid rgb(var(--ui-accent-rgb));
+	border: calc(1px / var(--zoom, 1)) solid rgb(var(--ui-accent-rgb));
 	background: rgba(var(--ui-accent-rgb), 0.12);
 	pointer-events: none;
 	z-index: 3;
@@ -269,36 +269,43 @@
 
 .canvas .drag-hint {
 	position: absolute;
-	transform: translate(12px, 12px);
-	padding: var(--space-1) var(--space-3);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
+	transform: translate(16px, 20px);
+	padding: 4px 8px;
+	font: 14px/20px var(--ui-font);
+	font-variant-numeric: tabular-nums;
 	color: var(--ui-bg);
-	background: rgba(var(--ui-accent-rgb), 0.95);
-	border-radius: var(--radius-control);
+	background: rgb(var(--ui-accent-rgb));
+	border-radius: 2px;
 	pointer-events: none;
 	white-space: nowrap;
 	z-index: 8;
+}
+.canvas .drag-hint > span {
+	display: block;
+	font-size: 12px;
+	line-height: 16px;
+	opacity: 0.75;
 }
 
 .canvas .guide.v {
 	top: 0;
 	bottom: 0;
-	width: 1px;
+	width: calc(1px / var(--zoom, 1));
 }
 
 .canvas .guide.h {
 	left: 0;
 	right: 0;
-	height: 1px;
+	height: calc(1px / var(--zoom, 1));
 }
 
 .canvas .dropbar {
 	position: absolute;
+	/* At least 2px on screen, however far the stage is zoomed out. */
+	outline: calc(0.5px / var(--zoom, 1)) solid rgb(var(--ui-accent-rgb));
 	background: rgb(var(--ui-accent-rgb));
-	box-shadow: 0 0 4px rgba(var(--ui-accent-rgb), 0.9);
 	pointer-events: none;
-	z-index: 3;
+	z-index: 6;
 
 	animation: dropzone-in var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }

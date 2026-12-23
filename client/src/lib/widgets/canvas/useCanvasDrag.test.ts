@@ -1,76 +1,251 @@
 import { act, renderHook } from '@testing-library/react';
-import { useRef, useLayoutEffect } from 'react';
-import { describe, expect, it } from 'vitest';
+import { useLayoutEffect, useRef } from 'react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Rect } from '../../core/layout';
+import {
+	container,
+	group,
+	isContainer,
+	isGroup,
+	leaf,
+	type Container,
+	type MonitorLayout
+} from '../../core/layoutTree';
+import type { Solved } from '../../core/solve';
+import { createWidget } from '../../core/widget';
 import { useCanvasDrag } from './useCanvasDrag';
 import { useEditorModel } from './useEditorModel';
-import { container, leaf } from '../../core/layoutTree';
-import { createWidget } from '../../core/widget';
-import type { Renderable, Solved } from '../../core/solve';
 
-function useDrag() {
-	const widget = createWidget('text', 'floating');
-	const model = useEditorModel(true, [leaf(widget)]);
-	const monitorForDragRef = useRef(model.state.monitor);
+const widget = (id: string, x = 0, y = 0) =>
+	leaf({ ...createWidget('text', id), config: { label: id }, rect: { x, y, w: 100, h: 40 } });
+const NO_KEYS = { free: false, share: false };
+const at = (x: number, y: number, keys = {}) => ({ x, y, ...NO_KEYS, ...keys });
+const solved: Solved = new Map(
+	Object.entries({
+		root: { x: 0, y: 0, w: 500, h: 500 },
+		col: { x: 0, y: 0, w: 200, h: 100 },
+		A: { x: 0, y: 0, w: 200, h: 40 },
+		B: { x: 0, y: 60, w: 200, h: 40 },
+		grid: { x: 300, y: 0, w: 200, h: 100 },
+		C: { x: 300, y: 0, w: 100, h: 100 }
+	})
+);
+const start = (): MonitorLayout => ({
+	root: container('root', 'col', [
+		container('col', 'col', [widget('A'), widget('B')]),
+		{ ...container('grid', 'grid', [widget('C')]), cols: 2 }
+	]),
+	floating: [
+		widget('f', 24, 304),
+		widget('g', 24, 404),
+		leaf(group('grp', { w: 50, h: 50 }, widget('in'), { config: { x: 400, y: 400 } }))
+	]
+});
+
+function useDrag(selected: string[]) {
+	const model = useEditorModel(true, []);
+	const { monitor } = model.state;
+	const live = useRef(monitor);
 	useLayoutEffect(() => {
-		monitorForDragRef.current = model.state.monitor;
-	}, [model.state.monitor]);
+		live.current = monitor;
+	}, [monitor]);
 	const drag = useCanvasDrag({
-		monitorForDragRef,
-		solvedRef: useRef<Solved>(new Map([['root', { x: 0, y: 0, w: 500, h: 500 }]])),
-		renderablesRef: useRef<Renderable[]>([]),
-		selectedIdsRef: useRef<string[]>([]),
+		monitorForDragRef: live,
+		solvedRef: useRef(solved),
+		selectedIdsRef: useRef(selected),
+		stage: { w: 1000, h: 800 },
+		worldRef: useRef(null),
+		zoom: 1,
 		toWorld: (x, y) => ({ x, y }),
 		toCanvas: (x, y) => ({ x, y }),
-		floatingGroupBox: () => widget.rect,
-		translateSelectedFloating: () => false,
+		floatingGroupBox: ({ unit }) => ({
+			...(isGroup(unit) ? (unit.config as { x: number; y: number }) : { x: 0, y: 0 }),
+			w: 50,
+			h: 50
+		}),
+		translateSelectedFloating: (dx, dy) => {
+			model.mutateNoSave((s) => ({
+				monitor: {
+					...s.monitor,
+					floating: s.monitor.floating.map((l) => {
+						if (!selected.includes(l.id) || isGroup(l.unit)) return l;
+						const { rect } = l.unit;
+						return leaf({ ...l.unit, rect: { ...rect, x: rect.x + dx, y: rect.y + dy } });
+					})
+				}
+			}));
+			return true;
+		},
 		commitOp: model.commitOp,
 		mutateNoSave: model.mutateNoSave
 	});
 	return { ...drag, model };
 }
-describe('canvas gesture lifecycle', () => {
-	it('commits a series of live changes as one undo step and clears feedback', () => {
-		const { result } = renderHook(useDrag);
-		act(() => result.current.model.dispatch({ type: 'resetHistory' }));
-		for (const x of [30, 60, 90])
-			act(() => result.current.onChange({ id: 'floating', rect: { x, y: 30, w: 100, h: 40 } }));
-		expect(result.current.model.state.undoStack).toHaveLength(0);
-		act(() => result.current.onCommit());
-		expect(result.current.model.state.undoStack).toHaveLength(1);
-		expect(result.current.guideXs).toEqual([]);
-		act(() => result.current.model.dispatch({ type: 'undo' }));
-		expect(result.current.model.state.monitor.floating[0].unit).toMatchObject({ rect: { x: 24 } });
+
+let hook: { current: ReturnType<typeof useDrag> };
+const setup = (selected: string[] = []) => {
+	hook = renderHook(() => useDrag(selected)).result;
+	act(() => hook.current.model.dispatch({ type: 'load', patch: { monitor: start() } }));
+	act(() => hook.current.model.dispatch({ type: 'resetHistory' }));
+};
+beforeEach(() => setup());
+
+const layout = () => hook.current.model.state.monitor;
+const undos = () => hook.current.model.state.undoStack.length;
+const ids = (id: string) =>
+	(layout().root.children.find((c) => c.id === id) as Container).children.map((c) => c.id);
+const rectOf = (id: string) => {
+	const { unit } = layout().floating.find((l) => l.id === id)!;
+	return isGroup(unit) ? unit.config : unit.rect;
+};
+const change = (id: string, rect: Rect, point = at(700, 700), handle?: 'se') =>
+	act(() => hook.current.onChange({ id, rect, at: point, handle }));
+const commit = () => act(() => hook.current.onCommit());
+const flow = (id: string, x: number, y: number, keys = {}) => ({
+	id,
+	dx: 304,
+	dy: 203,
+	...at(x, y, keys)
+});
+
+describe('something floating', () => {
+	it('moves live, lines up with others, and is one undo step', () => {
+		change('f', { x: 200, y: 600, w: 100, h: 40 });
+		expect(hook.current.hint).toMatchObject({ text: '200, 600', x: 700, y: 700 });
+		change('f', { x: 27, y: 600, w: 100, h: 40 });
+		expect(rectOf('f')).toMatchObject({ x: 24, y: 600 });
+		expect(hook.current.guideXs).toEqual([24]);
+		expect(undos()).toBe(0);
+		commit();
+		expect(undos()).toBe(1);
+		expect(hook.current).toMatchObject({ guideXs: [], hint: null });
 	});
-	it('cancels a flow ghost without committing and clears its drop target before another gesture', () => {
-		const { result } = renderHook(useDrag);
-		act(() =>
-			result.current.model.dispatch({
-				type: 'load',
-				patch: {
-					monitor: {
-						root: container('root', 'col', [leaf(createWidget('text', 'flow'))]),
-						floating: result.current.model.state.monitor.floating
-					}
-				}
-			})
-		);
-		act(() => result.current.onDragOver({ id: 'flow', x: 100, y: 100 }));
-		expect(result.current.dragHint).not.toBeNull();
-		act(() => result.current.onCancel({ commit: false }));
-		expect(result.current.dragHint).toBeNull();
-		expect(result.current.dropZone).toBeNull();
-		expect(result.current.model.state.saveSeq).toBe(0);
-		act(() => result.current.onCommit());
-		expect(result.current.model.state.monitor.floating).toHaveLength(1);
+
+	it('does not line up while it is placed freely', () => {
+		change('f', { x: 27, y: 600, w: 100, h: 40 }, at(700, 700, { free: true }));
+		expect(rectOf('f')).toMatchObject({ x: 27 });
 	});
-	it('keeps applied floating movement on cancel without docking at the last hovered target', () => {
-		const { result } = renderHook(useDrag);
-		act(() => result.current.model.dispatch({ type: 'resetHistory' }));
-		act(() => result.current.onChange({ id: 'floating', rect: { x: 80, y: 80, w: 100, h: 40 } }));
-		act(() => result.current.onDragOver({ id: 'floating', x: 100, y: 100 }));
-		act(() => result.current.onCancel({ commit: true }));
-		expect(result.current.model.state.monitor.floating[0].unit).toMatchObject({ rect: { x: 80 } });
-		expect(result.current.model.state.undoStack).toHaveLength(1);
-		expect(result.current.dragHint).toBeNull();
+
+	it('resizes only the edge that is dragged, and says the size', () => {
+		change('f', { x: 24, y: 304, w: 178, h: 56 }, at(200, 360), 'se');
+		expect(rectOf('f')).toEqual({ x: 24, y: 304, w: 176, h: 56 });
+		expect(hook.current.hint!.text).toBe('176 × 56');
+	});
+
+	it('docks where the line shows', () => {
+		change('f', { x: 10, y: 30, w: 100, h: 40 }, at(50, 65));
+		expect(hook.current).toMatchObject({ hint: { text: 'Column, before B' } });
+		expect(hook.current.line).not.toBeNull();
+		commit();
+		expect(ids('col')).toEqual(['A', 'f', 'B']);
+		expect(layout().floating.map((l) => l.id)).toEqual(['g', 'grp']);
+	});
+
+	it('shares a cell with Shift', () => {
+		change('f', { x: 310, y: 30, w: 100, h: 40 }, at(320, 50, { share: true }));
+		commit();
+		const grid = layout().root.children[1] as Container;
+		expect(isContainer(grid.children[0]) && grid.children[0].children.map((c) => c.id)).toEqual([
+			'C',
+			'f'
+		]);
+	});
+
+	it('moves and docks a group', () => {
+		change('grp', { x: 600, y: 600, w: 50, h: 50 });
+		expect(rectOf('grp')).toEqual({ x: 600, y: 600, w: 50, h: 50 });
+		change('grp', { x: 0, y: 0, w: 50, h: 50 }, at(50, 5));
+		commit();
+		expect(ids('col')).toEqual(['grp', 'A', 'B']);
+	});
+
+	it('goes back when cancelled, or keeps what was applied when interrupted', () => {
+		change('f', { x: 200, y: 600, w: 100, h: 40 });
+		act(() => hook.current.onCancel({ commit: false }));
+		expect(rectOf('f')).toMatchObject({ x: 24, y: 304 });
+		expect(undos()).toBe(0);
+		change('f', { x: 200, y: 600, w: 100, h: 40 });
+		act(() => hook.current.onCancel({ commit: true }));
+		expect(rectOf('f')).toMatchObject({ x: 200, y: 600 });
+		expect(undos()).toBe(1);
+	});
+
+	it('ignores what is gone, and a change that no pointer made needs no words', () => {
+		change('gone', { x: 0, y: 0, w: 1, h: 1 });
+		expect(hook.current.hint).toBeNull();
+		act(() => hook.current.onChange({ id: 'f', rect: { x: 200, y: 600, w: 100, h: 40 } }));
+		expect(hook.current.hint).toBeNull();
+		expect(rectOf('f')).toMatchObject({ x: 200 });
+	});
+
+	it('moves a selection together, lined up by its outline', () => {
+		setup(['f', 'g']);
+		change('f', { x: 196, y: 312, w: 100, h: 40 });
+		// The outline's left edge meets the edge of A at 200.
+		expect(rectOf('f')).toMatchObject({ x: 200 });
+		expect(rectOf('g')).toMatchObject({ x: 200 });
+		expect(hook.current.hint!.text).toBe('2 widgets');
+		change('f', { x: 203, y: 312, w: 100, h: 40 }, at(1, 1, { free: true }));
+		expect(rectOf('g')).toMatchObject({ x: 203 });
+		expect(hook.current.guideXs).toEqual([]);
+	});
+});
+
+describe('something in the layout', () => {
+	const drop = (e: ReturnType<typeof flow>) => {
+		act(() => hook.current.onDragOver(e));
+		const text = hook.current.hint!.text;
+		act(() => hook.current.onDrop(e));
+		return text;
+	};
+
+	it('reorders, stays, and shares a cell', () => {
+		expect(drop(flow('B', 50, 5))).toBe('Column, before A');
+		expect(ids('col')).toEqual(['B', 'A']);
+		expect(undos()).toBe(1);
+		setup();
+		expect(drop(flow('A', 50, 5))).toBe('Stays here');
+		expect(undos()).toBe(0);
+		drop(flow('A', 320, 50, { share: true }));
+		expect(ids('col')).toEqual(['B']);
+	});
+
+	it('floats where its ghost is, on the grid unless it is placed freely', () => {
+		expect(drop(flow('B', 700, 700))).toBe('Float at 304, 264');
+		expect(rectOf('B')).toMatchObject({ x: 304, y: 264 });
+		drop(flow('A', 50, 5, { free: true }));
+		expect(rectOf('A')).toMatchObject({ x: 304, y: 203 });
+	});
+
+	it('changes nothing until it is dropped, and never floats a container or a missing node', () => {
+		act(() => hook.current.onDragOver(flow('A', 50, 95)));
+		act(() => hook.current.onCancel({ commit: false }));
+		expect(ids('col')).toEqual(['A', 'B']);
+		drop(flow('col', 700, 700));
+		drop(flow('gone', 700, 700));
+		expect(layout().root.children).toHaveLength(2);
+		expect(layout().floating).toHaveLength(3);
+	});
+});
+
+describe('something new', () => {
+	const size = { w: 100, h: 40 };
+	const over = (x: number, y: number, keys = NO_KEYS) => {
+		act(() => hook.current.onNewOver(size, x, y, keys));
+		const shown = { text: hook.current.hint!.text, area: hook.current.area };
+		let to = {};
+		act(() => (to = hook.current.newAt(size, x, y, keys)));
+		return { ...shown, to };
+	};
+
+	it('shows the slot it takes, or the box it fills', () => {
+		expect(over(50, 65)).toMatchObject({
+			text: 'Column, before B',
+			to: { parentId: 'col', index: 1 }
+		});
+		const free = over(800, 600);
+		expect(free.area).toEqual(free.to);
+		expect(free.area).toMatchObject(size);
+		expect(over(801, 601, { free: true, share: false }).to).toEqual({ x: 751, y: 581, ...size });
 	});
 });

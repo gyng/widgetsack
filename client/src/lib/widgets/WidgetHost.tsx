@@ -1,28 +1,24 @@
-import { selectionRequest } from './canvas/selectionRequest';
 // Container (organism): positions one widget and wires its sensor to the presentational meter.
 // The meter stays prop-only; all subscription lives here. In edit mode a transparent overlay drags
-// the widget and corner/edge handles resize it; both report rect changes up via the `onChange`
-// callback. The seven Svelte dispatch events become seven callback props.
+// the widget and corner/edge handles resize it (canvas/useWidgetDrag.ts).
 import {
 	memo,
 	useLayoutEffect,
 	useMemo,
 	useRef,
-	useState,
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,
-	type MouseEvent as ReactMouseEvent,
-	type PointerEvent as ReactPointerEvent
+	type MouseEvent as ReactMouseEvent
 } from 'react';
 import type { TelemetryHub } from '../core/telemetry';
 import type { Rect, WidgetInstance } from '../core/layout';
-import { moveRect, resizeRect, type ResizeHandle } from '../core/geometry';
+import { selectionRequest } from './canvas/selectionRequest';
+import { HANDLES, useWidgetDrag, type DragCallbacks } from './canvas/useWidgetDrag';
 import { exprFieldsOf, getMeta } from '../core/widget';
 import { registry } from './registry';
 import { useSensor } from './useSensor';
 import { useSensorMap } from './useSensorMap';
 import { useFormulaFields } from '../formula/useFormula';
-import { dragMoveIntent } from './canvas/dragIntent';
 import { contextMenuAnchor } from './canvas/menuPosition';
 import WidgetErrorBoundary from './WidgetErrorBoundary';
 import './WidgetHost.css';
@@ -55,14 +51,6 @@ type Props = {
 	domId?: string;
 	defId?: string;
 	groupId?: string;
-	onChange?: (e: { id: string; rect: Rect }) => void;
-	// `skipFlow` (set by a right-button free-move) tells the Canvas not to dock this drag into the
-	// flow/grid, regardless of the studio "into grids" toggle.
-	onCommit?: (e?: { skipFlow?: boolean }) => void;
-	onCancel?: (e: { commit: boolean }) => void;
-	onSelect?: (e: { id: string; additive?: boolean }) => void;
-	onDragOver?: (e: { id: string; x: number; y: number; skipFlow?: boolean }) => void;
-	onDrop?: (e: { id: string; x: number; y: number }) => void;
 	onContextMenu?: (e: { id: string; x: number; y: number }) => void;
 	onControl?: (e: {
 		id: string;
@@ -77,18 +65,10 @@ type Props = {
 	// and report the measured size up so the solver can lay out siblings against it (basis 'content').
 	contentSize?: boolean;
 	onMeasure?: (id: string, size: { w: number; h: number }) => void;
-	// Right-button free-move suppresses the trailing contextmenu. Because Chromium fires the
-	// contextmenu on whatever is under the cursor at right-up (NOT necessarily this widget, after a
-	// grid-snap drift), suppression is armed canvas-side: end() calls onSuppressContextMenu after a
-	// real right-drag, and every contextmenu entry point consults suppressContextMenu (consume-once).
-	onSuppressContextMenu?: () => void;
+	// Whether to swallow this context menu: it follows a right-button drag. Armed by the Canvas, as
+	// Chromium fires it on whatever is under the pointer, which may not be this widget.
 	suppressContextMenu?: () => boolean;
-};
-
-const HANDLES: ResizeHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-// A press only becomes a drag past this screen-px slop; below it the press is a click that just
-// selects. Without this, clicking an in-flow widget dispatches a `drop` = moves it to a slot.
-const DRAG_SLOP = 3;
+} & DragCallbacks;
 
 function WidgetHost({
 	hub,
@@ -210,29 +190,21 @@ function WidgetHost({
 		[instance.type, instance.config]
 	);
 
-	// Authoritative drag bookkeeping in a ref (read synchronously by move/end — no stale closures);
-	// only the render-affecting bits (active class + ghost transform) live in state.
-	const drag = useRef<{
-		action: 'move' | 'flow' | ResizeHandle | null;
-		startX: number;
-		startY: number;
-		startRect: Rect;
-		moved: boolean;
-		skipFlow: boolean; // a right-button move-drag never docks (free-move)
-		wasSelected: boolean;
-		additive: boolean; // selected at press → defer the select so a drag can move the group
-	}>({
-		action: null,
-		startX: 0,
-		startY: 0,
-		startRect: instance.rect,
-		moved: false,
-		skipFlow: false,
-		wasSelected: false,
-		additive: false
+	const { action, ghost, bind } = useWidgetDrag({
+		id: selectId,
+		rect,
+		movable,
+		selected,
+		grid,
+		scale,
+		onChange,
+		onCommit,
+		onCancel,
+		onSelect,
+		onDragOver,
+		onDrop,
+		onSuppressContextMenu
 	});
-	const [action, setAction] = useState<'move' | 'flow' | ResizeHandle | null>(null);
-	const [ghost, setGhost] = useState({ dx: 0, dy: 0 });
 
 	// A plugin widget (e.g. an HA light) asks to actuate; the host adds its identity and bubbles up —
 	// the side-effecting Tauri call lives in the container (Canvas), not here (AGENTS.md §5/§6).
@@ -261,127 +233,6 @@ function WidgetHost({
 		e.preventDefault();
 		onSelect?.(selectionRequest(selectId, e));
 	};
-
-	function begin(kind: 'move' | ResizeHandle, e: ReactPointerEvent) {
-		// Left starts a normal (dockable) drag; right starts a free-move (skipFlow) but only for a
-		// movable widget's MOVE — resize handles + in-flow ghost-drag stay left-only. Middle/other: no-op.
-		const intent = dragMoveIntent(e.button);
-		if (!intent || !intent.start) return; // middle-drag is reserved for panning
-		if (intent.skipFlow && !(movable && kind === 'move')) return;
-		/* v8 ignore next -- begin is wired only on edit-mode overlay/handles, which are absent otherwise. */
-		if (!editMode) return;
-		const d = drag.current;
-		d.wasSelected = selected;
-		d.additive = e.ctrlKey || e.metaKey || e.shiftKey;
-		// Select on press EXCEPT when starting a MOVE on an already-selected widget — then defer to
-		// end(): pressing a member of a multi-selection must not collapse it (otherwise only the pressed
-		// widget would drag); a click without a drag collapses to just it. A resize still collapses on
-		// press so it acts on the single widget (onChange's group-move only applies to a move drag).
-		if (!selected || kind !== 'move')
-			onSelect?.(selectionRequest(selectId, kind === 'move' ? e : {}));
-		d.moved = false;
-		d.skipFlow = intent.skipFlow;
-		if (!movable) {
-			// In-flow widgets ghost-drag to reorder/reparent; the solver owns their base position, so
-			// we translate a ghost and only mutate the tree on drop (5e).
-			d.action = 'flow';
-			d.startX = e.clientX;
-			d.startY = e.clientY;
-			setAction('flow');
-			setGhost({ dx: 0, dy: 0 });
-			e.currentTarget.setPointerCapture(e.pointerId);
-			e.preventDefault();
-			e.stopPropagation();
-			return;
-		}
-		d.action = kind;
-		d.startX = e.clientX;
-		d.startY = e.clientY;
-		d.startRect = rect;
-		setAction(kind);
-		e.currentTarget.setPointerCapture(e.pointerId);
-		// Don't preventDefault a right-button (free-move) press — preventDefault on a right pointerdown
-		// must never be allowed to cancel the trailing native contextmenu (a stationary right-click
-		// still has to open the menu). Left-button keeps preventDefault (suppresses text-selection).
-		if (!d.skipFlow) e.preventDefault();
-		e.stopPropagation();
-	}
-
-	function move(e: ReactPointerEvent) {
-		const d = drag.current;
-		if (d.action === null) return;
-		// Below the slop the press is still a click-to-select: don't ghost, move, resize or preview.
-		if (!d.moved) {
-			if (
-				Math.abs(e.clientX - d.startX) <= DRAG_SLOP &&
-				Math.abs(e.clientY - d.startY) <= DRAG_SLOP
-			)
-				return;
-			d.moved = true;
-		}
-		if (d.action === 'flow') {
-			setGhost({ dx: (e.clientX - d.startX) / scale, dy: (e.clientY - d.startY) / scale });
-			onDragOver?.({ id: selectId, x: e.clientX, y: e.clientY });
-			return;
-		}
-		const dx = (e.clientX - d.startX) / scale;
-		const dy = (e.clientY - d.startY) / scale;
-		const next =
-			d.action === 'move'
-				? moveRect(d.startRect, dx, dy, grid)
-				: resizeRect(d.startRect, d.action, dx, dy, grid);
-		onChange?.({ id: instance.id, rect: next });
-		// A floating widget dragged over the flow tree can dock there (checked on commit) — unless this
-		// is a right-button free-move (skipFlow), which the Canvas keeps floating.
-		if (d.action === 'move')
-			onDragOver?.({ id: selectId, x: e.clientX, y: e.clientY, skipFlow: d.skipFlow });
-	}
-
-	function end(e: ReactPointerEvent) {
-		const d = drag.current;
-		if (d.action === null) return;
-		const wasFlow = d.action === 'flow';
-		const wasMove = d.action === 'move';
-		const didMove = d.moved;
-		const wasSelected = d.wasSelected;
-		d.action = null;
-		setAction(null);
-		if (wasFlow) {
-			setGhost({ dx: 0, dy: 0 });
-			// A real drag reparents/reorders; a click (no movement) on an already-selected widget
-			// collapses the (multi-)selection to just this one — selecting an unselected one already
-			// happened in begin(), so only re-select here when it was selected at press.
-			if (didMove) onDrop?.({ id: selectId, x: e.clientX, y: e.clientY });
-			else if (wasSelected) onSelect?.(selectionRequest(selectId, { ctrlKey: d.additive }));
-			return;
-		}
-		// Likewise a click (no drag) on an already-selected floating widget collapses a multi-selection
-		// to just it — only for a MOVE (a resize already selected on press); a real drag commits instead.
-		if (didMove) onCommit?.({ skipFlow: d.skipFlow });
-		else if (wasSelected && wasMove)
-			onSelect?.(selectionRequest(selectId, { ctrlKey: d.additive }));
-		// A real right-button free-move arms canvas-side suppression of the contextmenu that follows
-		// (a right-CLICK without movement must still open the menu, so only arm when it actually moved).
-		if (didMove && d.skipFlow) onSuppressContextMenu?.();
-	}
-
-	// The pointer was taken away mid-drag (pointercancel: a touch gesture / OS takeover, or the
-	// capture was lost — the element re-rendered away, a native dialog opened). Without this the
-	// widget stayed `active` with the drag ref armed until the next press, and the live onChange edits
-	// sat uncommitted (no undo step, no save). A flow ghost-drag simply aborts (nothing was mutated);
-	// a move/resize past the slop commits what has been applied so far. A no-op after a normal
-	// pointerup (end() already cleared the action; lostpointercapture always trails pointerup).
-	function cancel() {
-		const d = drag.current;
-		if (d.action === null) return;
-		const wasFlow = d.action === 'flow';
-		const didMove = d.moved;
-		d.action = null;
-		setAction(null);
-		if (wasFlow) setGhost({ dx: 0, dy: 0 });
-		if (onCancel) onCancel({ commit: !wasFlow && didMove });
-		else if (!wasFlow && didMove) onCommit?.({ skipFlow: true });
-	}
 
 	const cls = ['widget'];
 	if (flow) cls.push('flow');
@@ -476,11 +327,7 @@ function WidgetHost({
 						type="button"
 						className="drag-overlay"
 						aria-label={`Move ${instance.type} widget`}
-						onPointerDown={(e) => begin('move', e)}
-						onPointerMove={move}
-						onPointerUp={end}
-						onPointerCancel={cancel}
-						onLostPointerCapture={cancel}
+						{...bind('move')}
 						onKeyDown={handleOverlayKey}
 					/>
 					{movable &&
@@ -491,11 +338,7 @@ function WidgetHost({
 								className={`handle ${handle}`}
 								aria-label={`Resize ${handle}`}
 								tabIndex={selected ? 0 : -1}
-								onPointerDown={(e) => begin(handle, e)}
-								onPointerMove={move}
-								onPointerUp={end}
-								onPointerCancel={cancel}
-								onLostPointerCapture={cancel}
+								{...bind(handle)}
 							/>
 						))}
 				</>

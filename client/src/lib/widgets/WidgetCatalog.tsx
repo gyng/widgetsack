@@ -7,6 +7,8 @@ import {
 	type DragEvent as ReactDragEvent
 } from 'react';
 import { definitionReaches } from '../core/groupReferences';
+import type { CatalogItem } from './canvas/editorOps';
+import { startCatalogDrag } from './canvas/catalogDrag';
 import { getMeta } from '../core/widget';
 import type { WidgetDef } from '../core/layoutTree';
 import { BUILTIN_TEMPLATE_GROUP, resolveTemplateOptions, type Template } from '../core/templates';
@@ -214,6 +216,10 @@ export default function WidgetCatalog({
 		.map((g) => ({ ...g, templates: g.templates.filter((t) => matches(t.name, t.description)) }))
 		.filter((g) => g.templates.length);
 
+	const dragging = (item: CatalogItem) => (e: ReactDragEvent) => {
+		hidePreview();
+		startCatalogDrag(e, item, defs);
+	};
 	const favourite = (key: string, name: string) => {
 		const starred = favourites.includes(key);
 		return (
@@ -241,7 +247,7 @@ export default function WidgetCatalog({
 				on={d.id === selectedDefId}
 				spec={{
 					label: d.name,
-					hint: build ? 'Click to edit this widget' : 'Click to add a linked copy',
+					hint: build ? 'Click to edit this widget' : 'Click to add a linked copy · drag to place',
 					node: d.child,
 					size: d.size
 				}}
@@ -249,6 +255,7 @@ export default function WidgetCatalog({
 				onActivate={() =>
 					build ? onOpenDefinition?.(d.id) : op({ op: 'insertWidget', defId: d.id })
 				}
+				onDragStart={build ? undefined : dragging({ def: d.id })}
 				action={star}
 				more={
 					!copy && (
@@ -285,12 +292,13 @@ export default function WidgetCatalog({
 				hint: build
 					? 'Click to preview'
 					: setup
-						? 'Click to set up this template'
-						: 'Click to add a separate copy',
+						? 'Click to set up this template · drag to place'
+						: 'Click to add a separate copy · drag to place',
 				node: t.tree(),
 				size: t.size
 			},
 			sample: tiles && <PalettePreview node={t.tree()} size={t.size} />,
+			onDragStart: build ? undefined : dragging({ template: t.id }),
 			action: star,
 			more: !copy && (build || onPreviewTemplate) && (
 				<>
@@ -354,10 +362,7 @@ export default function WidgetCatalog({
 				onActivate={() =>
 					build ? onNewFromWidget?.(w.type) : op({ op: 'addWidget', widgetType: w.type })
 				}
-				onDragStart={(e: ReactDragEvent) => {
-					hidePreview();
-					e.dataTransfer?.setData('text/x-widget-type', w.type);
-				}}
+				onDragStart={build ? undefined : dragging({ type: w.type })}
 				action={favourite(`widget:${w.type}`, w.label)}
 			/>
 		);

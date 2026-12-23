@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react';
 import type { AlignH, AlignV, Group, Length, WidgetDef } from '../../core/layoutTree';
 import GroupChartOptions from '../../widgets/GroupChartOptions';
 import Select from '../../widgets/Select';
-import { Action, Actions, Field, Input, Note } from '../kit';
+import { Field, Input, Note } from '../kit';
 import AppearanceFields, { overrideCount } from './AppearanceFields';
 import CodeSection, { type Code } from './CodeSection';
 import { LeafAlignFields, LeafBoxFields, RectFields, SizeFields, type OnOp } from './fields';
@@ -22,8 +21,6 @@ export default function GroupProperties({
 	valign,
 	usage,
 	code,
-	arrange,
-	onEditDefinition,
 	onOp
 }: {
 	group: Group;
@@ -38,8 +35,6 @@ export default function GroupProperties({
 	valign?: AlignV;
 	usage: Usage;
 	code: Code;
-	arrange: ReactNode;
-	onEditDefinition?: (id: string) => void;
 	onOp: OnOp;
 }) {
 	const { id } = group;
@@ -131,33 +126,6 @@ export default function GroupProperties({
 			</Part>
 			{def && <SharedSettings groupId={id} def={def} usage={usage} onOp={onOp} />}
 			<CodeSection code={code} />
-			<Actions>
-				{def ? (
-					<Action
-						tone="quiet"
-						onClick={() =>
-							onEditDefinition ? onEditDefinition(def.id) : onOp({ op: 'editDef', defId: def.id })
-						}
-					>
-						Edit shared widget
-					</Action>
-				) : (
-					<Action tone="quiet" onClick={() => onOp({ op: 'makeWidget', id })}>
-						Save to My widgets
-					</Action>
-				)}
-				{arrange}
-				<Action
-					tone="quiet"
-					title="Split into separate widgets"
-					onClick={() => onOp({ op: 'ungroup', id })}
-				>
-					Ungroup
-				</Action>
-				<Action tone="danger" onClick={() => onOp({ op: 'remove', id })}>
-					Remove
-				</Action>
-			</Actions>
 		</>
 	);
 }

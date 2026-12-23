@@ -19,7 +19,6 @@ import {
 	addContainer,
 	addDefParam,
 	addWidget,
-	addWidgetAt,
 	alignFloating,
 	bulkPatchConfig,
 	bulkSetBasis,
@@ -32,7 +31,6 @@ import {
 	distributeEvenly,
 	distributeFloating,
 	dock,
-	dropWidgetInto,
 	floatingLeafFrom,
 	floatNode,
 	indent,
@@ -42,7 +40,9 @@ import {
 	makeWidget,
 	outdent,
 	patchContainerOp,
+	duplicate,
 	patchFloating,
+	placeNew,
 	patchGroup,
 	patchUnit,
 	rand,
@@ -153,8 +153,11 @@ export function useEditorModel(studio: boolean, seedFloating: Leaf[]): EditorMod
 				case 'addWidget':
 					commitOp((s) => addWidget(s, op.widgetType, geometry));
 					return;
-				case 'addWidgetAt':
-					commitOp((s) => addWidgetAt(s, op.widgetType, op.x, op.y));
+				case 'duplicate':
+					commitOp((s) => duplicate(s, op.ids));
+					return;
+				case 'placeNew':
+					commitOp((s) => placeNew(s, op.item, op.to));
 					return;
 				case 'addContainer':
 					commitOp((s) => addContainer(s, op.kind, op.containerId, op.index));
@@ -278,11 +281,8 @@ export function useEditorModel(studio: boolean, seedFloating: Leaf[]): EditorMod
 				case 'patchContainer':
 					commitOp((s) => patchContainerOp(s, op.id, op.patch));
 					return;
-				case 'dropWidget':
-					commitOp((s) => dropWidgetInto(s, op.containerId, op.widgetType));
-					return;
 				case 'reparent':
-					commitOp((s) => reparentNode(s, op.id, op.containerId));
+					commitOp((s) => reparentNode(s, op.id, op.containerId, op.index));
 					return;
 				case 'replaceNode':
 					commitOp((s) => replaceNodeOp(s, op.id, op.node));

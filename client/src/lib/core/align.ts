@@ -1,7 +1,8 @@
 // Pure alignment-snapping geometry for the editor: nudge a dragged rect so its
 // edges/centers align with nearby peers, and report the guide lines to draw. No
-// Svelte/Tauri; unit-tested.
+// React/Tauri; unit-tested.
 
+import type { ResizeHandle } from './geometry';
 import type { Rect } from './layout';
 
 export type SnapResult = { rect: Rect; guideXs: number[]; guideYs: number[] };
@@ -58,6 +59,63 @@ export function snapRectToPeers(rect: Rect, peers: Rect[], threshold: number): S
 	}
 
 	return { rect: { x, y, w, h }, guideXs, guideYs };
+}
+
+/**
+ * Snap only the edges a resize handle moves, so the opposite edges stay where they are. An edge never
+ * snaps to within `min` px of the edge across from it.
+ */
+export function snapResizeToPeers(
+	rect: Rect,
+	handle: ResizeHandle,
+	peers: Rect[],
+	threshold: number,
+	min = 16
+): SnapResult {
+	const nearest = (edge: number, ends: (p: Rect) => number[], allowed: (at: number) => boolean) => {
+		let best: Best = null;
+		for (const p of peers)
+			for (const at of ends(p))
+				if (Math.abs(at - edge) <= threshold && allowed(at)) best = consider(best, at, edge);
+		return best;
+	};
+	const xs = (p: Rect) => [p.x, p.x + p.w / 2, p.x + p.w];
+	const ys = (p: Rect) => [p.y, p.y + p.h / 2, p.y + p.h];
+	let { x, y } = rect;
+	let right = x + rect.w;
+	let bottom = y + rect.h;
+	const guideXs: number[] = [];
+	const guideYs: number[] = [];
+	const left = x;
+	const top = y;
+	if (handle.includes('w')) {
+		const hit = nearest(x, xs, (at) => right - at >= min);
+		if (hit) guideXs.push((x = hit.guide));
+	} else if (handle.includes('e')) {
+		const hit = nearest(right, xs, (at) => at - left >= min);
+		if (hit) guideXs.push((right = hit.guide));
+	}
+	if (handle.includes('n')) {
+		const hit = nearest(y, ys, (at) => bottom - at >= min);
+		if (hit) guideYs.push((y = hit.guide));
+	} else if (handle.includes('s')) {
+		const hit = nearest(bottom, ys, (at) => at - top >= min);
+		if (hit) guideYs.push((bottom = hit.guide));
+	}
+	return { rect: { x, y, w: right - x, h: bottom - y }, guideXs, guideYs };
+}
+
+/** The smallest rect that holds them all, or null for none. */
+export function boundsOf(rects: Rect[]): Rect | null {
+	if (!rects.length) return null;
+	const x = Math.min(...rects.map((r) => r.x));
+	const y = Math.min(...rects.map((r) => r.y));
+	return {
+		x,
+		y,
+		w: Math.max(...rects.map((r) => r.x + r.w)) - x,
+		h: Math.max(...rects.map((r) => r.y + r.h)) - y
+	};
 }
 
 // --- Align / distribute a set of floating widgets (the multi-select Inspector + context menu). ---

@@ -122,6 +122,14 @@ const CONTROLS: Control[] = [
 	},
 	// ---- selection (advertised when a selection exists) ----
 	{
+		id: 'studio.duplicate',
+		scope: 'studio',
+		group: 'selection',
+		label: 'duplicate',
+		triggers: [{ type: 'key', key: 'd', ctrl: true }],
+		when: (c) => canEdit(c) && c.hasSelection
+	},
+	{
 		id: 'studio.delete',
 		scope: 'studio',
 		group: 'selection',

@@ -1,0 +1,132 @@
+// Where a drag lands. One plan drives the preview, the words beside the pointer and the drop itself, so
+// what is shown is always what happens. Pure: no React, no DOM.
+import type { Rect } from './layout';
+import { contains, dropTarget, findNode, findParent, type Drop } from './layoutEdit';
+import { type Container, type MonitorLayout } from './layoutTree';
+import { KIND_NAME, nodeName } from './nodeName';
+import { gridCellRects } from './solve';
+
+export type DragKeys = {
+	/** Alt, or a right-button drag: place it freely, never into a row, column or grid. */
+	free?: boolean;
+	/** Shift: share an occupied grid cell and not push its widget along. */
+	share?: boolean;
+};
+
+export type DropPlan = {
+	/** The slot it lands in, or null to float. */
+	drop: Drop | null;
+	/** It is over its own slot, so letting go changes nothing. */
+	stays: boolean;
+	/** A line between two neighbours, or the area it fills. At most one is set. */
+	line: Rect | null;
+	area: Rect | null;
+	/** "Row, before GPU". Null while it floats. */
+	label: string | null;
+	/** The keys that would change this drop. */
+	keys: ('free' | 'share')[];
+};
+
+const FLOATS: DropPlan = {
+	drop: null,
+	stays: false,
+	line: null,
+	area: null,
+	label: null,
+	keys: []
+};
+const LINE = 2;
+
+function mark(
+	parent: Container,
+	index: number,
+	solved: ReadonlyMap<string, Rect>,
+	dragging: string
+): Pick<DropPlan, 'line' | 'area'> {
+	// The solver gives every container a box.
+	const box = solved.get(parent.id)!;
+	const siblings = parent.children.filter((child) => child.id !== dragging);
+	const before = solved.get(siblings[index - 1]?.id);
+	const next = solved.get(siblings[index]?.id);
+	if (parent.kind === 'grid') {
+		if (next) return { line: { x: next.x - LINE / 2, y: next.y, w: LINE, h: next.h }, area: null };
+		return { line: null, area: gridCellRects(parent, box)[index] ?? box };
+	}
+	const near = next ?? before;
+	if (!near) return { line: null, area: box };
+	if (parent.kind === 'col') {
+		const at =
+			before && next ? (before.y + before.h + next.y) / 2 : next ? next.y : near.y + near.h;
+		return { line: { x: box.x, y: at - LINE / 2, w: box.w, h: LINE }, area: null };
+	}
+	const at = before && next ? (before.x + before.w + next.x) / 2 : next ? next.x : near.x + near.w;
+	return { line: { x: at - LINE / 2, y: box.y, w: LINE, h: box.h }, area: null };
+}
+
+/** `dragging` is the moved node's id, or any unused id for something new from the catalog. */
+export function planDrop(
+	mon: MonitorLayout,
+	solved: Map<string, Rect>,
+	point: { x: number; y: number },
+	dragging: string,
+	{ free = false, share = false }: DragKeys = {}
+): DropPlan {
+	if (free) return FLOATS;
+	const drop = dropTarget(mon.root, solved, point, dragging, share);
+	const own = solved.get(dragging);
+	const from = findParent(mon.root, dragging);
+	const stays: DropPlan = {
+		...FLOATS,
+		stays: true,
+		area: own ?? null,
+		label: 'Stays here',
+		keys: ['free']
+	};
+	// In the main column nothing lies under a widget but itself. A nudge must not float it.
+	if (!drop) return from && contains(own, point) ? stays : FLOATS;
+	const parent = findNode(mon.root, drop.parentId) as Container;
+	const kind = findParent(mon.root, parent.id)?.kind === 'grid' ? 'Cell' : KIND_NAME[parent.kind];
+
+	if (drop.merge) {
+		const host = findNode(mon.root, drop.merge)!;
+		return {
+			drop,
+			stays: false,
+			line: null,
+			area: solved.get(drop.merge)!,
+			label: `Share a cell with ${nodeName(host)}`,
+			keys: ['free']
+		};
+	}
+	if (drop.into) {
+		return {
+			drop,
+			stays: false,
+			line: null,
+			area: solved.get(parent.id)!,
+			label: 'Into this cell',
+			keys: ['free']
+		};
+	}
+
+	if (from?.id === parent.id && from.children.findIndex((c) => c.id === dragging) === drop.index)
+		return stays;
+	const siblings = parent.children.filter((child) => child.id !== dragging);
+	const next = siblings[drop.index];
+	const last = siblings[drop.index - 1];
+	const label = next
+		? `${kind}, before ${nodeName(next)}`
+		: last
+			? `${kind}, after ${nodeName(last)}`
+			: `Into this ${kind.toLowerCase()}`;
+	// Shift helps only over a cell that holds one bare widget.
+	const shared = dropTarget(mon.root, solved, point, dragging, true);
+	const canShare = !share && !!shared?.merge;
+	return {
+		drop,
+		stays: false,
+		...mark(parent, drop.index, solved, dragging),
+		label,
+		keys: canShare ? ['free', 'share'] : ['free']
+	};
+}

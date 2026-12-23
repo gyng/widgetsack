@@ -51,8 +51,13 @@ test('Escape in a properties text field keeps the selection', async ({ page }) =
 
 test('a changed field keeps its accessible name', async ({ page }) => {
 	await gotoStudio(page);
-	await addWidget(page, 'Text'); // new since the last save, so every field is marked as changed
+	// A new widget marks nothing: all of it is unsaved. Save, then change one field.
+	await addWidget(page, 'Text');
 	const width = properties(page).getByLabel('w', { exact: true });
+	await expect(width).toHaveAttribute('data-dirty', 'false');
+	await page.keyboard.press('Control+s');
+	await expect(page.locator('.st-bottom').getByRole('status')).toContainText(/saved/i);
+	await width.fill('222');
 	await expect(width).toHaveAttribute('data-dirty', 'true');
 	await expect(width).toHaveAccessibleName('w');
 });

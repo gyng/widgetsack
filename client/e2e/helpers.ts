@@ -118,3 +118,9 @@ export async function rightClickEmptyCanvas(page: Page): Promise<void> {
 	if (!pt) throw new Error('no empty canvas point found to right-click');
 	await page.mouse.click(pt.x, pt.y, { button: 'right' });
 }
+
+/** Runs one of the selection's actions from the More menu beside its name. */
+export async function chooseAction(page: Page, name: string) {
+	await properties(page).getByRole('button', { name: 'More', exact: true }).click();
+	await page.getByRole('menuitem', { name, exact: true }).click();
+}

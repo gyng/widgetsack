@@ -1,5 +1,13 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { addWidget, gotoStudio, openPart, openSection, properties, studioPage } from './helpers';
+import {
+	addWidget,
+	gotoStudio,
+	openPart,
+	openSection,
+	properties,
+	studioPage,
+	chooseAction
+} from './helpers';
 import { designPresetTokens, type DesignDensity } from '../src/lib/core/designPresets';
 
 /** Choose `option` in the shared Select called `name`. */
@@ -85,7 +93,7 @@ test('presentation presets affect one placement or the layout without changing r
 }) => {
 	await gotoStudio(page);
 	await addWidget(page, 'Clock');
-	await page.getByRole('button', { name: 'Save to My widgets', exact: true }).click();
+	await chooseAction(page, 'Save to My widgets');
 	const group = page.locator('.world .widget.selected[data-group]');
 	const groupId = await group.getAttribute('data-id');
 	await openPart(properties(page), 'Appearance');

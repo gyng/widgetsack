@@ -503,9 +503,10 @@ describe('WidgetHost drag interactions', () => {
 		fireEvent.pointerDown(overlay, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
 		expect(container.querySelector('.widget')?.classList.contains('dragging')).toBe(true);
 		fireEvent.pointerMove(overlay, { pointerId: 1, clientX: 40, clientY: 10 }); // past slop
-		expect(onDragOver).toHaveBeenCalledWith({ id: 'w', x: 40, y: 10 });
+		const over = { id: 'w', x: 40, y: 10, dx: 30, dy: 0, free: false, share: false };
+		expect(onDragOver).toHaveBeenCalledWith(over);
 		fireEvent.pointerUp(overlay, { pointerId: 1, clientX: 40, clientY: 10 });
-		expect(onDrop).toHaveBeenCalledWith({ id: 'w', x: 40, y: 10 });
+		expect(onDrop).toHaveBeenCalledWith(over);
 	});
 
 	it('a click (no movement) on a selected in-flow widget re-selects it on pointer-up', () => {
@@ -611,7 +612,6 @@ describe('WidgetHost drag interactions', () => {
 
 	it('right-button free-move never docks and arms context-menu suppression', () => {
 		const onChange = vi.fn();
-		const onDragOver = vi.fn();
 		const onCommit = vi.fn();
 		const onSuppressContextMenu = vi.fn();
 		const { container } = render(
@@ -620,7 +620,6 @@ describe('WidgetHost drag interactions', () => {
 				instance={inst}
 				editMode
 				onChange={onChange}
-				onDragOver={onDragOver}
 				onCommit={onCommit}
 				onSuppressContextMenu={onSuppressContextMenu}
 			/>
@@ -628,11 +627,11 @@ describe('WidgetHost drag interactions', () => {
 		const overlay = overlayOf(container);
 		fireEvent.pointerDown(overlay, { button: 2, pointerId: 1, clientX: 10, clientY: 10 });
 		fireEvent.pointerMove(overlay, { pointerId: 1, clientX: 40, clientY: 40 });
-		// Free-move reports a skipFlow dragOver (Canvas keeps it floating) + a rect change.
-		expect(onDragOver).toHaveBeenCalledWith(expect.objectContaining({ id: 'w', skipFlow: true }));
-		expect(onChange).toHaveBeenCalled();
+		expect(onChange).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 'w', at: { x: 40, y: 40, free: true, share: false } })
+		);
 		fireEvent.pointerUp(overlay, { pointerId: 1, clientX: 40, clientY: 40 });
-		expect(onCommit).toHaveBeenCalledWith({ skipFlow: true });
+		expect(onCommit).toHaveBeenCalledOnce();
 		expect(onSuppressContextMenu).toHaveBeenCalled();
 	});
 
@@ -678,14 +677,14 @@ describe('WidgetHost drag interactions', () => {
 		const onChange = vi.fn();
 		const onCommit = vi.fn();
 		const { container } = render(
-			<WidgetHost hub={hub} instance={inst} editMode onChange={onChange} onCommit={onCommit} />
+			<WidgetHost hub={hub} instance={inst} editMode onChange={onChange} onCancel={onCommit} />
 		);
 		const overlay = overlayOf(container);
 		fireEvent.pointerDown(overlay, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
 		fireEvent.pointerMove(overlay, { pointerId: 1, clientX: 40, clientY: 10 });
 		expect(onChange).toHaveBeenCalledTimes(1);
 		fireEvent.pointerCancel(overlay, { pointerId: 1 });
-		expect(onCommit).toHaveBeenCalledTimes(1);
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith({ commit: true });
 		expect(container.querySelector('.widget')?.classList.contains('active')).toBe(false);
 		// The drag is over: a stray move / a trailing lostpointercapture do nothing more.
 		fireEvent.pointerMove(overlay, { pointerId: 1, clientX: 80, clientY: 10 });

@@ -1,34 +1,44 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { Rect, WidgetInstance } from '../../core/layout';
-import {
-	isGroup,
-	isLeaf,
-	isContainer,
-	type Group,
-	type Leaf,
-	type MonitorLayout
-} from '../../core/layoutTree';
-import {
-	dropTarget,
-	findNode,
-	insertChild,
-	moveNode,
-	removeNode,
-	type Drop
-} from '../../core/layoutEdit';
-import type { Solved, Renderable } from '../../core/solve';
-import { snapRectToPeers } from '../../core/align';
-import { dropBarAt, dropZoneAt } from '../../core/dropFeedback';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import type { Rect } from '../../core/layout';
+import { isGroup, isLeaf, type Group, type Leaf, type MonitorLayout } from '../../core/layoutTree';
+import { findNode, flowLeaves, insertChild, moveNode, removeNode } from '../../core/layoutEdit';
+import type { Solved } from '../../core/solve';
+import { boundsOf, snapRectToPeers, snapResizeToPeers } from '../../core/align';
+import { makeRoom } from '../../core/dragPhysics';
+import { planDrop, type DragKeys, type DropPlan } from '../../core/dropPlan';
+import { snap } from '../../core/geometry';
+import { dropPlacement } from './dropPlacement';
+import { useSlide } from './dragMotion';
 import type { EditorState } from './types';
 import type { EditorModel } from './useEditorModel';
-import { wrapLeafWith, floatingLeafFrom, patchFloating } from './editorOps';
-const ALIGN_THRESHOLD = 6;
+import type { DragChange, FlowDrag } from './useWidgetDrag';
+import { wrapLeafWith, floatingLeafFrom, patchFloating, type NewAt } from './editorOps';
+
+// How near an edge must come to snap, in screen px, so it feels the same at every zoom.
+const SNAP = 6;
+// How far neighbours move aside for a drop, in screen px.
+const GAP = 6;
+const NEW = '__new__';
+
+export type DragHint = { x: number; y: number; text: string; keys: DropPlan['keys'] };
+type Feedback = {
+	guideXs: number[];
+	guideYs: number[];
+	line: Rect | null;
+	area: Rect | null;
+	hint: DragHint | null;
+};
+const NOTHING: Feedback = { guideXs: [], guideYs: [], line: null, area: null, hint: null };
 
 type Options = {
 	solvedRef: RefObject<Solved>;
-	renderablesRef: RefObject<Renderable[]>;
 	monitorForDragRef: RefObject<MonitorLayout>;
 	selectedIdsRef: RefObject<string[]>;
+	/** The monitor, or the custom widget being designed: its edges and centre are guides too. */
+	stage: { w: number; h: number };
+	/** Holds every widget's element, for the motion while dragging. */
+	worldRef: RefObject<HTMLElement | null>;
+	zoom: number;
 	toWorld: (x: number, y: number) => { x: number; y: number };
 	toCanvas: (x: number, y: number) => { x: number; y: number };
 	floatingGroupBox: (leaf: Leaf) => Rect;
@@ -37,11 +47,14 @@ type Options = {
 	mutateNoSave: EditorModel['mutateNoSave'];
 };
 
+/** What dragging does to the layout, and what it shows meanwhile. The pointer part is useWidgetDrag. */
 export function useCanvasDrag({
 	solvedRef,
-	renderablesRef,
 	monitorForDragRef,
 	selectedIdsRef,
+	stage,
+	worldRef,
+	zoom,
 	toWorld,
 	toCanvas,
 	floatingGroupBox,
@@ -49,173 +62,191 @@ export function useCanvasDrag({
 	commitOp,
 	mutateNoSave
 }: Options) {
-	const [guideXs, setGuideXs] = useState<number[]>([]);
-	const [guideYs, setGuideYs] = useState<number[]>([]);
-	const [dropIntoFlow, setDropIntoFlow] = useState(true);
-	const [dropIntoCells, setDropIntoCells] = useState(false);
-	const [dropBar, setDropBar] = useState<Rect | null>(null);
-	const [dropZone, setDropZone] = useState<Rect | null>(null);
-	const [dragHint, setDragHint] = useState<{ x: number; y: number; text: string } | null>(null);
-	// dropIndicator + draggingId are bookkeeping read synchronously across dragover→commit; refs.
-	const dropIndicatorRef = useRef<Drop | null>(null);
-	const draggingIdRef = useRef<string | null>(null);
+	const [feedback, setFeedback] = useState(NOTHING);
+	// Read between the last move and the release, before React has rendered again.
+	const pending = useRef<{ id: string; plan: DropPlan } | null>(null);
+	const before = useRef<MonitorLayout | null>(null);
+	const { w: stageW, h: stageH } = stage;
+	const { part, slide } = useSlide(worldRef, zoom);
 
-	const clearFeedback = useCallback(() => {
-		setGuideXs([]);
-		setGuideYs([]);
-		setDragHint(null);
-		dropIndicatorRef.current = null;
-		draggingIdRef.current = null;
-		setDropBar(null);
-		setDropZone(null);
-	}, []);
-	const onCancel = useCallback(
-		({ commit }: { commit: boolean }) => {
-			clearFeedback();
-			if (commit) commitOp(() => ({}));
+	const clear = useCallback(() => {
+		slide();
+		pending.current = null;
+		before.current = null;
+		// A new object, so this always renders: the slide starts in that render.
+		setFeedback({ ...NOTHING });
+	}, [slide]);
+
+	const boxOf = useCallback(
+		(lf: Leaf): Rect => (isGroup(lf.unit) ? floatingGroupBox(lf) : lf.unit.rect),
+		[floatingGroupBox]
+	);
+	const peersWithout = useCallback(
+		(ids: readonly string[]): Rect[] => {
+			const mon = monitorForDragRef.current;
+			return [
+				{ x: 0, y: 0, w: stageW, h: stageH },
+				...mon.floating.filter((l) => !ids.includes(l.id)).map(boxOf),
+				...flowLeaves(mon.root).flatMap((l) => solvedRef.current.get(l.id) ?? [])
+			];
 		},
-		[clearFeedback, commitOp]
+		[monitorForDragRef, solvedRef, boxOf, stageW, stageH]
+	);
+	const threshold = useCallback(() => SNAP * (toWorld(1, 0).x - toWorld(0, 0).x), [toWorld]);
+	const plan = useCallback(
+		(id: string, x: number, y: number, keys: DragKeys) => {
+			const mon = monitorForDragRef.current;
+			const next = planDrop(mon, solvedRef.current, toWorld(x, y), id, keys);
+			// Where it already is needs no gap.
+			part(makeRoom(mon.root, next.stays ? null : next.drop, id, GAP / zoom));
+			return next;
+		},
+		[monitorForDragRef, solvedRef, toWorld, part, zoom]
 	);
 
+	// Something on the floating layer moved or resized.
 	const onChange = useCallback(
-		(e: { id: string; rect: WidgetInstance['rect'] }) => {
-			const { id, rect } = e;
+		({ id, rect, handle, at }: DragChange) => {
 			const mon = monitorForDragRef.current;
-			const selIds = selectedIdsRef.current;
+			before.current ??= mon;
 			const lf = mon.floating.find((l) => l.id === id);
-			const isGroupLeaf = !!lf && isGroup(lf.unit);
-			// Group move (item 3): translate the whole multi-selection by the per-frame delta. The
-			// dragged item's current box is its stored rect (primitive) or its config box (group).
-			if (selIds.length > 1 && selIds.includes(id)) {
-				const curRect = lf
-					? isGroupLeaf
-						? floatingGroupBox(lf)
-						: (lf.unit as WidgetInstance).rect
-					: null;
-				if (curRect) {
-					setGuideXs([]);
-					setGuideYs([]);
-					translateSelectedFloating(rect.x - curRect.x, rect.y - curRect.y);
-					return;
+			if (!lf) return;
+			const free = at?.free ?? false;
+			const show = (next: Partial<Feedback>, text: string, keys: DropPlan['keys'] = []) =>
+				setFeedback({
+					...NOTHING,
+					...next,
+					hint: at ? { ...toCanvas(at.x, at.y), text, keys } : null
+				});
+			const position = (r: Rect) => `${Math.round(r.x)}, ${Math.round(r.y)}`;
+
+			const selected = selectedIdsRef.current;
+			if (!handle && selected.length > 1 && selected.includes(id)) {
+				const now = boxOf(lf);
+				let dx = rect.x - now.x;
+				let dy = rect.y - now.y;
+				const box = boundsOf(mon.floating.filter((l) => selected.includes(l.id)).map(boxOf))!;
+				let guides = {};
+				if (!free) {
+					const moved = { ...box, x: box.x + dx, y: box.y + dy };
+					const snapped = snapRectToPeers(moved, peersWithout(selected), threshold());
+					dx = snapped.rect.x - box.x;
+					dy = snapped.rect.y - box.y;
+					guides = { guideXs: snapped.guideXs, guideYs: snapped.guideYs };
 				}
+				translateSelectedFloating(dx, dy);
+				show(guides, `${selected.length} widgets`);
+				return;
 			}
-			const peers = renderablesRef.current
-				.filter((r) => r.movable && r.id !== id)
-				.map((r) => r.rect);
-			const snapped = snapRectToPeers(rect, peers, ALIGN_THRESHOLD);
-			setGuideXs(snapped.guideXs);
-			setGuideYs(snapped.guideYs);
-			// A floating group's position+size live in its config (config.x/y/w/h), not a unit rect.
+
+			const next = !handle && at ? plan(id, at.x, at.y, at) : null;
+			pending.current = next?.drop ? { id, plan: next } : null;
+			const snapped =
+				free || next?.drop
+					? { rect, guideXs: [], guideYs: [] }
+					: handle
+						? snapResizeToPeers(rect, handle, peersWithout([id]), threshold())
+						: snapRectToPeers(rect, peersWithout([id]), threshold());
+			// A floating group's position and size live in its config, not in a unit rect.
 			mutateNoSave((s) =>
-				isGroupLeaf
+				isGroup(lf.unit)
 					? patchFloatingGroupBox(s, id, snapped.rect)
 					: patchFloating(s, id, { rect: snapped.rect })
 			);
+			const { guideXs, guideYs } = snapped;
+			if (next?.drop) show({ line: next.line, area: next.area }, next.label!, next.keys);
+			else
+				show(
+					{ guideXs, guideYs },
+					handle
+						? `${Math.round(snapped.rect.w)} × ${Math.round(snapped.rect.h)}`
+						: position(snapped.rect)
+				);
 		},
 		[
-			translateSelectedFloating,
-			mutateNoSave,
-			floatingGroupBox,
 			monitorForDragRef,
 			selectedIdsRef,
-			renderablesRef
+			boxOf,
+			peersWithout,
+			threshold,
+			plan,
+			toCanvas,
+			translateSelectedFloating,
+			mutateNoSave
 		]
 	);
 
-	// (A right-button free-move passes {skipFlow} here, but it's intentionally ignored: skipFlow is
-	// already enforced upstream in onDragOver — allowDock && !skipFlow keeps dropIndicatorRef null —
-	// so the dock branch below is simply never taken for a free-move.)
 	const onCommit = useCallback(() => {
-		const dropIndicator = dropIndicatorRef.current;
-		const draggingId = draggingIdRef.current;
-		clearFeedback();
-		// A floating widget released over the flow tree docks into that slot.
-		if (dropIndicator && draggingId) {
-			const id = draggingId;
-			commitOp((s) => {
-				const lf = s.monitor.floating.find((l) => l.id === id);
-				if (!lf) return {};
-				const floating = s.monitor.floating.filter((l) => l.id !== id);
-				const root = dropIndicator.merge
-					? wrapLeafWith(s.monitor.root, dropIndicator.merge, id, lf)
-					: insertChild(s.monitor.root, dropIndicator.parentId, lf, dropIndicator.index);
-				return { monitor: { ...s.monitor, floating, root }, selectedId: id };
-			});
-		} else {
-			commitOp(() => ({})); // saveLayout() (no dock) — commit the drag's onChange edits
-		}
-	}, [commitOp, clearFeedback]);
+		const landing = pending.current;
+		clear();
+		commitOp((s) => {
+			const lf = landing && s.monitor.floating.find((l) => l.id === landing.id);
+			const drop = landing?.plan.drop;
+			if (!lf || !drop) return {}; // it floats: save what the drag applied
+			const floating = s.monitor.floating.filter((l) => l.id !== lf.id);
+			const root = drop.merge
+				? wrapLeafWith(s.monitor.root, drop.merge, lf.id, lf)
+				: insertChild(s.monitor.root, drop.parentId, lf, drop.index);
+			return { monitor: { ...s.monitor, floating, root }, selectedId: lf.id };
+		});
+	}, [commitOp, clear]);
 
-	const onDragOver = useCallback(
-		(e: { id: string; x: number; y: number; skipFlow?: boolean }) => {
-			const { id } = e;
-			const w = toWorld(e.x, e.y);
-			const c = toCanvas(e.x, e.y);
-			draggingIdRef.current = id;
-			const mon = monitorForDragRef.current;
-			// A right-button free-move (skipFlow) never docks, regardless of the "into grids" toggle.
-			const allowDock =
-				(!mon.floating.some((l) => l.id === id) || dropIntoFlowRef.current) && !e.skipFlow;
-			const drop = allowDock
-				? dropTarget(mon.root, solvedRef.current, w, id, dropIntoCellsRef.current)
-				: null;
-			dropIndicatorRef.current = drop;
-			const bar =
-				!drop || drop.into || drop.merge ? null : dropBarAt(mon, solvedRef.current, w, id);
-			setDropBar(bar);
-			setDropZone(dropZoneAt(mon, solvedRef.current, drop, bar));
-			if (drop) {
-				const parent = findNode(mon.root, drop.parentId);
-				const kind = parent && isContainer(parent) ? parent.kind : 'flow';
-				setDragHint({ x: c.x, y: c.y, text: `▦ into ${kind}` });
-			} else {
-				// If this floating widget WOULD have docked but the "into grids" toggle is off, say so —
-				// otherwise a widget that refuses to dock reads as a bug rather than a switched-off mode.
-				const dockOff =
-					mon.floating.some((l) => l.id === id) && !dropIntoFlowRef.current && !e.skipFlow;
-				const wouldDock =
-					dockOff && dropTarget(mon.root, solvedRef.current, w, id, dropIntoCellsRef.current);
-				if (wouldDock) {
-					setDragHint({ x: c.x, y: c.y, text: '⊕ float · docking off (into grids)' });
-				} else {
-					const lf = mon.floating.find((l) => l.id === id);
-					const pos = lf && !isGroup(lf.unit) ? (lf.unit as WidgetInstance).rect : null;
-					const px = Math.round(pos ? pos.x : w.x);
-					const py = Math.round(pos ? pos.y : w.y);
-					setDragHint({ x: c.x, y: c.y, text: `⊕ float · ${px}, ${py}` });
-				}
-			}
+	const onCancel = useCallback(
+		({ commit }: { commit: boolean }) => {
+			const start = before.current;
+			clear();
+			if (commit) commitOp(() => ({}));
+			else if (start) mutateNoSave(() => ({ monitor: start }));
 		},
-		[toWorld, toCanvas, monitorForDragRef, solvedRef]
+		[clear, commitOp, mutateNoSave]
 	);
-	const dropIntoFlowRef = useRef(dropIntoFlow); // mirrored in the commit effect S3
-	const dropIntoCellsRef = useRef(dropIntoCells); // mirrored in the commit effect S3
+
+	// Where a widget dragged out of the layout lands: where its ghost is, not at the pointer.
+	const floatAt = useCallback(
+		({ id, dx, dy, free }: FlowDrag) => {
+			const r = solvedRef.current.get(id);
+			const step = free ? 1 : 8;
+			return { x: snap((r?.x ?? 0) + dx, step), y: snap((r?.y ?? 0) + dy, step) };
+		},
+		[solvedRef]
+	);
+
+	// Something in a row, column or grid moved. It keeps its place until it is dropped.
+	const onDragOver = useCallback(
+		(e: FlowDrag) => {
+			const next = plan(e.id, e.x, e.y, e);
+			const to = floatAt(e);
+			setFeedback({
+				...NOTHING,
+				line: next.line,
+				area: next.area,
+				hint: {
+					...toCanvas(e.x, e.y),
+					text: next.label ?? `Float at ${to.x}, ${to.y}`,
+					keys: next.keys
+				}
+			});
+		},
+		[plan, floatAt, toCanvas]
+	);
 
 	const onDrop = useCallback(
-		(e: { id: string; x: number; y: number }) => {
+		(e: FlowDrag) => {
 			const { id } = e;
-			const { x, y } = toWorld(e.x, e.y);
-			clearFeedback();
+			const { drop, stays } = plan(id, e.x, e.y, e);
+			const at = floatAt(e);
+			const r = solvedRef.current.get(id);
+			clear();
+			if (stays) return;
 			commitOp((s) => {
-				const drop = dropTarget(
-					s.monitor.root,
-					solvedRef.current,
-					{ x, y },
-					id,
-					dropIntoCellsRef.current
-				);
-				if (drop?.merge) {
-					const dragged = findNode(s.monitor.root, id);
-					if (dragged)
-						return {
-							monitor: {
-								...s.monitor,
-								root: wrapLeafWith(s.monitor.root, drop.merge, id, dragged)
-							},
-							selectedId: id
-						};
-					return { selectedId: id };
-				} else if (drop) {
+				const node = findNode(s.monitor.root, id);
+				if (!node) return { selectedId: id };
+				if (drop?.merge)
+					return {
+						monitor: { ...s.monitor, root: wrapLeafWith(s.monitor.root, drop.merge, id, node) },
+						selectedId: id
+					};
+				if (drop)
 					return {
 						monitor: {
 							...s.monitor,
@@ -223,49 +254,74 @@ export function useCanvasDrag({
 						},
 						selectedId: id
 					};
-				}
-				// Float at the cursor using this editor’s measured geometry.
-				const node = findNode(s.monitor.root, id);
-				if (!node || !isLeaf(node)) return { selectedId: id };
-				const r = solvedRef.current.get(id);
-				const lf = floatingLeafFrom(node, x, y, r);
+				if (!isLeaf(node)) return { selectedId: id };
 				return {
 					monitor: {
 						...s.monitor,
 						root: removeNode(s.monitor.root, id),
-						floating: [...s.monitor.floating, lf]
+						floating: [...s.monitor.floating, floatingLeafFrom(node, at.x, at.y, r)]
 					},
 					selectedId: id
 				};
 			});
 		},
-		[toWorld, commitOp, solvedRef, clearFeedback]
+		[plan, floatAt, solvedRef, commitOp, clear]
 	);
 
-	useLayoutEffect(() => {
-		dropIntoFlowRef.current = dropIntoFlow;
-		dropIntoCellsRef.current = dropIntoCells;
-	}, [dropIntoFlow, dropIntoCells]);
+	// Something new, dragged in from the catalog. Returns where it would land.
+	const planNew = useCallback(
+		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys) => {
+			const next = plan(NEW, x, y, keys);
+			if (next.drop) return { to: next.drop as NewAt, next, rect: null, guides: {} };
+			const point = toWorld(x, y);
+			const placed = { ...dropPlacement(size, point.x, point.y, keys.free ? 1 : 8), ...size };
+			if (keys.free) return { to: placed as NewAt, next, rect: placed, guides: {} };
+			const { rect, guideXs, guideYs } = snapRectToPeers(placed, peersWithout([]), threshold());
+			return { to: rect as NewAt, next, rect, guides: { guideXs, guideYs } };
+		},
+		[plan, toWorld, peersWithout, threshold]
+	);
+	const onNewOver = useCallback(
+		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys) => {
+			const { next, rect, guides } = planNew(size, x, y, keys);
+			setFeedback({
+				...NOTHING,
+				...guides,
+				line: next.line,
+				area: rect ?? next.area,
+				hint: {
+					...toCanvas(x, y),
+					text: next.label ?? `${Math.round(rect!.x)}, ${Math.round(rect!.y)}`,
+					keys: next.keys
+				}
+			});
+		},
+		[planNew, toCanvas]
+	);
+	const newAt = useCallback(
+		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys): NewAt => {
+			const { to } = planNew(size, x, y, keys);
+			clear();
+			return to;
+		},
+		[clear, planNew]
+	);
+
 	return {
-		guideXs,
-		guideYs,
-		dropBar,
-		dropZone,
-		dragHint,
-		dropIntoFlow,
-		setDropIntoFlow,
-		dropIntoCells,
-		setDropIntoCells,
+		...feedback,
 		onChange,
 		onCommit,
 		onCancel,
 		onDragOver,
-		onDrop
+		onDrop,
+		onNewOver,
+		newAt,
+		clearDrag: clear
 	};
 }
 
 // patchFloatingGroupBox: a floating GROUP's position + size live in its `config` (x/y/w/h), not a
-// WidgetInstance.rect — so this is the group counterpart to patchFloating (used by GroupFrame's
+// widget rect — so this is the group counterpart to patchFloating (used by GroupFrame's
 // drag/resize). Setting all four covers both move and resize. Returns a patch.
 function patchFloatingGroupBox(
 	s: { monitor: MonitorLayout },

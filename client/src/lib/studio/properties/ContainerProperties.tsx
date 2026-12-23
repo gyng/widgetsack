@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import {
 	MAX_GRID_TRACKS,
 	normalizeGridTrackCount,
@@ -23,7 +22,6 @@ export default function ContainerProperties({
 	isGridCell,
 	sensors,
 	code,
-	arrange,
 	onAddInside,
 	onOp
 }: {
@@ -34,7 +32,6 @@ export default function ContainerProperties({
 	isGridCell: boolean;
 	sensors: string[];
 	code: Code;
-	arrange: ReactNode;
 	onAddInside: () => void;
 	onOp: OnOp;
 }) {
@@ -68,6 +65,9 @@ export default function ContainerProperties({
 
 	return (
 		<>
+			<Actions>
+				<Action onClick={onAddInside}>Add inside</Action>
+			</Actions>
 			<Field label="Kind" dirty={dirty.has('kind')}>
 				<Select
 					value={container.kind}
@@ -159,25 +159,6 @@ export default function ContainerProperties({
 				/>
 			</Part>
 			<CodeSection code={code} />
-			<Actions>
-				<Action onClick={onAddInside}>Add inside</Action>
-				{!!(container.colFr?.length || container.rowFr?.length) && (
-					<Action
-						tone="quiet"
-						title="Undo dragged column and row sizes"
-						onClick={() => onOp({ op: 'distributeEvenly', containerId: id })}
-					>
-						Even out cells
-					</Action>
-				)}
-				<Action tone="quiet" onClick={() => onOp({ op: 'makeWidget', id })}>
-					Save to My widgets
-				</Action>
-				{arrange}
-				<Action tone="danger" onClick={() => onOp({ op: 'remove', id })}>
-					Remove
-				</Action>
-			</Actions>
 		</>
 	);
 }

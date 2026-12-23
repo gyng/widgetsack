@@ -2,16 +2,16 @@
 // widgets/containers INTO the flow tree (or floating layer) and re-home existing nodes. Each op is
 // pure and returns a Patch (Partial<EditorState>); we apply it via spread and assert the resulting
 // tree shape / ids / basis / floating layer — never internals. Covers: lookup, currentContainer,
-// wrapLeafWith, dropWidgetInto, reparentNode, replaceNodeOp, addWidget, addWidgetAt, addContainer,
+// wrapLeafWith, placeNew, duplicate, reparentNode, replaceNodeOp, addWidget, addContainer,
 // addBeside.
 import { describe, expect, it } from 'vitest';
 import {
 	addBeside,
 	addContainer,
 	addWidget,
-	addWidgetAt,
+	duplicate,
 	currentContainer,
-	dropWidgetInto,
+	placeNew,
 	lookup,
 	reparentNode,
 	replaceNodeOp,
@@ -206,49 +206,6 @@ describe('wrapLeafWith', () => {
 		expect(allContainerIds(root)).toEqual(['root', 'container1', 'col1']);
 		expect(countOccurrences(root, 'w1')).toBe(1);
 		expect(countOccurrences(root, 'w2')).toBe(1);
-	});
-});
-
-// =============================================================================================
-// dropWidgetInto
-// =============================================================================================
-
-describe('dropWidgetInto', () => {
-	it('makes the target container the sticky add target and flags the new widget as just added', () => {
-		const { state, col1Id } = stateWithLayout();
-		const patch = dropWidgetInto(state, col1Id, 'gauge');
-		expect(patch.addTarget).toBe(col1Id);
-		expect(patch.justAdded).toEqual({ id: patch.selectedId, pan: true });
-	});
-
-	it('appends a fresh widget of the given type into the target container and selects it', () => {
-		const { state, col1Id } = stateWithLayout();
-		const patch = dropWidgetInto(state, col1Id, 'text');
-		const next = { ...state, ...patch };
-
-		const col1 = lookup(col1Id, next.monitor) as Container;
-		expect(col1.children).toHaveLength(3);
-		const added = col1.children[2];
-		expect(isLeaf(added)).toBe(true);
-		expect((added as Leaf).id).toBe(patch.selectedId);
-		expect(patch.selectedId).toMatch(/^text-/);
-		expect(((added as Leaf).unit as { type: string }).type).toBe('text');
-	});
-
-	it('does not mutate the input state', () => {
-		const { state, col1Id } = stateWithLayout();
-		dropWidgetInto(state, col1Id, 'gauge');
-		expect((lookup(col1Id, state.monitor) as Container).children).toHaveLength(2);
-	});
-
-	it('is a no-op on the tree when the target container id is unknown (still selects the new id)', () => {
-		const { state } = stateWithLayout();
-		const before = countLeaves(state.monitor.root);
-		const patch = dropWidgetInto(state, 'nope', 'gauge');
-		const next = { ...state, ...patch };
-		// insertChild on a missing id leaves the tree unchanged, so no leaf was actually added.
-		expect(countLeaves(next.monitor.root)).toBe(before);
-		expect(patch.selectedId).toMatch(/^gauge-/);
 	});
 });
 
@@ -519,39 +476,62 @@ describe('addWidget', () => {
 	});
 });
 
-// =============================================================================================
-// addWidgetAt
-// =============================================================================================
-
-describe('addWidgetAt', () => {
-	it('creates a floating widget centered + grid-snapped on the drop point', () => {
-		const s = minimalState();
-		// gauge default size is 110x110. dropPlacement snaps (x - w/2) to the 8px grid.
-		const patch = addWidgetAt(s, 'gauge', 200, 300);
-		const next = { ...s, ...patch };
-
-		expect(next.monitor.floating).toHaveLength(1);
-		const fl = next.monitor.floating[0];
-		expect(isLeaf(fl)).toBe(true);
-		const rect = (fl.unit as { rect: { x: number; y: number } }).rect;
-		// round((200 - 55) / 8) * 8 = round(18.125) * 8 = 144 ; round((300 - 55)/8)*8 = round(30.625)*8 = 248
-		expect(rect.x).toBe(144);
-		expect(rect.y).toBe(248);
-		expect(patch.selectedId).toBe(fl.id);
-	});
-
-	it('flags the drop as just-added WITHOUT a pan (the user placed it under the cursor)', () => {
-		const s = minimalState();
-		const patch = addWidgetAt(s, 'gauge', 200, 300);
+describe('placeNew', () => {
+	it('floats where it is dropped, and flashes without moving the view', () => {
+		const { state } = stateWithLayout();
+		const patch = placeNew(state, { type: 'gauge' }, { x: 144, y: 248 });
+		const next = { ...state, ...patch };
+		expect(next.monitor.floating.at(-1)).toMatchObject({
+			id: patch.selectedId,
+			unit: { type: 'gauge', rect: { x: 144, y: 248 } }
+		});
+		expect(next.monitor.root).toBe(state.monitor.root);
 		expect(patch.justAdded).toEqual({ id: patch.selectedId, pan: false });
 	});
 
-	it('does not touch the flow tree', () => {
+	it('takes a slot between two others, or shares the cell of one', () => {
+		const { state, col1Id } = stateWithLayout();
+		const slot = placeNew(state, { type: 'text' }, { parentId: col1Id, index: 1 });
+		const col = lookup(col1Id, slot.monitor!) as Container;
+		expect(col.children.map((c) => c.id).indexOf(slot.selectedId!)).toBe(1);
+		const host = col.children[0].id;
+		const shared = placeNew(state, { type: 'text' }, { parentId: col1Id, index: 0, merge: host });
+		const cell = (lookup(col1Id, shared.monitor!) as Container).children[0] as Container;
+		expect(cell.children.map((c) => c.id)).toEqual([host, shared.selectedId]);
+	});
+
+	it('places templates and saved widgets, and nothing for one that is gone', () => {
 		const { state } = stateWithLayout();
-		const before = countLeaves(state.monitor.root);
-		const next = { ...state, ...addWidgetAt(state, 'gauge', 0, 0) };
-		expect(countLeaves(next.monitor.root)).toBe(before);
-		expect(next.monitor.floating).toHaveLength(1);
+		const at = { x: 8, y: 16 };
+		const template = placeNew(state, { template: 'system' }, at);
+		expect(template.monitor!.floating.at(-1)!.unit).toMatchObject({ config: at });
+		expect(placeNew(state, { template: 'nope' }, at)).toEqual({});
+		expect(placeNew(state, { def: 'nope' }, at)).toEqual({});
+	});
+});
+
+describe('duplicate', () => {
+	it('puts a copy in the next slot, and a floating copy a step away', () => {
+		const { state, col1Id } = stateWithLayout();
+		const [first] = (lookup(col1Id, state.monitor) as Container).children;
+		const placed = { ...state, ...placeNew(state, { type: 'gauge' }, { x: 40, y: 40 }) };
+		const free = placed.selectedId!;
+		const patch = duplicate(placed, [first.id, free]);
+		expect((lookup(col1Id, patch.monitor!) as Container).children[1].id).toBe(
+			patch.selectedIds![0]
+		);
+		const copy = patch.monitor!.floating.at(-1)!;
+		expect(copy).toMatchObject({ unit: { type: 'gauge', rect: { x: 56, y: 56 } } });
+		expect(patch.selectedIds![1]).toBe(copy.id);
+		expect(new Set([first.id, free, ...patch.selectedIds!]).size).toBe(4);
+	});
+
+	it('copies a floating group, and ignores the main container and unknown ids', () => {
+		const { state } = stateWithLayout();
+		const s = { ...state, ...placeNew(state, { template: 'system' }, { x: 8, y: 16 }) };
+		const patch = duplicate(s, [s.selectedId!]);
+		expect(patch.monitor!.floating.at(-1)!.unit).toMatchObject({ config: { x: 24, y: 32 } });
+		expect(duplicate(s, [s.monitor.root.id, 'nope'])).toEqual({});
 	});
 });
 
@@ -693,19 +673,10 @@ function countOccurrences(root: Container, id: string): number {
 	return n;
 }
 
-function countLeaves(root: Container): number {
-	let n = 0;
-	for (const c of root.children) {
-		if (isContainer(c)) n += countLeaves(c);
-		else n += 1;
-	}
-	return n;
-}
-
 describe('palette adds while designing a definition', () => {
 	it.each([
 		['addWidget', (s: EditorState) => addWidget(s, 'text')],
-		['addWidgetAt', (s: EditorState) => addWidgetAt(s, 'text', 40, 40)]
+		['placeNew', (s: EditorState) => placeNew(s, { type: 'text' }, { x: 40, y: 40 })]
 	])('%s with nothing selected lands in the definition child', (_name, run) => {
 		let s = initialEditorState(true, emptyMonitorLayout());
 		s = editorReducer(s, { type: 'newWidget', id: 'def-p', name: 'widget' });

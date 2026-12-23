@@ -1,6 +1,14 @@
 // The Studio kit: the few components every column and page is built from. Presentational only — props
 // in, callbacks out. Styling lives in studio.css; a panel that needs a new look adds it there.
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+	useId,
+	useRef,
+	useState,
+	type ComponentProps,
+	type PointerEvent as ReactPointerEvent,
+	type ReactNode
+} from 'react';
+import { useMenuFocus } from '../widgets/canvas/useMenuFocus';
 import './studio.css';
 
 /** A text button. `primary` is filled: at most one per view. */
@@ -86,6 +94,126 @@ export function Item({
 }
 
 /** One setting: name on the left, control on the right. `stack` puts a wide control underneath. */
+export type MenuItem = {
+	label: string;
+	title?: string;
+	danger?: boolean;
+	disabled?: boolean;
+	onSelect: () => void;
+};
+
+/** The less common actions of a column, behind one word on the right of its title. */
+export function MoreMenu({ name, items }: { name: string; items: (MenuItem | false)[] }) {
+	const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+	const ref = useRef<HTMLDivElement>(null);
+	const close = () => setAt(null);
+	const { onKeyDown } = useMenuFocus(ref, at !== null, close);
+	return (
+		<>
+			<Action
+				tone="quiet"
+				aria-haspopup="menu"
+				aria-expanded={at !== null}
+				onClick={(e) => {
+					const box = e.currentTarget.getBoundingClientRect();
+					setAt({ top: box.bottom + 4, right: window.innerWidth - box.right });
+				}}
+			>
+				More
+			</Action>
+			{at && (
+				<>
+					<div className="st-backdrop" onClick={close} />
+					<div
+						ref={ref}
+						className="st-menu"
+						role="menu"
+						aria-label={name}
+						tabIndex={-1}
+						style={at}
+						onKeyDown={(e) => {
+							onKeyDown(e);
+							// Escape closes the menu, not the selection behind it.
+							e.stopPropagation();
+							e.nativeEvent.stopImmediatePropagation();
+						}}
+					>
+						{items.map(
+							(item) =>
+								item && (
+									<button
+										key={item.label}
+										type="button"
+										role="menuitem"
+										title={item.title}
+										disabled={item.disabled}
+										className={item.danger ? 'rm' : undefined}
+										onClick={() => {
+											close();
+											item.onSelect();
+										}}
+									>
+										{item.label}
+									</button>
+								)
+						)}
+					</div>
+				</>
+			)}
+		</>
+	);
+}
+
+const SCRUB_PX = 4;
+/** Lets a drag across a number's name change the number: one step per few px, ten with Shift. */
+function useScrub() {
+	const drag = useRef<{ input: HTMLInputElement; x: number; from: number; moved: boolean } | null>(
+		null
+	);
+	return {
+		onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+			const input = e.currentTarget
+				.closest('label')
+				?.querySelector<HTMLInputElement>('input[type="number"]');
+			if (!input || input.disabled || e.button !== 0) return;
+			drag.current = {
+				input,
+				x: e.clientX,
+				from: Number(input.value || input.placeholder) || 0,
+				moved: false
+			};
+			e.currentTarget.setPointerCapture(e.pointerId);
+		},
+		onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+			const d = drag.current;
+			if (!d) return;
+			const steps = Math.trunc((e.clientX - d.x) / SCRUB_PX);
+			if (!steps && !d.moved) return;
+			d.moved = true;
+			const step = Number(d.input.step) || 1;
+			const { min, max } = d.input;
+			let next = d.from + steps * step * (e.shiftKey ? 10 : 1);
+			if (min !== '') next = Math.max(Number(min), next);
+			if (max !== '') next = Math.min(Number(max), next);
+			// Through the element, so the field's own handler sees it as typing.
+			const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+			set.call(d.input, `${Number(next.toFixed(4))}`);
+			d.input.dispatchEvent(new Event('input', { bubbles: true }));
+		},
+		onPointerUp: () => {
+			if (!drag.current?.moved) drag.current = null;
+		},
+		onPointerCancel: () => {
+			drag.current = null;
+		},
+		// The click after a drag would move focus into the field.
+		onClick: (e: { preventDefault: () => void }) => {
+			if (drag.current?.moved) e.preventDefault();
+			drag.current = null;
+		}
+	};
+}
+
 export function Field({
 	label,
 	help,
@@ -99,9 +227,10 @@ export function Field({
 	stack?: boolean;
 	children: ReactNode;
 }) {
+	const scrub = useScrub();
 	return (
 		<label className="st-field" data-dirty={dirty} data-stack={stack}>
-			<span>{label}</span>
+			<span {...scrub}>{label}</span>
 			{children}
 			{help && <span className="st-help">{help}</span>}
 		</label>
@@ -118,9 +247,10 @@ export function TextArea({ code, ...rest }: ComponentProps<'textarea'> & { code?
 
 /** A short field with its name inside it (x, y, w, h). Put two in a `Pair`. */
 export function InsetInput({ label, ...rest }: ComponentProps<'input'> & { label: string }) {
+	const scrub = useScrub();
 	return (
 		<label className="st-inset">
-			<span>{label}</span>
+			<span {...scrub}>{label}</span>
 			<Input {...rest} />
 		</label>
 	);

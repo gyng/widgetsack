@@ -19,14 +19,20 @@ import {
 	type MouseEvent as ReactMouseEvent,
 	type ReactNode
 } from 'react';
-import { isContainer, type Container, type LayoutNode, type Leaf } from '../core/layoutTree';
-import { isGroup } from '../core/layoutTree';
-import { outlineRows, type OutlineRow } from '../core/layoutEdit';
-import { getMeta } from '../core/widget';
+import {
+	isContainer,
+	isGroup,
+	type Container,
+	type LayoutNode,
+	type Leaf
+} from '../core/layoutTree';
+import { findNode, findParent, outlineRows, type OutlineRow } from '../core/layoutEdit';
+import { KIND_NAME, nodeName } from '../core/nodeName';
 import type { LayoutOp } from './ops';
 import { Action, Head, Note, Section } from '../studio/kit';
 import './leftColumn.css';
 import { keepInView } from './keepInView';
+import { catalogDrag } from './canvas/catalogDrag';
 import { contextMenuAnchor } from './canvas/menuPosition';
 
 type Props = {
@@ -62,17 +68,21 @@ export function visibleRows(rows: OutlineRow[], collapsed: ReadonlySet<string>):
 	return out;
 }
 
-const KIND = { row: 'Row', col: 'Column', grid: 'Grid' } as const;
+type RowDrop = 'before' | 'after' | 'inside';
 
-/** What a row is called: its own label, else its widget type's friendly name. */
-function nodeName(node: LayoutNode): string {
-	if (isContainer(node)) return KIND[node.kind];
-	if (isGroup(node.unit)) return node.unit.name ?? node.unit.def ?? 'Group';
-	const label = node.unit.config?.label;
-	const type = getMeta(node.unit.type)?.label ?? node.unit.type;
-	if (typeof label !== 'string' || !label) return type;
-	// A label that is only a symbol ("↓") says nothing in a list: name the type beside it.
-	return /[\p{L}\p{N}]/u.test(label) ? label : `${type} ${label}`;
+/** The slot a drop on `node`'s row means. The index leaves out the row being moved. */
+export function rowSlot(
+	root: Container,
+	node: LayoutNode,
+	at: RowDrop,
+	moving: string | null
+): { containerId: string; index: number } {
+	const parent = at === 'inside' ? null : findParent(root, node.id);
+	const into = parent ?? (node as Container);
+	const siblings = into.children.filter((child) => child.id !== moving);
+	if (!parent) return { containerId: into.id, index: siblings.length };
+	const index = siblings.findIndex((child) => child.id === node.id);
+	return { containerId: into.id, index: at === 'before' ? index : index + 1 };
 }
 
 function Outline({
@@ -250,6 +260,12 @@ function Outline({
 		}
 	}
 
+	// A container that fills a grid's cell is that cell.
+	const gridIds = useMemo(() => {
+		const nodes = [root as LayoutNode, ...rows.map((r) => r.node)];
+		return new Set(nodes.filter((n) => isContainer(n) && n.kind === 'grid').map((n) => n.id));
+	}, [root, rows]);
+
 	// How many rows share a name: only those need their sensor beside it to be told apart.
 	const nameCount = useMemo(() => {
 		const counts = new Map<string, number>();
@@ -265,50 +281,51 @@ function Outline({
 		return nameCount.get(nodeName(node))! > 1 ? node.unit.sensor : undefined;
 	};
 
-	// Drag-and-drop into the tree (no canvas coords): drag a row (or a palette widget from the
-	// inspector) onto a CONTAINER row to nest it there. Containers are the only drop targets;
-	// leaves reject (no preventDefault). `dragOverId` highlights the hovered target.
-	const [dragOverId, setDragOverId] = useState<string | null>(null);
+	// Drag a row, or something from the catalog, to where it should go: the top or bottom of a row puts it
+	// before or after, the middle of a container puts it inside. The same rules as on the canvas.
+	const [dropMark, setDropMark] = useState<{ id: string; at: RowDrop } | null>(null);
+	const draggedRow = useRef<string | null>(null);
 
 	function onRowDragStart(e: ReactDragEvent, id: string) {
-		e.dataTransfer?.setData('text/x-node-id', id);
-		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+		draggedRow.current = id;
+		e.dataTransfer.setData('text/x-node-id', id);
+		e.dataTransfer.effectAllowed = 'move';
 	}
-	// A row currently signalled as an INVALID drop target (a leaf — only containers accept drops).
-	// Without this, dropping on a leaf row silently does nothing; now the row reads as rejected.
-	const [dropNoId, setDropNoId] = useState<string | null>(null);
+	const rowDrop = (e: ReactDragEvent, node: LayoutNode): RowDrop | null => {
+		const dragged = catalogDrag(e) ? null : draggedRow.current;
+		if (!dragged && !catalogDrag(e)) return null;
+		if (dragged === node.id) return null;
+		const moving = dragged && findNode(root, dragged);
+		// A container cannot go inside itself.
+		if (moving && isContainer(moving) && findNode(moving, node.id)) return null;
+		const box = e.currentTarget.getBoundingClientRect();
+		const part = (e.clientY - box.top) / box.height;
+		if (node.id === root.id) return 'inside';
+		if (isContainer(node)) return part < 0.25 ? 'before' : part > 0.75 ? 'after' : 'inside';
+		return part < 0.5 ? 'before' : 'after';
+	};
 	function onRowDragOver(e: ReactDragEvent, node: LayoutNode) {
-		if (!isContainer(node)) {
-			// Not a container: claim the event so the browser shows the "no-drop" cursor and we can
-			// paint the row as a rejected target, instead of the drop vanishing with no feedback.
-			e.preventDefault();
-			if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
-			setDropNoId(node.id);
-			setDragOverId(null);
+		const at = rowDrop(e, node);
+		if (!at) {
+			setDropMark(null);
 			return;
 		}
 		e.preventDefault();
-		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-		setDropNoId(null);
-		setDragOverId(node.id);
+		e.dataTransfer.dropEffect = catalogDrag(e) ? 'copy' : 'move';
+		if (dropMark?.id !== node.id || dropMark.at !== at) setDropMark({ id: node.id, at });
 	}
 	function onRowDrop(e: ReactDragEvent, node: LayoutNode) {
-		setDropNoId(null);
-		if (!isContainer(node)) return;
+		const at = rowDrop(e, node);
+		const item = catalogDrag(e)?.item;
+		const id = draggedRow.current;
+		setDropMark(null);
+		if (!at) return;
 		e.preventDefault();
-		setDragOverId(null);
-		const wt = e.dataTransfer?.getData('text/x-widget-type');
-		if (wt) {
-			op({ op: 'dropWidget', containerId: node.id, widgetType: wt });
-			return;
-		}
-		const nid = e.dataTransfer?.getData('text/x-node-id');
-		if (nid && nid !== node.id) op({ op: 'reparent', id: nid, containerId: node.id });
+		const slot = rowSlot(root, node, at, item ? null : id);
+		if (item) op({ op: 'placeNew', item, to: { parentId: slot.containerId, index: slot.index } });
+		// Without an item, only a dragged row has somewhere to go.
+		else op({ op: 'reparent', id: id!, ...slot });
 	}
-	const onRowDragLeave = () => {
-		setDragOverId(null);
-		setDropNoId(null);
-	};
 
 	// A row action. Mouse-only (tabIndex -1): the row itself is the tab stop and the keyboard path is
 	// Alt+Arrow / Enter / Delete / the Menu key, so the tree costs one stop, not one per button.
@@ -330,7 +347,12 @@ function Outline({
 	const renderRow = (node: LayoutNode, r?: OutlineRow) => {
 		const { id } = node;
 		const isRoot = id === root.id;
-		const name = isRoot ? `Main ${KIND[root.kind].toLowerCase()}` : nodeName(node);
+		const inGrid = r && isContainer(node) && gridIds.has(r.parentId);
+		const name = isRoot
+			? `Main ${KIND_NAME[root.kind].toLowerCase()}`
+			: inGrid
+				? `Cell ${r.index + 1}`
+				: nodeName(node);
 		const hint = hintOf(node);
 		const branch = isContainer(node) && node.children.length > 0;
 		const isCollapsed = collapsed.has(id);
@@ -342,7 +364,7 @@ function Outline({
 				className="st-item"
 				data-on={selectedId === id || hoverId === id}
 				data-quiet={isRoot}
-				data-drop={dragOverId === id ? 'ok' : dropNoId === id ? 'no' : undefined}
+				data-drop={dropMark?.id === id ? dropMark.at : undefined}
 				role="treeitem"
 				aria-level={r ? r.depth + 2 : 1}
 				aria-posinset={r && r.index + 1}
@@ -353,12 +375,19 @@ function Outline({
 				onKeyDown={(e) => onRowKeyDown(e, id)}
 				{...(isRoot
 					? undefined
-					: { draggable: true, onDragStart: (e: ReactDragEvent) => onRowDragStart(e, id) })}
+					: {
+							draggable: true,
+							onDragStart: (e: ReactDragEvent) => onRowDragStart(e, id),
+							onDragEnd: () => {
+								draggedRow.current = null;
+								setDropMark(null);
+							}
+						})}
 				{...(isRoot || r
 					? {
 							onDragOver: (e: ReactDragEvent) => onRowDragOver(e, node),
 							onDrop: (e: ReactDragEvent) => onRowDrop(e, node),
-							onDragLeave: onRowDragLeave
+							onDragLeave: () => setDropMark(null)
 						}
 					: undefined)}
 				{...hoverProps(id)}

@@ -15,6 +15,7 @@ import type {
 	WidgetInstance
 } from '../core/layoutTree';
 import type { AlignEdge, DistributeAxis } from '../core/align';
+import type { CatalogItem, NewAt } from './canvas/editorOps';
 
 export type LayoutOp =
 	| {
@@ -25,8 +26,10 @@ export type LayoutOp =
 	  }
 	| { op: 'select'; id: string }
 	| { op: 'addWidget'; widgetType: string }
-	// Drop a palette widget onto the stage at world coords (x,y) → a new floating widget there.
-	| { op: 'addWidgetAt'; widgetType: string; x: number; y: number }
+	// Drop something from the catalog into a slot of the layout, or at a point on the floating layer.
+	// Copy each one beside itself: the next slot in its container, or a step away when it floats.
+	| { op: 'duplicate'; ids: string[] }
+	| { op: 'placeNew'; item: CatalogItem; to: NewAt }
 	// Add a child container of `kind`. Targets `containerId` (the container context menu's Add) or,
 	// when omitted, the selected container / root (the Outline's +Row/+Col/+Grid). `index` (a grid
 	// cell's context menu) drops the band into THAT cell — padding earlier empty cells with spacers —
@@ -90,9 +93,8 @@ export type LayoutOp =
 	| { op: 'patchWidget'; id: string; patch: Partial<WidgetInstance>; coalesce?: string }
 	| { op: 'resetWidget'; id: string } // restore config/css/sensor to the widget type's defaults
 	| { op: 'patchContainer'; id: string; patch: Partial<Container> }
-	// Outline drag-and-drop (build the tree directly, no canvas coords):
-	| { op: 'dropWidget'; containerId: string; widgetType: string } // palette item → container
-	| { op: 'reparent'; id: string; containerId: string } // move a node into a container
+	// Move a node into a container, at `index` among its other children or at the end.
+	| { op: 'reparent'; id: string; containerId: string; index?: number }
 	// Replace a node wholesale from the Inspector's Data tab (edited JSON). `id` keeps the slot; the
 	// supplied node carries the new content (its id is coerced to `id` by the Inspector).
 	| { op: 'replaceNode'; id: string; node: LayoutNode }

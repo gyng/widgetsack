@@ -6,7 +6,8 @@ import {
 	navItem,
 	openCatalog,
 	openSection,
-	properties
+	properties,
+	chooseAction
 } from './helpers';
 
 test('one catalog shares favourites between Layout and Build', async ({ page }) => {
@@ -26,10 +27,10 @@ test('editing a saved widget from Layout retains context and returns to its plac
 }) => {
 	await gotoStudio(page);
 	await addWidget(page, 'Clock');
-	await page.getByRole('button', { name: 'Save to My widgets', exact: true }).click();
+	await chooseAction(page, 'Save to My widgets');
 	const group = page.locator('.world .widget.selected[data-group]');
 	const id = await group.getAttribute('data-id');
-	await page.getByRole('button', { name: 'Edit shared widget', exact: true }).click();
+	await chooseAction(page, 'Edit shared widget');
 	await page.getByRole('dialog').getByRole('button', { name: 'Edit all linked copies' }).click();
 	await expect(navItem(page, 'layouts')).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('.def-banner')).toContainText('Editing');
@@ -81,7 +82,7 @@ test('arrangement previews preserve the desktop until Apply and save the result 
 			w: parseFloat((node as HTMLElement).style.width)
 		}));
 	const before = await readBox(first);
-	await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+	await chooseAction(page, 'Arrange…');
 	const dialog = page.getByRole('dialog', { name: 'Arrange selection' });
 	await dialog.getByRole('button', { name: 'Arrange in a row', exact: true }).click();
 	await expect(dialog.getByRole('img', { name: 'After arrangement' })).toBeVisible();
@@ -93,7 +94,7 @@ test('arrangement previews preserve the desktop until Apply and save the result 
 	expect(a.y).toBe(b.y);
 	await page.keyboard.press('Control+z');
 	expect(await readBox(first)).toEqual(before);
-	await page.getByRole('button', { name: 'Save to My widgets', exact: true }).click();
+	await chooseAction(page, 'Save to My widgets');
 	await expect(page.locator('.world .widget.selected[data-group]')).toBeVisible();
 	const catalog = await openCatalog(page);
 	await expect(
@@ -107,7 +108,7 @@ test('Fit to content measures an intrinsic widget and remains undoable', async (
 	await gotoStudio(page);
 	const clock = await addWidget(page, 'Clock');
 	const width = await clock.evaluate((node) => parseFloat((node as HTMLElement).style.width));
-	await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+	await chooseAction(page, 'Arrange…');
 	const dialog = page.getByRole('dialog', { name: 'Arrange selection' });
 	await dialog.getByRole('button', { name: 'Fit to content' }).click();
 	await dialog.getByRole('button', { name: 'Apply arrangement' }).click();
@@ -151,7 +152,7 @@ test('usage is visible before shared editing and a placement-only edit keeps oth
 	await page.goto('/?mockLayout=' + encodeURIComponent(JSON.stringify(document)));
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 	await page.locator('.world [data-id="one"] .widget').click();
-	await page.getByRole('button', { name: 'Edit shared widget', exact: true }).click();
+	await chooseAction(page, 'Edit shared widget');
 	const review = page.getByRole('dialog', { name: 'Edit Shared clock' });
 	await expect(review.getByText('Used in 2 layouts · 3 placements', { exact: true })).toBeVisible();
 	await review.getByRole('button', { name: 'Edit only this placement' }).click();

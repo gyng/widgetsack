@@ -39,11 +39,11 @@ import {
 	replaceNode,
 	ungroupNode,
 	updateContainer,
-	updateNode
+	updateNode,
+	type Drop
 } from '../../core/layoutEdit';
 import { intrinsicSize } from '../../core/solve';
 import { freshIds, getTemplate, instantiateTemplate } from '../../core/templates';
-import { dropPlacement } from './dropPlacement';
 import { firstFreeSpot } from '../../core/placement';
 import {
 	alignRects,
@@ -137,20 +137,45 @@ export function wrapLeafWith(
 	);
 }
 
-export function dropWidgetInto(s: EditorState, containerId: string, widgetType: string): Patch {
-	const id = `${widgetType}-${rand()}`;
+const COPY_STEP = 16;
+
+// A copy keeps every setting and the link to its saved widget. Only the ids are new.
+export function duplicate(s: EditorState, ids: string[]): Patch {
+	let { root, floating } = s.monitor;
+	const made: string[] = [];
+	for (const id of ids) {
+		const free = floating.find((l) => l.id === id);
+		if (free) {
+			const copy = freshIds(free) as Leaf;
+			const from = isGroup(free.unit)
+				? { x: cfgNum(free.unit.config, 'x'), y: cfgNum(free.unit.config, 'y') }
+				: free.unit.rect;
+			floating = [...floating, floatingLeafFrom(copy, from.x + COPY_STEP, from.y + COPY_STEP)];
+			made.push(copy.id);
+			continue;
+		}
+		const node = findNode(root, id);
+		const parent = findParent(root, id);
+		if (!node || !parent) continue;
+		const copy = freshIds(node);
+		root = insertChild(root, parent.id, copy, parent.children.indexOf(node) + 1);
+		made.push(copy.id);
+	}
+	if (!made.length) return {};
 	return {
-		monitor: {
-			...s.monitor,
-			root: insertChild(s.monitor.root, containerId, leaf(createWidget(widgetType, id)))
-		},
-		selectedId: id,
-		addTarget: containerId,
-		justAdded: { id, pan: true }
+		monitor: { ...s.monitor, root, floating },
+		selectedId: made[0],
+		selectedIds: made,
+		justAdded: { id: made[0], pan: false }
 	};
 }
 
-export function reparentNode(s: EditorState, id: string, containerId: string): Patch {
+export function reparentNode(
+	s: EditorState,
+	id: string,
+	containerId: string,
+	index?: number
+): Patch {
 	if (id === containerId) return {};
 	const node = findNode(s.monitor.root, id);
 	if (node && isContainer(node) && findNode(node, containerId)) return {};
@@ -160,13 +185,13 @@ export function reparentNode(s: EditorState, id: string, containerId: string): P
 			monitor: {
 				...s.monitor,
 				floating: s.monitor.floating.filter((l) => l.id !== id),
-				root: insertChild(s.monitor.root, containerId, fl)
+				root: insertChild(s.monitor.root, containerId, fl, index)
 			},
 			selectedId: id
 		};
 	}
 	return {
-		monitor: { ...s.monitor, root: moveNode(s.monitor.root, id, containerId) },
+		monitor: { ...s.monitor, root: moveNode(s.monitor.root, id, containerId, index) },
 		selectedId: id
 	};
 }
@@ -216,19 +241,35 @@ export function addWidget(s: EditorState, type: string, geometry?: EditorGeometr
 	};
 }
 
-// Drop a palette widget onto the stage: a new FLOATING widget centered on the drop point (item 7).
-// The user placed it under the cursor, so it only flashes — panning the stage to "bring it into
-// view" would yank the canvas out from under a drop near the stage edge while zoomed in.
-export function addWidgetAt(s: EditorState, type: string, x: number, y: number): Patch {
-	const id = `${type}-${rand()}`;
-	const inst = createWidget(type, id);
-	const at = dropPlacement(inst.rect, x, y);
-	const w = leaf({ ...inst, rect: { ...inst.rect, x: at.x, y: at.y } });
-	return {
-		monitor: { ...s.monitor, floating: [...s.monitor.floating, w] },
-		selectedId: id,
-		justAdded: { id, pan: false }
-	};
+/** Something the catalog offers: a widget type, a saved widget or a template. */
+export type CatalogItem = { type: string } | { def: string } | { template: string };
+/** Where a new thing goes: a slot in the layout, or a point on the floating layer. */
+export type NewAt = Drop | { x: number; y: number };
+
+// Put something from the catalog exactly where it was dropped. It only flashes: panning the stage would
+// pull the canvas out from under the pointer.
+export function placeNew(s: EditorState, item: CatalogItem, to: NewAt): Patch {
+	const made =
+		'type' in item
+			? leaf(createWidget(item.type, `${item.type}-${rand()}`))
+			: 'def' in item
+				? definitionLeaf(s, item.def)
+				: templateLeaf(item.template);
+	if (!made) return {};
+	const { id } = made;
+	const monitor =
+		'parentId' in to
+			? {
+					...s.monitor,
+					root: to.merge
+						? wrapLeafWith(s.monitor.root, to.merge, id, made)
+						: insertChild(s.monitor.root, to.parentId, made, to.index)
+				}
+			: {
+					...s.monitor,
+					floating: [...s.monitor.floating, floatingLeafFrom(made, to.x, to.y)]
+				};
+	return { monitor, selectedId: id, justAdded: { id, pan: false } };
 }
 
 // Build a fresh container of `kind`: an empty row/col, or a 2×2 grid of col cells. Shared by the
@@ -762,58 +803,57 @@ export function ungroupSelected(s: EditorState, id: string): Patch {
 	};
 }
 
-export function insertWidget(s: EditorState, defId: string): Patch {
+// A linked copy of a saved widget. Never of the one being designed, directly or through another: a
+// definition must not contain itself.
+function definitionLeaf(s: EditorState, defId: string): Leaf | null {
 	const def = s.library?.defs.find((d) => d.id === defId);
-	if (!def) return {};
-	// A definition must never contain itself, directly or through another definition.
+	if (!def) return null;
 	const editing = editingDefinitionId(s.mode);
-	if (editing && definitionReaches(s.library, defId, editing)) return {};
-	const grpId = `grp-${rand()}`;
-	const g = group(grpId, def.size, clone(def.child), { def: defId, name: def.name });
-	// Dock the placed group into the selected container, else the monitor's flow ROOT — widgets join
-	// the rows/columns layout instead of the floating layer (right-click → Float to escape the flow).
-	// Only a REAL current container becomes the sticky add target: the root fallback must not stick,
-	// or the next palette click would dock into the root column instead of floating.
-	const cur = currentContainer(s)?.id ?? null;
-	const target = cur ?? s.monitor.root.id;
-	return {
-		monitor: { ...s.monitor, root: insertChild(s.monitor.root, target, leaf(g)) },
-		selectedId: grpId,
-		...(cur ? { addTarget: cur } : {}),
-		justAdded: { id: grpId, pan: true }
-	};
+	if (editing && definitionReaches(s.library, defId, editing)) return null;
+	return leaf(group(`grp-${rand()}`, def.size, clone(def.child), { def: defId, name: def.name }));
 }
 
 // Fresh-id remapping for template trees now lives in core (templates.freshIds); re-exported here so
 // the model keeps one import surface for its op helpers.
 export { freshIds };
 
-// Instantiate a built-in template directly onto the canvas as a SELF-CONTAINED group: the template's
-// flow tree (fresh ids) lives inline on the group with no library `def`, so repeat inserts stay
-// independent and the library isn't cluttered (resolveGroup renders the inline child when there's no
-// def; the user can "Make widget" later to promote it). Docks into the selected container, else the
-// flow root — mirrors insertWidget minus the library lookup.
-export function insertTemplate(
+// A template becomes a SELF-CONTAINED group: its flow tree (fresh ids) lives inline with no library
+// `def`, so repeat inserts stay independent and the library isn't cluttered (resolveGroup renders the
+// inline child when there's no def; "Save to My widgets" promotes it later).
+function templateLeaf(templateId: string, options?: Record<string, string>): Leaf | null {
+	const t = getTemplate(templateId);
+	if (!t) return null;
+	return leaf(
+		group(`grp-${rand()}`, t.size, freshIds(instantiateTemplate(t, options)), { name: t.name })
+	);
+}
+
+// A clicked saved widget or template joins the selected container, else the monitor's flow ROOT — it
+// joins the rows/columns layout instead of the floating layer (right-click → Float to escape the flow).
+// Only a REAL current container becomes the sticky add target: the root fallback must not stick, or the
+// next catalog click would dock into the root column instead of floating.
+function insertIntoCurrent(s: EditorState, made: Leaf | null): Patch {
+	if (!made) return {};
+	const cur = currentContainer(s)?.id ?? null;
+	return {
+		monitor: {
+			...s.monitor,
+			root: insertChild(s.monitor.root, cur ?? s.monitor.root.id, made)
+		},
+		selectedId: made.id,
+		...(cur ? { addTarget: cur } : {}),
+		justAdded: { id: made.id, pan: true }
+	};
+}
+
+export const insertWidget = (s: EditorState, defId: string): Patch =>
+	insertIntoCurrent(s, definitionLeaf(s, defId));
+
+export const insertTemplate = (
 	s: EditorState,
 	templateId: string,
 	options?: Record<string, string>
-): Patch {
-	const t = getTemplate(templateId);
-	if (!t) return {};
-	const grpId = `grp-${rand()}`;
-	const g = group(grpId, t.size, freshIds(instantiateTemplate(t, options)), {
-		name: t.name
-	});
-	// Same sticky-target rule as insertWidget: the root fallback is the destination, never sticky.
-	const cur = currentContainer(s)?.id ?? null;
-	const target = cur ?? s.monitor.root.id;
-	return {
-		monitor: { ...s.monitor, root: insertChild(s.monitor.root, target, leaf(g)) },
-		selectedId: grpId,
-		...(cur ? { addTarget: cur } : {}),
-		justAdded: { id: grpId, pan: true }
-	};
-}
+): Patch => insertIntoCurrent(s, templateLeaf(templateId, options));
 
 // Whether deleting def `defId` would break a placement: an instance on this monitor (the REAL one,
 // retained while designing, plus the scoped editing tree), on `otherMonitors` (the saved records of

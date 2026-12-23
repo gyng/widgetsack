@@ -87,3 +87,9 @@ describe('groupSensorIds', () => {
 		expect(groupSensorIds([], () => SYSTEM_GROUP)).toEqual([]);
 	});
 });
+
+it('shows an entity by its state', () => {
+	const entity = { state: 'on', attributes: { brightness: 40 } };
+	expect(formatSensorValue({ kind: 'json', value: entity })).toBe('on');
+	expect(formatSensorValue({ kind: 'json', value: null })).toBe('null');
+});

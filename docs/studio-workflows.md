@@ -5,7 +5,7 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 
 ## Find your way around
 
-- **Left column:** the widgets on this monitor, the widget catalog, or your own widgets. The list of Studio sections is at the bottom.
+- **Left column:** the widgets on this monitor, the widget catalog, or your own widgets. The list of Studio sections is at the top.
 - **Middle:** the canvas, or a page such as **Themes** or **Settings**.
 - **Right column:** the settings of the selected widget.
 - **Top line:** the monitor picker, and **MCP** to [connect your own agent](mcp.md). Select **widgetsack** to open a small menu.
@@ -18,6 +18,25 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 3. Select **Add** in the left column.
 4. Select a widget to add it, or drag it onto the canvas.
 5. Select **Done** to return to the list of widgets on this monitor.
+
+## Move widgets by dragging
+
+Drag a widget on the canvas. A line or a filled area shows where it will land, and a label beside the pointer names the place.
+
+- **Drop it in a row, column or grid cell** to make it part of that layout. Drop it on empty canvas to let it float.
+- **Hold Alt** to place it freely, without snapping or joining a layout. On a Mac, hold Option.
+- **Hold Shift** over a grid cell to share that cell with the widget in it.
+- **Press Escape** to put it back.
+
+You can also drag rows in the left column, and drag widgets, saved widgets and templates from the list you add from.
+
+## Change a widget's settings
+
+Select a widget to see its settings in the right column.
+
+- **More** beside the widget's name has the other actions, such as **Duplicate**, **Float**, **Reset** and **Remove**.
+- **fx** beside a setting uses a [formula](templating.md) for it.
+- To change a number, type it or drag its name sideways. Hold Shift to change it faster.
 
 Use **Search** to find a widget by name or description. Turn on **Previews** to show a sample of each widget.
 Select the new widget on the canvas to change its source, content, position, or appearance in the right column.

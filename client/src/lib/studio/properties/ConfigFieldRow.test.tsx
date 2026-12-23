@@ -15,11 +15,15 @@ const pick = (name: string, option: string) => {
 	fireEvent.click(screen.getByText(option, { selector: '.np-select-opt-label' }));
 };
 type Extra = Partial<React.ComponentProps<typeof Inspector>>;
-const ui = (field: ConfigField, config: Record<string, unknown> = {}, extra: Extra = {}) => (
+const ui = (
+	field: ConfigField | ConfigField[],
+	config: Record<string, unknown> = {},
+	extra: Extra = {}
+) => (
 	<Inspector
 		pane="configure"
 		widget={{ id: 'w1', type: 'gauge', rect: { x: 0, y: 0, w: 1, h: 1 }, config }}
-		configFields={[field]}
+		configFields={[field].flat()}
 		onOp={onOp}
 		{...extra}
 	/>
@@ -29,15 +33,13 @@ const show = (...args: Parameters<typeof ui>) => render(ui(...args));
 beforeEach(() => {
 	onOp.mockReset();
 	localStorage.clear();
-	localStorage.setItem('widgetsack.studio.sections', '{"Formulas":true}');
 });
 
 describe('typed fields', () => {
 	it.each([
 		['text', { key: 'k', label: 'label', kind: 'text' }, 'CPU', 'CPU'],
 		['multiline', { key: 'k', label: 'label', kind: 'text', multiline: true }, 'a\nb', 'a\nb'],
-		['number', { key: 'k', label: 'label', kind: 'number' }, '42', 42],
-		['formula', { key: 'k', label: 'label', kind: 'expr', result: 'number' }, 'a.b/2', 'a.b/2']
+		['number', { key: 'k', label: 'label', kind: 'number' }, '42', 42]
 	] as [string, ConfigField, string, unknown][])(
 		'%s: writes each key press as one undo step, and clears to undefined',
 		(_, field, typed, stored) => {
@@ -128,18 +130,57 @@ describe('formulas', () => {
 		kind: 'expr',
 		result
 	});
+	const button = () => screen.getByRole('button', { name: 'Formula for value' });
+
+	it('opens beside the setting it replaces, and writes each key press as one undo step', () => {
+		const view = show(field('number'));
+		expect(screen.queryByLabelText('value')).toBeNull();
+		fireEvent.click(button());
+		fireEvent.input(screen.getByLabelText('value'), { target: { value: 'a.b/2' } });
+		expect(onOp).toHaveBeenLastCalledWith({
+			op: 'patchWidget',
+			id: 'w1',
+			patch: { config: { k: 'a.b/2' } },
+			coalesce: 'patchWidget:w1:k'
+		});
+		fireEvent.input(screen.getByLabelText('value'), { target: { value: '' } });
+		expect(patched()).toEqual({ k: undefined });
+		fireEvent.click(button());
+		expect(screen.queryByLabelText('value')).toBeNull();
+		// One already in use is open, says it wins, and is removed by the same button.
+		view.rerender(ui(field('number'), { k: '1 + 2' }));
+		expect(screen.getByText('The formula below is used instead.')).toBeVisible();
+		fireEvent.click(button());
+		expect(patched()).toEqual({ k: undefined });
+	});
+
+	it('stands in for a plain setting too', () => {
+		const min: ConfigField = { key: 'min', label: 'min', kind: 'number', min: 0, step: 5 };
+		const expr: ConfigField = {
+			key: 'minExpr',
+			label: 'min (formula)',
+			kind: 'expr',
+			result: 'number',
+			target: 'min'
+		};
+		show([min, expr]);
+		expect(screen.getByLabelText('min')).toHaveAttribute('step', '5');
+		fireEvent.click(screen.getByRole('button', { name: 'Formula for min' }));
+		fireEvent.input(screen.getByLabelText('min (formula)'), { target: { value: '1' } });
+		expect(patched()).toEqual({ minExpr: '1' });
+	});
 
 	it('names the sensors a formula reads and marks the unknown ones', () => {
 		show(field('number'), { k: 'cpu.total + my.typo' }, { sensors: ['cpu.total'] });
 		expect(refs()).toHaveTextContent('Reads cpu.total, my.typo (not found)');
 		expect(refs()!.querySelector('[data-unknown]')).toHaveTextContent('my.typo');
-		expect(screen.getByPlaceholderText('expression')).toBeVisible();
+		expect(screen.getByPlaceholderText('mem.used / 2')).toBeVisible();
 	});
 
 	it('reads the {parts} of a text template', () => {
 		show(field('text'), { k: 'CPU {cpu.total}%' }, { sensors: ['cpu.total'] });
 		expect(refs()).toHaveTextContent(/^Reads cpu\.total$/);
-		expect(screen.getByPlaceholderText('text + {expression}')).toBeVisible();
+		expect(screen.getByPlaceholderText('CPU {round(cpu.total)}%')).toBeVisible();
 	});
 
 	it('says nothing without a sensor', () => {
@@ -222,16 +263,27 @@ describe('explanations', () => {
 		const view = show(toggle);
 		expect(screen.getByTitle(text)).toBeVisible();
 		expect(screen.queryByText(text)).toBeNull();
-		fireEvent.click(screen.getByRole('button', { name: 'Explain settings' }));
+		fireEvent.click(screen.getByRole('button', { name: 'More' }));
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Explain settings' }));
 		expect(screen.getByText(text)).toBeVisible();
 		view.unmount();
 		show({ key: 'k', label: 'actions', kind: 'macro', help: 'runs on press' });
 		expect(screen.getByText('Runs on press')).toBeVisible();
 	});
 
+	it('explain a formula too', () => {
+		localStorage.setItem('widgetsack.studio.sections', '{"Help":true}');
+		show(
+			{ key: 'k', label: 'value', kind: 'expr', result: 'number', help: 'replaces the sensor' },
+			{ k: '1' }
+		);
+		expect(screen.getByText('Replaces the sensor')).toBeVisible();
+	});
+
 	it('are not offered when no setting has one', () => {
 		show({ key: 'k', label: 'plain', kind: 'text' });
-		expect(screen.queryByRole('button', { name: 'Explain settings' })).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'More' }));
+		expect(screen.queryByRole('menuitem', { name: 'Explain settings' })).toBeNull();
 	});
 });
 

@@ -1,13 +1,15 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import type { AlignH, AlignV, Length, WidgetInstance } from '../../core/layoutTree';
 import { fieldGroups, getMeta, type ConfigField } from '../../core/widget';
 import Select, { type SelectOption } from '../../widgets/Select';
-import { Action, Actions, Field, TextArea } from '../kit';
+import { Field, TextArea } from '../kit';
 import AppearanceFields, { overrideCount } from './AppearanceFields';
 import CodeSection, { type Code } from './CodeSection';
 import ConfigFieldRow, { type ConfigContext } from './ConfigFieldRow';
 import { LeafAlignFields, LeafBoxFields, RectFields, WidgetSizeField, type OnOp } from './fields';
+import FormulaRow, { type Formula } from './FormulaRow';
 import Part from './Part';
+import Reading from './Reading';
 import type { useConfigDraft } from './useConfigDraft';
 
 export type SensorMeta = Record<string, { label?: string; unit?: string }>;
@@ -32,8 +34,6 @@ export default function WidgetProperties({
 	valign,
 	draft,
 	code,
-	arrange,
-	helpAction,
 	onOp
 }: {
 	widget: WidgetInstance;
@@ -47,8 +47,6 @@ export default function WidgetProperties({
 	valign?: AlignV;
 	draft: ReturnType<typeof useConfigDraft>;
 	code: Code;
-	arrange: ReactNode;
-	helpAction: ReactNode;
 	onOp: OnOp;
 }) {
 	const { id, sensor } = widget;
@@ -70,13 +68,21 @@ export default function WidgetProperties({
 		setConfig: (key, value, typed) =>
 			patch({ config: { ...widget.config, [key]: value } }, typed ? key : undefined)
 	};
-	const rows = (list: ConfigField[]) =>
-		list.map((field) => (
-			<ConfigFieldRow key={field.key} widget={widget} field={field} context={rowContext} />
-		));
 	const groups = fieldGroups(fields, widget.config);
 	const all = groups.flatMap((group) => group.fields);
-	const formulas = all.filter((field) => field.kind === 'expr');
+	const formulas = all.filter((field): field is Formula => field.kind === 'expr');
+	// A formula shows with the setting it replaces. One for the value itself goes with the sensor.
+	const valueFormula = formulas.find((field) => !fields.some((f) => f.key === field.target));
+	const rows = (list: ConfigField[]) =>
+		list.map((field) => (
+			<ConfigFieldRow
+				key={field.key}
+				widget={widget}
+				field={field}
+				formula={formulas.find((formula) => formula.target === field.key)}
+				context={rowContext}
+			/>
+		));
 	const looks = groups
 		.filter((group) => group.group === 'Appearance')
 		.flatMap((group) => group.fields.filter((field) => field.kind !== 'expr'));
@@ -86,13 +92,20 @@ export default function WidgetProperties({
 		<>
 			{/* A widget that reads its own source has no sensor to pick. */}
 			{meta?.binds !== 'none' && (
-				<Field
+				<FormulaRow
 					label="Sensor"
+					name="value"
 					dirty={dirty.has('sensor')}
+					formula={valueFormula}
+					widget={widget}
+					context={rowContext}
 					help={
-						sensor && sensors.length > 0 && !sensors.includes(sensor) ? (
+						sensor &&
+						(sensors.length > 0 && !sensors.includes(sensor) ? (
 							<span role="status">Unknown sensor. The widget shows – until it appears.</span>
-						) : undefined
+						) : (
+							<Reading sensor={sensor} />
+						))
 					}
 				>
 					<Select
@@ -105,7 +118,7 @@ export default function WidgetProperties({
 						selectAllOnFocus
 						aria-label="sensor"
 					/>
-				</Field>
+				</FormulaRow>
 			)}
 			{rows(own)}
 			{placement && (
@@ -114,7 +127,9 @@ export default function WidgetProperties({
 						free={placement === 'floating'}
 						value={(key) => widget.rect[key]}
 						dirty={dirty}
-						onChange={(key, value) => patch({ rect: { ...widget.rect, [key]: value } })}
+						onChange={(key, value) =>
+							patch({ rect: { ...widget.rect, [key]: value } }, `rect.${key}`)
+						}
 					/>
 					{placement === 'flow' && (
 						<>
@@ -136,7 +151,6 @@ export default function WidgetProperties({
 					onOp={onOp}
 				/>
 			</Part>
-			{formulas.length > 0 && <Part title="Formulas">{rows(formulas)}</Part>}
 			<CodeSection code={code}>
 				<Field
 					label="Config (JSON)"
@@ -154,33 +168,6 @@ export default function WidgetProperties({
 					/>
 				</Field>
 			</CodeSection>
-			<Actions>
-				<Action tone="quiet" onClick={() => onOp({ op: 'makeWidget', id })}>
-					Save to My widgets
-				</Action>
-				{placement === 'floating' && (
-					<Action tone="quiet" onClick={() => onOp({ op: 'dock', id })}>
-						Snap into layout
-					</Action>
-				)}
-				{placement === 'flow' && (
-					<Action tone="quiet" onClick={() => onOp({ op: 'float', id })}>
-						Float
-					</Action>
-				)}
-				{arrange}
-				<Action
-					tone="quiet"
-					title="Restore this widget's default settings, CSS and sensor"
-					onClick={() => onOp({ op: 'resetWidget', id })}
-				>
-					Reset
-				</Action>
-				{helpAction}
-				<Action tone="danger" onClick={() => onOp({ op: 'remove', id })}>
-					Remove
-				</Action>
-			</Actions>
 		</>
 	);
 }

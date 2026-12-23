@@ -65,14 +65,15 @@
 	padding-inline: 8px;
 }
 /* Where a dragged row would land, or that it can't. */
-.st-tree .st-item[data-drop='ok'] {
-	outline: 2px dashed var(--ui-accent-fg);
-	outline-offset: -2px;
-}
-.st-tree .st-item[data-drop='no'] {
-	outline: 1px dashed var(--ui-danger-fg);
+.st-tree .st-item[data-drop='inside'] {
+	outline: 1px solid var(--ui-accent-fg);
 	outline-offset: -1px;
-	cursor: no-drop;
+}
+.st-tree .st-item[data-drop='before'] {
+	box-shadow: 0 -2px 0 -1px var(--ui-accent-fg);
+}
+.st-tree .st-item[data-drop='after'] {
+	box-shadow: 0 2px 0 -1px var(--ui-accent-fg);
 }
 
 /* --- Previews ------------------------------------------------------------------------------------ */

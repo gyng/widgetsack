@@ -167,6 +167,7 @@ it('opens Position first, and keeps each section as it was left for the next sel
 
 it('ignores edits when nothing listens', () => {
 	render(<Inspector pane="configure" widget={clock} />);
-	fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+	fireEvent.click(screen.getByRole('button', { name: 'More' }));
+	fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
 	expect(panel()).toBeVisible();
 });

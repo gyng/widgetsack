@@ -47,14 +47,47 @@
 .st-head:has(> .st-title > .st-name) > .st-title {
 	flex: 1;
 }
-.st-title:has(> .st-name[data-dirty='true'])::after,
-.st-inset:has(> [data-dirty='true']) > span::after {
+.st-title:has(> .st-name[data-dirty='true'])::after {
 	content: '•' / '';
 	color: var(--ui-accent-fg);
 }
 .st-title:has(> .st-name[data-dirty='true']) {
 	display: flex;
 	gap: 8px;
+}
+
+/* Changed since the last save: a dot at the far end, clear of the number. */
+.st-inset:has(> [data-dirty='true'])::after {
+	content: '•' / '';
+	position: absolute;
+	top: 6px;
+	right: 8px;
+	color: var(--ui-accent-fg);
+	pointer-events: none;
+}
+
+/* "fx" sits on the setting's own line, at the right edge of its control. */
+.st-fx {
+	position: relative;
+}
+.st-fx > .st-field:first-child {
+	padding-right: 32px;
+}
+.st-fx > .st-action {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 24px;
+	height: 40px;
+	padding: 0;
+	text-align: center;
+	font-style: italic;
+}
+.st-fx[data-active='true'] > .st-action {
+	color: var(--ui-accent-fg);
+}
+.st-fx[data-active='true'] > .st-field:first-child > :not(.st-help, :first-child) {
+	opacity: 0.5;
 }
 
 /* A setting that is not at its default offers "Reset" beside its name while the row is in use. */

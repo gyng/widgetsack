@@ -4,7 +4,7 @@ import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
 import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
-import { Action, Item, Switch } from './kit';
+import { Action, Item } from './kit';
 
 export type FrameMenu = {
 	open: boolean;
@@ -149,10 +149,6 @@ export type StageControls = {
 	zoom: number;
 	fit: () => void;
 	zoomToContent: () => void;
-	dropIntoFlow: boolean;
-	dropIntoCells: boolean;
-	onDropIntoFlow: (value: boolean) => void;
-	onDropIntoCells: (value: boolean) => void;
 	/** Present only in developer mode. */
 	copyDebug?: () => void;
 };
@@ -171,7 +167,6 @@ export function BottomBar({
 	onSave: () => void;
 	onRevert: () => void;
 }) {
-	const dropId = useId();
 	return (
 		<footer className="st-bottom">
 			{stage && (
@@ -196,30 +191,11 @@ export function BottomBar({
 					>
 						Focus
 					</Action>
-					<Action tone="quiet" aria-label="Canvas options" popoverTarget={dropId}>
-						Dropping
-					</Action>
-					<div id={dropId} popover="auto" className="st-menu st-menu-drop">
-						<label>
-							Into grids
-							<Switch
-								checked={stage.dropIntoFlow}
-								onChange={(e) => stage.onDropIntoFlow(e.currentTarget.checked)}
-							/>
-						</label>
-						<label>
-							Into cells
-							<Switch
-								checked={stage.dropIntoCells}
-								onChange={(e) => stage.onDropIntoCells(e.currentTarget.checked)}
-							/>
-						</label>
-						{stage.copyDebug && (
-							<button type="button" onClick={stage.copyDebug}>
-								Copy debug info
-							</button>
-						)}
-					</div>
+					{stage.copyDebug && (
+						<Action tone="quiet" onClick={stage.copyDebug}>
+							Copy debug info
+						</Action>
+					)}
 				</>
 			)}
 			<span className="st-gap" />

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, fireEvent, within } from '@testing-library/react';
-import Outline from './Outline';
+import { createEvent, render, fireEvent, screen, within } from '@testing-library/react';
+import { startCatalogDrag } from './canvas/catalogDrag';
+import Outline, { rowSlot } from './Outline';
 import { container, emptyRoot, group, leaf, type Container, type Leaf } from '../core/layoutTree';
 import type { WidgetInstance } from '../core/layout';
 
@@ -77,26 +78,6 @@ describe('Outline ARIA tree semantics', () => {
 		fireEvent.click(within(getByText('Row').closest('.st-item')!).getByLabelText('More actions'));
 		expect(getAllByText('Move up').length).toBe(1);
 		expect(getAllByText('Move down').length).toBe(1);
-	});
-});
-
-describe('Outline leaf-drop feedback', () => {
-	it('marks a leaf row as an invalid drop target on dragover (no reparent)', () => {
-		const onOp = vi.fn();
-		const { getAllByText } = render(<Outline root={tree()} onOp={onOp} />);
-		const leafRow = getAllByText('Text', { selector: '.st-item-name' })[0].closest(
-			'.st-item'
-		) as HTMLElement;
-		const data = {
-			getData: () => 'a',
-			dropEffect: '',
-			effectAllowed: ''
-		} as unknown as DataTransfer;
-		fireEvent.dragOver(leafRow, { dataTransfer: data });
-		expect(leafRow).toHaveAttribute('data-drop', 'no');
-		// dropping on a leaf does not reparent
-		fireEvent.drop(leafRow, { dataTransfer: data });
-		expect(onOp).not.toHaveBeenCalledWith(expect.objectContaining({ op: 'reparent' }));
 	});
 });
 
@@ -320,75 +301,109 @@ describe('Outline hover cross-highlight', () => {
 	});
 });
 
-describe('Outline drag-and-drop into containers', () => {
-	// happy-dom has no DataTransfer; a minimal stub that records type/data writes.
-	function fakeDataTransfer(initial: Record<string, string> = {}) {
-		const store: Record<string, string> = { ...initial };
-		return {
-			effectAllowed: '',
-			dropEffect: '',
-			setData: (k: string, v: string) => {
-				store[k] = v;
-			},
-			getData: (k: string) => store[k] ?? ''
-		};
-	}
-
-	it('dropping a node-id onto a CONTAINER row emits a reparent op', () => {
+describe('dragging in the outline', () => {
+	// happy-dom has no DataTransfer; `types` is what the page may read before the drop.
+	const transfer = () => {
+		const types: string[] = [];
+		return { effectAllowed: '', dropEffect: '', types, setData: (k: string) => types.push(k) };
+	};
+	const row = (name: string) => {
+		const el = screen.getByText(name).closest<HTMLElement>('.st-item')!;
+		el.getBoundingClientRect = () => new DOMRect(0, 100, 200, 40);
+		return el;
+	};
+	const show = () => {
 		const onOp = vi.fn();
-		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const containerRow = getByText('Row').closest('.st-item')!;
-		const dt = fakeDataTransfer({ 'text/x-node-id': 'b-clock' });
-		fireEvent.dragOver(containerRow, { dataTransfer: dt });
-		expect(containerRow).toHaveAttribute('data-drop', 'ok'); // valid target highlight
-		fireEvent.drop(containerRow, { dataTransfer: dt });
-		expect(onOp).toHaveBeenCalledWith({ op: 'reparent', id: 'b-clock', containerId: 'rowA' });
+		render(<Outline root={labelledRoot()} onOp={onOp} />);
+		return onOp;
+	};
+	// happy-dom's drag events drop the pointer position.
+	const at = (
+		el: HTMLElement,
+		type: 'dragOver' | 'drop',
+		clientY: number,
+		dataTransfer: object
+	) => {
+		const event = createEvent[type](el, { dataTransfer });
+		Object.defineProperty(event, 'clientY', { value: clientY });
+		fireEvent(el, event);
+	};
+	const over = (el: HTMLElement, clientY: number, dataTransfer: object) => {
+		at(el, 'dragOver', clientY, dataTransfer);
+		return el.getAttribute('data-drop');
+	};
+
+	it('goes before, inside or after a container by where on its row it is dropped', () => {
+		const onOp = show();
+		const dataTransfer = transfer();
+		fireEvent.dragStart(row('Clock'), { dataTransfer });
+		const target = row('Row');
+		expect(over(target, 104, dataTransfer)).toBe('before');
+		expect(over(target, 136, dataTransfer)).toBe('after');
+		expect(over(target, 120, dataTransfer)).toBe('inside');
+		fireEvent.dragLeave(target);
+		expect(target).not.toHaveAttribute('data-drop');
+		at(target, 'drop', 120, dataTransfer);
+		expect(onOp).toHaveBeenLastCalledWith(
+			expect.objectContaining({ op: 'reparent', id: 'b-clock', containerId: 'rowA' })
+		);
 	});
 
-	it('dropping a palette widget-type onto a container row emits a dropWidget op', () => {
-		const onOp = vi.fn();
-		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const containerRow = getByText('Row').closest('.st-item')!;
-		const dt = fakeDataTransfer({ 'text/x-widget-type': 'sparkline' });
-		fireEvent.dragOver(containerRow, { dataTransfer: dt });
-		fireEvent.drop(containerRow, { dataTransfer: dt });
-		expect(onOp).toHaveBeenCalledWith({
-			op: 'dropWidget',
-			containerId: 'rowA',
-			widgetType: 'sparkline'
-		});
+	it('goes before or after a widget, and only inside the main column', () => {
+		const onOp = show();
+		const dataTransfer = transfer();
+		fireEvent.dragStart(row('Row'), { dataTransfer });
+		const clock = row('Clock');
+		expect(over(clock, 101, dataTransfer)).toBe('before');
+		expect(over(clock, 139, dataTransfer)).toBe('after');
+		expect(over(row('Main column'), 101, dataTransfer)).toBe('inside');
+		at(clock, 'drop', 139, dataTransfer);
+		expect(onOp).toHaveBeenLastCalledWith(
+			expect.objectContaining({ op: 'reparent', id: 'rowA', containerId: 'root' })
+		);
 	});
 
-	it('dragging a row writes its node id onto the dataTransfer (so it can be reparented)', () => {
-		const { getByText } = render(<Outline root={labelledRoot()} />);
-		const leafRow = getByText('Clock').closest('.st-item')!;
-		const dt = fakeDataTransfer();
-		fireEvent.dragStart(leafRow, { dataTransfer: dt });
-		// The row carries its node id as the drag payload → a later drop reparents THIS node.
-		expect(dt.getData('text/x-node-id')).toBe('b-clock');
+	it('refuses itself, its own contents and anything that is not from the Studio', () => {
+		const onOp = show();
+		const dataTransfer = transfer();
+		expect(over(row('Row'), 120, dataTransfer)).toBeNull();
+		at(row('Row'), 'drop', 120, dataTransfer);
+		fireEvent.dragStart(row('Row'), { dataTransfer });
+		expect(over(row('Row'), 120, dataTransfer)).toBeNull();
+		const inner = document.querySelectorAll<HTMLElement>('.st-item[aria-level="3"]')[0];
+		expect(over(inner, 0, dataTransfer)).toBeNull();
+		fireEvent.dragEnd(row('Row'));
+		expect(over(row('Clock'), 101, dataTransfer)).toBeNull();
+		expect(onOp).not.toHaveBeenCalled();
 	});
 
-	it('drag-leave clears the drop-target highlight from a container row', () => {
-		const { getByText } = render(<Outline root={labelledRoot()} />);
-		const containerRow = getByText('Row').closest('.st-item')!;
-		const dt = fakeDataTransfer({ 'text/x-node-id': 'b-clock' });
-		fireEvent.dragOver(containerRow, { dataTransfer: dt });
-		expect(containerRow).toHaveAttribute('data-drop', 'ok');
-		fireEvent.dragLeave(containerRow, { dataTransfer: dt });
-		expect(containerRow).not.toHaveAttribute('data-drop');
+	it('takes something from the catalog', () => {
+		const onOp = show();
+		const dataTransfer = transfer();
+		startCatalogDrag({ dataTransfer } as never, { type: 'gauge' });
+		expect(over(row('Clock'), 101, dataTransfer)).toBe('before');
+		at(row('Clock'), 'drop', 101, dataTransfer);
+		expect(onOp).toHaveBeenLastCalledWith(
+			expect.objectContaining({ op: 'placeNew', item: { type: 'gauge' } })
+		);
 	});
 
-	it('tolerates drag events that carry no dataTransfer (synthetic drags)', () => {
-		const { getByText } = render(<Outline root={labelledRoot()} />);
-		const leafRow = getByText('Clock').closest('.st-item')!;
-		const containerRow = getByText('Row').closest('.st-item')!;
-		// No dataTransfer on any of these — the handlers must skip the payload/effect writes without
-		// crashing, and the visual target feedback still applies (it doesn't depend on the payload).
-		fireEvent.dragStart(leafRow);
-		fireEvent.dragOver(leafRow);
-		expect(leafRow).toHaveAttribute('data-drop', 'no');
-		fireEvent.dragOver(containerRow);
-		expect(containerRow).toHaveAttribute('data-drop', 'ok');
+	it('counts slots without the row being moved', () => {
+		const root = container(
+			'root',
+			'col',
+			['a', 'b', 'c'].map((id) => leaf(prim(id, 'text')))
+		);
+		const [a, , c] = root.children;
+		expect(rowSlot(root, c, 'before', 'a')).toEqual({ containerId: 'root', index: 1 });
+		expect(rowSlot(root, a, 'after', null)).toEqual({ containerId: 'root', index: 1 });
+		expect(rowSlot(root, root, 'inside', 'b')).toEqual({ containerId: 'root', index: 2 });
+	});
+
+	it('calls what fills a grid a cell', () => {
+		const cell = container('c1', 'col', [leaf(prim('a', 'text'))]);
+		render(<Outline root={container('root', 'col', [container('g', 'grid', [cell])])} />);
+		expect(screen.getByText('Cell 1')).toBeVisible();
 	});
 });
 
@@ -457,25 +472,6 @@ describe('Outline root row', () => {
 		const rootRow = getByText('Main column').closest('.st-item') as HTMLElement;
 		expect(rootRow).toHaveAttribute('aria-selected', 'true');
 		expect(rootRow).toHaveAttribute('data-on', 'true');
-	});
-
-	it('accepts a drop onto the root row (highlight + reparent into root)', () => {
-		const onOp = vi.fn();
-		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const rootRow = getByText('Main column').closest('.st-item') as HTMLElement;
-		const store: Record<string, string> = { 'text/x-node-id': 'b-clock' };
-		const dt = {
-			dropEffect: '',
-			effectAllowed: '',
-			setData: (k: string, v: string) => {
-				store[k] = v;
-			},
-			getData: (k: string) => store[k] ?? ''
-		};
-		fireEvent.dragOver(rootRow, { dataTransfer: dt });
-		expect(rootRow).toHaveAttribute('data-drop', 'ok'); // root is a container → a valid drop target
-		fireEvent.drop(rootRow, { dataTransfer: dt });
-		expect(onOp).toHaveBeenCalledWith({ op: 'reparent', id: 'b-clock', containerId: 'root' });
 	});
 });
 

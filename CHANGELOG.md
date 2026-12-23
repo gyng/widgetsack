@@ -23,8 +23,19 @@ Notable changes per release. Older releases are described by their auto-generate
   widgets, switch monitor, take a picture of one widget, undo and save. Studio opens by itself when
   an agent needs it.
 
+- Studio: **Duplicate** (Ctrl+D) copies the selected widgets.
+
 ### Changed
 
+- Dragging in Studio shows where a widget will land and says so beside the pointer. Hold Alt to place it
+  freely or Shift to share a grid cell, and press Escape to put it back. Widgets, saved widgets and
+  templates can be dragged from the list straight into a row, column or grid cell. This replaces the
+  **Dropping** options.
+- A dragged widget leans with its movement, its neighbours make room, and it settles where you drop it.
+  None of this moves when your system is set to reduce motion.
+- A widget's settings are shorter. Less common actions are under **More**, a formula opens with **fx**
+  beside the setting it replaces, and the sensor shows its current reading. Drag a number's name
+  sideways to change it.
 - Studio has a new, simpler look with three columns. The left column lists your widgets, the middle
   shows the canvas or a page, and the right column shows the settings of the selected widget.
 - Studio's sections are now at the top of the left column. **My widgets** replaces **Build**, and
