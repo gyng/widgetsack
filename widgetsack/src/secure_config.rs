@@ -1,11 +1,16 @@
-//! Credential-bearing config persistence. On Windows the whole JSON document is encrypted with
-//! the current user's DPAPI key before the existing atomic file replacement; legacy plaintext JSON
-//! is migrated on first successful read. The non-Windows implementation stays plaintext so pure
-//! backend tests can run on CI even though the application itself is Windows-only.
+//! Credential-bearing config persistence. The whole JSON document is encrypted before the existing
+//! atomic file replacement: with the current user's DPAPI key on Windows, with a key held in the login
+//! Keychain on macOS (keychain.rs). Legacy plaintext JSON is migrated on first successful read. Other
+//! platforms are not shipped and store it in the clear.
 
 use std::path::Path;
 
+#[cfg(target_os = "macos")]
+const PREFIX: &str = "widgetsack-keychain-v1:";
+#[cfg(not(target_os = "macos"))]
 const PREFIX: &str = "widgetsack-dpapi-v1:";
+/// What every protected format starts with. Plaintext configs are JSON, so they never do.
+const ANY_PREFIX: &str = "widgetsack-";
 
 pub fn read(path: &Path) -> Result<Option<String>, String> {
     read_with(path, write)
@@ -29,6 +34,12 @@ fn read_with(
         return String::from_utf8(clear)
             .map(Some)
             .map_err(|e| format!("decrypted config is not UTF-8: {e}"));
+    }
+
+    // Sealed by another platform (a copied or synced config folder) or a newer version. "Migrating" it
+    // as if it were plaintext would destroy it.
+    if raw.starts_with(ANY_PREFIX) {
+        return Err("saved credentials were protected on another system; enter them again".into());
     }
 
     // Existing installs have plaintext JSON. Return it only after replacing the file with the
@@ -84,12 +95,15 @@ fn hex_nibble(byte: u8) -> Result<u8, String> {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+use crate::keychain::{protect, unprotect};
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn protect(clear: &[u8]) -> Result<Vec<u8>, String> {
     Ok(clear.to_vec())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn unprotect(encrypted: &[u8]) -> Result<Vec<u8>, String> {
     Ok(encrypted.to_vec())
 }
@@ -206,6 +220,21 @@ mod tests {
         assert_eq!(read(&path).unwrap().as_deref(), Some(clear));
 
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_config_sealed_elsewhere_is_refused_and_left_alone() {
+        let path = std::env::temp_dir().join(format!(
+            "widgetsack-secure-config-foreign-{}.json",
+            std::process::id()
+        ));
+        let foreign = "widgetsack-other-v9:00ff";
+        std::fs::write(&path, foreign).unwrap();
+        let result = read_with(&path, |_, _| panic!("must not migrate"));
+        let stored = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(result.is_err());
+        assert_eq!(stored, foreign);
     }
 
     #[test]

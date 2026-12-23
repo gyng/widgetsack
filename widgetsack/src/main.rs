@@ -41,6 +41,8 @@ pub mod hotkey;
 mod http_response;
 mod integration_task;
 pub mod keepalive;
+#[cfg(target_os = "macos")]
+mod keychain;
 mod layout_grants;
 pub mod listener;
 pub mod llm;
