@@ -54,7 +54,7 @@ import {
 	type Leaf,
 	type WidgetDef
 } from '../core/layoutTree';
-import { demoSeed } from '../core/templates';
+import { starterWidgets } from '../core/starterPack';
 import {
 	collectContainerRects,
 	collectGridPlaceholders,
@@ -269,10 +269,8 @@ export default function Canvas({ studio = false }: Props) {
 	);
 	const [monitorOptions, setMonitorOptions] = useState<MonitorOption[]>([]);
 
-	// The seed floating layer (demo on the primary, empty on secondaries). Computed once. The demo is
-	// the actual system/network/nowplaying TEMPLATES instantiated (core/templates.demoSeed) — the
-	// default skin has one source of truth instead of a hand-built copy that drifts.
-	const seedFloating = useMemo<Leaf[]>(() => (monitorParam() ? [] : demoSeed()), []);
+	// What a new install shows on the primary monitor (nothing on the others). Computed once.
+	const seedFloating = useMemo<Leaf[]>(() => (monitorParam() ? [] : starterWidgets()), []);
 
 	const model = useEditorModel(studio, seedFloating);
 	const { state, dispatch, handleOp: dispatchOp, commitOp, mutateNoSave } = model;

@@ -22,6 +22,8 @@ export default function PresetGallery() {
 			<h2>Dashboard presets</h2>
 			<div className="preset-grid">
 				{Object.values(DASHBOARD_SACKS).map((sack) => {
+					// The starter pack is separate widgets, not one dashboard.
+					if (sack.library!.defs.length > 1) return null;
 					const def = sack.library!.defs[0];
 					const selector = `[data-def="${def.id}"]`;
 					const child = def.child;

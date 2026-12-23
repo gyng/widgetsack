@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { DASHBOARD_SACKS } from './dashboardSacks';
+import { STARTER_NAME } from './starterPack';
 import { unpackSack, mergeLibrary } from './sack';
 import { isContainer } from './layoutTree';
 describe('dashboard sacks', () => {
-	it('ships five importable reusable dashboards with unique IDs and coherent dimensions', () => {
+	it('ships importable reusable dashboards with unique IDs and coherent dimensions', () => {
 		expect(Object.keys(DASHBOARD_SACKS)).toEqual([
-			'Built-in: Local desktop',
+			'Built-in: Starter',
+			'Built-in: Local desktop (legacy)',
 			'Built-in: Work',
 			'Built-in: Gaming',
 			'Built-in: Home',
 			'Built-in: Minimal'
 		]);
-		for (const sack of Object.values(DASHBOARD_SACKS)) {
+		for (const [name, sack] of Object.entries(DASHBOARD_SACKS)) {
+			if (name === STARTER_NAME) continue; // widgets, not one dashboard: starterPack.test.ts
 			expect(unpackSack(JSON.stringify(sack))).toEqual(sack);
 			const def = sack.library!.defs[0];
 			expect(def.size.w).toBeGreaterThan(360);

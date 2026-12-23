@@ -1,6 +1,7 @@
 import type { Sack } from './sack';
 import type { LayoutNode } from './layoutTree';
 import { createWidget, NOWPLAYING_DEFAULT_CSS } from './widget';
+import { STARTER_NAME, STARTER_SACK } from './starterPack';
 import { LOCAL_DESKTOP_PRESET_NAME, LOCAL_DESKTOP_SACK } from './localDesktop';
 
 function dashboard(
@@ -48,6 +49,7 @@ function dashboard(
 
 /** Built-in sacks share the exact import path used by user-exported sacks; no files are overwritten. */
 export const DASHBOARD_SACKS: Record<string, Sack> = {
+	[STARTER_NAME]: STARTER_SACK,
 	[LOCAL_DESKTOP_PRESET_NAME]: LOCAL_DESKTOP_SACK,
 	'Built-in: Work': dashboard('Work', '#77c4d3', [
 		{ type: 'clock', height: 42, config: { format: 'ddd D MMM · HH:mm' } },

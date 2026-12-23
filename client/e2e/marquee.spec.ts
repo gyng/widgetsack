@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { gotoStudio } from './helpers';
+import { gotoStudioWithButton } from './helpers';
 
 // Rubber-band selection needs a real layout engine: the marquee box is compared against the MEASURED
 // widget rects, and the press must land on the stage's covering elements (.flow-frame / the root
@@ -31,7 +31,7 @@ async function emptyPointInsideMonitor(page: Page): Promise<{ x: number; y: numb
 test('a marquee dragged from an empty point INSIDE the monitor selects the widgets it crosses', async ({
 	page
 }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	const target = page.locator('.widget[data-type="button"]').first();
 	await expect(target).toBeVisible();
 	const box = (await target.boundingBox())!;
@@ -49,7 +49,7 @@ test('a marquee dragged from an empty point INSIDE the monitor selects the widge
 });
 
 test('a plain click on empty monitor space (no drag) clears the selection', async ({ page }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	const target = page.locator('.widget[data-type="button"]').first();
 	await target.locator('button.drag-overlay').click();
 	await expect(target).toHaveClass(/selected/);

@@ -29,6 +29,9 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Changed
 
+- New installs start with the **Starter** widgets: time and date, CPU, memory and GPU, network speed, and
+  now playing. They are also under **Saved and shared**, where the earlier set is now **Local desktop
+  (legacy)**. Layouts you have saved don't change.
 - Dragging in Studio shows where a widget will land and says so beside the pointer. Hold Alt to place it
   freely or Shift to share a grid cell, and press Escape to put it back. Widgets, saved widgets and
   templates can be dragged from the list straight into a row, column or grid cell. This replaces the

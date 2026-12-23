@@ -34,9 +34,9 @@ test('built-in local preset loads onto the selected monitor and discovers hardwa
 	page.on('dialog', (dialog) => dialog.accept());
 	await openSection(page, 'sacks');
 	await expect(
-		page.getByRole('button', { name: 'Delete saved layout Built-in: Local desktop' })
+		page.getByRole('button', { name: 'Delete saved layout Built-in: Local desktop (legacy)' })
 	).toHaveCount(0);
-	await page.getByRole('button', { name: 'Built-in: Local desktop', exact: true }).click();
+	await page.getByRole('button', { name: 'Built-in: Local desktop (legacy)', exact: true }).click();
 	await openSection(page, 'layouts');
 	await page.getByRole('button', { name: 'Zoom to content', exact: true }).click();
 	await expect(

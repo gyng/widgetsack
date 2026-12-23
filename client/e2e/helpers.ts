@@ -12,6 +12,23 @@ export async function gotoStudio(page: Page): Promise<void> {
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 }
 
+/** The Studio on a layout of its own: a gauge and a floating button, clear of each other. */
+export async function gotoStudioWithButton(page: Page): Promise<void> {
+	const widget = (id: string, type: string, rect: object, config: object) => ({
+		id,
+		unit: { id, type, rect, config }
+	});
+	const floating = [
+		widget('gauge-1', 'gauge', { x: 210, y: 16, w: 110, h: 110 }, {}),
+		widget('button-1', 'button', { x: 16, y: 310, w: 90, h: 44 }, { label: 'Tap' })
+	];
+	const root = { id: 'root', kind: 'col', children: [] };
+	const layout = JSON.stringify({ version: 2, monitors: { default: { root, floating } } });
+	await page.goto(`/?mockLayout=${encodeURIComponent(layout)}`);
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	await expect(page.locator('.widget[data-type="button"]')).toBeVisible();
+}
+
 /**
  * Attach console/error watchers BEFORE navigating. Returns the two things a clean boot must never
  * produce: real JS errors (the benign favicon-404 is filtered) and the harness's own unmocked-command

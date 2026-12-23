@@ -3,7 +3,7 @@
 // canvas/useSavedLayouts and arrive as props.
 import { useState } from 'react';
 import type { PresetStatus } from './canvas/useSavedLayouts';
-import { LOCAL_DESKTOP_PRESET_NAME } from '../core/localDesktop';
+import { isBuiltinLayout } from '../core/builtinLayouts';
 import { Action, Input, Item, Label, Note } from '../studio/kit';
 import './SavedLayoutsPanel.css';
 
@@ -60,7 +60,7 @@ export default function SavedLayoutsPanel({
 					title="Replace this monitor’s layout with this one"
 					onClick={() => onLoad(n)}
 					actions={
-						n !== LOCAL_DESKTOP_PRESET_NAME && (
+						!isBuiltinLayout(n) && (
 							<Action aria-label={`Delete saved layout ${n}`} onClick={() => onDelete(n)}>
 								Delete
 							</Action>

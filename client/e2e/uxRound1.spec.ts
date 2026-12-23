@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import {
 	addWidget,
 	gotoStudio,
+	gotoStudioWithButton,
 	leftColumn,
 	navItem,
 	openCatalog,
@@ -236,7 +237,7 @@ test('theme editor: Escape with edits asks before discarding; Tab stays inside t
 test('Zoom to content fits the selection (zoom changes) and the studio says Save, not draft', async ({
 	page
 }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	const before = await page.getByLabel('Zoom level').textContent();
 	await page.locator('.widget[data-type="button"] button.drag-overlay').click();
 	await page.getByRole('button', { name: 'Zoom to content' }).click();

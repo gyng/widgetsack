@@ -15,7 +15,7 @@ import type {
 	ParamSpec,
 	WidgetInstance
 } from './layoutTree';
-import { container, group, isContainer, isGroup, leaf } from './layoutTree';
+import { container, isContainer, isGroup, leaf } from './layoutTree';
 import { applyParams } from './solve';
 import { NOWPLAYING_DEFAULT_CSS, createWidget } from './widget';
 import { dashboardMetas } from './dashboardMetas';
@@ -405,7 +405,7 @@ export const TEMPLATES: Template[] = [
 	...aiUsageTemplates,
 	{
 		id: 'local-desktop',
-		name: 'Local desktop',
+		name: 'Local desktop (legacy)',
 		description: 'Clock, media, network, dynamic CPU core charts, and automatic monitor inputs',
 		size: LOCAL_DESKTOP_DEF.size,
 		tree: () => structuredClone(LOCAL_DESKTOP_DEF.child)
@@ -693,34 +693,4 @@ export function freshIds(node: LayoutNode): LayoutNode {
 		? { ...node.unit, id: `group-${rand()}`, child: freshIds(node.unit.child) }
 		: { ...node.unit, id: `${node.unit.type}-${rand()}` };
 	return { ...node, id: unit.id, unit };
-}
-
-/** The primary monitor's first-run demo layout: the actual `system` / `network` / `nowplaying`
- * templates instantiated as floating self-contained groups (the templates ARE the default skin —
- * one source of truth, no hand-built copy to drift), plus a small interactive demo button. Fresh
- * ids per call. */
-export function demoSeed(): Leaf[] {
-	const place = (templateId: string, x: number, y: number): Leaf => {
-		const t = getTemplate(templateId);
-		/* v8 ignore next -- demoSeed names only statically registered built-in templates. */
-		if (!t) throw new Error(`built-in template ${templateId} missing`);
-		const g = group(`grp-${rand()}`, { ...t.size }, freshIds(instantiateTemplate(t)), {
-			name: t.name,
-			config: { x, y } // a floating group's anchor lives in its config
-		});
-		return leaf(g);
-	};
-	const button: WidgetInstance = {
-		id: `button-${rand()}`,
-		type: 'button',
-		rect: { x: 16, y: 310, w: 90, h: 44 },
-		config: { label: 'Tap' },
-		interactive: true
-	};
-	return [
-		place('system', 16, 16),
-		place('network', 16, 176),
-		place('nowplaying', 210, 16),
-		leaf(button)
-	];
 }

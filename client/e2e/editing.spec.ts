@@ -1,5 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, openSection, properties, rightClickEmptyCanvas, studioPage } from './helpers';
+import {
+	gotoStudio,
+	gotoStudioWithButton,
+	openSection,
+	properties,
+	rightClickEmptyCanvas,
+	studioPage
+} from './helpers';
 
 // Direct-manipulation editor flows: the right-click → menu → op pipeline, selection, and delete/undo.
 // These live entirely in the in-memory editor model (no backend), but need a real layout engine
@@ -73,14 +80,14 @@ test('splitting the empty flow root into a 2×2 grid yields a grid container wit
 });
 
 test('clicking a widget selects it and fills the properties', async ({ page }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	await page.locator('.widget[data-type="button"] button.drag-overlay').click();
 	await expect(page.locator('.widget.selected')).toHaveCount(1);
 	await expect(properties(page).getByRole('heading', { level: 1 })).toHaveText(/button/i);
 });
 
 test('removing a widget via the context menu drops it; Undo restores it', async ({ page }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	const widgets = page.locator('.widget');
 	const before = await widgets.count();
 	expect(before).toBeGreaterThan(0);

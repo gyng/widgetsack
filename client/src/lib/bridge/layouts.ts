@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from './contract';
 import { logClient } from './logging';
-import { LOCAL_DESKTOP_PRESET_NAME, localDesktopPreset } from '../core/localDesktop';
+import { BUILTIN_LAYOUT_NAMES, builtinLayout, isBuiltinLayout } from '../core/builtinLayouts';
 
 // One backup per session: every parse-failure path funnels here, and the FIRST one wins — later
 // calls would only re-copy the same bytes (or, worse, a default layout already saved over them).
@@ -36,17 +36,18 @@ export async function loadLayoutRaw(requireReadable = false): Promise<string | n
 /** The names of saved layout profiles (file stems of `layouts/*.layout.json`). */
 export async function listLayouts(requireComplete = false): Promise<string[]> {
 	try {
-		return [LOCAL_DESKTOP_PRESET_NAME, ...(await invoke<string[]>(COMMANDS.listLayouts))];
+		return [...BUILTIN_LAYOUT_NAMES, ...(await invoke<string[]>(COMMANDS.listLayouts))];
 	} catch (err) {
 		if (requireComplete) throw err;
 		console.warn('list_layouts failed', err);
-		return [LOCAL_DESKTOP_PRESET_NAME];
+		return [...BUILTIN_LAYOUT_NAMES];
 	}
 }
 
 /** The raw JSON of saved layout `name`, or null if it doesn't exist / fails to read. */
 export async function readLayout(name: string): Promise<string | null> {
-	if (name === LOCAL_DESKTOP_PRESET_NAME) return JSON.stringify(localDesktopPreset());
+	const builtin = builtinLayout(name);
+	if (builtin) return builtin;
 	try {
 		return await invoke<string | null>(COMMANDS.readLayout, { name });
 	} catch (err) {
@@ -61,7 +62,7 @@ export async function saveLayoutAs(
 	contents: string,
 	overwrite = true
 ): Promise<string | null> {
-	if (name === LOCAL_DESKTOP_PRESET_NAME) return null;
+	if (isBuiltinLayout(name)) return null;
 	try {
 		return await invoke<string>(COMMANDS.saveLayoutAs, { name, contents, overwrite });
 	} catch (err) {
@@ -72,7 +73,7 @@ export async function saveLayoutAs(
 
 /** Delete saved layout `name` (idempotent). Returns true on success. */
 export async function deleteLayout(name: string): Promise<boolean> {
-	if (name === LOCAL_DESKTOP_PRESET_NAME) return false;
+	if (isBuiltinLayout(name)) return false;
 	try {
 		await invoke(COMMANDS.deleteLayout, { name });
 		return true;

@@ -3,7 +3,6 @@ import type { UsageProvider } from './aiUsage';
 import {
 	BUILTIN_TEMPLATE_GROUP,
 	TEMPLATES,
-	demoSeed,
 	freshIds,
 	getTemplate,
 	instantiateTemplate,
@@ -303,52 +302,6 @@ describe('freshIds', () => {
 		// Structure (and configs) survive: same JSON modulo the ids.
 		const strip = (n: LayoutNode): string => JSON.stringify(n, (k, v) => (k === 'id' ? 0 : v));
 		expect(strip(out)).toBe(strip(src));
-	});
-});
-
-describe('demoSeed (the default skin = the templates, single source of truth)', () => {
-	it('seeds the system/network/nowplaying templates as floating groups + a demo button', () => {
-		const seed = demoSeed();
-		const groups = seed.filter((l) => isGroup(l.unit));
-		expect(groups.map((l) => (isGroup(l.unit) ? l.unit.name : ''))).toEqual([
-			'System monitor',
-			'Network',
-			'Now playing'
-		]);
-		// Each group is SELF-CONTAINED (inline child, no library def) and anchored via config x/y.
-		for (const g of groups) {
-			if (!isGroup(g.unit)) continue;
-			expect(g.unit.def).toBeUndefined();
-			expect(g.unit.child).toBeTruthy();
-			expect(typeof g.unit.config?.x).toBe('number');
-			expect(typeof g.unit.config?.y).toBe('number');
-		}
-		const button = seed.find((l) => !isGroup(l.unit) && l.unit.type === 'button');
-		expect(button, 'interactive demo button present').toBeTruthy();
-	});
-
-	it('group contents mirror the actual templates (same widget types/sensors as the source trees)', () => {
-		const shape = (n: LayoutNode): string[] =>
-			leaves(n)
-				.map((w) => `${w.type}:${w.sensor ?? ''}`)
-				.sort();
-		const seed = demoSeed();
-		for (const [i, id] of ['system', 'network', 'nowplaying'].entries()) {
-			const g = seed[i];
-			if (!isLeaf(g) || !isGroup(g.unit) || !g.unit.child) throw new Error('expected a group');
-			expect(shape(g.unit.child), id).toEqual(shape(treeOf(id)));
-		}
-	});
-
-	it('every call yields fresh, non-colliding ids (including inside the group children)', () => {
-		const ids = (ls: Leaf[]): string[] =>
-			ls.flatMap((l) => [
-				l.id,
-				...(isGroup(l.unit) && l.unit.child ? nodes(l.unit.child).map((n) => n.id) : [])
-			]);
-		const a = ids(demoSeed());
-		const b = ids(demoSeed());
-		expect(new Set([...a, ...b]).size).toBe(a.length + b.length);
 	});
 });
 

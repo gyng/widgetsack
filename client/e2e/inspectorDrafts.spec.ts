@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { addWidget, gotoStudio, openPart, properties } from './helpers';
+import { addWidget, gotoStudio, gotoStudioWithButton, openPart, properties } from './helpers';
 
 // Properties commit-on-blur fields must not lose a draft when the selection moves: the stage selects
 // on pointerdown, before the field blurs, which used to remount the CSS editor (dropping the draft)
@@ -11,7 +11,7 @@ const moveHandle = (page: Page, name: string) =>
 test('a config JSON draft lands on its own widget when another widget is selected', async ({
 	page
 }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	await addWidget(page, 'Text');
 	// Park it clear of the button's resize handles so the stage click below lands on it.
 	for (const [field, value] of [
@@ -37,7 +37,7 @@ test('a config JSON draft lands on its own widget when another widget is selecte
 });
 
 test('Escape in a properties text field keeps the selection', async ({ page }) => {
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	await moveHandle(page, 'button').click();
 	await openPart(properties(page), 'Code');
 	await page.getByRole('textbox', { name: 'Config (JSON)', exact: true }).focus();
