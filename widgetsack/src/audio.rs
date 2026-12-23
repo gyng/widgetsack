@@ -1636,26 +1636,34 @@ mod tests {
         assert_eq!(v, Ok(42));
     }
 
+    /// Wait until every closure has finished, so none counts against a later call's bound.
+    async fn drained() {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while COM_CALLS_IN_FLIGHT.load(std::sync::atomic::Ordering::Acquire) > 0 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "in-flight count never drained"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
     /// …and releases the caller with an error (naming the command) when it overruns the budget,
     /// instead of blocking for as long as the (stuck) COM call takes.
     #[tokio::test]
     async fn com_call_times_out_and_names_the_command() {
         let _serial = serial().await;
-        let started = std::time::Instant::now();
-        let v = com_call("get_audio_volume", Duration::from_millis(30), || {
-            std::thread::sleep(Duration::from_millis(400));
-            1u8
+        let (release, stuck) = std::sync::mpsc::channel::<()>();
+        let v = com_call("get_audio_volume", Duration::from_millis(30), move || {
+            let _ = stuck.recv();
         })
         .await;
+        // The closure is still blocked on `release`, so the caller was not held until it finished.
         let err = v.unwrap_err();
         assert!(err.contains("get_audio_volume"), "{err}");
         assert!(err.contains("timed out"), "{err}");
-        assert!(
-            started.elapsed() < Duration::from_millis(350),
-            "caller was released early"
-        );
-        // Let the stuck closure finish so it doesn't count against the next test's bound.
-        tokio::time::sleep(Duration::from_millis(450)).await;
+        drop(release);
+        drained().await;
     }
 
     /// While `COM_CALL_MAX_IN_FLIGHT` calls are stuck, a further one fails fast (no new pool thread
@@ -1688,14 +1696,7 @@ mod tests {
         assert!(err.contains("busy"), "{err}");
         // Release them and wait for the count to drain; then the call goes through.
         drop(release_tx);
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while COM_CALLS_IN_FLIGHT.load(std::sync::atomic::Ordering::Acquire) > 0 {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "in-flight count never drained"
-            );
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        drained().await;
         assert_eq!(com_call("ok", Duration::from_secs(1), || 1u8).await, Ok(1));
     }
 }
