@@ -20,7 +20,7 @@ it('keeps the clock small enough for a shader', () => {
 
 describe('the picture under the effect', () => {
 	const resolve = (name: string) => (name === 'loading.png' ? '' : `asset://${name}`);
-	const desktop = { kind: 'image', src: 'desk', fit: 'cover', opacity: 1 };
+	const desktop = { kind: 'image', src: 'desk', fit: 'cover', opacity: 1, desktop: true };
 
 	it('is the desktop picture when the monitor has no background of its own', () => {
 		expect(pictureFor(undefined, resolve, 'desk')).toEqual({ layers: [desktop], dim: 0 });

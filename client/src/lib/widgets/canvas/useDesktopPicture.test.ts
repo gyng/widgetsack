@@ -38,6 +38,17 @@ it('follows changes, and a slow old answer does not replace a new one', async ()
 	expect(off).toHaveBeenCalledOnce();
 });
 
+it('forgets the picture when nothing needs it any more', async () => {
+	read.mockResolvedValueOnce('one');
+	const { result, rerender } = renderHook(({ on }) => useDesktopPicture(on), {
+		initialProps: { on: true }
+	});
+	await act(async () => undefined);
+	expect(result.current).toBe('one');
+	rerender({ on: false });
+	expect(result.current).toBeUndefined();
+});
+
 it('has no picture when reading fails', async () => {
 	read.mockRejectedValueOnce(new Error('denied'));
 	const { result } = renderHook(() => useDesktopPicture(true));

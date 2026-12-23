@@ -1,8 +1,22 @@
 // Loads the pictures that lie under an effect and paints them on one canvas, as the page shows
 // them. What to load and where it goes is decided in core/effectScene.ts.
-import { placePicture, type Picture, type PictureLayer } from '../../core/effectScene';
+import { desktopPicture } from '../../bridge/desktopPicture';
+import {
+	DESKTOP_WIDTH,
+	placePicture,
+	type Picture,
+	type PictureLayer
+} from '../../core/effectScene';
 
 export type LoadedPicture = { layers: [PictureLayer, HTMLImageElement | null][]; dim: number };
+
+async function loadImage(src: string): Promise<HTMLImageElement> {
+	const image = new Image();
+	image.crossOrigin = 'anonymous'; // or the pixels could not go to the graphics card
+	image.src = src;
+	await image.decode();
+	return image;
+}
 
 /** null when an image can't be loaded: the effect is then drawn as over an unknown picture. */
 export async function loadPicture(picture: Picture | null): Promise<LoadedPicture | null> {
@@ -11,11 +25,13 @@ export async function loadPicture(picture: Picture | null): Promise<LoadedPictur
 		const layers = await Promise.all(
 			picture.layers.map(async (layer): Promise<[PictureLayer, HTMLImageElement | null]> => {
 				if (layer.kind === 'color') return [layer, null];
-				const image = new Image();
-				image.crossOrigin = 'anonymous'; // or the pixels could not go to the graphics card
-				image.src = layer.src;
-				await image.decode();
-				return [layer, image];
+				try {
+					return [layer, await loadImage(layer.src)];
+				} catch (error) {
+					const again = layer.desktop && (await desktopPicture(DESKTOP_WIDTH));
+					if (!again) throw error;
+					return [layer, await loadImage(again)];
+				}
 			})
 		);
 		return { layers, dim: picture.dim };

@@ -8,9 +8,13 @@ export const effectTime = (ms: number): number => (ms / 1000) % 86_400;
 
 // --- the picture under the effect ------------------------------------------------------------------
 
+/** Ask for the desktop picture this wide: the widest canvas an effect draws. */
+export const DESKTOP_WIDTH = 2560;
+
 export type PictureLayer =
 	| { kind: 'color'; color: string; opacity: number }
-	| { kind: 'image'; src: string; fit: BackgroundFit; opacity: number };
+	/** `desktop`: its address does not last, so ask for a new one when it can't be loaded. */
+	| { kind: 'image'; src: string; fit: BackgroundFit; opacity: number; desktop?: true };
 /** Bottom layer first; `dim` darkens the result. */
 export type Picture = { layers: PictureLayer[]; dim: number };
 
@@ -25,7 +29,7 @@ export function pictureFor(
 	desktop: string | null | undefined
 ): Picture | null | undefined {
 	const under: PictureLayer[] = desktop
-		? [{ kind: 'image', src: desktop, fit: 'cover', opacity: 1 }]
+		? [{ kind: 'image', src: desktop, fit: 'cover', opacity: 1, desktop: true }]
 		: [];
 	if (!background?.src) return desktop ? { layers: under, dim: 0 } : (desktop as null | undefined);
 	const { kind, src, fit = 'cover', opacity = 1, dim = 0 } = background;

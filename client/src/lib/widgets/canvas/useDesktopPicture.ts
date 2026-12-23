@@ -1,9 +1,7 @@
 // The desktop picture, read only while something needs it, and again when the user changes it.
 import { useEffect, useState } from 'react';
+import { DESKTOP_WIDTH } from '../../core/effectScene';
 import { desktopPicture, onDesktopPictureChanged } from '../../bridge/desktopPicture';
-
-/** As wide as the widest canvas an effect draws. */
-const WIDTH = 2560;
 
 /** Its URL, null when there is none to read, undefined until that is known. */
 export function useDesktopPicture(needed: boolean): string | null | undefined {
@@ -13,7 +11,7 @@ export function useDesktopPicture(needed: boolean): string | null | undefined {
 		let asked = 0; // only the newest answer counts, and none after unmount
 		const read = () => {
 			const turn = ++asked;
-			desktopPicture(WIDTH)
+			desktopPicture(DESKTOP_WIDTH)
 				.catch(() => null)
 				.then((next) => {
 					if (turn === asked) setUrl(next);
@@ -24,6 +22,7 @@ export function useDesktopPicture(needed: boolean): string | null | undefined {
 		return () => {
 			asked = -1;
 			off();
+			setUrl(undefined); // the picture may change while nobody listens
 		};
 	}, [needed]);
 	return url;
