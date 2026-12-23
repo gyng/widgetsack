@@ -22,6 +22,7 @@ import StyleLayer from '../src/lib/widgets/StyleLayer';
 import { paletteItems, getMeta } from '../src/lib/widgets/registry';
 import { createWidget } from '../src/lib/core/widget';
 import { scopeCss } from '../src/lib/core/style';
+import { DEFAULT_THEME_CSS } from '../src/lib/core/builtinThemes';
 import { DEFAULT_TOKENS, tokensToCss } from '../src/lib/core/tokens';
 import { deriveTokens, type RGB } from '../src/lib/core/palette';
 import type { WidgetInstance } from '../src/lib/core/layout';
@@ -248,6 +249,7 @@ const NP_GALLERY_CSS = `[data-type="nowplaying"] .np-title { font-size: 19px; fo
 [data-type="nowplaying"] .np-artist { font-size: 15px; line-height: 1.3; opacity: 0.72; }`;
 const styleCss = [
 	tokensToCss(DEFAULT_TOKENS, ':root'),
+	DEFAULT_THEME_CSS,
 	...allInstances.map((i) => scopeCss(i.css, `[data-w="${i.id}"]`)),
 	NP_GALLERY_CSS
 ]
