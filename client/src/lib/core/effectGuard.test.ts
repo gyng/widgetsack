@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
 	changeBetween,
+	judge,
 	parseOffList,
 	staysTooSlow,
 	tooSlow,
 	trialSizes,
 	turnOff,
 	turnOn,
-	withSample
+	withSample,
+	type Trouble,
+	type TroubleEvent
 } from './effectGuard';
 
 describe('cost', () => {
@@ -23,6 +26,48 @@ describe('cost', () => {
 		expect(staysTooSlow(slow.slice(1))).toBe(false); // too few to say
 		expect(staysTooSlow(withSample(slow, 5))).toBe(false);
 		expect([tooSlow(20), tooSlow(80)]).toEqual([false, true]);
+	});
+});
+
+describe('trouble', () => {
+	const MIN = 60_000;
+	/** Report each event at its minute, the way the app does, and return the last verdict. */
+	const after = (...events: [TroubleEvent, number][]) => {
+		const history: Trouble[] = [];
+		let verdict = judge('seen', 0, history);
+		for (const [event, minute] of events) {
+			const at = minute * MIN;
+			verdict = judge(event, at, history);
+			if (verdict.do === 'pause') history.push({ event, at, until: verdict.until });
+		}
+		return { verdict, history };
+	};
+	const rest = (...events: [TroubleEvent, number][]) => {
+		const { verdict } = after(...events);
+		return verdict.do === 'pause' ? verdict.until / MIN - events.at(-1)![1] : verdict.do;
+	};
+
+	it('never blocks a slow effect, but rests it longer each time', () => {
+		expect(rest(['slow', 0])).toBe(5);
+		expect(rest(['slow', 0], ['slow', 6])).toBe(10);
+		expect(rest(['slow', 0], ['slow', 6], ['slow', 17], ['slow', 38], ['slow', 80])).toBe(60);
+		expect(rest(['slow', 0], ['slow', 200])).toBe(5); // long ago
+	});
+	it('rebuilds after one loss and blocks after another within a minute', () => {
+		expect(after(['lost', 0]).verdict).toEqual({ do: 'pause', until: 2000 });
+		expect(rest(['lost', 0], ['lost', 0.5])).toBe('block');
+		expect(after(['lost', 0], ['lost', 5]).verdict.do).toBe('pause');
+		expect(after(['slow', 0], ['lost', 5.1]).verdict.do).toBe('pause');
+	});
+	it('takes two canvases that fail together for one incident', () => {
+		expect(after(['lost', 0], ['lost', 0.001]).verdict).toEqual({ do: 'pause', until: 2000 });
+		expect(after(['slow', 0], ['slow', 0.02]).verdict).toEqual({ do: 'pause', until: 5 * MIN });
+	});
+	it('ends a rest when the user comes back, unless it has only begun', () => {
+		const { history } = after(['slow', 0]);
+		expect(judge('seen', 10_000, history)).toEqual({ do: 'pause', until: 30_000 });
+		expect(judge('seen', 40_000, history)).toEqual({ do: 'keep' });
+		expect(judge('seen', 0, [])).toEqual({ do: 'keep' });
 	});
 });
 

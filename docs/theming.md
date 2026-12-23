@@ -60,7 +60,8 @@ The widgets show their plain look when:
 
 - the widget layer is **Always on top**, because an effect would cover your apps
 - the graphics card can't be used
-- the effect stopped the graphics card or stays too slow; **Themes** then says so and offers **Try again**
+- the effect is too slow at the moment, or lost the graphics card: it tries again by itself. One that keeps
+  losing it stays off. **Themes** says so and offers **Try again**
 
 If your system asks for reduced motion, a moving effect stands still.
 

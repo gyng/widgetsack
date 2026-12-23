@@ -1,11 +1,11 @@
 // Draws a theme's own effect behind the widgets, over the monitor's picture. It fills its parent and
-// marks it with `data-shader` once it draws. An effect that can't run, breaks the graphics card or stays
-// too slow is turned off (effectState.ts), and the theme shows without it.
+// marks it with `data-shader` once it draws. An effect that can't run, loses the graphics card or stays
+// too slow is taken down (effectState.ts says for how long), and the theme shows without it.
 //
 // A still effect, or any of them under reduced motion, draws one frame and rests until something changes.
 import { useEffect, useRef } from 'react';
 import { sensorShare, type Effect } from '../../core/effect';
-import { staysTooSlow, tooSlow, withSample } from '../../core/effectGuard';
+import { LOST, staysTooSlow, tooSlow, withSample, type TroubleEvent } from '../../core/effectGuard';
 import {
 	brightnessUnder,
 	effectBoxes,
@@ -21,7 +21,7 @@ import { drawSize, effectScale, type GpuLimits } from '../../core/gpuLimits';
 import { currentWindowLabel } from '../../bridge/studioWindow';
 import { useTelemetryHub } from '../telemetryContext';
 import { EffectRenderer, type EffectFrame } from './effectRenderer';
-import { beginTrial, blockEffect, endTrial, failEffect } from './effectState';
+import { beginTrial, endTrial, failEffect, reportTrouble } from './effectState';
 import { frameLoop } from './frameLoop';
 import { loadPicture, paintPicture, samplePicture, type LoadedPicture } from './picture';
 import { registerStill } from './stills';
@@ -104,10 +104,11 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 		let samples: number[] = [];
 		let frame: EffectFrame | null = null;
 
-		const turnOff = (why: string) => {
+		const giveUp = (event: TroubleEvent, why: string) => {
 			stop();
-			blockEffect(hash, why);
+			reportTrouble(hash, event, why);
 		};
+		const slow = (ms: number) => giveUp('slow', `It is too slow: ${Math.round(ms)} ms per frame.`);
 		const shares = (boxes: Box[]): Box[] => {
 			const { clientWidth: w, clientHeight: h } = canvas;
 			return boxes.map((b) => ({ x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h }));
@@ -180,8 +181,12 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 				beginTrial(label, hash);
 				const ms = renderer.trial(frame, w, h);
 				endTrial(label);
-				if (typeof ms === 'string' || tooSlow(ms)) {
-					turnOff(typeof ms === 'string' ? ms : `It is too slow: ${Math.round(ms)} ms per frame.`);
+				if (typeof ms === 'string') {
+					giveUp(renderer.lost ? 'lost' : 'slow', ms);
+					return false;
+				}
+				if (tooSlow(ms)) {
+					slow(ms);
 					return false;
 				}
 				root.dataset.shader = 'custom';
@@ -191,7 +196,7 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 				timedAt = now;
 				samples = withSample(samples, renderer.time(frame, w, h));
 				if (staysTooSlow(samples)) {
-					turnOff(`It is too slow: ${Math.round(Math.min(...samples))} ms per frame.`);
+					slow(Math.min(...samples));
 					return false;
 				}
 			}
@@ -211,7 +216,7 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 		};
 		const lost = (e: Event) => {
 			e.preventDefault();
-			turnOff('It stopped the graphics card.');
+			giveUp('lost', LOST);
 		};
 		const point = (e: PointerEvent) => {
 			const box = canvas.getBoundingClientRect();

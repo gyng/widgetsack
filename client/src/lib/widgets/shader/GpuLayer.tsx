@@ -29,31 +29,39 @@ type Props = GpuView & {
 	solid: boolean;
 };
 
-function OwnEffect({ effect, limits, picture, solid }: Extract<Props, { kind: 'custom' }>) {
-	if (useEffectProblem(effect.hash)) return null; // off: the theme shows without it
-	return <EffectLayer key={effect.hash} {...{ effect, limits, picture, solid }} />;
-}
+/** What its trouble is filed under. */
+const idOf = (view: GpuView): string => (view.kind === 'custom' ? view.effect.hash : view.kind);
 
-export default function GpuLayer(props: Props) {
+export default function GpuLayer({ solid, ...view }: Props) {
+	const id = idOf(view);
+	// Off: the theme shows without it. Coming back makes a new canvas, and so a new GPU context.
+	if (useEffectProblem(id)) return null;
 	return (
 		<Suspense fallback={null}>
-			{props.kind === 'custom' ? (
-				<OwnEffect {...props} />
+			{view.kind === 'custom' ? (
+				<EffectLayer
+					key={id}
+					effect={view.effect}
+					limits={view.limits}
+					picture={view.picture}
+					solid={solid}
+				/>
 			) : (
-				<TraceLayer key={props.kind} kind={props.kind} limits={props.limits} />
+				<TraceLayer key={id} kind={view.kind} limits={view.limits} />
 			)}
 		</Suspense>
 	);
 }
 
 /** Says why the theme's effect is off, and lets the user try it again. */
-export function EffectNote({ effect }: { effect: Effect }) {
-	const problem = useEffectProblem(effect.hash);
+export function EffectNote({ view }: { view: GpuView }) {
+	const id = idOf(view);
+	const problem = useEffectProblem(id);
 	if (!problem) return null;
 	return (
 		<div className="st-effect-off">
 			<Note tone="error">This theme’s effect is off. {problem}</Note>
-			<Action onClick={() => retryEffect(effect.hash)}>Try again</Action>
+			<Action onClick={() => retryEffect(id)}>Try again</Action>
 		</div>
 	);
 }

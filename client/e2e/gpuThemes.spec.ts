@@ -106,3 +106,41 @@ test('a person edits an effect in the theme editor', async ({ page }) => {
 	await openSection(page, 'layouts');
 	await expect(page.locator('.world')).toHaveAttribute('data-shader', 'custom');
 });
+
+for (const theme of ['Liquid glass', 'Vectorscope GPU'])
+	test(`${theme} comes back after the graphics card was lost`, async ({ page }) => {
+		// Counts the GPU contexts that are alive: past about 16 the browser takes the oldest away.
+		await page.addInitScript(() => {
+			const made: WebGL2RenderingContext[] = [];
+			const get = HTMLCanvasElement.prototype.getContext;
+			HTMLCanvasElement.prototype.getContext = function (
+				this: HTMLCanvasElement,
+				...args: never[]
+			) {
+				const context = (get as (...a: never[]) => unknown).apply(this, args);
+				if (context instanceof WebGL2RenderingContext && !made.includes(context))
+					made.push(context);
+				return context;
+			} as typeof get;
+			Object.assign(window, { alive: () => made.filter((gl) => !gl.isContextLost()).length });
+		});
+		await withThemes(page);
+		await openSection(page, 'themes');
+		await page.getByTitle(theme, { exact: true }).click();
+		const world = page.locator('.world');
+		await expect(world).toHaveAttribute('data-shader');
+		await expect(page.locator('.st-preview[data-shader]')).toBeVisible();
+		await page.evaluate(() => {
+			for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas.shader-layer'))
+				canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+		});
+		// Both canvases failed at once. That is one incident, so it rests instead of staying off.
+		await expect(world).not.toHaveAttribute('data-shader');
+		await expect(world).toHaveAttribute('data-shader', { timeout: 10_000 });
+		expect(
+			await page.evaluate(() => (window as unknown as { alive(): number }).alive())
+		).toBeLessThanOrEqual(3);
+		expect(
+			await page.evaluate(() => localStorage.getItem('widgetsack.effects.off') ?? '')
+		).not.toContain('graphics card');
+	});

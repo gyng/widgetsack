@@ -15,6 +15,9 @@ export type ThemesPageProps = {
 	options: ThemeOptionFieldsProps;
 	/** What the current theme draws with the graphics card. */
 	gpu: GpuView | null;
+	/** It is a picture that would cover other apps, so the overlay leaves it out. */
+	hiddenByLayer: boolean;
+	onWidgetLayer: () => void;
 	/** Go to the settings that limit it. */
 	onGpuLimits: () => void;
 	/** Open the CSS editor on the active theme: edits your own, copies a built-in, else starts one. */
@@ -27,6 +30,8 @@ export default function ThemesPage({
 	themes,
 	options,
 	gpu,
+	hiddenByLayer,
+	onWidgetLayer,
 	onGpuLimits,
 	onEditCss,
 	autoTheme,
@@ -50,7 +55,13 @@ export default function ThemesPage({
 		<>
 			<Head title="Themes" />
 			<ThemePreview gpu={gpu} />
-			{gpu?.kind === 'custom' && <EffectNote effect={gpu.effect} />}
+			{gpu && <EffectNote view={gpu} />}
+			{hiddenByLayer && (
+				<Note>
+					On your desktop this effect is off, because your widgets are above other windows and it
+					would cover them. <Link onClick={onWidgetLayer}>Change the widget layer.</Link>
+				</Note>
+			)}
 			<div className="st-options">
 				<ThemeOptionFields {...options} />
 			</div>

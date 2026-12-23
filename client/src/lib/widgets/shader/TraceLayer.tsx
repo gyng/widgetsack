@@ -1,6 +1,6 @@
 // Draws the widgets' shapes with a shader, on a canvas behind them. It fills its parent and marks it with
 // `data-shader` while it runs; the theme hides the plain shapes only under that mark, so without WebGL2,
-// or after the GPU context is lost, the same theme shows them again.
+// or while the GPU context is lost, the same theme shows them again.
 //
 // The scope look is drawn only while something moves or a trail is still fading, then rests until the
 // next change. Overdrive never rests. Both keep to the user's limits, and to `--fx-fps` if the theme sets it.
@@ -15,8 +15,10 @@ import {
 	type TraceKind,
 	type TracePath
 } from '../../core/traceScene';
+import { LOST } from '../../core/effectGuard';
 import { drawSize, type GpuLimits } from '../../core/gpuLimits';
 import { collectPaths } from './collect';
+import { reportTrouble } from './effectState';
 import { frameLoop } from './frameLoop';
 import { MAX_WAVES, ShaderRenderer, type Wave } from './renderer';
 import { registerStill } from './stills';
@@ -142,8 +144,8 @@ export default function TraceLayer({ kind, limits }: { kind: TraceKind; limits: 
 		};
 		const lost = (e: Event) => {
 			e.preventDefault();
-			console.warn('[shader] The GPU context was lost. Showing the plain style.');
 			stop();
+			reportTrouble(kind, 'lost', LOST, false);
 		};
 
 		// Style and attribute edits are how every meter moves; the theme's own <style> is outside `root`.

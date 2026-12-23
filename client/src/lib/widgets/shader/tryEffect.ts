@@ -5,7 +5,7 @@ import { tooSlow } from '../../core/effectGuard';
 import type { Picture } from '../../core/effectScene';
 import { currentWindowLabel } from '../../bridge/studioWindow';
 import { EffectRenderer, EffectSourceError, type EffectFrame } from './effectRenderer';
-import { beginTrial, blockEffect, effectProblem, endTrial } from './effectState';
+import { beginTrial, effectBlocked, endTrial, reportTrouble } from './effectState';
 import { loadPicture, paintPicture } from './picture';
 
 /** `size` in canvas pixels, `width` in CSS pixels. */
@@ -15,7 +15,7 @@ export async function tryEffect(
 	width: number,
 	picture: Picture | null
 ): Promise<EffectTrial> {
-	const known = effectProblem(effect.hash);
+	const known = effectBlocked(effect.hash);
 	if (known) return { refused: `This exact code is off. ${known}` };
 	const paper = await loadPicture(picture);
 	const label = currentWindowLabel();
@@ -46,10 +46,13 @@ export async function tryEffect(
 		};
 		const ms = renderer.trial(frame, w, h);
 		if (typeof ms === 'string') {
-			if (renderer.lost) blockEffect(effect.hash, ms);
+			if (renderer.lost) reportTrouble(effect.hash, 'lost', ms);
 			return { refused: ms };
 		}
-		if (tooSlow(ms)) return { refused: `It is too slow: ${Math.round(ms)} ms per frame.` };
+		if (tooSlow(ms))
+			return {
+				refused: `It is too slow: ${Math.round(ms)} ms per frame. If the graphics card is busy with something else, try again later.`
+			};
 		return {
 			msPerFrame: Math.round(ms * 10) / 10,
 			changePerSecond: effect.still ? 0 : Math.round(renderer.changePerSecond(frame) * 100) / 100,

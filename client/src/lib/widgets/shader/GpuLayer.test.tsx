@@ -20,7 +20,7 @@ it('draws a theme’s own effect, says why when it is off, and tries again', asy
 	render(
 		<>
 			<GpuLayer kind="custom" {...{ effect, limits }} picture={null} solid />
-			<EffectNote effect={effect} />
+			<EffectNote view={{ kind: 'custom', effect, limits, picture: null }} />
 		</>
 	);
 	expect(await screen.findByText('effect')).toBeInTheDocument();

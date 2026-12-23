@@ -9,7 +9,7 @@ import {
 	type Effect,
 	type EffectError
 } from '../../core/effect';
-import { changeBetween, GIVE_UP_MS, trialSizes } from '../../core/effectGuard';
+import { changeBetween, GIVE_UP_MS, LOST, trialSizes } from '../../core/effectGuard';
 import { MAX_BOXES, type Box } from '../../core/effectScene';
 import { FULLSCREEN_VS } from './programs';
 
@@ -175,7 +175,7 @@ export class EffectRenderer {
 		let ms = 0;
 		for (const [tw, th] of sizes) {
 			ms = Math.min(this.time(frame, tw, th), this.time(frame, tw, th));
-			if (this.lost) return 'It stopped the graphics card.';
+			if (this.lost) return LOST;
 			if (ms > GIVE_UP_MS)
 				return `It is far too slow: ${Math.round(ms)} ms for a frame of ${tw} × ${th} pixels.`;
 		}

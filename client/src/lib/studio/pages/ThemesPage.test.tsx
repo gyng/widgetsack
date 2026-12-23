@@ -16,9 +16,15 @@ const auto = (over: Partial<AutoTheme> = {}): AutoTheme => ({
 	resetStatus: vi.fn(),
 	...over
 });
-const page = (active = '', autoTheme = auto(), gpu: ThemesPageProps['gpu'] = null) => {
+const page = (
+	active = '',
+	autoTheme = auto(),
+	gpu: ThemesPageProps['gpu'] = null,
+	hiddenByLayer = false
+) => {
 	const onEditCss = vi.fn();
 	const onGpuLimits = vi.fn();
+	const onWidgetLayer = vi.fn();
 	render(
 		<ThemesPage
 			themes={{
@@ -35,13 +41,15 @@ const page = (active = '', autoTheme = auto(), gpu: ThemesPageProps['gpu'] = nul
 			}}
 			gpu={gpu}
 			onGpuLimits={onGpuLimits}
+			hiddenByLayer={hiddenByLayer}
+			onWidgetLayer={onWidgetLayer}
 			options={{ overrides: {}, settings: [], onOption: vi.fn(), onSetting: vi.fn() }}
 			onEditCss={onEditCss}
 			autoTheme={autoTheme}
 			tokens={{ values: {}, onSet: vi.fn(), onClear: vi.fn() }}
 		/>
 	);
-	return { onEditCss, onGpuLimits };
+	return { onEditCss, onGpuLimits, onWidgetLayer };
 };
 const openColors = () => fireEvent.click(screen.getByRole('button', { name: 'Custom values' }));
 
@@ -62,6 +70,13 @@ describe('ThemesPage', () => {
 		expect(screen.getByText(/use the graphics card and more battery/)).toBeVisible();
 		fireEvent.click(screen.getByRole('button', { name: 'Limit them in Settings.' }));
 		expect(onGpuLimits).toHaveBeenCalledOnce();
+	});
+
+	it('says when the widget layer keeps an effect off the desktop', () => {
+		const { onWidgetLayer } = page('mine', auto(), null, true);
+		expect(screen.getByText(/On your desktop this effect is off/)).toBeVisible();
+		fireEvent.click(screen.getByRole('button', { name: 'Change the widget layer.' }));
+		expect(onWidgetLayer).toHaveBeenCalledOnce();
 	});
 
 	it('says when the theme’s own effect is off', () => {

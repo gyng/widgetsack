@@ -1,5 +1,6 @@
-// What an effect may cost, and which ones are kept off. An effect that hung the graphics card, or stays
-// far too slow, is remembered by its hash and stays off until its source changes or the user retries it.
+// What an effect may cost, and what happens when it goes wrong. One that hung the app, or keeps losing
+// the graphics card, is remembered by its hash and stays off until its source changes or the user retries
+// it. One that is only slow rests for a while: a game or a login can keep the card busy.
 // Pure; the measuring and the storage are in widgets/shader/.
 
 /** Aim for this many ms per frame; an agent is told when its effect takes more. */
@@ -24,6 +25,42 @@ export const withSample = (samples: number[], ms: number): number[] =>
 export const staysTooSlow = (samples: number[]): boolean =>
 	samples.length === SAMPLES && Math.min(...samples) > TOO_SLOW_MS;
 export const tooSlow = (ms: number): boolean => ms > TOO_SLOW_MS;
+
+export const LOST = 'The graphics card stopped drawing it.';
+
+/** `slow`: it stayed too slow. `lost`: the browser took the graphics card away. `seen`: the user came
+ * back to the page. */
+export type TroubleEvent = 'slow' | 'lost';
+export type Trouble = { event: TroubleEvent; at: number; until: number };
+export type Verdict = { do: 'keep' } | { do: 'pause'; until: number } | { do: 'block' };
+
+const MINUTE = 60_000;
+/** Sleep, a driver reset or another app take the card away too, so the first loss is not held against it. */
+const REBUILD_AFTER = 2000;
+const LOST_AGAIN = MINUTE;
+const REST = 5 * MINUTE;
+const LONGEST_REST = 60 * MINUTE;
+/** Slow spells further back than this no longer lengthen the rest. */
+const FORGET_AFTER = 180 * MINUTE;
+/** Coming back to the page ends a rest early, but not one that has only begun. */
+const SHORTEST_REST = MINUTE / 2;
+
+/** What to do with an effect, given its earlier trouble in this session, oldest first. */
+export function judge(event: TroubleEvent | 'seen', now: number, history: Trouble[]): Verdict {
+	const last = history.at(-1);
+	if (event === 'seen') {
+		const until = last ? Math.min(last.until, last.at + SHORTEST_REST) : 0;
+		return until > now ? { do: 'pause', until } : { do: 'keep' };
+	}
+	// The same incident, reported by another canvas.
+	if (last && now < last.until) return { do: 'pause', until: last.until };
+	if (event === 'lost')
+		return history.some((t) => t.event === 'lost' && now - t.at < LOST_AGAIN)
+			? { do: 'block' }
+			: { do: 'pause', until: now + REBUILD_AFTER };
+	const before = history.filter((t) => t.event === 'slow' && now - t.at < FORGET_AFTER).length;
+	return { do: 'pause', until: now + Math.min(LONGEST_REST, REST * 2 ** before) };
+}
 
 /** Why each effect is off, by hash. */
 export type OffList = Record<string, string>;

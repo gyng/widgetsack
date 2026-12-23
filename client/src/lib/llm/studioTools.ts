@@ -42,6 +42,8 @@ export type StudioActions = {
 	readTheme(name: string): Promise<string>;
 	/** Compile an effect and measure it, without showing it. */
 	tryEffect(effect: Effect): Promise<EffectTrial>;
+	/** The overlay leaves effects out, because the widgets are above other windows. */
+	effectHiddenByLayer(): boolean;
 	/** Why an effect is off, if it is. */
 	effectProblem(hash: string): string | undefined;
 	openMonitor(key: string): Promise<void>;
@@ -194,6 +196,11 @@ export function createStudioTools(
 		return {
 			...describeTheme(now),
 			...(off && { effectIsOff: off }),
+			...(effect &&
+				studio.effectHiddenByLayer() && {
+					notOnDesktop:
+						'The effect shows in Studio only. The user keeps widgets above other windows, where it would cover them. They can change Widget layer in Settings.'
+				}),
 			// The agent has just sent the source.
 			...(tried && { effect: undefined, effectResult: tried })
 		};

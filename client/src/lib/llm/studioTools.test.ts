@@ -78,6 +78,7 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 			drawn: true
 		})),
 		effectProblem: vi.fn<StudioActions['effectProblem']>(),
+		effectHiddenByLayer: vi.fn(() => false),
 		openMonitor: vi.fn(async () => {}),
 		openWidget: vi.fn(),
 		newWidget: vi.fn(async () => {}),
@@ -220,6 +221,11 @@ it('tries an effect before it saves the theme with it', async () => {
 	expect(name).toBe('Haze');
 	studio.theme.mockReturnValue({ theme: 'Haze', css, overrides: {}, userThemes: ['Haze'] });
 	expect(await call('studio_theme')).toMatchObject({ effect });
+	expect(await call('studio_theme')).not.toHaveProperty('notOnDesktop');
+	studio.effectHiddenByLayer.mockReturnValue(true);
+	expect(await call('studio_theme')).toMatchObject({
+		notOnDesktop: expect.stringContaining('Widget layer')
+	});
 	studio.effectProblem.mockReturnValue('It is too slow.');
 	expect(await call('studio_theme')).toMatchObject({ effectIsOff: 'It is too slow.' });
 });

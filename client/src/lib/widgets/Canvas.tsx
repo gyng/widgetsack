@@ -735,7 +735,8 @@ export default function Canvas({ studio = false }: Props) {
 		resolveWallpaper,
 		applyTokens: (tokens) => handleOp({ op: 'setTokens', tokens })
 	});
-	const showBackground = studio || overlayPrefs.overlayLayer !== 'top';
+	const onTop = overlayPrefs.overlayLayer === 'top';
+	const showBackground = studio || !onTop;
 
 	// --- GPU themes: the limits from Settings, and what a theme's own effect falls on ---------------
 	const { gpuFps, gpuScale } = overlayPrefs;
@@ -1554,6 +1555,7 @@ export default function Canvas({ studio = false }: Props) {
 			readTheme: (name) => loadThemeCss(name, true),
 			tryEffect,
 			effectProblem,
+			effectHiddenByLayer: () => onTop,
 			openMonitor: switchMonitor,
 			openWidget: openExistingDef,
 			async newWidget(name, size) {
@@ -3209,6 +3211,11 @@ export default function Canvas({ studio = false }: Props) {
 																onDelete: deleteTheme
 															}}
 															gpu={gpu}
+															hiddenByLayer={onTop && gpu?.kind === 'custom'}
+															onWidgetLayer={() => {
+																setSettingsTab('overlay');
+																navToSection('settings');
+															}}
 															onGpuLimits={() => {
 																setSettingsTab('gpu');
 																navToSection('settings');
