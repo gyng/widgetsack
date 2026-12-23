@@ -1,0 +1,77 @@
+{
+	"kind": "widgetsack/sack",
+	"version": 1,
+	"name": "Desk",
+	"library": {
+		"version": 1,
+		"defs": [
+			{
+				"id": "desk",
+				"name": "Desk",
+				"size": {
+					"w": 200,
+					"h": 200
+				},
+				"css": ".np-gauge .label { opacity: 0.5; }",
+				"params": [
+					{
+						"key": "title",
+						"label": "Title",
+						"type": "text",
+						"target": "children.1.unit.config.label"
+					}
+				],
+				"child": {
+					"id": "c",
+					"kind": "col",
+					"children": [
+						{
+							"id": "clock",
+							"unit": {
+								"id": "clock",
+								"type": "clock",
+								"rect": {
+									"x": 24,
+									"y": 24,
+									"w": 160,
+									"h": 40
+								},
+								"config": {
+									"format": "HH:mm:ss"
+								},
+								"css": ".np-clock .value { color: gold; }"
+							}
+						},
+						{
+							"id": "gauge",
+							"unit": {
+								"id": "gauge",
+								"type": "gauge",
+								"rect": {
+									"x": 24,
+									"y": 24,
+									"w": 110,
+									"h": 110
+								},
+								"config": {
+									"label": "CPU",
+									"unit": "%",
+									"min": 0,
+									"max": 100
+								},
+								"sensor": "cpu.total"
+							}
+						}
+					]
+				}
+			}
+		]
+	},
+	"theme": {
+		"name": "mine.css",
+		"css": ".np-gauge .value { font-weight: 700; }"
+	},
+	"tokens": {
+		"--np-accent": "#ff8800"
+	}
+}

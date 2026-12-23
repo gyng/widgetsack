@@ -1,0 +1,1229 @@
+{
+	"version": 2,
+	"monitors": {
+		"default": {
+			"root": {
+				"id": "root",
+				"kind": "col",
+				"children": []
+			},
+			"floating": [
+				{
+					"id": "command",
+					"unit": {
+						"id": "command",
+						"type": "command",
+						"rect": {
+							"x": 0,
+							"y": 0,
+							"w": 360,
+							"h": 220
+						},
+						"config": {
+							"label": "CLI Command",
+							"command": ""
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "gauge",
+					"unit": {
+						"id": "gauge",
+						"type": "gauge",
+						"rect": {
+							"x": 320,
+							"y": 0,
+							"w": 110,
+							"h": 110
+						},
+						"config": {
+							"label": "CPU",
+							"unit": "%",
+							"min": 0,
+							"max": 100
+						},
+						"sensor": "cpu.total"
+					}
+				},
+				{
+					"id": "bar",
+					"unit": {
+						"id": "bar",
+						"type": "bar",
+						"rect": {
+							"x": 640,
+							"y": 0,
+							"w": 140,
+							"h": 16
+						},
+						"config": {
+							"min": 0,
+							"max": 100,
+							"label": "MEM"
+						},
+						"sensor": "mem.used"
+					}
+				},
+				{
+					"id": "sparkline",
+					"unit": {
+						"id": "sparkline",
+						"type": "sparkline",
+						"rect": {
+							"x": 960,
+							"y": 0,
+							"w": 140,
+							"h": 30
+						},
+						"config": {
+							"seconds": 60,
+							"barGap": 0.2,
+							"axis": true,
+							"smooth": false,
+							"smoothDelay": 1.5
+						},
+						"sensor": "cpu.total"
+					}
+				},
+				{
+					"id": "text",
+					"unit": {
+						"id": "text",
+						"type": "text",
+						"rect": {
+							"x": 1280,
+							"y": 0,
+							"w": 100,
+							"h": 18
+						},
+						"config": {
+							"format": "rate",
+							"label": "↓",
+							"showSparkline": false,
+							"sparklineSeconds": 60,
+							"sparklineWidth": 40,
+							"sparklineStretch": false,
+							"sparklineSmooth": true,
+							"sparklineDelay": 1.5,
+							"sparklineScale": "auto"
+						},
+						"sensor": "net.down"
+					}
+				},
+				{
+					"id": "clock",
+					"unit": {
+						"id": "clock",
+						"type": "clock",
+						"rect": {
+							"x": 1600,
+							"y": 0,
+							"w": 160,
+							"h": 40
+						},
+						"config": {
+							"format": "HH:mm:ss"
+						}
+					}
+				},
+				{
+					"id": "calendar",
+					"unit": {
+						"id": "calendar",
+						"type": "calendar",
+						"rect": {
+							"x": 0,
+							"y": 220,
+							"w": 220,
+							"h": 200
+						},
+						"config": {
+							"firstDay": "Sunday",
+							"weekdayHeader": true,
+							"continuous": false,
+							"highlightToday": true,
+							"showTitle": true,
+							"locale": "en"
+						}
+					}
+				},
+				{
+					"id": "analogclock",
+					"unit": {
+						"id": "analogclock",
+						"type": "analogclock",
+						"rect": {
+							"x": 320,
+							"y": 220,
+							"w": 120,
+							"h": 120
+						},
+						"config": {
+							"showSeconds": true,
+							"showTicks": false,
+							"showNumbers": false,
+							"showCap": false,
+							"lineWidth": 0,
+							"updateMs": 1000
+						}
+					}
+				},
+				{
+					"id": "button",
+					"unit": {
+						"id": "button",
+						"type": "button",
+						"rect": {
+							"x": 640,
+							"y": 220,
+							"w": 90,
+							"h": 44
+						},
+						"config": {
+							"label": "tap",
+							"actions": []
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "cpu",
+					"unit": {
+						"id": "cpu",
+						"type": "cpu",
+						"rect": {
+							"x": 960,
+							"y": 220,
+							"w": 160,
+							"h": 90
+						},
+						"config": {
+							"mode": "cores",
+							"cols": 8,
+							"seconds": 30,
+							"smooth": false,
+							"smoothDelay": 1.5
+						}
+					}
+				},
+				{
+					"id": "battery",
+					"unit": {
+						"id": "battery",
+						"type": "battery",
+						"rect": {
+							"x": 1280,
+							"y": 220,
+							"w": 150,
+							"h": 44
+						},
+						"config": {
+							"showStatus": true
+						}
+					}
+				},
+				{
+					"id": "gpu",
+					"unit": {
+						"id": "gpu",
+						"type": "gpu",
+						"rect": {
+							"x": 1600,
+							"y": 220,
+							"w": 260,
+							"h": 144
+						},
+						"config": {
+							"showName": true
+						}
+					}
+				},
+				{
+					"id": "disks",
+					"unit": {
+						"id": "disks",
+						"type": "disks",
+						"rect": {
+							"x": 0,
+							"y": 440,
+							"w": 200,
+							"h": 80
+						},
+						"config": {
+							"showBytes": true
+						}
+					}
+				},
+				{
+					"id": "topproc",
+					"unit": {
+						"id": "topproc",
+						"type": "topproc",
+						"rect": {
+							"x": 320,
+							"y": 440,
+							"w": 200,
+							"h": 44
+						},
+						"config": {
+							"by": "cpu"
+						}
+					}
+				},
+				{
+					"id": "procwatch",
+					"unit": {
+						"id": "procwatch",
+						"type": "procwatch",
+						"rect": {
+							"x": 640,
+							"y": 440,
+							"w": 200,
+							"h": 44
+						},
+						"config": {
+							"name": "chrome.exe"
+						}
+					}
+				},
+				{
+					"id": "netconn",
+					"unit": {
+						"id": "netconn",
+						"type": "netconn",
+						"rect": {
+							"x": 960,
+							"y": 440,
+							"w": 240,
+							"h": 150
+						},
+						"config": {
+							"showListening": false,
+							"maxRows": 8
+						}
+					}
+				},
+				{
+					"id": "ping",
+					"unit": {
+						"id": "ping",
+						"type": "ping",
+						"rect": {
+							"x": 1280,
+							"y": 440,
+							"w": 150,
+							"h": 24
+						},
+						"config": {
+							"host": "1.1.1.1",
+							"slowMs": 150
+						}
+					}
+				},
+				{
+					"id": "wifi",
+					"unit": {
+						"id": "wifi",
+						"type": "wifi",
+						"rect": {
+							"x": 1600,
+							"y": 440,
+							"w": 200,
+							"h": 76
+						},
+						"config": {
+							"showDetail": true
+						}
+					}
+				},
+				{
+					"id": "spectrum",
+					"unit": {
+						"id": "spectrum",
+						"type": "spectrum",
+						"rect": {
+							"x": 0,
+							"y": 660,
+							"w": 220,
+							"h": 90
+						},
+						"config": {
+							"mode": "bars",
+							"bars": 48,
+							"gap": 0.15,
+							"device": "",
+							"scale": "log",
+							"pips": false
+						}
+					}
+				},
+				{
+					"id": "iframe",
+					"unit": {
+						"id": "iframe",
+						"type": "iframe",
+						"rect": {
+							"x": 320,
+							"y": 660,
+							"w": 320,
+							"h": 240
+						},
+						"config": {
+							"url": "",
+							"refresh": 0,
+							"scroll": false,
+							"interact": false,
+							"sandbox": true,
+							"referrerPolicy": "no-referrer",
+							"title": "",
+							"timeoutMs": 6000
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "zone",
+					"unit": {
+						"id": "zone",
+						"type": "zone",
+						"rect": {
+							"x": 640,
+							"y": 660,
+							"w": 600,
+							"h": 400
+						},
+						"config": {
+							"matchExe": "",
+							"matchClass": "",
+							"matchTitle": ""
+						}
+					}
+				},
+				{
+					"id": "audioswitch",
+					"unit": {
+						"id": "audioswitch",
+						"type": "audioswitch",
+						"rect": {
+							"x": 960,
+							"y": 660,
+							"w": 200,
+							"h": 120
+						},
+						"config": {},
+						"interactive": true
+					}
+				},
+				{
+					"id": "recyclebin",
+					"unit": {
+						"id": "recyclebin",
+						"type": "recyclebin",
+						"rect": {
+							"x": 1280,
+							"y": 660,
+							"w": 150,
+							"h": 48
+						},
+						"config": {
+							"warnGb": 0
+						}
+					}
+				},
+				{
+					"id": "volume",
+					"unit": {
+						"id": "volume",
+						"type": "volume",
+						"rect": {
+							"x": 1600,
+							"y": 660,
+							"w": 190,
+							"h": 36
+						},
+						"config": {},
+						"interactive": true
+					}
+				},
+				{
+					"id": "image",
+					"unit": {
+						"id": "image",
+						"type": "image",
+						"rect": {
+							"x": 0,
+							"y": 880,
+							"w": 200,
+							"h": 150
+						},
+						"config": {
+							"src": "",
+							"fit": "contain",
+							"alt": ""
+						}
+					}
+				},
+				{
+					"id": "note",
+					"unit": {
+						"id": "note",
+						"type": "note",
+						"rect": {
+							"x": 320,
+							"y": 880,
+							"w": 200,
+							"h": 140
+						},
+						"config": {
+							"placeholder": "Notes…"
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "spacer",
+					"unit": {
+						"id": "spacer",
+						"type": "spacer",
+						"rect": {
+							"x": 640,
+							"y": 880,
+							"w": 60,
+							"h": 40
+						},
+						"config": {}
+					}
+				},
+				{
+					"id": "countdown",
+					"unit": {
+						"id": "countdown",
+						"type": "countdown",
+						"rect": {
+							"x": 960,
+							"y": 880,
+							"w": 170,
+							"h": 80
+						},
+						"config": {
+							"mode": "event",
+							"target": "",
+							"format": "auto",
+							"countUp": false,
+							"workMin": 25,
+							"breakMin": 5,
+							"label": ""
+						}
+					}
+				},
+				{
+					"id": "timer",
+					"unit": {
+						"id": "timer",
+						"type": "timer",
+						"rect": {
+							"x": 1280,
+							"y": 880,
+							"w": 160,
+							"h": 96
+						},
+						"config": {
+							"mode": "countdown",
+							"style": "digital",
+							"duration": 300,
+							"format": "auto",
+							"loop": false,
+							"label": "",
+							"color": ""
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "monitorswitch",
+					"unit": {
+						"id": "monitorswitch",
+						"type": "monitorswitch",
+						"rect": {
+							"x": 1600,
+							"y": 880,
+							"w": 220,
+							"h": 150
+						},
+						"config": {
+							"showCurrent": true,
+							"showStats": false,
+							"compact": false
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "alerts",
+					"unit": {
+						"id": "alerts",
+						"type": "alerts",
+						"rect": {
+							"x": 0,
+							"y": 1100,
+							"w": 320,
+							"h": 150
+						},
+						"config": {
+							"label": "Needs attention",
+							"rules": "cpu.total|above|90|CPU busy;mem.used|above|90|Memory nearly full;disk.c.used.pct|above|90|Disk C nearly full",
+							"snoozeMin": 15,
+							"meetingMinutes": 10
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "servicehealth",
+					"unit": {
+						"id": "servicehealth",
+						"type": "servicehealth",
+						"rect": {
+							"x": 320,
+							"y": 1100,
+							"w": 260,
+							"h": 85
+						},
+						"config": {
+							"label": "Service health",
+							"url": "",
+							"interval": 60,
+							"slowMs": 1000,
+							"warnDays": 14
+						}
+					}
+				},
+				{
+					"id": "audiomixer",
+					"unit": {
+						"id": "audiomixer",
+						"type": "audiomixer",
+						"rect": {
+							"x": 640,
+							"y": 1100,
+							"w": 340,
+							"h": 200
+						},
+						"config": {
+							"showMicrophone": true
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "checklist",
+					"unit": {
+						"id": "checklist",
+						"type": "checklist",
+						"rect": {
+							"x": 960,
+							"y": 1100,
+							"w": 270,
+							"h": 200
+						},
+						"config": {
+							"label": "Today"
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "history",
+					"unit": {
+						"id": "history",
+						"type": "history",
+						"rect": {
+							"x": 1280,
+							"y": 1100,
+							"w": 360,
+							"h": 150
+						},
+						"config": {
+							"label": "History",
+							"sensorIds": "cpu.total,gpu.util",
+							"seconds": 60,
+							"fixedScale": true,
+							"min": 0,
+							"max": 100,
+							"showThreshold": false,
+							"threshold": 80,
+							"showStats": true,
+							"smooth": false
+						}
+					}
+				},
+				{
+					"id": "aiusage",
+					"unit": {
+						"id": "aiusage",
+						"type": "aiusage",
+						"rect": {
+							"x": 1600,
+							"y": 1100,
+							"w": 265,
+							"h": 44
+						},
+						"config": {
+							"label": "AI Usage",
+							"showHeader": false,
+							"providers": [
+								{
+									"icon": "auto",
+									"settings": {
+										"session": {},
+										"week": {},
+										"other": {},
+										"tokens": {},
+										"credits": {},
+										"banked": {},
+										"graph": {},
+										"eta": {},
+										"resets": {}
+									},
+									"labels": {},
+									"order": [
+										"session",
+										"week",
+										"other",
+										"tokens",
+										"credits",
+										"banked",
+										"graph",
+										"eta",
+										"resets"
+									],
+									"id": "codex",
+									"source": "codex",
+									"label": "Codex",
+									"enabled": true,
+									"command": "",
+									"env": "OPENROUTER_API_KEY",
+									"account": "",
+									"compact": "inherit",
+									"session": true,
+									"week": true,
+									"other": false,
+									"tokens": false,
+									"credits": false,
+									"banked": true,
+									"eta": false,
+									"resets": false,
+									"graph": false
+								},
+								{
+									"icon": "auto",
+									"settings": {
+										"session": {},
+										"week": {},
+										"other": {},
+										"tokens": {},
+										"credits": {},
+										"banked": {},
+										"graph": {},
+										"eta": {},
+										"resets": {}
+									},
+									"labels": {},
+									"order": [
+										"session",
+										"week",
+										"other",
+										"tokens",
+										"credits",
+										"banked",
+										"graph",
+										"eta",
+										"resets"
+									],
+									"id": "claude",
+									"source": "claude",
+									"label": "Claude",
+									"enabled": true,
+									"command": "",
+									"env": "OPENROUTER_API_KEY",
+									"account": "",
+									"compact": "inherit",
+									"session": true,
+									"week": true,
+									"other": false,
+									"tokens": false,
+									"credits": false,
+									"banked": true,
+									"eta": false,
+									"resets": false,
+									"graph": false
+								}
+							],
+							"layout": "compact",
+							"minimalIcons": false,
+							"providerIcons": true,
+							"interval": 900,
+							"timeout": 20
+						}
+					}
+				},
+				{
+					"id": "customhtml",
+					"unit": {
+						"id": "customhtml",
+						"type": "customhtml",
+						"rect": {
+							"x": 0,
+							"y": 1320,
+							"w": 320,
+							"h": 100
+						},
+						"config": {
+							"title": "Custom HTML widget",
+							"html": "<main><span>CPU</span><strong id=\"value\">—</strong></main>",
+							"css": "main { height: 100%; display: flex; align-items: center; gap: var(--np-row-gap); } span { color: var(--np-label); } strong { color: var(--np-fg); font-size: var(--np-text-heading); font-variant-numeric: tabular-nums; }",
+							"javascript": "widgetsack.subscribe(({ sensors }) => { const value = sensors['cpu.total']?.value; document.querySelector('#value').textContent = value?.kind === 'scalar' ? Math.round(value.value) + '%' : '—'; });",
+							"sensorIds": "cpu.total",
+							"interact": false
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.sensor",
+					"unit": {
+						"id": "ha.sensor",
+						"type": "ha.sensor",
+						"rect": {
+							"x": 320,
+							"y": 1320,
+							"w": 150,
+							"h": 44
+						},
+						"config": {}
+					}
+				},
+				{
+					"id": "ha.binary_sensor",
+					"unit": {
+						"id": "ha.binary_sensor",
+						"type": "ha.binary_sensor",
+						"rect": {
+							"x": 640,
+							"y": 1320,
+							"w": 150,
+							"h": 44
+						},
+						"config": {}
+					}
+				},
+				{
+					"id": "ha.light",
+					"unit": {
+						"id": "ha.light",
+						"type": "ha.light",
+						"rect": {
+							"x": 960,
+							"y": 1320,
+							"w": 120,
+							"h": 56
+						},
+						"config": {
+							"showBrightness": true
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.switch",
+					"unit": {
+						"id": "ha.switch",
+						"type": "ha.switch",
+						"rect": {
+							"x": 1280,
+							"y": 1320,
+							"w": 120,
+							"h": 48
+						},
+						"config": {},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.fan",
+					"unit": {
+						"id": "ha.fan",
+						"type": "ha.fan",
+						"rect": {
+							"x": 1600,
+							"y": 1320,
+							"w": 150,
+							"h": 56
+						},
+						"config": {
+							"showSpeed": true,
+							"showOscillate": true
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.climate",
+					"unit": {
+						"id": "ha.climate",
+						"type": "ha.climate",
+						"rect": {
+							"x": 0,
+							"y": 1540,
+							"w": 170,
+							"h": 92
+						},
+						"config": {
+							"showMode": true,
+							"showTemp": true,
+							"showFan": true
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.cover",
+					"unit": {
+						"id": "ha.cover",
+						"type": "ha.cover",
+						"rect": {
+							"x": 320,
+							"y": 1540,
+							"w": 150,
+							"h": 76
+						},
+						"config": {
+							"showButtons": true,
+							"showPosition": true
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.lock",
+					"unit": {
+						"id": "ha.lock",
+						"type": "ha.lock",
+						"rect": {
+							"x": 640,
+							"y": 1540,
+							"w": 120,
+							"h": 48
+						},
+						"config": {},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.scene",
+					"unit": {
+						"id": "ha.scene",
+						"type": "ha.scene",
+						"rect": {
+							"x": 960,
+							"y": 1540,
+							"w": 130,
+							"h": 40
+						},
+						"config": {},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.input",
+					"unit": {
+						"id": "ha.input",
+						"type": "ha.input",
+						"rect": {
+							"x": 1280,
+							"y": 1540,
+							"w": 160,
+							"h": 48
+						},
+						"config": {},
+						"interactive": true
+					}
+				},
+				{
+					"id": "ha.media_player",
+					"unit": {
+						"id": "ha.media_player",
+						"type": "ha.media_player",
+						"rect": {
+							"x": 1600,
+							"y": 1540,
+							"w": 240,
+							"h": 120
+						},
+						"config": {
+							"showTransport": true,
+							"showVolume": true
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "nowplaying",
+					"unit": {
+						"id": "nowplaying",
+						"type": "nowplaying",
+						"rect": {
+							"x": 0,
+							"y": 1760,
+							"w": 160,
+							"h": 200
+						},
+						"config": {},
+						"interactive": true,
+						"css": ".np-nowplaying {\n\tdisplay: flex;\n\tflex-direction: column;\n\tgap: var(--np-gap, 4px);\n\twidth: 100%;\n\theight: 100%;\n\toverflow: hidden;\n\tfont-family: var(--np-font-display, 'Bahnschrift', 'Arial Narrow', sans-serif);\n\tcolor: var(--np-fg, rgb(255, 255, 255));\n\t/* Play/pause fade (ported from the original widget): dim when not playing, full on hover. */\n\ttransition: opacity 0.2s ease-in;\n}\n.np-nowplaying[data-playing='false'] {\n\topacity: 0.2;\n}\n.np-nowplaying[data-playing='false']:hover {\n\topacity: 1;\n}\n/* Crossfade: album-art layers overlap in the stack; on a track change the new cover fades in over\n   the previous one (removed once it has loaded), so a song change never flashes empty/black. */\n.np-thumb-stack {\n\tposition: relative;\n\tflex: 1 1 0;\n\tmin-height: 0;\n\twidth: 100%;\n}\n.np-thumb {\n\tposition: absolute;\n\tinset: 0;\n\twidth: 100%;\n\theight: 100%;\n\tobject-fit: contain;\n\tobject-position: left;\n\t/* Two independent fades: a snappy opacity crossfade (data-loaded) + a slower desaturate-to-grey\n\t   that marks the previous track's cover as stale the instant the song changes (data-leaving). */\n\topacity: 0;\n\tfilter: grayscale(0);\n\ttransition: opacity 0.12s ease-out, filter 0.45s ease-out;\n\twill-change: opacity, filter;\n}\n.np-thumb[data-loaded='true'] {\n\topacity: 1;\n}\n/* Song-change cue: the outgoing cover greys out (like the paused dim) — separate from, and slower\n   than, the opacity crossfade — while the new track's cover fades in over it in full colour. */\n.np-thumb[data-leaving='true'] {\n\tfilter: grayscale(1);\n}\n.np-title,\n.np-artist {\n\tflex: 0 0 auto;\n\tfont-size: 52px;\n\t/* >1 so descenders (g, y, p) aren't clipped by the line's overflow:hidden (ellipsis). */\n\tline-height: 1.2;\n\twhite-space: nowrap;\n\toverflow: hidden;\n\ttext-overflow: ellipsis;\n}\n/* Breathing room above the title (separating it from the album art) and below the artist\n   (separating it from the widget's bottom edge). Themeable via the --np-*-gap vars. */\n.np-title {\n\tmargin-top: var(--np-title-gap, 8px);\n}\n.np-artist {\n\tmargin-bottom: var(--np-artist-gap, 8px);\n}\n.np-progress,\n.np-times,\n.np-controls {\n\tdisplay: none;\n\tflex: 0 0 auto;\n}\n.np-progress {\n\theight: 3px;\n\tbackground: var(--np-track, rgba(255, 255, 255, 0.15));\n}\n.np-progress-fill {\n\theight: 100%;\n\tbackground: var(--np-accent, rgb(119, 196, 211));\n}\n.np-times {\n\tjustify-content: space-between;\n}\n.np-controls {\n\tgap: 8px;\n}"
+					}
+				},
+				{
+					"id": "ticker",
+					"unit": {
+						"id": "ticker",
+						"type": "ticker",
+						"rect": {
+							"x": 320,
+							"y": 1760,
+							"w": 180,
+							"h": 110
+						},
+						"config": {
+							"symbol": "NVDA",
+							"label": "",
+							"decimals": 2,
+							"showSparkline": true,
+							"invertColors": false
+						}
+					}
+				},
+				{
+					"id": "weather",
+					"unit": {
+						"id": "weather",
+						"type": "weather",
+						"rect": {
+							"x": 640,
+							"y": 1760,
+							"w": 220,
+							"h": 160
+						},
+						"config": {
+							"showHiLo": true,
+							"showDetail": true,
+							"forecastDays": 5
+						}
+					}
+				},
+				{
+					"id": "sunmoon",
+					"unit": {
+						"id": "sunmoon",
+						"type": "sunmoon",
+						"rect": {
+							"x": 960,
+							"y": 1760,
+							"w": 210,
+							"h": 64
+						},
+						"config": {
+							"showSun": true,
+							"showMoon": true
+						}
+					}
+				},
+				{
+					"id": "airquality",
+					"unit": {
+						"id": "airquality",
+						"type": "airquality",
+						"rect": {
+							"x": 1280,
+							"y": 1760,
+							"w": 190,
+							"h": 86
+						},
+						"config": {
+							"showPm": true,
+							"showUv": true
+						}
+					}
+				},
+				{
+					"id": "rss",
+					"unit": {
+						"id": "rss",
+						"type": "rss",
+						"rect": {
+							"x": 1600,
+							"y": 1760,
+							"w": 260,
+							"h": 150
+						},
+						"config": {
+							"title": "",
+							"maxRows": 8
+						}
+					}
+				},
+				{
+					"id": "agenda",
+					"unit": {
+						"id": "agenda",
+						"type": "agenda",
+						"rect": {
+							"x": 0,
+							"y": 1980,
+							"w": 280,
+							"h": 260
+						},
+						"config": {
+							"title": "",
+							"maxRows": 6
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "aichat",
+					"unit": {
+						"id": "aichat",
+						"type": "aichat",
+						"rect": {
+							"x": 320,
+							"y": 1980,
+							"w": 360,
+							"h": 300
+						},
+						"config": {
+							"label": "AI Chat"
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "assistant",
+					"unit": {
+						"id": "assistant",
+						"type": "assistant",
+						"rect": {
+							"x": 640,
+							"y": 1980,
+							"w": 280,
+							"h": 96
+						},
+						"config": {
+							"prompt": "Summarize my system status in one short, friendly sentence.",
+							"schedule": "10m",
+							"sensors": "auto",
+							"speak": false,
+							"label": "AI Prompt",
+							"color": ""
+						},
+						"interactive": true
+					}
+				},
+				{
+					"id": "transcribe",
+					"unit": {
+						"id": "transcribe",
+						"type": "transcribe",
+						"rect": {
+							"x": 960,
+							"y": 1980,
+							"w": 320,
+							"h": 120
+						},
+						"config": {
+							"mode": "transcribe",
+							"targetLang": "English",
+							"sourceLang": "auto",
+							"model": "",
+							"audioSource": "",
+							"speak": false,
+							"label": "",
+							"color": ""
+						},
+						"interactive": true
+					}
+				}
+			]
+		}
+	},
+	"library": {
+		"version": 1,
+		"defs": [
+			{
+				"id": "desk",
+				"name": "Desk",
+				"size": {
+					"w": 200,
+					"h": 200
+				},
+				"css": ".np-gauge .label { opacity: 0.5; }",
+				"params": [
+					{
+						"key": "title",
+						"label": "Title",
+						"type": "text",
+						"target": "children.1.unit.config.label"
+					}
+				],
+				"child": {
+					"id": "c",
+					"kind": "col",
+					"children": [
+						{
+							"id": "clock",
+							"unit": {
+								"id": "clock",
+								"type": "clock",
+								"rect": {
+									"x": 24,
+									"y": 24,
+									"w": 160,
+									"h": 40
+								},
+								"config": {
+									"format": "HH:mm:ss"
+								},
+								"css": ".np-clock .value { color: gold; }"
+							}
+						},
+						{
+							"id": "gauge",
+							"unit": {
+								"id": "gauge",
+								"type": "gauge",
+								"rect": {
+									"x": 24,
+									"y": 24,
+									"w": 110,
+									"h": 110
+								},
+								"config": {
+									"label": "CPU",
+									"unit": "%",
+									"min": 0,
+									"max": 100
+								},
+								"sensor": "cpu.total"
+							}
+						}
+					]
+				}
+			}
+		]
+	},
+	"theme": "mine.css",
+	"tokens": {
+		"--np-accent": "#ff8800"
+	}
+}
