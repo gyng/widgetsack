@@ -11,12 +11,14 @@
 //! unit-tested without network.
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use crate::clock::now_ms;
+use crate::integration_task::poll_wait;
 use crate::sensors::{ActiveSensors, SensorSample, TELEMETRY_EVENT};
 
 /// Poll cadence guardrails (seconds). Weather changes slowly, so the floor is generous.
@@ -65,13 +67,6 @@ pub struct WeatherState {
     /// The latest emitted batch (incl. `weather.status`), to prime windows that mount between
     /// polls (`prime_window`).
     latest: crate::sample_cache::SampleCache,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // ---- config I/O (server-side) ----
@@ -333,14 +328,12 @@ pub async fn run_weather_client<R: Runtime>(app: AppHandle<R>, cfg: WeatherConfi
                 fails = (fails + 1).min(5);
             }
         }
-        let wait = if fails == 0 {
-            interval
-        } else {
-            interval
-                .saturating_mul(1u32 << fails.min(4))
-                .min(Duration::from_secs(MAX_INTERVAL))
-        };
-        tokio::time::sleep(wait).await;
+        tokio::time::sleep(poll_wait(
+            interval,
+            fails,
+            Duration::from_secs(MAX_INTERVAL),
+        ))
+        .await;
     }
 }
 

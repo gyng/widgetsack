@@ -186,14 +186,37 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn a_timeout_also_ends_what_the_command_started() {
-        let marker = std::env::temp_dir().join(format!("widgetsack-runner-{}", std::process::id()));
-        let command = format!("(sleep 1; touch '{}') & sleep 60", marker.display());
-        let error = execute(&command, Duration::from_millis(600))
+        unsafe extern "C" {
+            fn kill(pid: i32, signal: i32) -> i32;
+        }
+        let pid_file =
+            std::env::temp_dir().join(format!("widgetsack-runner-{}", std::process::id()));
+        let command = format!("sleep 60 & echo $! > '{}'; sleep 60", pid_file.display());
+        // A login shell can be slow to start, so allow more time until it got as far as `sleep`.
+        let mut deadline = Duration::from_millis(250);
+        let background: i32 = loop {
+            let error = execute(&command, deadline).await.unwrap_err();
+            assert!(error.contains("timed out"), "{error}");
+            if let Ok(pid) = std::fs::read_to_string(&pid_file)
+                .unwrap_or_default()
+                .trim()
+                .parse()
+            {
+                break pid;
+            }
+            deadline *= 2;
+            assert!(deadline < Duration::from_secs(30), "the shell never ran");
+        };
+        std::fs::remove_file(&pid_file).unwrap();
+        // SAFETY: signal 0 sends nothing; it only reports whether the process still exists.
+        let ended = async {
+            while unsafe { kill(background, 0) } == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), ended)
             .await
-            .unwrap_err();
-        assert!(error.contains("timed out"));
-        tokio::time::sleep(Duration::from_millis(1500)).await;
-        assert!(!marker.exists());
+            .expect("the background process outlived the timeout");
     }
     #[cfg(windows)]
     #[tokio::test]

@@ -6,13 +6,24 @@ members = [
     "widgetsack",
 ]
 
-# Build scripts and proc macros run at compile time; optimise them even in dev. Tauri's
-# generate_context! brotli-compresses every embedded frontend asset inside a proc macro, which
-# unoptimised took ~2.5 min on each rebuild after a frontend change.
-[profile.dev.build-override]
+# Dependencies carry no debug info, and this crate only line numbers: backtraces still name
+# file and line, while cold builds, linking and target/ get much smaller. For a debugger session set
+# CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Tauri's generate_context! brotli-compresses every embedded frontend asset inside a proc macro,
+# which unoptimised took ~2.5 min after a frontend change. Optimise the compressor only: doing it for
+# every build script and proc macro (build-override) was most of a cold build.
+[profile.dev.package.brotli]
+opt-level = 3
+[profile.dev.package.brotli-decompressor]
 opt-level = 3
 
-# Same for release builds: build-override defaults to opt-level 0 in every profile.
+# Release builds compress at brotli's highest quality; build-override defaults to opt-level 0 here too.
 [profile.release.build-override]
 opt-level = 3
 

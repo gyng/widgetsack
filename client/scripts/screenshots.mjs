@@ -10,7 +10,7 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, expect } from '@playwright/test';
+import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -19,6 +19,7 @@ const outDir = path.resolve(clientRoot, '../docs/img');
 const typeArg = process.argv.find((arg) => arg.startsWith('--types='));
 const wanted = typeArg ? new Set(typeArg.slice('--types='.length).split(',')) : null;
 const presetsOnly = process.argv.includes('--presets');
+const studioOnly = process.argv.includes('--studio');
 
 async function main() {
 	const server = await createServer({
@@ -34,7 +35,10 @@ async function main() {
 	console.log(`gallery: ${url}`);
 
 	// deviceScaleFactor 2 → crisp 2× screenshots for the docs.
-	const browser = await chromium.launch();
+	const browser = await chromium.launch({
+		// Another Chromium than Playwright's own, as in ui-audit.mjs.
+		executablePath: process.env.AUDIT_BROWSER || undefined
+	});
 	const page = await browser.newPage({ deviceScaleFactor: 2 });
 	const errors = [];
 	page.on('pageerror', (e) => errors.push(String(e)));
@@ -60,7 +64,7 @@ async function main() {
 	let n = 0;
 	for (const el of shots) {
 		const name = await el.getAttribute('data-shot');
-		if (!name) continue;
+		if (!name || studioOnly) continue;
 		if (presetsOnly && !name.startsWith('preset-')) continue;
 		if (wanted && !wanted.has(name.replace(/^widget-/, ''))) continue;
 		const rel = name.startsWith('preset-')
@@ -97,41 +101,37 @@ async function main() {
 		state: 'attached',
 		timeout: 20000
 	});
-	await studioPage.waitForSelector('.canvas.studio .studio-bar', { timeout: 20000 });
-	await studioPage.locator('.outline.docked').waitFor();
-	await studioPage.locator('.inspector').waitFor();
+	await studioPage.waitForSelector('.st-nav [data-section]', { timeout: 20000 });
+	await studioPage.locator('.st-tree').waitFor();
 	await studioPage.evaluate(() => document.fonts.ready);
 	// Select the needle gauge so the shot shows a REAL Inspector (sensor/config/style fields)
 	// instead of the empty "select a widget" stub. Click the widget on the stage like a user would.
 	await studioPage.click('[data-w="sg-g-needle"]', { timeout: 5000 }).catch(() => {
 		console.warn('  studio.png: showcase widget not found — capturing unselected');
 	});
-	await studioPage
-		.locator('.inspector')
-		.getByRole('tab', { name: 'Content', exact: true })
-		.waitFor();
+	await studioPage.locator('.st-right .st-head').waitFor();
 	await studioPage.evaluate(() => document.fonts.ready);
 	await studioPage.screenshot({ path: path.join(outDir, 'studio.png') });
 	console.log('  studio.png');
 	n++;
 	// Capture Build with the same catalog, a real template copy and its editing context.
 	await studioPage.locator('[data-section="widget-designer"]').click();
-	const build = studioPage.locator('.designer-list');
-	await build.getByRole('combobox', { name: 'Catalog section' }).click();
-	await studioPage.getByRole('option', { name: 'Templates', exact: true }).click();
+	const build = studioPage.locator('.st-left');
+	const templates = build.getByRole('button', { name: 'Templates section', exact: true });
+	if ((await templates.getAttribute('aria-expanded')) !== 'true') await templates.click();
 	await build.getByRole('searchbox').fill('clock');
-	await build.getByRole('button', { name: 'Previews', exact: true }).click();
+	await build
+		.getByRole('button', { name: 'More actions for Clock (JP weekday)', exact: true })
+		.click();
 	await build.getByRole('button', { name: 'Use Clock (JP weekday) template', exact: true }).click();
-	await expect(studioPage.locator('.def-banner')).toContainText('Clock (JP weekday)');
 	const clock = studioPage.locator('.world .widget:has(.np-clock)').first();
 	await clock.click();
 	// Use the editor's own zoom gesture so a tiny template is shown at a readable scale.
 	const stage = await studioPage.locator('.world').boundingBox();
 	await studioPage.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
 	for (let step = 0; step < 6; step++) await studioPage.mouse.wheel(0, 100);
-	await expect(
-		studioPage.locator('.inspector').getByRole('tab', { name: 'Content', exact: true })
-	).toBeVisible();
+	await studioPage.mouse.move(stage.x + stage.width / 2, 40); // off the canvas: no hover hints
+	await studioPage.locator('.st-right .st-head').waitFor();
 	await studioPage.evaluate(() => document.fonts.ready);
 	await studioPage.screenshot({ path: path.join(outDir, 'build.png') });
 	console.log('  build.png');

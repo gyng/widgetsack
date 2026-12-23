@@ -1,6 +1,28 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+// Which environment a unit test gets. Building a DOM costs far more than most tests, so only files
+// that need one pay for it: every *.test.tsx, plus the *.test.ts below (React hooks, and modules that
+// touch window, document or localStorage). A new *.test.ts that fails with "document is not defined"
+// belongs in this list.
+const DOM_TESTS = [
+	'src/**/*.test.tsx',
+	'src/**/use*.test.ts',
+	'src/stores/*.test.ts',
+	'src/lib/studio/**/*.test.ts',
+	'src/lib/widgets/shader/*.test.ts',
+	'src/lib/{appUpdate,tts}.test.ts',
+	'src/lib/overlay.{display,reveal,watch}.test.ts',
+	'src/lib/calendar/processor.test.ts',
+	'src/lib/ddc/monitorInputSnapshots.test.ts',
+	'src/lib/llm/chatSession.test.ts',
+	'src/lib/telemetry/source.test.ts',
+	'src/lib/widgets/cssEditorExt.test.ts',
+	'src/lib/widgets/canvas/{contentOverflow,firstRun,insertTemplate,overlayPrefs,previewTemplate,stageHit}.test.ts',
+	'src/lib/widgets/canvas/{studioMonitorPref,waitForStudioRender,widgetDesign}.test.ts',
+	'src/lib/widgets/plugins/{ha-exposed-store,packages,packages.parse}.test.ts'
+];
+
 export default defineConfig({
 	plugins: [react()],
 	// Dedicated, fixed dev port so the Tauri studio always loads THIS app. `strictPort` makes
@@ -40,13 +62,34 @@ export default defineConfig({
 		]
 	},
 	test: {
-		environment: 'happy-dom',
-		// Worker threads instead of the default child processes: same per-file isolation, about half
-		// the wall time (most of each file's cost is setting up the happy-dom environment).
-		pool: 'threads',
 		globals: true,
-		setupFiles: ['./src/test-setup.ts'],
-		include: ['src/**/*.{test,spec}.{js,ts,jsx,tsx}'],
+		// Every file gets its own globals and modules, but in a VM context inside a reused worker, so
+		// happy-dom and Testing Library are loaded once per worker, not once per file. Plain `threads`
+		// costs about three times the CPU. `isolate: false` is cheaper still, but one file's widget
+		// registrations then show up in another file's assertions.
+		pool: 'vmThreads',
+		// Generous because role queries over a large panel take seconds on a busy machine.
+		testTimeout: 20_000,
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: 'node',
+					environment: 'node',
+					include: ['src/**/*.test.ts'],
+					exclude: DOM_TESTS
+				}
+			},
+			{
+				extends: true,
+				test: {
+					name: 'dom',
+					environment: 'happy-dom',
+					setupFiles: ['./src/test-setup.ts'],
+					include: DOM_TESTS
+				}
+			}
+		],
 		coverage: {
 			provider: 'v8',
 			reporter: ['text', 'json-summary', 'text-summary'],
