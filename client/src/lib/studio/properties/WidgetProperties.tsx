@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
+import { toReadings } from '../../core/readings';
 import type { AlignH, AlignV, Length, WidgetInstance } from '../../core/layoutTree';
 import { fieldGroups, getMeta, type ConfigField } from '../../core/widget';
 import Select, { type SelectOption } from '../../widgets/Select';
-import { Field, TextArea } from '../kit';
+import { Action, Actions, Field, Note, TextArea } from '../kit';
 import AppearanceFields, { overrideCount } from './AppearanceFields';
 import CodeSection, { type Code } from './CodeSection';
 import ConfigFieldRow, { type ConfigContext } from './ConfigFieldRow';
@@ -34,12 +35,13 @@ export default function WidgetProperties({
 	valign,
 	draft,
 	code,
+	fixedType,
 	onOp
 }: {
 	widget: WidgetInstance;
 	saved: WidgetInstance | null;
 	fields: ConfigField[];
-	context: Omit<ConfigContext, 'defaultOf' | 'setConfig'>;
+	context: Omit<ConfigContext, 'defaultOf' | 'setConfig' | 'sensorChoices'>;
 	sensorMeta: SensorMeta;
 	placement: 'flow' | 'floating' | null;
 	basis?: Length;
@@ -47,6 +49,8 @@ export default function WidgetProperties({
 	valign?: AlignV;
 	draft: ReturnType<typeof useConfigDraft>;
 	code: Code;
+	/** Options of the shared widget being edited change this one, so it must stay what it is. */
+	fixedType?: boolean;
 	onOp: OnOp;
 }) {
 	const { id, sensor } = widget;
@@ -63,6 +67,7 @@ export default function WidgetProperties({
 		});
 	const rowContext: ConfigContext = {
 		...context,
+		sensorChoices: options,
 		defaultOf: (field) =>
 			field.default !== undefined ? field.default : meta?.defaultConfig?.[field.key],
 		setConfig: (key, value, typed) =>
@@ -94,6 +99,8 @@ export default function WidgetProperties({
 		.flatMap((group) => group.fields.filter((field) => field.kind !== 'expr'));
 	const own = all.filter((field) => field.kind !== 'expr' && !looks.includes(field));
 
+	const readings = toReadings(widget);
+
 	return (
 		<>
 			{/* A widget that reads its own source has no sensor to pick. */}
@@ -103,7 +110,7 @@ export default function WidgetProperties({
 					name="value"
 					dirty={dirty.has('sensor')}
 					formula={valueFormula}
-					widget={widget}
+					config={widget.config}
 					context={rowContext}
 					help={
 						sensor &&
@@ -127,6 +134,22 @@ export default function WidgetProperties({
 				</FormulaRow>
 			)}
 			{rows(own)}
+			{readings && (
+				<>
+					<Actions>
+						<Action
+							disabled={fixedType}
+							title="Turn this into a Readings widget with the same look, to add, reorder and change its rows"
+							onClick={() => patch({ type: readings.type, config: readings.config })}
+						>
+							Edit rows
+						</Action>
+					</Actions>
+					{fixedType && (
+						<Note>Rows can’t be edited here: this shared widget has options that change them.</Note>
+					)}
+				</>
+			)}
 			{placement && (
 				<Part title="Position" startOpen>
 					<RectFields

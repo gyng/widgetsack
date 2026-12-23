@@ -1,10 +1,27 @@
 import { resolveGroup } from './solve';
 import { describe, expect, it } from 'vitest';
-import { applyParams } from './params';
+import { applyParams, hasOptionFor } from './params';
 import { leaf, container, group, type Leaf, type ParamSpec } from './layoutTree';
 import type { WidgetInstance } from './layout';
+import { createWidget } from './widget';
 const frame = () =>
 	leaf({ id: 'f', type: 'iframe', rect: { x: 0, y: 0, w: 100, h: 50 }, config: { sandbox: true } });
+
+it('knows which widgets the options of a shared widget change', () => {
+	const unit = (id: string) => ({ ...createWidget('system', id) });
+	const one = leaf(unit('one'));
+	const column = container('c', 'col', [leaf(unit('one')), leaf(unit('two'))]);
+	const option = (rest: object) => [{ key: 'showGpu', label: 'GPU', ...rest }] as ParamSpec[];
+	expect(hasOptionFor({ child: one }, 'one')).toBe(false);
+	expect(hasOptionFor({ child: one, params: option({}) }, 'one')).toBe(true);
+	const second = option({
+		targets: ['children.9.unit.config.x', 'children.1.unit.config.showGpu']
+	});
+	expect(hasOptionFor({ child: column, params: second }, 'two')).toBe(true);
+	expect(hasOptionFor({ child: column, params: second }, 'one')).toBe(false);
+	// An option that only changes the box or CSS leaves the settings alone.
+	expect(hasOptionFor({ child: one, params: option({ target: 'unit.css' }) }, 'one')).toBe(false);
+});
 
 describe('imported parameter policy', () => {
 	it.each([null, 'not a widget', { id: 'broken', type: 'iframe', config: {} }])(

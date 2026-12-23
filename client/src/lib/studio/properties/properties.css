@@ -265,3 +265,19 @@
 .st-color > .st-input {
 	text-overflow: ellipsis;
 }
+
+/* Rows of a Readings widget: an open row's settings sit under its name. */
+.st-readings {
+	margin: 4px -8px 8px;
+	padding: 0;
+	list-style: none;
+}
+.st-readings > li > .st-sub {
+	padding: 8px 8px 16px;
+}
+.st-readings .st-label:first-child {
+	padding-top: 0;
+}
+.st-readings .st-actions {
+	margin-top: 8px;
+}

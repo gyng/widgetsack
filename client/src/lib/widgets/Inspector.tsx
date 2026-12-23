@@ -13,6 +13,7 @@ import type {
 	WidgetDef,
 	WidgetInstance
 } from '../core/layoutTree';
+import { hasOptionFor } from '../core/params';
 import { getMeta, type ConfigField } from '../core/widget';
 import type { Code } from '../studio/properties/CodeSection';
 import ContainerProperties from '../studio/properties/ContainerProperties';
@@ -194,6 +195,7 @@ export default function Inspector({
 	const json = useNodeJson(node, (next) => op({ op: 'replaceNode', id: next.id, node: next }));
 	const code: Code = { node, json, onCopy, onOp: op };
 
+	const editedDef = editingDefId ? defs.find(({ id }) => id === editingDefId) : undefined;
 	// The actions of whatever is selected, in one place and one order for widgets, groups and containers.
 	const menu = (id: string): (MenuItem | false)[] => {
 		const does = (label: string, next: LayoutOp, title?: string): MenuItem => ({
@@ -365,6 +367,7 @@ export default function Inspector({
 								valign={widgetValign}
 								draft={draft}
 								code={code}
+								fixedType={!!editedDef && hasOptionFor(editedDef, widget.id)}
 								onOp={op}
 							/>
 						) : groupUnit ? (

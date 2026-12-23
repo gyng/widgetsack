@@ -12,6 +12,7 @@ import UsageProvidersEditor from '../../widgets/UsageProvidersEditor';
 import { Action, Field, Input, Label, Switch, TextArea } from '../kit';
 import { differs } from './dirty';
 import FormulaRow, { type Formula } from './FormulaRow';
+import ReadingsEditor from './ReadingsEditor';
 import { optionLabel, sentence, textOf } from './text';
 
 type Device = { id: string; name: string };
@@ -19,6 +20,8 @@ export type ConfigContext = {
 	dirty: Set<string>;
 	showHelp: boolean;
 	sensors: string[];
+	/** The same sensors with their names, for pickers. */
+	sensorChoices: SelectOption[];
 	/** Home Assistant entities for the action editor. */
 	entities: string[];
 	/** Choices known only at run time, by catalog name. */
@@ -59,7 +62,7 @@ export default function ConfigFieldRow({
 				name={field.label}
 				dirty={dirty}
 				formula={formula}
-				widget={widget}
+				config={widget.config}
 				context={context}
 				help={explained}
 			>
@@ -99,6 +102,14 @@ export default function ConfigFieldRow({
 						value={normalizeMacro(value)}
 						onChange={(next) => setConfig(key, next)}
 						entities={context.entities}
+					/>
+				);
+			case 'readings':
+				return block(
+					<ReadingsEditor
+						value={value}
+						options={context.sensorChoices}
+						onChange={(next, typed) => setConfig(key, next, typed)}
 					/>
 				);
 			case 'monitorSources':

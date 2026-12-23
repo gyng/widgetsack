@@ -16,6 +16,40 @@ it('still exports the palette grouping', () => {
 	expect(groupPalette([{ type: 'a', label: 'A' }])).toHaveLength(1);
 });
 
+describe('Edit rows', () => {
+	const system = createWidget('system', 's1');
+	const props = { pane: 'configure' as const, docked: true, workspace: true, widget: system };
+	const button = () => screen.queryByRole('button', { name: 'Edit rows' });
+
+	it('turns only a System monitor into Readings, in one change', () => {
+		const onOp = vi.fn();
+		const view = render(<Inspector {...props} onOp={onOp} />);
+		fireEvent.click(button()!);
+		expect(onOp).toHaveBeenCalledExactlyOnceWith({
+			op: 'patchWidget',
+			id: 's1',
+			patch: { type: 'readings', config: expect.objectContaining({ rows: expect.any(Array) }) }
+		});
+		view.rerender(<Inspector {...props} widget={clock} />);
+		expect(button()).toBeNull();
+	});
+
+	it('is unavailable where an option of the shared widget sets this one', () => {
+		const def: WidgetDef = {
+			id: 'd',
+			name: 'Desk',
+			size: { w: 1, h: 1 },
+			child: leaf(system),
+			params: [{ key: 'showGpu', label: 'GPU', type: 'toggle', default: true } as never]
+		};
+		const view = render(<Inspector {...props} defs={[def]} editingDefId="d" />);
+		expect(button()).toBeDisabled();
+		expect(screen.getByText(/shared widget has options that change them/)).toBeVisible();
+		view.rerender(<Inspector {...props} defs={[{ ...def, params: [] }]} editingDefId="d" />);
+		expect(button()).toBeEnabled();
+	});
+});
+
 describe('panes', () => {
 	it('shows only the catalog in the Add pane, and only the properties in Configure', () => {
 		const view = render(<Inspector docked workspace pane="add" widget={clock} />);

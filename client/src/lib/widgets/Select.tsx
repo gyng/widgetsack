@@ -14,6 +14,7 @@ import {
 	useMemo,
 	useRef,
 	useState,
+	type ChangeEvent,
 	type CSSProperties,
 	type RefObject
 } from 'react';
@@ -312,6 +313,9 @@ function SelectCombobox({
 					{...getInputProps({
 						disabled,
 						'aria-label': ariaLabel,
+						// Downshift reports the text a render later; a controlled input must follow each key at
+						// once, or fast typing loses letters.
+						onChange: (e: ChangeEvent<HTMLInputElement>) => setInputValue(e.currentTarget.value),
 						onBlur: deferCommit ? commitTyped : undefined
 					})}
 					// Open the list on a plain click of the field (not just the ▾ caret) — clicking a combobox

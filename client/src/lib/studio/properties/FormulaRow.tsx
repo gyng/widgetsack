@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { exprRefs, templateRefs } from '../../core/textTemplate';
-import type { WidgetInstance } from '../../core/layoutTree';
 import type { ConfigField } from '../../core/widget';
 import { Action, Field, TextArea } from '../kit';
 import type { ConfigContext } from './ConfigFieldRow';
@@ -30,7 +29,7 @@ export default function FormulaRow({
 	name,
 	dirty,
 	formula,
-	widget,
+	config,
 	context,
 	help,
 	children
@@ -40,12 +39,15 @@ export default function FormulaRow({
 	name: string;
 	dirty?: boolean;
 	formula?: Formula;
-	widget: WidgetInstance;
-	context: Pick<ConfigContext, 'dirty' | 'showHelp' | 'sensors' | 'setConfig'>;
+	/** Where the formula is kept. */
+	config: Readonly<Record<string, unknown>>;
+	context: Pick<ConfigContext, 'showHelp' | 'sensors' | 'setConfig'> & {
+		dirty: ReadonlySet<string>;
+	};
 	help?: ReactNode;
 	children: ReactNode;
 }) {
-	const text = formula ? textOf(widget.config[formula.key]) : '';
+	const text = formula ? textOf(config[formula.key]) : '';
 	const [open, setOpen] = useState(false);
 	if (!formula)
 		return (

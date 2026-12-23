@@ -1,4 +1,4 @@
-import type { LayoutNode, ParamSpec } from './layoutTree';
+import type { LayoutNode, ParamSpec, WidgetDef } from './layoutTree';
 import { isSafePath } from './safePath';
 import { validTree } from './treeValidation';
 import { sanitizeImportedTree } from './treeThreats';
@@ -25,6 +25,21 @@ export function applyParams(
 		}
 	}
 	return specs.some((spec) => spec.imported) ? sanitizeImportedTree(child).value : child;
+}
+
+/** Whether an option of `def` changes the settings of the widget `id` inside it. */
+export function hasOptionFor(def: Pick<WidgetDef, 'child' | 'params'>, id: string): boolean {
+	return (def.params ?? []).some((spec) =>
+		(spec.targets ?? [spec.target ?? 'unit.config.' + spec.key]).some((target) => {
+			const path = target.split('.');
+			const end = path.lastIndexOf('config');
+			if (end < 1) return false;
+			let at: unknown = def.child;
+			for (const key of path.slice(0, end))
+				at = at && typeof at === 'object' && Object.hasOwn(at, key) ? Reflect.get(at, key) : null;
+			return (at as { id?: unknown } | null)?.id === id;
+		})
+	);
 }
 
 // Fail-closed dotted-path setter: writes the final segment only if every intermediate

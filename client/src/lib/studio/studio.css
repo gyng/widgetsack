@@ -308,6 +308,16 @@
 	right: 0;
 }
 
+/* Where a dragged row lands. */
+.st li[data-drop='before'],
+.st .st-item[data-drop='before'] {
+	box-shadow: 0 -2px 0 -1px var(--ui-accent-fg);
+}
+.st li[data-drop='after'],
+.st .st-item[data-drop='after'] {
+	box-shadow: 0 2px 0 -1px var(--ui-accent-fg);
+}
+
 /* --- Fields ------------------------------------------------------------------------------------ */
 .st-field {
 	display: grid;

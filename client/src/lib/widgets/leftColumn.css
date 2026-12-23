@@ -69,12 +69,6 @@
 	outline: 1px solid var(--ui-accent-fg);
 	outline-offset: -1px;
 }
-.st-tree .st-item[data-drop='before'] {
-	box-shadow: 0 -2px 0 -1px var(--ui-accent-fg);
-}
-.st-tree .st-item[data-drop='after'] {
-	box-shadow: 0 2px 0 -1px var(--ui-accent-fg);
-}
 
 /* --- Previews ------------------------------------------------------------------------------------ */
 .st-specimen {

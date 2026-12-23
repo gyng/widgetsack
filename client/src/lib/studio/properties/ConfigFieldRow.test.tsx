@@ -39,6 +39,13 @@ beforeEach(() => {
 	localStorage.clear();
 });
 
+it('edits the rows of a Readings widget', () => {
+	show({ key: 'rows', label: 'Rows', kind: 'readings' }, { rows: [{ id: 'a', show: 'cores' }] });
+	fireEvent.click(screen.getByRole('button', { name: /^CPU cores/ }));
+	fireEvent.click(screen.getByRole('button', { name: 'Remove row' }));
+	expect(patched()).toEqual({ rows: [] });
+});
+
 describe('typed fields', () => {
 	it.each([
 		['text', { key: 'k', label: 'label', kind: 'text' }, 'CPU', 'CPU'],
