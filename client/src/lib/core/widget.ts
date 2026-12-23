@@ -13,6 +13,7 @@ import { procWatchSensors } from './procWatch';
 import { dashboardMetas } from './dashboardMetas';
 import { aiUsageMeta } from './aiUsageMeta';
 import { customHtmlMeta } from './customHtmlMeta';
+import { READINGS_META } from './readings';
 import { SYSTEM_META } from './systemMeta';
 
 // A typed config field, so the inspector can render a real input instead of raw JSON. `help` is a
@@ -75,7 +76,9 @@ export type ConfigField =
 	// `code=label` spec string `text` would hold (core/monitorInputs); the editor just builds it. The
 	// inspector renders MonitorSourcesEditor (it detects inputs via a Tauri command — studio-only).
 	| ({ key: string; label: string; kind: 'monitorSources' } & FieldMeta)
-	| ({ key: string; label: string; kind: 'usageProviders' } & FieldMeta);
+	| ({ key: string; label: string; kind: 'usageProviders' } & FieldMeta)
+	// The rows of a Readings widget (core/readings.ts).
+	| ({ key: string; label: string; kind: 'readings' } & FieldMeta);
 
 export type SensorKind = 'scalar' | 'series' | 'text' | 'json' | 'none';
 
@@ -100,6 +103,9 @@ export type WidgetMeta = {
 	// id and passes the meter a `sensors` prop (name → live SensorState), so multi-sensor meters
 	// stay props-only (AGENTS.md §6) — e.g. the stock ticker maps `stocks.<symbol>.*` per field.
 	sensors?: (config: Record<string, unknown>) => Record<string, string>;
+	// The same for formulas inside structured settings: name -> source. The meter gets their results as
+	// a `formulas` prop. Top-level formula settings are `kind: 'expr'` fields instead.
+	formulas?: (config: Record<string, unknown>) => Record<string, string>;
 	// CSS-flow sizing hint. An 'intrinsic' meter has a natural CONTENT size (text — clock/text), so a
 	// `basis:'content'` leaf shrink-wraps to its rendered content (e.g. a date "4" + month "JUNE" each
 	// fit their text and sit adjacent). FILL meters (gauge/sparkline/analogclock: width:100% with no
@@ -770,6 +776,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		]
 	},
 	SYSTEM_META,
+	READINGS_META,
 	{
 		// Battery indicator (laptops). Multi-sensor (binds:'none') — reads the battery.* family via the
 		// `sensors` map; WidgetHost resolves it (useSensorMap) and passes a props-only `sensors` snapshot.

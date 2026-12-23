@@ -228,6 +228,19 @@ Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs 
 | `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
 | `cols` | number | 8 | min 1 | How many core charts to put side by side. |
 
+### Readings — `readings`
+
+Choose your own rows: any sensor or formula, as a number, bar or graph, with warning colors.
+
+- **Default size:** 240×94
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `rows` | readings | [{"id":"cpu","sensor":"cpu.total","show":"bar"},{"id":"memory","sensor":"mem.used","show":"bar"},{"id":"uptime","label":"Uptime","sensor":"host.uptime","show":"number"}] |  | What to show, from top to bottom. |
+| `smooth` | toggle | false |  | Scroll charts smoothly between samples; respects reduced motion. |
+| `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
+| `cols` | number | 8 | min 1 | How many core charts to put side by side. |
+
 ### Battery — `battery`
 
 ![Battery widget](img/widgets/battery.png)

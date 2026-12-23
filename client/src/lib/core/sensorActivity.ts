@@ -90,10 +90,13 @@ export function collectSensorRefs(
 			if (sensor)
 				add(sensor, { widgetType: inst.type, widgetId: inst.id, monitorKey, via: 'bound' });
 		}
-		for (const f of exprFieldsOf(meta)) {
-			const src = inst.config?.[f.key];
+		const formulas = [
+			...exprFieldsOf(meta).map((f) => ({ src: inst.config?.[f.key], text: f.result === 'text' })),
+			...Object.values(meta?.formulas?.(inst.config) ?? {}).map((src) => ({ src, text: false }))
+		];
+		for (const { src, text } of formulas) {
 			if (typeof src !== 'string' || !src) continue;
-			const refs = f.result === 'text' ? templateRefs(src) : exprRefs(src);
+			const refs = text ? templateRefs(src) : exprRefs(src);
 			for (const r of refs) {
 				add(r, { widgetType: inst.type, widgetId: inst.id, monitorKey, via: 'formula' });
 			}

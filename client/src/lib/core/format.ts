@@ -188,6 +188,22 @@ export function guessSensorFormat(id: string): string {
 	return 'integer';
 }
 
+const SENSOR_UNITS: Readonly<Record<string, string>> = {
+	'gpu.temp': '°',
+	'gpu.power': 'W',
+	'gpu.power.limit': 'W',
+	'gpu.clock.core': 'MHz',
+	'gpu.clock.mem': 'MHz',
+	'cpu.freq': 'MHz',
+	'cpu.freq.current': 'MHz',
+	'cpu.freq.max': 'MHz',
+	'net.wifi.rssi': 'dBm',
+	'net.wifi.signal': '%'
+};
+/** The unit of a sensor whose format does not already say it, or '' when there is none to add. */
+export const guessSensorUnit = (id: string): string =>
+	SENSOR_UNITS[id] ?? (id.endsWith('.freq') ? 'MHz' : '');
+
 const MONTHS = [
 	'January',
 	'February',

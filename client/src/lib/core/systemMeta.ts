@@ -37,11 +37,9 @@ export const CHART_HEIGHT = 14;
 const CHART_GAP = 8;
 
 /** How tall the core charts are; they wrap onto more rows on CPUs with many cores. */
-function coresHeight(config: Record<string, unknown>, read?: ReadSensor): number {
-	const count = read?.(
-		config.cpu === 'per core' ? 'cpu.cores.physical' : 'cpu.cores.logical'
-	)?.value;
-	const cols = Number(config.cols) || defaultConfig.cols;
+export function coresHeight(per: 'core' | 'thread', perRow: unknown, read?: ReadSensor): number {
+	const count = read?.(per === 'core' ? 'cpu.cores.physical' : 'cpu.cores.logical')?.value;
+	const cols = Number(perRow) || defaultConfig.cols;
 	const rows = typeof count === 'number' ? Math.ceil(count / cols) : 1;
 	return rows * CHART_HEIGHT + (rows - 1) * CHART_GAP;
 }
@@ -52,7 +50,9 @@ export const systemHeight = (config: Record<string, unknown>, read?: ReadSensor)
 	return (
 		rows * ROW[style] +
 		(rows - 1) * GAP[style] +
-		(showsCores(config) ? coresHeight(config, read) + GAP[style] : 0)
+		(showsCores(config)
+			? coresHeight(config.cpu === 'per core' ? 'core' : 'thread', config.cols, read) + GAP[style]
+			: 0)
 	);
 };
 

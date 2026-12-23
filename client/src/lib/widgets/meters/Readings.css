@@ -1,0 +1,24 @@
+/* Adds to SystemMonitor.css, which these rows share. Row sizes are mirrored in core/readings.ts. */
+.np-readings .np-system-label,
+.np-readings .np-system-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* A long label gives way before its value does. */
+.np-readings .np-system-row {
+	grid-template-columns: fit-content(60%) minmax(0, 1fr);
+	column-gap: 12px;
+}
+.np-readings [data-show='number'] .np-system-row {
+	grid-template-rows: 18px;
+}
+.np-readings [data-show='graph'] .np-system-row {
+	grid-template: 20px / var(--readings-label) var(--readings-value) minmax(0, 1fr);
+	column-gap: 12px;
+	align-items: center;
+}
+.np-readings [data-show='graph'] .np-system-chart {
+	grid-column: auto;
+	height: 14px;
+}

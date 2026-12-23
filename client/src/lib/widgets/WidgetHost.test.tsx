@@ -6,6 +6,8 @@ import { registerWidget } from './registry';
 import { createTelemetryHub, type SensorState } from '../core/telemetry';
 import type { MeterProps } from './meterProps';
 import type { WidgetInstance } from '../core/layout';
+import { createWidget } from '../core/widget';
+import { initFormulaEngine } from '../formula/engine';
 
 // A binds:'json' widget type for the test (reuses the HA sensor meter as the renderer —
 // registerWidget is generic over the meter's props, so no cast).
@@ -324,6 +326,17 @@ describe('WidgetHost scalar/text/expr value passing', () => {
 			hub.ingest({ sensor: 't', ts_ms: 0, value: { kind: 'text', value: 'hello' } });
 		});
 		expect(getByTestId('text').textContent).toBe('hello');
+	});
+
+	it('evaluates the formulas inside a list of rows', async () => {
+		await initFormulaEngine();
+		const hub = createTelemetryHub();
+		const instance = createWidget('readings', 'r');
+		instance.config = { rows: [{ id: 'half', show: 'number', formula: 'cpu.total / 2' }] };
+		const { container } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
+		expect(container.querySelector('[data-part=half]')).toHaveTextContent('—');
+		act(() => hub.ingest({ sensor: 'cpu.total', ts_ms: 1, value: { kind: 'scalar', value: 50 } }));
+		expect(container.querySelector('[data-part=half]')).toHaveTextContent('25');
 	});
 
 	it('strips a formula field’s raw source from the meter config', () => {

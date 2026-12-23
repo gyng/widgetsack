@@ -25,6 +25,7 @@ import AnalogClock from './meters/AnalogClock';
 import Bar from './meters/Bar';
 import Button from './meters/Button';
 import Cpu from './meters/Cpu';
+import Readings from './meters/Readings';
 import SystemMonitor from './meters/SystemMonitor';
 import Battery from './meters/Battery';
 import GpuPanel from './meters/GpuPanel';
@@ -70,6 +71,7 @@ const components: Record<string, MeterComponent> = {
 	button: asMeter(Button),
 	cpu: asMeter(Cpu),
 	system: asMeter(SystemMonitor),
+	readings: asMeter(Readings),
 	battery: asMeter(Battery),
 	gpu: asMeter(GpuPanel),
 	disks: asMeter(Disks),

@@ -23,6 +23,8 @@ import { contextMenuAnchor } from './canvas/menuPosition';
 import WidgetErrorBoundary from './WidgetErrorBoundary';
 import './WidgetHost.css';
 
+const NO_FORMULAS: Record<string, string> = {};
+
 type Props = {
 	hub: TelemetryHub;
 	instance: WidgetInstance;
@@ -170,6 +172,17 @@ function WidgetHost({
 	// Empty for widgets with no formula fields → the WASM engine never loads (useFormulaFields gates it).
 	const exprFields = useMemo(() => exprFieldsOf(getMeta(instance.type)), [instance.type]);
 	const { overrides: formulaOverrides } = useFormulaFields(hub, exprFields, instance.config);
+	// Formulas inside structured settings (WidgetMeta.formulas), evaluated the same way.
+	const named = useMemo(
+		() => getMeta(instance.type)?.formulas?.(instance.config),
+		[instance.type, instance.config]
+	);
+	const namedFields = useMemo(
+		() => Object.keys(named ?? {}).map((key) => ({ key, result: 'number' as const, target: key })),
+		[named]
+	);
+	const { overrides: formulas } = useFormulaFields(hub, namedFields, named ?? NO_FORMULAS);
+	const namedFormulaProps = named ? { formulas } : undefined;
 	// The config passed to the meter, with the expr fields' OWN keys removed: a formula's config key
 	// holds the raw source string (e.g. config.value = "cpu.total / 2"), and for a numeric field that
 	// key IS the target prop — so without this the meter would receive the source string as its value
@@ -290,6 +303,7 @@ function WidgetHost({
 							{...meterConfig}
 							{...formulaOverrides}
 							{...multiSensorProps}
+							{...namedFormulaProps}
 							{...haStatusProps}
 							widgetId={instance.id}
 							widgetInstanceId={domId}

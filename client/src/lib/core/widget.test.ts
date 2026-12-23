@@ -63,6 +63,7 @@ describe('meta registry', () => {
 			'button',
 			'cpu',
 			'system',
+			'readings',
 			'battery',
 			'gpu',
 			'disks',
