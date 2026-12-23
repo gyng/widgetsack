@@ -1,9 +1,10 @@
-// UI audit: photographs Studio, its components and every widget in several themes and window sizes,
+// UI audit: photographs Studio, its components, every widget and every built-in widget set in several
+// themes and window sizes,
 // measures each picture (ui-checks.mjs) and writes a page to browse them. Needs no Tauri, and opens no
 // window. Run from client/:
 //
 //   npm run audit:ui                           everything
-//   npm run audit:ui -- --only=studio          one group: studio, components or widgets
+//   npm run audit:ui -- --only=studio          one group: studio, components, widgets or sets
 //   npm run audit:ui -- --match=gauge          only pictures whose name contains this
 //   npm run audit:ui -- --themes=nord,paper    other built-in themes, by id
 //   npm run audit:ui -- --strict               exit 1 when a problem is found
@@ -17,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { inspect } from './ui-checks.mjs';
+import { inspect, inspectSet } from './ui-checks.mjs';
 import { reportPage } from './ui-report.mjs';
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -55,7 +56,7 @@ async function save(png, entry) {
 	pictures.push({ ...entry, file, changed });
 }
 
-async function open(browser, url, theme, viewport, scale = 1) {
+async function open(browser, url, theme, viewport, scale = 1, css = theme.css) {
 	const page = await browser.newPage({
 		viewport,
 		deviceScaleFactor: scale,
@@ -70,7 +71,7 @@ async function open(browser, url, theme, viewport, scale = 1) {
 			style.textContent = css;
 			document.body.append(style);
 		});
-	}, theme.css);
+	}, css);
 	await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
 	await page.locator('body[data-ready="true"]').waitFor({ state: 'attached', timeout: 60_000 });
 	await page.evaluate(() => document.fonts.ready);
@@ -197,6 +198,55 @@ async function specimens(browser, base, theme, group, file, prefix) {
 	await page.close();
 }
 
+/** Each built-in widget set, laid out on a screen by the overlay itself. */
+async function sets(browser, base, theme) {
+	if (only && only !== 'sets') return;
+	const url = new URL('gallery/sets.html', base).href;
+	const size = { width: 1920, height: 1080 };
+	const list = await open(browser, url, theme, size, 1, '');
+	const names = await list.evaluate(() => window.widgetSets);
+	await list.close();
+	const backdrop = theme.light ? '#dfe3e6' : '#101114';
+	for (const name of names) {
+		if (!wants('sets', name.toLowerCase())) continue;
+		const page = await open(
+			browser,
+			`${url}?set=${encodeURIComponent(name)}&theme=${theme.id}`,
+			theme,
+			size,
+			1,
+			'' // the page picks the theme itself
+		);
+		try {
+			await page.addStyleTag({ content: `html { background: ${backdrop} !important; }` });
+			await page.locator('.widget[data-type]').first().waitFor();
+			await page.waitForTimeout(1500); // fonts, the cover, first samples and one layout pass
+			const { issues, box } = await page.locator('body').evaluate(inspectSet);
+			for (const widget of await page.locator('.widget[data-type]:not(:has(.widget))').all())
+				issues.push(...(await widget.evaluate(inspect, { widget: true, backdrop })));
+			const margin = 24;
+			const x = Math.max(0, box.x - margin);
+			const y = Math.max(0, box.y - margin);
+			const clip = {
+				x,
+				y,
+				width: Math.min(size.width, box.x + box.width + margin) - x,
+				height: Math.min(size.height, box.y + box.height + margin) - y
+			};
+			await save(await page.screenshot({ clip }), {
+				group: 'sets',
+				name: name.replace('Built-in: ', ''),
+				theme: theme.id,
+				size: '',
+				issues
+			});
+		} catch (error) {
+			failures.push(`${name} (${theme.id}): ${String(error).split('\n')[0]}`);
+		}
+		await page.close();
+	}
+}
+
 async function main() {
 	await rm(lastDir, { recursive: true, force: true });
 	if (existsSync(outDir)) {
@@ -236,7 +286,8 @@ async function main() {
 			),
 			...pick(['hairline', 'hairline-light', 'app']).map(
 				(one) => () => specimens(browser, base, one, 'widgets', 'gallery/', 'widget-')
-			)
+			),
+			...pick(['hairline', 'hairline-light']).map((one) => () => sets(browser, base, one))
 		];
 		const run = async () => {
 			for (let job = jobs.shift(); job; job = jobs.shift()) await job();

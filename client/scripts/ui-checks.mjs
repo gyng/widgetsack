@@ -93,6 +93,16 @@ export function inspect(root, { widget, backdrop }) {
 					el,
 					`${Math.round(Math.max(box.right - area.right, box.bottom - area.bottom))}px over`
 				);
+			// Stops at the first box that scrolls: what it hides can be reached.
+			for (let at = widget && el.parentElement; at && root.contains(at); at = at.parentElement) {
+				const { overflowY } = getComputedStyle(at);
+				if (/auto|scroll/.test(overflowY)) break;
+				const over = box.bottom - at.getBoundingClientRect().bottom;
+				if (/hidden|clip/.test(overflowY) && over > 2) {
+					report('Cut off at the bottom', el, `${Math.round(over)}px hidden`);
+					break;
+				}
+			}
 			const size = parseFloat(style.fontSize);
 			if (!widget && !TYPE_SCALE.includes(size)) report('Off the type scale', el, `${size}px`);
 
@@ -134,4 +144,66 @@ export function inspect(root, { widget, backdrop }) {
 		}
 	}
 	return found;
+}
+
+/**
+ * How the widgets of a set sit together. Runs inside the page too.
+ * @param {Element} root the element that holds the set
+ * @returns {{ issues: { rule: string, what: string, detail: string, count: number }[],
+ *   box: { x: number, y: number, width: number, height: number } | null }}
+ */
+export function inspectSet(root) {
+	const widgets = [...root.querySelectorAll('.widget[data-type]')]
+		.map((el) => ({ el, type: el.dataset.type, box: el.getBoundingClientRect() }))
+		.filter(({ type }) => type !== 'spacer');
+	const issues = [];
+	const report = (rule, what, detail) => issues.push({ rule, what, detail, count: 1 });
+	const shown = [];
+	for (const widget of widgets) {
+		const { el, type, box } = widget;
+		// Groups are boxes around other widgets, not widgets themselves.
+		if (!type || el.querySelector('.widget')) continue;
+		if (box.width < 2 || box.height < 2) {
+			report('No room', type, `${Math.round(box.width)}×${Math.round(box.height)}px`);
+			continue;
+		}
+		const drawn = [...el.querySelectorAll('*')].some((part) => {
+			if (part.matches('canvas, svg, img, input, button, iframe')) return true;
+			const { borderTopWidth, backgroundColor } = getComputedStyle(part);
+			return parseFloat(borderTopWidth) > 0 || !/^(transparent|.*, 0\))$/.test(backgroundColor);
+		});
+		if (!el.textContent.trim() && !drawn) report('Nothing drawn', type, 'no text or picture');
+		for (const part of [el, ...el.querySelectorAll('*')]) {
+			const hidden = part.scrollHeight - part.clientHeight;
+			if (hidden > 2 && /auto|scroll/.test(getComputedStyle(part).overflowY)) {
+				report('Needs scrolling', type, `${hidden}px out of sight`);
+				break;
+			}
+		}
+		if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1)
+			report('Off the screen', type, `ends at ${Math.round(box.right)},${Math.round(box.bottom)}`);
+		for (const other of shown) {
+			const across = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
+			const down = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+			if (across > 1 && down > 1)
+				report(
+					'Overlap',
+					`${other.type} and ${type}`,
+					`${Math.round(across)}×${Math.round(down)}px`
+				);
+		}
+		shown.push(widget);
+	}
+	if (!shown.length) return { issues, box: null };
+	const x = Math.min(...shown.map(({ box }) => box.left));
+	const y = Math.min(...shown.map(({ box }) => box.top));
+	return {
+		issues,
+		box: {
+			x,
+			y,
+			width: Math.max(...shown.map(({ box }) => box.right)) - x,
+			height: Math.max(...shown.map(({ box }) => box.bottom)) - y
+		}
+	};
 }

@@ -69,9 +69,27 @@ Run these commands from `client/`:
 | `npm run gen:shots`   | Update widget screenshots                         |
 | `npm run gen:gallery` | Update widget screenshots and references          |
 | `npm run gen:presets` | Update preset screenshots                         |
+| `npm run audit:ui`    | Photograph and measure the interface              |
 
 Edit generators or registry metadata before regenerating references.
 See [Documentation](documentation.md) for writing and review rules.
+
+## UI audit
+
+`npm run audit:ui` photographs Studio, its components, every widget and every built-in widget set in dark
+and light themes, and measures each picture. It opens no windows and needs no app. Open
+`target/ui-audit/index.html` to filter the pictures, see what was flagged, and compare changed ones with
+the last run.
+
+| Option                 | Result                                               |
+| ---------------------- | ---------------------------------------------------- |
+| `-- --only=sets`       | One group: `studio`, `components`, `widgets`, `sets` |
+| `-- --match=gauge`     | Only pictures whose name contains the text           |
+| `-- --themes=nord`     | Other built-in themes, by ID                         |
+| `-- --strict`          | Fail when anything is flagged                        |
+
+It finds low contrast, cut-off text, missing names and small targets. In sets it also finds overlapping,
+off-screen, empty and scrolling widgets. It can't judge spacing or hierarchy, so look at the pictures too.
 
 ## Agent maintenance
 
