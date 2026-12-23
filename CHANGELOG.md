@@ -29,6 +29,7 @@ Notable changes per release. Older releases are described by their auto-generate
 
 - **Save** and **Cancel** in the theme CSS editor no longer go off-screen when a theme is long.
 - Bars in the Disks widget, and counts in Connections, line up from row to row.
+- On macOS, the Disks widget leaves out mounted installer images (read-only `.dmg` files).
 - The Timer's text is readable with light themes.
 
 ## 0.0.74

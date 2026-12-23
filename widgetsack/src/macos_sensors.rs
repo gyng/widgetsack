@@ -3,11 +3,12 @@
 //! and hands them to a pure function that shapes the same sensor ids Windows emits.
 
 use std::ffi::{CStr, c_char, c_void};
+use std::path::Path;
 
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{class, msg_send};
-use objc2_foundation::{NSDictionary, NSNumber, NSString};
+use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
 use crate::sensors::SensorSample;
 use crate::wifi::WifiInfo;
@@ -34,6 +35,45 @@ unsafe extern "C" {
 
 #[link(name = "CoreWLAN", kind = "framework")]
 unsafe extern "C" {}
+
+#[link(name = "DiskArbitration", kind = "framework")]
+unsafe extern "C" {
+    fn DASessionCreate(allocator: *const c_void) -> *mut AnyObject;
+    fn DADiskCreateFromVolumePath(
+        allocator: *const c_void,
+        session: *mut AnyObject,
+        path: *const NSURL,
+    ) -> *mut AnyObject;
+    fn DADiskCopyDescription(disk: *mut AnyObject) -> *mut AnyObject;
+}
+
+/// Whether the volume mounted at `mount` comes from a disk image (a .dmg). False when unknown.
+pub fn is_disk_image(mount: &Path) -> bool {
+    autoreleasepool(|_| {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&mount.to_string_lossy()));
+        // SAFETY: each call returns a +1 CF object or null, and `Retained` releases it once. NSURL is
+        // toll-free bridged to CFURL; the description is a CFDictionary keyed by strings.
+        let description: Option<Props> = unsafe {
+            let none = std::ptr::null();
+            Retained::from_raw(DASessionCreate(none)).and_then(|session| {
+                let disk =
+                    DADiskCreateFromVolumePath(none, Retained::as_ptr(&session).cast_mut(), &*url);
+                let disk = Retained::from_raw(disk)?;
+                Retained::from_raw(DADiskCopyDescription(Retained::as_ptr(&disk).cast_mut()).cast())
+            })
+        };
+        description.is_some_and(|d| describes_disk_image(&d))
+    })
+}
+
+fn describes_disk_image(description: &NSDictionary<NSString, AnyObject>) -> bool {
+    ["DADeviceModel", "DADeviceProtocol"].iter().any(|key| {
+        description
+            .objectForKey(&NSString::from_str(key))
+            .and_then(|value| value.downcast::<NSString>().ok())
+            .is_some_and(|value| value.to_string().trim() == "Disk Image")
+    })
+}
 
 /// The properties of the first IORegistry service of `class`.
 fn service_properties(class: &CStr) -> Option<Props> {
@@ -250,6 +290,38 @@ mod tests {
                 SensorValue::Scalar(value) => Some(value),
                 _ => None,
             })
+    }
+
+    #[test]
+    fn only_a_disk_image_is_described_as_one() {
+        let described = |key: &str, value: &str| {
+            let value = NSString::from_str(value);
+            let value: &AnyObject = &value;
+            describes_disk_image(&NSDictionary::from_slices(
+                &[&*NSString::from_str(key)],
+                &[value],
+            ))
+        };
+        assert!(described("DADeviceModel", "Disk Image"));
+        assert!(described("DADeviceProtocol", "Disk Image"));
+        assert!(!described("DADeviceProtocol", "USB"));
+        assert!(!described("DAVolumeName", "Disk Image"));
+        assert!(!is_disk_image(Path::new("/")));
+    }
+
+    #[test]
+    #[ignore = "prints this Mac's mounted volumes"]
+    fn print_disk_images() {
+        for disk in sysinfo::Disks::new_with_refreshed_list().list() {
+            let start = std::time::Instant::now();
+            let image = is_disk_image(disk.mount_point());
+            println!(
+                "{:?} read_only={} image={image} {:?}",
+                disk.mount_point(),
+                disk.is_read_only(),
+                start.elapsed()
+            );
+        }
     }
 
     #[test]

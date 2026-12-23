@@ -300,6 +300,17 @@ fn disk_slug(mount: &Path) -> Option<String> {
     }
 }
 
+/// The slug of a disk worth reporting. A read-only disk image on macOS is a mounted installer: always
+/// full, and gone once ejected.
+fn shown_disk(disk: &sysinfo::Disk) -> Option<String> {
+    let slug = disk_slug(disk.mount_point())?;
+    #[cfg(target_os = "macos")]
+    if disk.is_read_only() && crate::macos_sensors::is_disk_image(disk.mount_point()) {
+        return None;
+    }
+    Some(slug)
+}
+
 /// macOS: `/` → "system", `/Volumes/My Disk` → "my-disk". The rest are the system's own volumes. The
 /// slug sits between dots in `disk.<slug>.used`, so it must not contain one.
 fn volume_slug(mount: &Path) -> Option<String> {
@@ -865,7 +876,7 @@ pub fn get_system_sensor_catalog() -> Vec<String> {
     #[cfg(not(windows))]
     let drives: Vec<String> = sysinfo::Disks::new_with_refreshed_list()
         .iter()
-        .filter_map(|disk| disk_slug(disk.mount_point()))
+        .filter_map(shown_disk)
         .collect();
     hardware_sensor_catalog(cores, &drives)
 }
@@ -1400,7 +1411,7 @@ impl<R: Runtime> Sampler<R> {
             let _t = timings.start("sensors.disk");
             disks.refresh(true);
             for disk in disks.list() {
-                let Some(letter) = disk_slug(disk.mount_point()) else {
+                let Some(letter) = shown_disk(disk) else {
                     continue;
                 };
                 if want_disks {
