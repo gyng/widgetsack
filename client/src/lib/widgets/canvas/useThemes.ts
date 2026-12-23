@@ -4,6 +4,7 @@
 // owns the side-effects around it — resolving CSS, the themes/ file I/O, and the editor draft.
 // `themeRef` mirrors the latest selection for listeners (reloadLayout / imports) that run outside
 // the render; `adoptTheme` is the one call that flips both the ref and the live CSS.
+import { alwaysMoves } from '../../core/effect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
 	deleteThemeCss,
@@ -25,13 +26,14 @@ type Deps = {
 	commitOp: EditorModel['commitOp'];
 };
 
+type UserSwatch = Swatch & { moves?: boolean };
 export type Themes = {
 	/** The active theme's resolved CSS (a side-effect of selectedTheme; held in component state). */
 	themeCss: string;
 	themeList: string[];
 	setThemeList: (names: string[]) => void;
-	/** Per-USER-theme {bg,accent,fg} swatch for the picker + app-bar dropdown. */
-	userThemeSwatches: Record<string, Swatch>;
+	/** Per-USER-theme {bg,accent,fg} swatch for the picker + app-bar dropdown, and whether it moves. */
+	userThemeSwatches: Record<string, UserSwatch>;
 	/** Latest selectedTheme for callbacks running outside the render (listeners / async). */
 	themeRef: React.MutableRefObject<string>;
 	/** Re-resolve + apply the CSS for the CURRENT selection (startup / themes_changed / cancel). */
@@ -67,7 +69,7 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 	const [themeList, setThemeList] = useState<string[]>([]);
 	// Per-USER-theme {bg,accent,fg} swatch for the picker + app-bar dropdown (built-ins carry their
 	// own). Parsed from each theme's CSS by the effect below; absent until then → a neutral chip.
-	const [userThemeSwatches, setUserThemeSwatches] = useState<Record<string, Swatch>>({});
+	const [userThemeSwatches, setUserThemeSwatches] = useState<Record<string, UserSwatch>>({});
 
 	// applyTheme reads the latest selectedTheme via a ref (it's called from listeners + after sets).
 	// Mirrored in a commit effect (not during render); every read happens later, off-render.
@@ -310,7 +312,11 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		if (!studio) return;
 		let cancelled = false;
 		Promise.all(
-			themeList.map(async (n) => [n, swatchFromTokens(parseTokens(await loadThemeCss(n)))] as const)
+			themeList.map(async (n) => {
+				const css = await loadThemeCss(n);
+				const swatch: UserSwatch = swatchFromTokens(parseTokens(css));
+				return [n, alwaysMoves(css) ? { ...swatch, moves: true } : swatch] as const;
+			})
 		).then((entries) => {
 			if (!cancelled) setUserThemeSwatches(Object.fromEntries(entries));
 		});

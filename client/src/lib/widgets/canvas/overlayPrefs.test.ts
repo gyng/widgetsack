@@ -15,13 +15,17 @@ describe('overlayPrefs', () => {
 			respectWorkArea: true,
 			overlayLayer: 'bottom',
 			debugWindowed: false,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 		expect(OVERLAY_PREF_DEFAULTS).toEqual({
 			respectWorkArea: true,
 			overlayLayer: 'bottom',
 			debugWindowed: false,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 	});
 
@@ -30,13 +34,17 @@ describe('overlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'wallpaper',
 			debugWindowed: true,
-			developerMode: true
+			developerMode: true,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 		expect(readOverlayPrefs()).toEqual({
 			respectWorkArea: false,
 			overlayLayer: 'wallpaper',
 			debugWindowed: true,
-			developerMode: true
+			developerMode: true,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 	});
 
@@ -46,7 +54,9 @@ describe('overlayPrefs', () => {
 			respectWorkArea: true,
 			overlayLayer: 'bottom',
 			debugWindowed: false,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 	});
 
@@ -56,8 +66,22 @@ describe('overlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'bottom',
 			debugWindowed: false,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
+	});
+});
+
+describe('GPU limits', () => {
+	it('keeps the listed choices and ignores junk', () => {
+		localStorage.setItem('widgetsack.overlay.prefs', JSON.stringify({ gpuFps: 15, gpuScale: 0.5 }));
+		expect(readOverlayPrefs()).toMatchObject({ gpuFps: 15, gpuScale: 0.5 });
+		localStorage.setItem(
+			'widgetsack.overlay.prefs',
+			JSON.stringify({ gpuFps: 'fast', gpuScale: -4 })
+		);
+		expect(readOverlayPrefs()).toMatchObject({ gpuFps: 30, gpuScale: 0.75 });
 	});
 });
 
@@ -82,14 +106,18 @@ describe('useOverlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'wallpaper',
 			debugWindowed: true,
-			developerMode: true
+			developerMode: true,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 		act(() => result.current[1]({ debugWindowed: false }));
 		expect(result.current[0]).toEqual({
 			respectWorkArea: false,
 			overlayLayer: 'wallpaper',
 			debugWindowed: false,
-			developerMode: true
+			developerMode: true,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 	});
 
@@ -99,7 +127,9 @@ describe('useOverlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'top',
 			debugWindowed: true,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 		act(() => {
 			window.dispatchEvent(new StorageEvent('storage', { key: 'widgetsack.overlay.prefs' }));
@@ -108,7 +138,9 @@ describe('useOverlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'top',
 			debugWindowed: true,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 	});
 
@@ -118,7 +150,9 @@ describe('useOverlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'top',
 			debugWindowed: true,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 		act(() => {
 			window.dispatchEvent(new StorageEvent('storage', { key: 'some.other.key' }));
@@ -134,7 +168,9 @@ describe('useOverlayPrefs', () => {
 			respectWorkArea: false,
 			overlayLayer: 'top',
 			debugWindowed: true,
-			developerMode: false
+			developerMode: false,
+			gpuFps: 30,
+			gpuScale: 0.75
 		});
 		act(() => {
 			window.dispatchEvent(new StorageEvent('storage', { key: 'widgetsack.overlay.prefs' }));

@@ -1,6 +1,6 @@
 // The WebGL2 half of the shader themes. One buffer holds the light: every frame it dims, then the traces
 // are drawn into it with MAX, so a lit line is at full strength at once and only fades when it is gone.
-import { SEGMENT_FLOATS, type ShaderKind } from '../../core/traceScene';
+import { SEGMENT_FLOATS, type TraceKind } from '../../core/traceScene';
 import {
 	ATMOSPHERE_FS,
 	BLUR_FS,
@@ -46,7 +46,7 @@ export class ShaderRenderer {
 	/** Throws when the page has no usable WebGL2; the theme then keeps its plain look. */
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
-		private readonly kind: ShaderKind
+		private readonly kind: TraceKind
 	) {
 		const gl = canvas.getContext('webgl2', {
 			alpha: true,

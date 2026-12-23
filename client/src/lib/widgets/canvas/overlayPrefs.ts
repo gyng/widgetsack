@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { GPU_DEFAULTS, gpuFpsOf, gpuScaleOf } from '../../core/gpuLimits';
 import { readJson, writeJson } from '../../../stores/persist';
 
 const KEY = 'widgetsack.overlay.prefs';
@@ -35,19 +36,30 @@ export type OverlayPrefs = {
 	// Developer mode (Settings → Diagnostics): shows node/widget ids in the studio and the devtools
 	// items (inspect this window, …) that are noise for everyone else. Off by default.
 	developerMode: boolean;
+	// The limits every GPU theme keeps to, one of the choices in core/gpuLimits.ts.
+	gpuFps: number;
+	gpuScale: number;
 };
 
 export const OVERLAY_PREF_DEFAULTS: OverlayPrefs = {
 	respectWorkArea: true,
 	overlayLayer: 'bottom',
 	debugWindowed: false,
-	developerMode: false
+	developerMode: false,
+	gpuFps: GPU_DEFAULTS.fps,
+	gpuScale: GPU_DEFAULTS.scale
 };
 
 export function readOverlayPrefs(): OverlayPrefs {
 	const raw = readJson(KEY);
 	if (!raw) return OVERLAY_PREF_DEFAULTS;
-	return { ...OVERLAY_PREF_DEFAULTS, ...(raw as Partial<OverlayPrefs>) };
+	const stored = raw as Partial<OverlayPrefs>;
+	return {
+		...OVERLAY_PREF_DEFAULTS,
+		...stored,
+		gpuFps: gpuFpsOf(stored.gpuFps),
+		gpuScale: gpuScaleOf(stored.gpuScale)
+	};
 }
 
 export function writeOverlayPrefs(p: OverlayPrefs): void {

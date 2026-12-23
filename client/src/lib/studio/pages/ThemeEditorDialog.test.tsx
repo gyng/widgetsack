@@ -19,6 +19,8 @@ it('starts on the name, edits both fields, keeps Tab inside, and closes on Escap
 		onName: vi.fn(),
 		onCss: vi.fn(),
 		onSave: vi.fn(),
+		onPreview: vi.fn(),
+		tryEffect: vi.fn(async () => ({ refused: '' })),
 		onClose: vi.fn()
 	};
 	render(<ThemeEditorDialog {...p} />);

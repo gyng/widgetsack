@@ -15,7 +15,7 @@ export type CatalogContext = {
 	sensorIds: string[];
 	readSensor(id: string): SensorValue | null;
 	userThemes: string[];
-	docs(topic: 'theming' | 'templating'): Promise<string>;
+	docs(topic: 'theming' | 'templating' | 'effects'): Promise<string>;
 };
 export type CatalogRequest = {
 	query?: string;
@@ -25,7 +25,7 @@ export type CatalogRequest = {
 };
 
 const LIMIT = 40;
-const TOPICS = ['sensors', 'themes', 'theming', 'templating'] as const;
+const TOPICS = ['sensors', 'themes', 'theming', 'templating', 'effects'] as const;
 const short = (value: string | undefined) => value?.split(/(?<=\.)\s/)[0] ?? '';
 
 const field = (f: ConfigField, meta: WidgetMeta) => {
@@ -163,7 +163,7 @@ export async function studioCatalog(request: CatalogRequest, context: CatalogCon
 	}
 	if (topic === 'sensors') return { sensors: readings(context, context.sensorIds) };
 	if (topic === 'themes') return { themes: allThemes(context) };
-	if (topic === 'theming' || topic === 'templating')
+	if (topic === 'theming' || topic === 'templating' || topic === 'effects')
 		return { topic, text: await context.docs(topic) };
 	if (topic) throw new Error(`There is no topic "${topic}". Topics: ${TOPICS.join(', ')}`);
 	return query?.trim() ? search(context, query) : overview(context);

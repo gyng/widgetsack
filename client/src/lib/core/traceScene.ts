@@ -2,14 +2,16 @@
 // DOM reading and the WebGL live in widgets/shader/.
 import { parseTokens } from './tokens';
 
-export type ShaderKind = 'scope' | 'overdrive';
+/** `TraceKind` draws the widgets themselves; `custom` is a theme's own effect behind them (effect.ts). */
+export type TraceKind = 'scope' | 'overdrive';
+export type ShaderKind = TraceKind | 'custom';
 export type Rgb = [number, number, number];
 export type Point = [number, number];
 /** `line` = a smooth trace, `outline` = straight edges with a dot at each corner, `tint` = the faint
  * inside of a box (two points: its opposite corners). */
 export type TracePath = { kind: 'line' | 'outline' | 'tint'; points: Point[]; color: Rgb };
 
-const KINDS: readonly string[] = ['scope', 'overdrive'];
+const KINDS: readonly string[] = ['scope', 'overdrive', 'custom'];
 
 /** The shader a stylesheet asks for with `--np-shader`, if it is one this version has. */
 export function shaderOf(css: string): ShaderKind | null {

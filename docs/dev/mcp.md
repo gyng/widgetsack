@@ -18,13 +18,16 @@ Studio runs them:
 | `lib/core/studioOps.ts` | The edits: one table of fields per edit, validation and application. |
 | `lib/core/studioOutline.ts` | The short form of a layout that `studio_read` returns. |
 | `lib/core/studioCatalog.ts` | Search over widgets, templates, sensors and themes. |
-| `lib/core/studioTheme.ts` | Theme choices as token edits. |
+| `lib/core/studioTheme.ts` | Theme choices as token edits, and what an agent hears about its effect. |
+| `lib/core/effect.ts` | A theme's GPU effect: its place in the CSS, the checks before compiling and the program around it. |
+| `lib/widgets/shader/tryEffect.ts` | Compiles and times an effect before its theme is saved. |
 
 To add an edit, add it to `OP_FIELDS` and `tools.json`; a test fails while the two differ.
 
 - Answers stay small. `studio_read` leaves out defaults, and the catalog describes a widget only when asked. Add detail behind an argument, not to every answer.
 - A mistake returns what was expected and the nearest valid name. Never drop part of a request silently.
 - `studio_apply` needs the latest revision and uses it once. Every successful result carries the next one. A batch applies completely or not at all, and is one undo step.
+- An effect is saved only after it compiled and drew at full size. Errors carry the line in the agent's own source. `studio_region`, which Rust asks for before a picture, also lays a copy over each GPU layer, because a capture can miss what WebGL drew.
 - Inside a batch, `ref` names a new node and `$ref` uses it in later edits.
 - Placing a container on the canvas wraps it in a group; its ref then means the group.
 - Editing inside a copy of a saved widget gives that copy its own definition. `studio_open` edits the definition for all copies.

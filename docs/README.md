@@ -6,6 +6,7 @@ Use these guides to configure Widgetsack and arrange widgets in Studio.
 - [Widget reference](widgets.md): widget settings and sensor bindings.
 - [Dashboard widgets](dashboard-widgets.md): alerts, audio controls, tasks, and sensor history.
 - [Themes](theming.md): colors, fonts, spacing, and CSS.
+- [GPU effects](effects.md): write a shader that draws behind the widgets.
 - [Templates and formulas](templating.md): calculated values and formatted text.
 - [Plugins](plugins.md): connections and package installation.
 - [Window zones](window-zones.md): position application windows.

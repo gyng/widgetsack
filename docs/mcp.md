@@ -31,6 +31,7 @@ Describe the result, not the steps. For example:
 - "Make everything look like an oscilloscope, with long persistence."
 - "Turn this block into a saved widget called Server, and add one for each of my disks."
 - "Set up weather for Singapore and show the next three days."
+- "Make a theme where soft leaf shadows fall on my wallpaper."
 
 Changes appear on the desktop at once. Use **Undo** in Studio to reverse them, one batch at a time. They are kept
 when you press **Save**, or when you tell the agent to save. Choosing another theme and changing an integration are not part of Undo.
@@ -40,11 +41,11 @@ when you press **Save**, or when you tell the agent to save. Choosing another th
 | Tool | Use |
 | --- | --- |
 | `studio_read` | The open layout as a short outline, or one node in full. |
-| `studio_catalog` | Search widgets, templates, sensors and themes; read the config of a widget type, or the theming and text format references. |
+| `studio_catalog` | Search widgets, templates, sensors and themes; read the config of a widget type, or the theming, text format and GPU effect references. |
 | `studio_apply` | Add, move, configure, style or remove. Up to 64 edits, applied together or not at all. |
 | `studio_screenshot` | A picture of the canvas or of one widget. |
 | `studio_verify` | Find missing, collapsed, clipped, hidden or failed widgets. |
-| `studio_theme` | Choose a theme, change its font, colors, style, size and settings, or save a stylesheet as your own theme. |
+| `studio_theme` | Choose a theme, change its font, colors, style, size and settings, save a stylesheet as your own theme, or write a [GPU effect](effects.md) for one. |
 | `studio_open` | Switch monitor, edit a saved widget, or start a new one. |
 | `studio_history` | Undo, redo or save. |
 | `studio_integrations` | List integrations, their fields and saved settings. Secrets are never returned. |

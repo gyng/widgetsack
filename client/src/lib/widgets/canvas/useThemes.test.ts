@@ -657,6 +657,13 @@ describe('per-user-theme swatches', () => {
 		expect(result.current.userThemeSwatches.b.accent).toBe('#00ff00');
 	});
 
+	it('marks a theme that is always moving', async () => {
+		loadThemeCss.mockResolvedValue(':root { --np-shader: overdrive; }');
+		const { result } = setup({ studio: true });
+		act(() => result.current.setThemeList(['a']));
+		await waitFor(() => expect(result.current.userThemeSwatches.a?.moves).toBe(true));
+	});
+
 	it('does not compute swatches outside the studio', async () => {
 		const { result } = setup({ studio: false });
 		act(() => result.current.setThemeList(['a']));

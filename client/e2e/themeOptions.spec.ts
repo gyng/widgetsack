@@ -61,7 +61,7 @@ test('without WebGL2 a shader theme shows its plain look', async ({ page }) => {
 	});
 	await gotoStudio(page);
 	await openSection(page, 'themes');
-	await studioPage(page).getByRole('button', { name: 'Overdrive GPU', exact: true }).click();
+	await studioPage(page).getByRole('button', { name: 'Overdrive GPU Always moving' }).click();
 	await expect(preview(page).locator('.shader-layer')).toBeAttached();
 	await expect(preview(page)).not.toHaveAttribute('data-shader');
 	await expect(arc(page)).toHaveCSS('opacity', '1');

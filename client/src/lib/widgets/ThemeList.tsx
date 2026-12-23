@@ -18,8 +18,9 @@ export function filterThemes(names: string[], query: string): string[] {
 /** Show the filter box only once the combined list is long enough that scanning it is tedious. */
 const FILTER_THRESHOLD = 8;
 
-export type ThemeItem = { value: string; label: string; swatch?: Swatch };
-export type ThemeGroup = { key: string; label: string; items: ThemeItem[] };
+export type ThemeItem = { value: string; label: string; swatch?: Swatch; note?: string };
+/** `note` is shown under the group's name. */
+export type ThemeGroup = { key: string; label: string; note?: ReactNode; items: ThemeItem[] };
 
 const DEFAULT_ITEM: ThemeItem = { value: '', label: 'Default', swatch: DEFAULT_THEME_SWATCH };
 
@@ -30,7 +31,7 @@ type Actions = {
 };
 
 function ThemeCard({
-	item: { value, label, swatch },
+	item: { value, label, swatch, note },
 	active,
 	onPick,
 	onEdit,
@@ -52,7 +53,10 @@ function ThemeCard({
 				aria-pressed={active}
 				onClick={() => onPick(value)}
 			>
-				<span className="st-item-name">{label}</span>
+				<span className="st-theme-name">
+					<span className="st-item-name">{label}</span>
+					{note && <small>{note}</small>}
+				</span>
 				{swatch && (
 					<span className="st-theme-bars" aria-hidden="true">
 						<i style={{ background: swatch.accent }} />
@@ -158,6 +162,7 @@ export default function ThemeList({
 			{shownGroups.map((g) => (
 				<section key={g.key}>
 					<Label>{g.label}</Label>
+					{g.note}
 					{cards(g.items, { onDuplicate })}
 				</section>
 			))}

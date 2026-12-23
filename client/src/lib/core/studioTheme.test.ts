@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest';
 import { BUILTIN_THEMES } from './builtinThemes';
+import { readEffect, writeEffect } from './effect';
 import {
 	checkThemeCss,
 	describeTheme,
+	effectReport,
 	themeNamed,
 	themeTokenEdits,
+	themeToSave,
 	type ThemeState
 } from './studioTheme';
 
@@ -72,4 +75,65 @@ it('checks a stylesheet before it is saved, and never overwrites without being t
 	);
 	expect(() => checkThemeCss({ css, name: 'night' }, ['Night'])).toThrow('already exists');
 	expect(checkThemeCss({ css, name: 'night', replace: true }, ['Night'])).toBe('Night');
+});
+
+const source = 'vec3 look(vec2 uv, vec2 p, vec3 bg) { return bg; }';
+const own = async () => 'a { color: red; }';
+
+it('puts an effect on the default look, or in the theme it replaces', async () => {
+	expect(await themeToSave({ theme: 'nord' }, [], own)).toBeNull();
+	const fresh = (await themeToSave({ name: 'Haze', effect: { source, still: true } }, [], own))!;
+	expect(fresh.effect).toMatchObject({ source, still: true });
+	expect(fresh.css).toContain('data-fx-tone');
+	const request = { name: 'night', replace: true, effect: { source } };
+	const changed = (await themeToSave(request, ['Night'], own))!;
+	expect(changed.name).toBe('Night');
+	expect(changed.css).toContain('color: red');
+	expect(
+		await themeToSave({ ...request, effect: null }, ['Night'], async () => changed.css)
+	).toEqual({ name: 'Night', css: 'a { color: red; }', effect: null });
+	// A stylesheet that carries its own block counts too.
+	const css = writeEffect('', { source });
+	expect((await themeToSave({ name: 'Two', css }, [], own))!.effect).toMatchObject({ source });
+	expect(describeTheme(state({ theme: 'Two', css })).effect).toMatchObject({ source });
+});
+
+it('refuses what could not work before anything is saved', async () => {
+	const save = (request: object) => themeToSave({ name: 'Haze', ...request }, ['Night'], own);
+	await expect(save({ effect: { source: ' ' } })).rejects.toThrow('needs a "source"');
+	await expect(save({ effect: { source: `${source}\n#define A` } })).rejects.toThrow(
+		'line 2: no pre'
+	);
+	await expect(save({ effect: { source, sensors: ['a;b'] } })).rejects.toThrow('"sensors" must be');
+	await expect(save({ name: 'Night', effect: { source } })).rejects.toThrow('already exists');
+	await expect(save({ css: ':root { --np-shader: custom; }' })).rejects.toThrow('no "/* @effect"');
+});
+
+it('reports what an effect costs, and what to improve', () => {
+	const effect = readEffect(writeEffect('', { source, sensors: ['cpu.totel'] }))!;
+	const good = { msPerFrame: 2, changePerSecond: 0.2, drawn: true };
+	expect(effectReport({ ...effect, source: 'x * time', sensors: [] }, good, [])).toEqual({
+		msPerFrame: 2,
+		changePerSecond: 0.2,
+		warnings: []
+	});
+	const { warnings } = effectReport(effect, { msPerFrame: 20, changePerSecond: 3, drawn: false }, [
+		'cpu.total'
+	]);
+	expect(warnings).toEqual([
+		expect.stringContaining('cpu.total'),
+		expect.stringContaining('draws nothing'),
+		expect.stringContaining('20 ms'),
+		expect.stringContaining('too fast')
+	]);
+	const slow = { ...good, changePerSecond: 0 };
+	const none = { ...effect, sensors: [] };
+	expect(effectReport({ ...none, source: 'x * time' }, slow, []).warnings).toEqual([]);
+	expect(effectReport({ ...none, source: 'x * 2.0' }, slow, []).warnings).toEqual([
+		expect.stringContaining('"still": true')
+	]);
+	expect(() => effectReport(effect, { errors: [{ line: 4, message: 'x' }] }, [])).toThrow(
+		'line 4: x'
+	);
+	expect(() => effectReport(effect, { refused: 'It is too slow.' }, [])).toThrow('It is too slow.');
 });

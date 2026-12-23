@@ -125,10 +125,11 @@ export default defineConfig({
 				'src/lib/widgets/meters/CpuCoresCanvas.tsx',
 				'src/lib/widgets/meters/Sparkline.tsx',
 				'src/lib/widgets/meters/Spectrum.tsx',
-				// WebGL2 and page-geometry glue behind the shader themes: happy-dom has neither. The scene
-				// (paths, light decay, sparks) is unit-tested in core/traceScene.test.ts; running and falling
-				// back are in e2e/themeOptions.spec.ts.
-				'src/lib/widgets/shader/{ShaderLayer.tsx,collect.ts,programs.ts,renderer.ts}',
+				// WebGL2 and page-geometry glue behind the GPU themes: happy-dom has neither. What to draw, how
+				// often and how large is unit-tested in core/{traceScene,effect,effectScene,effectGuard,gpuLimits};
+				// running and falling back are in e2e/{themeOptions,gpuThemes}.spec.ts.
+				'src/lib/widgets/shader/{TraceLayer,EffectLayer}.tsx',
+				'src/lib/widgets/shader/{collect,programs,renderer,effectRenderer,tryEffect,picture,stills,frameLoop}.ts',
 				// overlay-runtime + DOM/canvas glue (ResizeObserver / getImageData / listen-emit +
 				// window/monitor manipulation): no domain logic, not drivable under happy-dom. Pure seams
 				// live elsewhere (palette.ts for the sampler; per-role reveal in useStudioInit is covered).
@@ -141,7 +142,7 @@ export default defineConfig({
 				// Tauri IO adapters (invoke/listen/emit + window/monitor manipulation)
 				'src/lib/overlay.ts',
 				// Capability adapters extracted from overlay.ts (same invoke/window IO boundary).
-				'src/lib/bridge/{application,controls,fonts,foreignWindows,layouts,logging,menubar,sacks,studioWindow,themes,wallpapers}.ts',
+				'src/lib/bridge/{application,controls,desktopPicture,fonts,foreignWindows,layouts,logging,menubar,sacks,studioWindow,themes,wallpapers}.ts',
 				'src/lib/diag.ts',
 				'src/lib/utils/**',
 				'src/lib/audio/**',

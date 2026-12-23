@@ -2,6 +2,7 @@
 // inputs are listed for agents in widgetsack/src/mcp/tools.json.
 import { didYouMean } from '../core/closest';
 import type { WidgetDef } from '../core/layoutTree';
+import { readEffect, type Effect, type EffectTrial } from '../core/effect';
 import { studioCatalog, type CatalogContext, type CatalogRequest } from '../core/studioCatalog';
 import {
 	applyStudioOps,
@@ -12,9 +13,10 @@ import {
 } from '../core/studioOps';
 import { outlineNode, readNode } from '../core/studioOutline';
 import {
-	checkThemeCss,
 	describeTheme,
+	effectReport,
 	themeNamed,
+	themeToSave,
 	themeTokenEdits,
 	type ThemeRequest,
 	type ThemeState
@@ -36,6 +38,14 @@ export type StudioActions = {
 	setTheme(name: string): Promise<void>;
 	setTokens(tokens: Tokens): void;
 	saveTheme(name: string, css: string): Promise<void>;
+	/** The stylesheet of one of the user's themes. */
+	readTheme(name: string): Promise<string>;
+	/** Compile an effect and measure it, without showing it. */
+	tryEffect(effect: Effect): Promise<EffectTrial>;
+	/** The overlay leaves effects out, because the widgets are above other windows. */
+	effectHiddenByLayer(): boolean;
+	/** Why an effect is off, if it is. */
+	effectProblem(hash: string): string | undefined;
 	openMonitor(key: string): Promise<void>;
 	openWidget(id: string): void;
 	newWidget(name: string, size?: { w: number; h: number }): Promise<void>;
@@ -55,6 +65,9 @@ export type McpStudioTools = {
 
 const REVISIONS = 16;
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** How often to look for a new theme before giving up: a few seconds. */
+const MAX_THEME_WAITS = 100;
 
 export function createStudioTools(
 	studio: StudioActions,
@@ -145,20 +158,52 @@ export function createStudioTools(
 	const theme = async (request: ThemeRequest, signal: AbortSignal) => {
 		const state = studio.theme();
 		const { userThemes } = state;
-		const saveAs = request.css === undefined ? undefined : checkThemeCss(request, userThemes);
+		const saving = await themeToSave(request, userThemes, studio.readTheme);
 		const wanted = request.theme === undefined ? undefined : themeNamed(request.theme, userThemes);
 		// Settings and options are checked against the theme they will apply to, so switch to it first;
 		// tokens that do not depend on it are checked before anything changes.
 		themeTokenEdits({ options: request.options, tokens: request.tokens }, state);
-		if (saveAs !== undefined) await studio.saveTheme(saveAs, request.css!);
+		const tried =
+			saving?.effect &&
+			effectReport(
+				saving.effect,
+				await studio.tryEffect(saving.effect),
+				studio.catalog().sensorIds
+			);
+		if (saving) await studio.saveTheme(saving.name, saving.css);
 		else if (wanted !== undefined) await studio.setTheme(wanted);
 		await studio.ready(signal);
+		// A busy graphics card can delay the render that brings the new theme in.
+		const target = saving?.name ?? wanted;
+		const shown = () => {
+			const { theme, css } = studio.theme();
+			return target === undefined || (theme === target && (!saving || css === saving.css));
+		};
+		for (let tries = 0; !shown(); tries++) {
+			if (tries === MAX_THEME_WAITS) throw new Error(`Studio did not show "${target}" in time.`);
+			// A real pause: a hidden Studio is always "ready", and would never get to render.
+			await new Promise((resolve) => setTimeout(resolve, 30));
+			await studio.ready(signal);
+		}
 		const edits = themeTokenEdits(request, studio.theme());
 		if (Object.keys(edits).length) {
 			studio.setTokens(edits);
 			await studio.ready(signal);
 		}
-		return describeTheme(studio.theme());
+		const now = studio.theme();
+		const effect = readEffect(now.css);
+		const off = effect && studio.effectProblem(effect.hash);
+		return {
+			...describeTheme(now),
+			...(off && { effectIsOff: off }),
+			...(effect &&
+				studio.effectHiddenByLayer() && {
+					notOnDesktop:
+						'The effect shows in Studio only. The user keeps widgets above other windows, where it would cover them. They can change Widget layer in Settings.'
+				}),
+			// The agent has just sent the source.
+			...(tried && { effect: undefined, effectResult: tried })
+		};
 	};
 
 	const open = async (

@@ -9,11 +9,13 @@
 import { readableInk } from './palette';
 import { DEFAULT_TOKENS, swatchFromTokens, tokensToCss, type Swatch, type Tokens } from './tokens';
 import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
-import { OVERDRIVE_CSS, VECTORSCOPE_GPU_CSS } from './shaderThemes';
+import { alwaysMoves, writeEffect } from './effect';
+import { FROSTED_GLASS, LIQUID_GLASS, LIQUID_SETTINGS, STATIC_GLASS } from './glassEffects';
+import { EFFECT_TEXT_CSS, OVERDRIVE_CSS, VECTORSCOPE_GPU_CSS } from './shaderThemes';
 import { VECTORSCOPE_CSS } from './vectorscope';
 import { HAIRLINE_CSS, TYPE_CSS, PIXEL_CSS } from './widgetStyles';
 
-export type BuiltinGroup = 'minimal' | 'vectorscope' | 'classic' | 'light' | 'dark' | 'fun';
+export type BuiltinGroup = 'minimal' | 'vectorscope' | 'gpu' | 'classic' | 'light' | 'dark' | 'fun';
 export type BuiltinTheme = {
 	id: string;
 	name: string;
@@ -22,6 +24,7 @@ export type BuiltinTheme = {
 	tokens: Tokens; // the `:root` block of `css`, without the theme's rules
 	colors: Tokens; // the color tokens alone, usable as a palette on another theme
 	swatch: Swatch; // a {bg, accent, fg} preview for the picker
+	moves: boolean; // its shader draws all the time, not only when a reading changes
 };
 
 /** The prefix marking a selected theme as one of these presets (vs a user file). */
@@ -229,6 +232,27 @@ const SCOPE = {
 	fontDisplay: `'${pixelFont('Square')}', ${GEIST}`,
 	rules: VECTORSCOPE_CSS
 } satisfies Partial<Spec>;
+/** Hairline over a still effect: a pane of glass behind each widget. */
+const GLASS_SPECS: Spec[] = [
+	['static-glass', 'Static glass', STATIC_GLASS, ''],
+	['frosted-glass', 'Frosted glass', FROSTED_GLASS, ''],
+	['liquid-glass', 'Liquid glass', LIQUID_GLASS, LIQUID_SETTINGS]
+].map(([id, name, source, settings]) => ({
+	...MINIMAL_DARK,
+	group: 'gpu',
+	id,
+	name,
+	font: GEIST,
+	rules: writeEffect(
+		`${HAIRLINE_CSS}\n${EFFECT_TEXT_CSS}\n:root { --np-effect-corner: 28px; }\n${settings}`,
+		{
+			source,
+			still: true,
+			merged: true
+		}
+	)
+}));
+
 const SCOPE_SPECS: Spec[] = [
 	{
 		...SCOPE,
@@ -257,6 +281,7 @@ const SCOPE_SPECS: Spec[] = [
 	},
 	{
 		...SCOPE,
+		group: 'gpu',
 		id: 'vectorscope-gpu',
 		name: 'Vectorscope GPU',
 		npAccent: '#8df5dc',
@@ -265,6 +290,7 @@ const SCOPE_SPECS: Spec[] = [
 	},
 	{
 		...SCOPE,
+		group: 'gpu',
 		id: 'overdrive',
 		name: 'Overdrive GPU',
 		bg: '#07040f',
@@ -788,19 +814,22 @@ const SPECS: Spec[] = [
 		warn: '#e1a100'
 	},
 	...MINIMAL_SPECS,
-	...SCOPE_SPECS
+	...SCOPE_SPECS,
+	...GLASS_SPECS
 ];
 
 export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
 	const tokens = specTokens(s);
+	const css = s.rules ? `${tokensToCss(tokens)}\n${s.rules}` : tokensToCss(tokens);
 	return {
 		id: s.id,
 		name: s.name,
 		group: s.group,
 		tokens,
 		colors: Object.fromEntries(Object.entries(tokens).filter(([key]) => !key.includes('font'))),
-		css: s.rules ? `${tokensToCss(tokens)}\n${s.rules}` : tokensToCss(tokens),
-		swatch: swatchFromTokens(tokens)
+		css,
+		swatch: swatchFromTokens(tokens),
+		moves: alwaysMoves(css)
 	};
 });
 
@@ -810,17 +839,24 @@ const BY_ID = new Map(BUILTIN_THEMES.map((t) => [t.id, t]));
  * themes written against the bare meters keep their look. */
 const DEFAULT_THEME = BY_ID.get('hairline')!;
 export const DEFAULT_THEME_CSS: string = DEFAULT_THEME.css;
+/** What an agent's effect is put on when it sends no stylesheet of its own. */
+export const EFFECT_THEME_CSS = `${DEFAULT_THEME_CSS}\n${EFFECT_TEXT_CSS}`;
 export const DEFAULT_THEME_SWATCH: Swatch = DEFAULT_THEME.swatch;
 
 /** Order the groups appear in the picker. */
 export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = [
 	'minimal',
 	'vectorscope',
+	'gpu',
 	'classic',
 	'light',
 	'dark',
 	'fun'
 ];
+
+/** A group's name as people read it. */
+export const builtinGroupLabel = (group: BuiltinGroup): string =>
+	group === 'gpu' ? 'GPU' : group[0].toUpperCase() + group.slice(1);
 
 /** True when a selected-theme string names a built-in preset (starts with `builtin:`). */
 export function isBuiltinName(name: string): boolean {

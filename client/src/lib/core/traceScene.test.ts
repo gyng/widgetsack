@@ -21,6 +21,7 @@ describe('which shader a theme asks for', () => {
 		expect(shaderOf(':root{--np-shader:scope} :root{--np-shader:overdrive}')).toBe('overdrive');
 		expect(shaderOf('/* --np-shader: scope; */')).toBeNull();
 		expect(shaderOf(':root { --np-shader: from-the-future; }')).toBeNull();
+		expect(shaderOf(':root { --np-shader: custom; }')).toBe('custom');
 	});
 });
 

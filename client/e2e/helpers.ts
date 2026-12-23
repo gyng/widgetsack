@@ -124,3 +124,50 @@ export async function chooseAction(page: Page, name: string) {
 	await properties(page).getByRole('button', { name: 'More', exact: true }).click();
 	await page.getByRole('menuitem', { name, exact: true }).click();
 }
+
+/** Send MCP tool calls the way the Rust server does, and read Studio's replies. */
+export async function mcpClient(page: Page) {
+	await page.evaluate(() => {
+		const w = window as unknown as {
+			__TAURI_INTERNALS__: {
+				invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
+			};
+			mcpReplies: Record<string, unknown>;
+		};
+		w.mcpReplies = {};
+		const invoke = w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__);
+		w.__TAURI_INTERNALS__.invoke = (command, args = {}) => {
+			if (command === 'mcp_studio_reply') {
+				w.mcpReplies[String(args.requestId)] = args.result;
+				return Promise.resolve();
+			}
+			return invoke(command, args);
+		};
+	});
+	return async (id: string, name: string, args: unknown): Promise<unknown> => {
+		await page.evaluate(
+			({ id, name, args }) =>
+				(
+					window as unknown as {
+						__TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
+					}
+				).__TAURI_INTERNALS__.invoke('plugin:event|emit', {
+					event: 'mcp_studio_request',
+					payload: { id, name, args }
+				}),
+			{ id, name, args }
+		);
+		await expect
+			.poll(() =>
+				page.evaluate(
+					(id) => !!(window as unknown as { mcpReplies: Record<string, unknown> }).mcpReplies[id],
+					id
+				)
+			)
+			.toBe(true);
+		return page.evaluate(
+			(id) => (window as unknown as { mcpReplies: Record<string, unknown> }).mcpReplies[id],
+			id
+		);
+	};
+}

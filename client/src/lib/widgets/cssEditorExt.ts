@@ -101,18 +101,23 @@ const cssLinter = linter((view) =>
 );
 
 /** The full extension list for a CSS editor instance (one `placeholder` per field). */
-export function cssExtensions(placeholder = ''): Extension[] {
+export const cssExtensions = (placeholder = ''): Extension[] => [
+	css(),
+	cssLanguage.data.of({ autocomplete: tokenCompletionSource }),
+	cssLanguage.data.of({ autocomplete: partCompletionSource }),
+	cssLinter,
+	...editorExtensions(placeholder)
+];
+
+/** What every code editor in Studio has, whatever its language. */
+export function editorExtensions(placeholder: string): Extension[] {
 	return [
 		history(),
 		bracketMatching(),
 		closeBrackets(),
 		indentOnInput(),
-		css(),
-		cssLanguage.data.of({ autocomplete: tokenCompletionSource }),
-		cssLanguage.data.of({ autocomplete: partCompletionSource }),
 		autocompletion(),
 		syntaxHighlighting(highlightStyle),
-		cssLinter,
 		editorTheme,
 		cmPlaceholder(placeholder),
 		EditorView.lineWrapping,

@@ -3,6 +3,7 @@
 //   docs/widgets.md     — every shipped widget type + its config schema (the widget registry)
 //   docs/templating.md  — the formula/template language (helper fns, formats, expr fields)
 //   docs/theming.md     — the theming system (token vocabulary, cascade, scoping)
+//   docs/effects.md     — how to write a theme's GPU effect
 //   npm run gen:docs    — (re)write the files
 //   npm run check:docs  — exit non-zero if any committed file is stale (for CI / pre-commit)
 // Importing core/widget registers the built-in (shipped) metas; registerBuiltinPlugins() adds the
@@ -18,6 +19,7 @@ import { pluginLoadErrors, registerBuiltinPlugins } from '../src/lib/widgets/plu
 import { widgetReferenceMarkdown } from '../src/lib/core/widgetDocs';
 import { templatingReferenceMarkdown } from '../src/lib/core/templatingDocs';
 import { themingReferenceMarkdown } from '../src/lib/core/themingDocs';
+import { effectGuideMarkdown } from '../src/lib/core/effectDocs';
 
 const check = process.argv.includes('--check');
 registerBuiltinPlugins();
@@ -60,6 +62,11 @@ const docs: { rel: string; md: string; label: string }[] = [
 		rel: '../../docs/theming.md',
 		md: themingReferenceMarkdown(),
 		label: 'theming system'
+	},
+	{
+		rel: '../../docs/effects.md',
+		md: effectGuideMarkdown(),
+		label: 'GPU effects'
 	}
 ];
 

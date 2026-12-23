@@ -43,6 +43,16 @@
 	min-height: 44px;
 	padding: 0 12px;
 }
+.st-theme-name {
+	display: grid;
+	min-width: 0;
+	text-align: left;
+}
+.st-theme-name > small {
+	font-size: 12px;
+	line-height: 16px;
+	opacity: 0.8;
+}
 .st-theme-bars {
 	display: flex;
 	flex: none;

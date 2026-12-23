@@ -2,19 +2,24 @@
 // values and CSS. Options and values stay when the theme changes, until they are cleared. The preview shows real meters under the same global
 // token CSS the overlay gets, so it restyles as you edit.
 import type { ComponentProps } from 'react';
-import type { ShaderKind } from '../../core/traceScene';
 import type { AutoTheme } from '../../widgets/canvas/useAutoTheme';
+import { EffectNote, type GpuView } from '../../widgets/shader/GpuLayer';
 import ThemeList, { type ThemeListProps } from '../../widgets/ThemeList';
 import ThemePreview from '../../widgets/ThemePreview';
 import TokenFields from '../../widgets/TokenFields';
 import ThemeOptionFields, { type ThemeOptionFieldsProps } from './ThemeOptionFields';
-import { Action, Actions, Head, Label, Note, Section } from '../kit';
+import { Action, Actions, Head, Label, Link, Note, Section } from '../kit';
 
 export type ThemesPageProps = {
 	themes: ThemeListProps;
 	options: ThemeOptionFieldsProps;
-	/** The shader the current theme asks for. */
-	shader: ShaderKind | null;
+	/** What the current theme draws with the graphics card. */
+	gpu: GpuView | null;
+	/** It is a picture that would cover other apps, so the overlay leaves it out. */
+	hiddenByLayer: boolean;
+	onWidgetLayer: () => void;
+	/** Go to the settings that limit it. */
+	onGpuLimits: () => void;
 	/** Open the CSS editor on the active theme: edits your own, copies a built-in, else starts one. */
 	onEditCss: () => void;
 	autoTheme: AutoTheme;
@@ -24,22 +29,46 @@ export type ThemesPageProps = {
 export default function ThemesPage({
 	themes,
 	options,
-	shader,
+	gpu,
+	hiddenByLayer,
+	onWidgetLayer,
+	onGpuLimits,
 	onEditCss,
 	autoTheme,
 	tokens
 }: ThemesPageProps) {
 	const { active, groups } = themes;
 	const builtIn = groups.some((g) => g.items.some((item) => item.value === active));
+	const withNote = (group: ThemeListProps['groups'][number]) =>
+		group.key === 'gpu'
+			? {
+					...group,
+					note: (
+						<Note>
+							These use the graphics card and more battery.{' '}
+							<Link onClick={onGpuLimits}>Limit them in Settings.</Link>
+						</Note>
+					)
+				}
+			: group;
 	return (
 		<>
 			<Head title="Themes" />
-			<ThemePreview shader={shader} />
+			<ThemePreview gpu={gpu} />
+			{gpu && <EffectNote view={gpu} />}
+			{hiddenByLayer && (
+				<div className="st-effect-off">
+					<Note>
+						On your desktop this effect is off, because your widgets are above other windows and it
+						would cover them. <Link onClick={onWidgetLayer}>Change the widget layer.</Link>
+					</Note>
+				</div>
+			)}
 			<div className="st-options">
 				<ThemeOptionFields {...options} />
 			</div>
 			<Label>Theme</Label>
-			<ThemeList {...themes} />
+			<ThemeList {...themes} groups={groups.map(withNote)} />
 			<Actions>
 				<Action onClick={onEditCss}>
 					{active === '' ? 'New theme' : builtIn ? 'New from this theme' : 'Edit theme CSS'}

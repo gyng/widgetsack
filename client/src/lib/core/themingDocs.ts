@@ -4,7 +4,7 @@
 // docs/theming.md by scripts/gen-widget-docs.ts. Co-located tests in themingDocs.test.ts.
 
 import { DEFAULT_TOKENS, TOKEN_NAMES } from './tokens';
-import { BUILTIN_THEMES, BUILTIN_GROUP_ORDER } from './builtinThemes';
+import { BUILTIN_THEMES, BUILTIN_GROUP_ORDER, builtinGroupLabel } from './builtinThemes';
 
 // The studio-chrome token vocabulary (defined in styles.css :root). Hand-described here (the defaults
 // live in CSS, not as importable data); a theme sets these alongside the widget --np-* tokens.
@@ -115,8 +115,7 @@ function builtinCatalog(): string {
 		const themes = BUILTIN_THEMES.filter((t) => t.group === group);
 		/* v8 ignore next -- every declared catalog group intentionally contains at least one theme. */
 		if (!themes.length) return '';
-		const label = group[0].toUpperCase() + group.slice(1);
-		return `- **${label}** — ${themes.map((t) => t.name).join(', ')}`;
+		return `- **${builtinGroupLabel(group)}** — ${themes.map((t) => t.name).join(', ')}`;
 	})
 		.filter(Boolean)
 		.join('\n');
@@ -162,12 +161,37 @@ under **Custom values**.
 Some themes add their own options. Vectorscope has **Glow** and **Persistence**, which is how long a
 reading's last position stays lit. Set it to **Off** for no trail.
 
-## Shader themes
+## GPU themes
 
-**Vectorscope GPU** and **Overdrive GPU** draw the widgets with the graphics card. Vectorscope GPU draws
-only while a reading or its trail changes. Overdrive GPU draws all the time, so it uses more power: lower
-**Frame rate**, **Atmosphere** or **Sparks** if that matters. If the graphics card can't be used, both
-show their plain look.
+The themes in the **GPU** group use the graphics card, and more battery.
+
+- **Vectorscope GPU** and **Overdrive GPU** draw the widgets themselves as beams of light.
+- **Static glass**, **Frosted glass** and **Liquid glass** put a pane of glass over your wallpaper behind
+  each widget.
+
+Themes marked **Always moving** draw all the time. The glass themes draw only when a widget, the picture or
+a setting changes. Vectorscope GPU draws only while a reading or its trail changes.
+
+To use less power, open **Settings** and lower **GPU effects frame rate** or **GPU effects resolution**.
+The limits apply to every GPU theme, on every monitor. Overdrive GPU also has **Atmosphere** and **Sparks**.
+
+A glass theme uses the background you set for the monitor, or else your desktop picture. Text turns dark on
+a bright picture. Over a video, a web page or no picture, the panes are plain and see-through, and text keeps
+the theme's color.
+
+The widgets show their plain look when:
+
+- the widget layer is **Always on top**, because an effect would cover your apps
+- the graphics card can't be used
+- the effect is too slow at the moment, or lost the graphics card: it tries again by itself. One that keeps
+  losing it stays off. **Themes** says so and offers **Try again**
+
+If your system asks for reduced motion, a moving effect stands still.
+
+## Write your own effect
+
+Edit a theme and select **Add effect**, or start from a glass theme with **Duplicate**. An agent connected
+over MCP can write one too. See [GPU effects](effects.md).
 
 ## Add options to your own theme
 

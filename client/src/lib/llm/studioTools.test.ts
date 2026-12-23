@@ -68,7 +68,17 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 			(tokens: Record<string, string>) =>
 				void (theme = { ...theme, overrides: { ...theme.overrides, ...tokens } })
 		),
-		saveTheme: vi.fn(async () => {}),
+		saveTheme: vi.fn<StudioActions['saveTheme']>(async (name, css) => {
+			theme = { ...theme, theme: name, css };
+		}),
+		readTheme: vi.fn(async () => 'b { color: red; }'),
+		tryEffect: vi.fn<StudioActions['tryEffect']>(async () => ({
+			msPerFrame: 1,
+			changePerSecond: 0.1,
+			drawn: true
+		})),
+		effectProblem: vi.fn<StudioActions['effectProblem']>(),
+		effectHiddenByLayer: vi.fn(() => false),
 		openMonitor: vi.fn(async () => {}),
 		openWidget: vi.fn(),
 		newWidget: vi.fn(async () => {}),
@@ -169,6 +179,55 @@ it('refuses to edit a preview, and forgets old and cancelled revisions', async (
 	await expect(call('studio_apply', { revision: 'r1', ops })).rejects.toThrow('expired');
 	tools.forget('r17');
 	await expect(call('studio_apply', { revision: 'r17', ops })).rejects.toThrow('expired');
+});
+
+it('answers about the new theme even when the editor is slow to show it', async () => {
+	const { call, studio } = setup();
+	const old = studio.theme();
+	studio.theme
+		.mockReturnValueOnce(old) // the request is read
+		.mockReturnValueOnce(old) // two late renders
+		.mockReturnValueOnce(old);
+	const effect = { source: 'vec4 overlay(vec2 uv, vec2 p) { return vec4(0); }' };
+	expect(await call('studio_theme', { name: 'Haze', effect })).toMatchObject({ theme: 'Haze' });
+});
+
+it('says so when the editor never shows the new theme', async () => {
+	const { call, studio } = setup();
+	studio.setTheme.mockResolvedValueOnce(undefined);
+	vi.useFakeTimers();
+	try {
+		const answer = expect(call('studio_theme', { theme: 'Night' })).rejects.toThrow('did not show');
+		await vi.runAllTimersAsync();
+		await answer;
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+it('tries an effect before it saves the theme with it', async () => {
+	const { call, studio } = setup();
+	const source = 'vec4 overlay(vec2 uv, vec2 p) { return vec4(0); }';
+	const effect = { source, sensors: ['cpu.total'] };
+	studio.tryEffect.mockResolvedValueOnce({ errors: [{ line: 2, message: 'syntax error' }] });
+	await expect(call('studio_theme', { name: 'Haze', effect })).rejects.toThrow(
+		/not saved[^]*line 2: syntax error/
+	);
+	expect(studio.saveTheme).not.toHaveBeenCalled();
+
+	const done = await call('studio_theme', { name: 'Haze', effect });
+	expect(done).toMatchObject({ effectResult: { msPerFrame: 1, warnings: [] }, effect: undefined });
+	const [name, css] = studio.saveTheme.mock.calls[0];
+	expect(name).toBe('Haze');
+	studio.theme.mockReturnValue({ theme: 'Haze', css, overrides: {}, userThemes: ['Haze'] });
+	expect(await call('studio_theme')).toMatchObject({ effect });
+	expect(await call('studio_theme')).not.toHaveProperty('notOnDesktop');
+	studio.effectHiddenByLayer.mockReturnValue(true);
+	expect(await call('studio_theme')).toMatchObject({
+		notOnDesktop: expect.stringContaining('Widget layer')
+	});
+	studio.effectProblem.mockReturnValue('It is too slow.');
+	expect(await call('studio_theme')).toMatchObject({ effectIsOff: 'It is too slow.' });
 });
 
 it('changes the theme, its options and settings, or saves a stylesheet', async () => {
