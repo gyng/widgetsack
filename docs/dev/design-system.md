@@ -32,7 +32,8 @@ Code and identifiers use `--ui-font-mono`. Widgets keep their own `--np-font` an
 
 ## Typography
 
-Define font size and line height together. Use weight 400 everywhere in Studio.
+Define font size and line height together. Use weight 700 for section headings and
+group labels, so they stand out from the settings around them, and 400 everywhere else in Studio.
 All sizes below are CSS pixels before the user's display scaling.
 
 | Role    | Size / line height | Use                              |
