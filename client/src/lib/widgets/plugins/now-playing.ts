@@ -38,11 +38,18 @@ export const registerNowPlayingPlugin = (): void =>
 					binds: 'none',
 					label: 'Now Playing',
 					defaultSize: { w: 160, h: 200 },
-					defaultConfig: {},
+					defaultConfig: { showArt: true },
 					defaultCss: NOWPLAYING_DEFAULT_CSS,
 					// Catches clicks in passive mode so the transport buttons work (un-hide them via css).
 					interactive: true,
 					configFields: [
+						{
+							key: 'showArt',
+							label: 'Album art',
+							kind: 'toggle',
+							group: 'Appearance',
+							help: 'show the cover above the title'
+						},
 						{
 							key: 'label',
 							label: 'label (when idle)',

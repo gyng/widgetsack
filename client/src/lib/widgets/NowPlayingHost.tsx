@@ -18,10 +18,11 @@ import type { ControlEvent } from './meterProps';
 
 type Props = {
 	label?: string;
+	showArt?: boolean;
 	onControl?: (e: ControlEvent) => void;
 };
 
-export default function NowPlayingHost({ label, onControl }: Props) {
+export default function NowPlayingHost({ label, showArt, onControl }: Props) {
 	useEffect(() => {
 		void startMediaSource();
 	}, []);
@@ -48,5 +49,13 @@ export default function NowPlayingHost({ label, onControl }: Props) {
 		// Re-query when the session or track changes (next/prev availability tracks the queue).
 	}, [source, title]);
 
-	return <NowPlaying session={session} caps={caps} label={label} onControl={onControl} />;
+	return (
+		<NowPlaying
+			session={session}
+			caps={caps}
+			label={label}
+			showArt={showArt}
+			onControl={onControl}
+		/>
+	);
 }

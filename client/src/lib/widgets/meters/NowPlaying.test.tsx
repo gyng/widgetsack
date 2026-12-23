@@ -110,6 +110,14 @@ async function renderWithLoadedCover() {
 
 afterEach(() => vi.useRealTimers());
 
+it('hides the cover and keeps the track when album art is off', () => {
+	const { container, getByText, rerender } = render(<NowPlaying session={session('One', ART)} />);
+	expect(container.querySelector('.np-thumb')).not.toBeNull();
+	rerender(<NowPlaying session={session('One', ART)} showArt={false} />);
+	expect(container.querySelector('.np-thumb-stack')).toBeNull();
+	expect(getByText('One')).toBeTruthy();
+});
+
 describe('NowPlaying — song-change grey cue', () => {
 	it('the freshly-loaded cover is in full colour (not leaving)', async () => {
 		const { img } = await renderWithLoadedCover();

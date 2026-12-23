@@ -35,6 +35,7 @@ type Props = {
 	// backend / no session / not yet fetched): show everything rather than hide the basics.
 	caps?: MediaCaps | null;
 	label?: string;
+	showArt?: boolean;
 	// Transport buttons bubble a media control up; WidgetHost adds the widget identity and Canvas
 	// makes the Tauri `media_control` call (the meter stays prop-only / Tauri-free, AGENTS.md §6).
 	onControl?: (e: { domain: string; service: string; data?: Record<string, unknown> }) => void;
@@ -56,7 +57,13 @@ const fmtTime = (v: number): string => {
 	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export default function NowPlaying({ session, caps = null, label, onControl }: Props) {
+export default function NowPlaying({
+	session,
+	caps = null,
+	label,
+	showArt = true,
+	onControl
+}: Props) {
 	const source = session?.source;
 	// Metadata (title/artist/album/art) comes from the MEDIA update; playback + timeline come from the
 	// MODEL update — that's the one that fires on play/pause/seek, while the media update's copy stays
@@ -284,7 +291,7 @@ export default function NowPlaying({ session, caps = null, label, onControl }: P
 					{/* Crossfade stack: each art change pushes a layer that fades in over the previous one. Hidden
 					    the instant the track is gone (no media) so the cover leaves WITH the title — never
 					    lingering/expanding — while the adjust-during-render above clears the layers in lockstep. */}
-					{hasMedia && (
+					{hasMedia && showArt && (
 						<div className="np-thumb-stack" data-part="thumb-stack">
 							{layers.map((l) => (
 								<img
