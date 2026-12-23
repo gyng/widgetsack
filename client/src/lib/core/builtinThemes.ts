@@ -8,7 +8,7 @@
 // Co-located tests in builtinThemes.test.ts.
 import { DEFAULT_TOKENS, swatchFromTokens, tokensToCss, type Swatch, type Tokens } from './tokens';
 import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
-import { HAIRLINE_CSS, TYPE_CSS, pixelCss } from './widgetStyles';
+import { HAIRLINE_CSS, TYPE_CSS, PIXEL_CSS } from './widgetStyles';
 
 export type BuiltinGroup = 'minimal' | 'classic' | 'light' | 'dark' | 'fun';
 export type BuiltinTheme = {
@@ -179,7 +179,7 @@ const MINIMAL_SPECS: Spec[] = [
 		id: `pixel-${variant.toLowerCase()}`,
 		name: `Pixel ${variant}`,
 		font: `'${pixelFont(variant)}', 'Geist', monospace`,
-		rules: pixelCss(variant)
+		rules: PIXEL_CSS
 	})),
 	// The original look (condensed DIN numerals, teal, mint captions) drawn with the thin geometry.
 	// Bahnschrift is Windows-only; DIN Alternate is the closest face macOS ships.

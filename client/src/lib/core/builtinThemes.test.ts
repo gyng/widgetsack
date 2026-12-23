@@ -104,14 +104,15 @@ describe('minimal widget styles', () => {
 		expect(css('teal-hairline')).toContain("--np-font: 'Bahnschrift'");
 	});
 
-	it('gives each pixel style its own font and its own bar pattern', () => {
-		const ids = ['square', 'grid', 'circle', 'triangle', 'line'];
-		const masks = ids.map((id) => /mask: ([^;]+);/.exec(css(`pixel-${id}`))![1]);
-		expect(new Set(masks).size).toBe(ids.length);
-		for (const id of ids) {
-			const name = id[0].toUpperCase() + id.slice(1);
-			expect(css(`pixel-${id}`)).toContain(`--np-font: 'Geist Pixel ${name}'`);
-		}
+	it('varies only the font between the pixel styles', () => {
+		const variants = ['Square', 'Grid', 'Circle', 'Triangle', 'Line'];
+		const sheets = variants.map((v) => {
+			const sheet = css(`pixel-${v.toLowerCase()}`);
+			expect(sheet).toContain(`--np-font: 'Geist Pixel ${v}'`);
+			expect(sheet).toContain(`--np-font-display: 'Geist Pixel ${v}'`);
+			return sheet.replaceAll(`Geist Pixel ${v}`, 'Geist Pixel');
+		});
+		expect(new Set(sheets).size).toBe(1);
 	});
 
 	it('emits balanced rules, so a style cannot swallow the CSS injected after it', () => {

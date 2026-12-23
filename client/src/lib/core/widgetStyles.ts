@@ -1,8 +1,6 @@
 // The rules behind the "Minimal" built-in themes: what a colour token alone can't say (bar thickness,
 // pixel segments, which graphics to drop). They target the stable np-* / data-part hooks like any
 // user theme does. Pure strings, no url()/@import.
-import type { PixelVariant } from './bundledFonts';
-
 // The bars drawn inside a larger widget, next to a number that already states the value.
 const INNER_BARS = '.gpu-util-bar, .disk-bar, .np-gauge-linear .linear-track';
 // A labelled Bar prints its text over the fill, so it keeps its full height.
@@ -41,28 +39,16 @@ export const TYPE_CSS = `${HAIRLINE_CSS}
 .np-gauge:has(.value) .arc, .np-gauge-linear:has(.value) .linear-track { display: none; }
 .np-gauge:not(.np-gauge-linear) .value { font-size: 32px; }`;
 
-// One repeating cell per variant, matching the shape its font is drawn with. The faces share their
-// letterforms and only look different from about 50px up, so at widget sizes the bars carry the
-// difference: the cells are as large as a compact bar allows.
-const CELL: Record<PixelVariant, string> = {
-	Square: 'repeating-linear-gradient(to right, #000 0 8px, transparent 8px 10px)',
-	Grid: 'conic-gradient(from 90deg at 1px 1px, transparent 90deg, #000 0) 0 0 / 5px 5px',
-	Circle: 'radial-gradient(circle, #000 4px, transparent 4.5px) 0 0 / 10px 10px',
-	Triangle: 'conic-gradient(from 153.4deg at 50% 0, #000 53.2deg, transparent 0) 0 0 / 10px 10px',
-	Line: 'repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px)'
-};
+const SEGMENTS = '#000 0 8px, transparent 8px 10px';
 
-/** Bars broken into the same cells as the chosen Geist Pixel face, with larger numerals. */
-export function pixelCss(variant: PixelVariant): string {
-	const vertical = CELL[variant].replace('to right', 'to top');
-	return `${QUIET}
-:root { --gpu-bar-h: 10px; --disk-bar-h: 10px; }
-.np-gauge-linear:is([data-dir='ltr'], [data-dir='rtl']) .linear-track { height: 10px; }
-.np-gauge-linear:is([data-dir='ttb'], [data-dir='btt']) .linear-track { width: 10px; }
+/** Segmented bars and larger numerals. The same for every Geist Pixel face: only the font differs. */
+export const PIXEL_CSS = `${QUIET}
+:root { --gpu-bar-h: 8px; --disk-bar-h: 8px; }
+.np-gauge-linear:is([data-dir='ltr'], [data-dir='rtl']) .linear-track { height: 8px; }
+.np-gauge-linear:is([data-dir='ttb'], [data-dir='btt']) .linear-track { width: 8px; }
 [data-w] :is(.gpu-util-val, .disk-label, .value) { font-weight: 400; }
 .gpu-util { align-items: center; }
-:is(${PLAIN_BAR}, ${INNER_BARS}) { mask: ${CELL[variant]}; }
-${PLAIN_VBAR} { mask: ${vertical}; }
+:is(${PLAIN_BAR}, ${INNER_BARS}) { mask: repeating-linear-gradient(to right, ${SEGMENTS}); }
+:is(${PLAIN_VBAR}, .np-gauge-linear:is([data-dir='ttb'], [data-dir='btt']) .linear-track) { mask: repeating-linear-gradient(to top, ${SEGMENTS}); }
 .np-gauge:not(.np-gauge-linear) .value { font-size: 32px; }
 .np-gauge .arc { stroke-width: 6px; }`;
-}
