@@ -7,8 +7,10 @@
 // existing string-based persistence (widgets.json `theme`) + dirty diff keep working unchanged.
 // Co-located tests in builtinThemes.test.ts.
 import { DEFAULT_TOKENS, swatchFromTokens, tokensToCss, type Swatch, type Tokens } from './tokens';
+import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
+import { HAIRLINE_CSS, TYPE_CSS, pixelCss } from './widgetStyles';
 
-export type BuiltinGroup = 'classic' | 'light' | 'dark' | 'fun';
+export type BuiltinGroup = 'minimal' | 'classic' | 'light' | 'dark' | 'fun';
 export type BuiltinTheme = {
 	id: string;
 	name: string;
@@ -57,6 +59,8 @@ type Spec = {
 	npBg?: string;
 	font?: string;
 	fontDisplay?: string;
+	/** Rules beyond tokens, appended after the `:root` block (see widgetStyles.ts). */
+	rules?: string;
 };
 
 /** "#rrggbb" | "#rgb" → "r, g, b" channel triple (for `rgb()` / `rgba(var(--x), a)`). Pure. */
@@ -111,6 +115,85 @@ function specTokens(s: Spec): Tokens {
 		'--np-font-display': s.fontDisplay ?? s.font ?? DEFAULT_TOKENS['--np-font-display']
 	};
 }
+
+// The monochrome chrome the "Minimal" styles share: Studio's own default palette, dark and light.
+const MINIMAL_DARK = {
+	group: 'minimal',
+	bg: '#0c0c0c',
+	surface: '#0c0c0c',
+	raised: '#171717',
+	border: '#262626',
+	borderStrong: '#3a3a3a',
+	fg: '#ededed',
+	fgMuted: '#a3a3a3',
+	fgDim: '#949494',
+	accent: '#ededed',
+	accentFg: '#ffffff',
+	danger: '#e5484d',
+	dangerFg: '#ff8a80',
+	success: '#7fc29b',
+	warn: '#e2a03f',
+	npLabel: 'rgba(255, 255, 255, 0.62)',
+	npTrack: 'rgba(255, 255, 255, 0.2)'
+} satisfies Partial<Spec>;
+const MINIMAL_LIGHT = {
+	group: 'minimal',
+	light: true,
+	bg: '#ffffff',
+	surface: '#ffffff',
+	raised: '#f5f5f5',
+	border: '#e6e6e6',
+	borderStrong: '#cfcfcf',
+	fg: '#111111',
+	fgMuted: '#5c5c5c',
+	fgDim: '#6b6b6b',
+	accent: '#111111',
+	accentFg: '#000000',
+	danger: '#b3261e',
+	success: '#1f7a45',
+	warn: '#8a5a00',
+	npLabel: 'rgba(0, 0, 0, 0.62)',
+	npTrack: 'rgba(0, 0, 0, 0.18)'
+} satisfies Partial<Spec>;
+const GEIST = "'Geist', 'Helvetica Neue', sans-serif";
+
+const MINIMAL_SPECS: Spec[] = [
+	{ ...MINIMAL_DARK, id: 'hairline', name: 'Hairline', font: GEIST, rules: HAIRLINE_CSS },
+	{
+		...MINIMAL_LIGHT,
+		id: 'hairline-light',
+		name: 'Hairline Light',
+		font: GEIST,
+		rules: HAIRLINE_CSS
+	},
+	{ ...MINIMAL_DARK, id: 'type-only', name: 'Type Only', font: GEIST, rules: TYPE_CSS },
+	{
+		...MINIMAL_LIGHT,
+		id: 'type-only-light',
+		name: 'Type Only Light',
+		font: GEIST,
+		rules: TYPE_CSS
+	},
+	...PIXEL_VARIANTS.map((variant) => ({
+		...MINIMAL_DARK,
+		id: `pixel-${variant.toLowerCase()}`,
+		name: `Pixel ${variant}`,
+		font: `'${pixelFont(variant)}', 'Geist', monospace`,
+		rules: pixelCss(variant)
+	})),
+	// The original look (condensed DIN numerals, teal, mint captions) drawn with the thin geometry.
+	// Bahnschrift is Windows-only; DIN Alternate is the closest face macOS ships.
+	{
+		...MINIMAL_DARK,
+		id: 'teal-hairline',
+		name: 'Teal Hairline',
+		font: "'Bahnschrift', 'DIN Alternate', 'Arial Narrow', sans-serif",
+		npAccent: '#77c4d3',
+		npFg: '#ffffff',
+		npLabel: 'rgb(218, 237, 226)',
+		rules: HAIRLINE_CSS
+	}
+];
 
 // The catalog. Order within each group is the picker order. Keep `app` first — it reproduces the
 // canonical dark/teal defaults, so it's the explicit "back to the house look" preset.
@@ -609,7 +692,8 @@ const SPECS: Spec[] = [
 		success: '#00b894',
 		successFg: '#0a8c72',
 		warn: '#e1a100'
-	}
+	},
+	...MINIMAL_SPECS
 ];
 
 export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
@@ -618,7 +702,7 @@ export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
 		id: s.id,
 		name: s.name,
 		group: s.group,
-		css: tokensToCss(tokens),
+		css: s.rules ? `${tokensToCss(tokens)}\n${s.rules}` : tokensToCss(tokens),
 		swatch: swatchFromTokens(tokens)
 	};
 });
@@ -626,7 +710,7 @@ export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
 const BY_ID = new Map(BUILTIN_THEMES.map((t) => [t.id, t]));
 
 /** Order the groups appear in the picker. */
-export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = ['classic', 'light', 'dark', 'fun'];
+export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = ['minimal', 'classic', 'light', 'dark', 'fun'];
 
 /** True when a selected-theme string names a built-in preset (starts with `builtin:`). */
 export function isBuiltinName(name: string): boolean {

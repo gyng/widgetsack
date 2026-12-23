@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './fonts.css';
 import '@fontsource-variable/ibm-plex-sans/wght.css';
 import App from './App';
 

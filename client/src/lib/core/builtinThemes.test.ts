@@ -11,6 +11,7 @@ import {
 	hexToRgb,
 	isBuiltinName
 } from './builtinThemes';
+import { cssBraceImbalance } from './style';
 
 describe('hexToRgb', () => {
 	it('expands #rrggbb and #rgb to an "r, g, b" triple', () => {
@@ -22,7 +23,7 @@ describe('hexToRgb', () => {
 });
 
 describe('BUILTIN_THEMES catalog', () => {
-	it('ships a large grouped library (24+) across all four groups', () => {
+	it('ships a large grouped library (24+) across every group', () => {
 		expect(BUILTIN_THEMES.length).toBeGreaterThanOrEqual(24);
 		for (const g of BUILTIN_GROUP_ORDER) {
 			expect(BUILTIN_THEMES.some((t) => t.group === g)).toBe(true);
@@ -80,5 +81,41 @@ describe('builtinGroups', () => {
 		const groups = builtinGroups();
 		expect(groups.map((g) => g.group)).toEqual(BUILTIN_GROUP_ORDER);
 		expect(groups.reduce((n, g) => n + g.themes.length, 0)).toBe(BUILTIN_THEMES.length);
+	});
+});
+
+describe('minimal widget styles', () => {
+	const css = (id: string) => builtinById(id)!.css;
+
+	it('leads the picker with the styles, including one that keeps the original teal look', () => {
+		expect(builtinGroups()[0].themes.map((t) => t.id)).toEqual([
+			'hairline',
+			'hairline-light',
+			'type-only',
+			'type-only-light',
+			'pixel-square',
+			'pixel-grid',
+			'pixel-circle',
+			'pixel-triangle',
+			'pixel-line',
+			'teal-hairline'
+		]);
+		expect(css('teal-hairline')).toContain('--np-accent: #77c4d3');
+		expect(css('teal-hairline')).toContain("--np-font: 'Bahnschrift'");
+	});
+
+	it('gives each pixel style its own font and its own bar pattern', () => {
+		const ids = ['square', 'grid', 'circle', 'triangle', 'line'];
+		const masks = ids.map((id) => /mask: ([^;]+);/.exec(css(`pixel-${id}`))![1]);
+		expect(new Set(masks).size).toBe(ids.length);
+		for (const id of ids) {
+			const name = id[0].toUpperCase() + id.slice(1);
+			expect(css(`pixel-${id}`)).toContain(`--np-font: 'Geist Pixel ${name}'`);
+		}
+	});
+
+	it('emits balanced rules, so a style cannot swallow the CSS injected after it', () => {
+		for (const { css: sheet, name } of BUILTIN_THEMES)
+			expect(cssBraceImbalance(sheet), name).toBeNull();
 	});
 });

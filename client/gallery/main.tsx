@@ -1,4 +1,5 @@
 // Gallery entry: freeze the clock, seed illustrative data, and render in a browser without Tauri.
+import '../src/fonts.css';
 import { createRoot } from 'react-dom/client';
 import { freezeClock, seedMedia } from './seed';
 import Gallery from './Gallery';

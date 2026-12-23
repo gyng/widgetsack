@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from './contract';
+import { BUNDLED_FONTS } from '../core/bundledFonts';
 import { fontFaceCss, matchFontFaces, type SystemFont } from '../core/fontFace';
 
 const ensuredFonts = new Set<string>();
@@ -26,7 +27,7 @@ function systemFonts(now: number): Promise<SystemFont[]> {
  * via the asset protocol, with its own weight/style/stretch (core/fontFace). Machine-wide fonts are
  * left alone — Chromium already renders those by name with every weight. Idempotent per window. */
 export async function ensureFont(family: string): Promise<void> {
-	if (ensuredFonts.has(family)) return;
+	if (BUNDLED_FONTS.has(family) || ensuredFonts.has(family)) return;
 	const now = Date.now();
 	const missed = missedAt.get(family);
 	if (missed !== undefined && now - missed < MISS_RETRY_MS) return;

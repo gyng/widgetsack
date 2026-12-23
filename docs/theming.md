@@ -128,6 +128,7 @@ Use them with `rgb()` or `rgba()` in CSS.
 Select a built-in theme from the catalog below.
 Built-in themes are read-only. Use **Duplicate** to create a copy you can edit.
 
+- **Minimal** — Hairline, Hairline Light, Type Only, Type Only Light, Pixel Square, Pixel Grid, Pixel Circle, Pixel Triangle, Pixel Line, Teal Hairline
 - **Classic** — App, Mono, Amber, Slate, Steel
 - **Light** — Paper, Solarized Light, Nord Light, Daylight, Mint Light, Linen
 - **Dark** — Nord, Dracula, Gruvbox, Solarized Dark, Tokyo Night, One Dark, Midnight
