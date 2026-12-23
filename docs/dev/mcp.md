@@ -8,22 +8,31 @@ Do not share the descriptor. It contains credentials.
 
 ## Tools and editor state
 
-- `studio_read` returns the active target, monitor, layout, widget catalog, sensors, work area, and revision.
-- `studio_apply` accepts up to 32 edits against a revision. Each batch creates one undo step.
-- `studio_verify` measures rendered nodes and reports missing nodes, invalid sizes, overflow, hidden content, unknown types, and render errors.
-- `studio_screenshot` returns a PNG of Studio. Restore Studio before capture.
+`widgetsack/src/mcp/tools.json` declares the tools and `mcp/instructions.md` is the guidance every client receives.
+Studio runs them:
 
-Read before applying. Use each revision once.
-A changed monitor or editor target invalidates the revision.
-Template previews are read-only.
+| File | Holds |
+| --- | --- |
+| `lib/llm/mcpStudioController.ts` | The request queue: claim, cancel, reply. |
+| `lib/llm/studioTools.ts` | The tools, over the `StudioActions` port that `Canvas.tsx` provides. |
+| `lib/core/studioOps.ts` | The edits: one table of fields per edit, validation and application. |
+| `lib/core/studioOutline.ts` | The short form of a layout that `studio_read` returns. |
+| `lib/core/studioCatalog.ts` | Search over widgets, templates, sensors and themes. |
+| `lib/core/studioTheme.ts` | Theme choices as token edits. |
 
-Use `setConfig`, `setSensor`, or `setStyle` with a rendered namespaced ID to edit a child in a group.
-The edited instance receives its own definition. Other instances keep the shared definition.
-Use `setLayout` with `id` and `gap` to change container spacing.
+To add an edit, add it to `OP_FIELDS` and `tools.json`; a test fails while the two differ.
 
-Verification measures layout behavior. It cannot determine whether a design is visually clear.
-Review screenshots for typography, alignment, contrast, and spacing.
-Screenshots contain Studio only.
+- Answers stay small. `studio_read` leaves out defaults, and the catalog describes a widget only when asked. Add detail behind an argument, not to every answer.
+- A mistake returns what was expected and the nearest valid name. Never drop part of a request silently.
+- `studio_apply` needs the latest revision and uses it once. Every successful result carries the next one. A batch applies completely or not at all, and is one undo step.
+- Inside a batch, `ref` names a new node and `$ref` uses it in later edits.
+- Placing a container on the canvas wraps it in a group; its ref then means the group.
+- Editing inside a copy of a saved widget gives that copy its own definition. `studio_open` edits the definition for all copies.
+
+If Studio is closed, a tool call opens it and waits up to 40 seconds for it to claim the request.
+On macOS a screenshot works while other windows cover Studio.
+
+Verification measures layout behavior. It cannot tell whether a design is clear, so agents are told to look at a screenshot.
 
 ## Transport and cancellation
 

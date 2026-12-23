@@ -55,6 +55,8 @@ export type Themes = {
 	themeDraftError: string | null;
 	openThemeEditor: (name?: string) => Promise<void>;
 	saveThemeEditor: () => Promise<void>;
+	/** Write `css` as the user theme `name`, replacing one of that name, and select it. */
+	saveTheme: (name: string, css: string) => Promise<void>;
 	duplicateTheme: (name: string) => Promise<void>;
 	deleteTheme: (name: string) => Promise<void>;
 };
@@ -244,6 +246,14 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		await resolveLatest(name);
 		if (request === editorRequestRef.current) setEditorOpen(false);
 	}, [themeDraftName, themeDraft, themeOpenedName, themeList, dispatch, commitOp, resolveLatest]);
+	const saveTheme = useCallback(
+		async (name: string, css: string) => {
+			await saveThemeCss(name, css, true);
+			setThemeList(await listThemes());
+			await setTheme(name);
+		},
+		[setTheme]
+	);
 	// Duplicate a theme to a free "<name>-copy" stem and open the copy for editing.
 	const duplicateTheme = useCallback(
 		async (name: string) => {
@@ -329,6 +339,7 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		themeDraftError,
 		openThemeEditor,
 		saveThemeEditor,
+		saveTheme,
 		duplicateTheme,
 		deleteTheme
 	};

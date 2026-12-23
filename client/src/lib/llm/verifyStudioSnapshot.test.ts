@@ -12,16 +12,20 @@ const report: StudioVerification = {
 	visualReviewRequired: true
 };
 
-it.each(['monitor', 'monitorKey', 'editorTarget', 'library', 'workArea'])(
+const snapshotOf = (): StudioSnapshot => ({
+	target: 'monitor:primary',
+	editable: true,
+	unsaved: false,
+	area: { x: 0, y: 0, w: 800, h: 600 },
+	monitors: [{ key: 'primary', label: 'Primary', current: true }],
+	monitor: emptyMonitorLayout(),
+	library: { version: 1, defs: [] }
+});
+
+it.each(['monitor', 'target', 'library', 'area'])(
 	'rejects a changed %s after rendering settles',
 	async (key) => {
-		const expected: StudioSnapshot = {
-			monitorKey: 'primary',
-			editorTarget: 'monitor:primary',
-			monitor: emptyMonitorLayout(),
-			library: { defs: [] },
-			workArea: { x: 0, y: 0, w: 800, h: 600 }
-		};
+		const expected = snapshotOf();
 		let current = expected;
 		let ready!: () => void;
 		const measure = vi.fn(() => report);
@@ -35,10 +39,9 @@ it.each(['monitor', 'monitorKey', 'editorTarget', 'library', 'workArea'])(
 		});
 		const replacements: Record<string, unknown> = {
 			monitor: emptyMonitorLayout(),
-			monitorKey: 'secondary',
-			editorTarget: 'monitor:secondary',
-			library: { defs: [] },
-			workArea: { x: 0, y: 0, w: 800, h: 700 }
+			target: 'monitor:secondary',
+			library: { version: 1, defs: [] },
+			area: { x: 0, y: 0, w: 800, h: 700 }
 		};
 		current = { ...expected, [key]: replacements[key] };
 		ready();
@@ -48,7 +51,7 @@ it.each(['monitor', 'monitorKey', 'editorTarget', 'library', 'workArea'])(
 );
 
 it('uses the current measurement callback after rendering settles', async () => {
-	const snapshot: StudioSnapshot = { monitorKey: 'primary', monitor: emptyMonitorLayout() };
+	const snapshot = snapshotOf();
 	let ready!: () => void;
 	const ports = {
 		read: () => snapshot,
@@ -70,7 +73,7 @@ it('uses the current measurement callback after rendering settles', async () => 
 it('stops without reading or measuring when cancelled while rendering settles', async () => {
 	const controller = new AbortController();
 	const ports = {
-		read: vi.fn(() => ({ monitorKey: 'primary', monitor: emptyMonitorLayout() })),
+		read: vi.fn(snapshotOf),
 		measure: vi.fn(() => report),
 		ready: async () => controller.abort()
 	};

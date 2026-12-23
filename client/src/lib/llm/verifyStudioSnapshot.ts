@@ -1,13 +1,17 @@
-import type { MonitorLayout } from '../core/layoutTree';
+import type { Library, MonitorLayout, Rect } from '../core/layoutTree';
 import type { StudioVerification } from '../core/studioVerification';
 
-/** What an agent sees of the open editor, and what its edits are checked against. */
+/** The open editor, as an agent's edits are planned on it and checked against it. */
 export type StudioSnapshot = {
-	monitorKey: string;
+	/** What is being edited: `monitor:<key>`, `widget:<name>` or `preview:<name>`. */
+	target: string;
+	editable: boolean;
+	unsaved: boolean;
+	/** The space widgets are laid out in. */
+	area: Rect;
+	monitors: { key: string; label: string; current: boolean }[];
 	monitor: MonitorLayout;
-	editorTarget?: string;
-	editable?: boolean;
-	[key: string]: unknown;
+	library: Library | undefined;
 };
 
 export async function verifyStudioSnapshot(
@@ -23,7 +27,7 @@ export async function verifyStudioSnapshot(
 	if (signal?.aborted) throw new Error('Verification was cancelled.');
 	const current = ports.read();
 	if (
-		['monitor', 'monitorKey', 'editorTarget', 'library', 'workArea'].some(
+		(['monitor', 'target', 'library', 'area'] as const).some(
 			(key) => expected[key] !== current[key]
 		)
 	)

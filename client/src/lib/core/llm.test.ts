@@ -516,6 +516,23 @@ describe('sanitizeAssistantConfig', () => {
 		expect(sanitizeAssistantConfig('button', { actions: 'go' }).errors[0]).toMatch(
 			/must be a macro/
 		);
+		registerMeta({
+			type: 'bounded-test',
+			configFields: [
+				{ key: 'size', label: 'size', kind: 'number', min: 1, max: 9 },
+				{ key: 'mode', label: 'mode', kind: 'select', options: ['arc', 'bar'] },
+				{ key: 'output', label: 'output', kind: 'select', options: [], catalog: 'audioOutputs' }
+			]
+		});
+		expect(
+			sanitizeAssistantConfig('bounded-test', { size: 12, mode: 'zig', output: 'Speakers' })
+		).toEqual({
+			config: { output: 'Speakers' },
+			errors: [
+				'"bounded-test": config "size" must be a number from 1 to 9',
+				'"bounded-test": config "mode" must be one of "arc", "bar"'
+			]
+		});
 		const ok = sanitizeAssistantConfig('button', {
 			label: 'Lights',
 			actions: [{ domain: 'light', service: 'toggle' }, 'junk']
@@ -546,7 +563,7 @@ describe('sanitizeAssistantConfig', () => {
 		expect(r.errors).toEqual([
 			'"defaults-only-test": config "o" must be a object',
 			'"defaults-only-test": config "z" must be a object',
-			'"defaults-only-test": dropped unknown config key "n2"'
+			'"defaults-only-test": dropped unknown config key "n2". Did you mean "n" or "s" or "b"? Keys: n, s, b, o, z'
 		]);
 		expect(sanitizeAssistantConfig('defaults-only-test', { n: 'nope' }).errors[0]).toMatch(
 			/"n" must be a number/

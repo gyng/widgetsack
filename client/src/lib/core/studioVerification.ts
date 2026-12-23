@@ -78,7 +78,12 @@ export function verifyStudioLayout(
 				if (measured.hidden)
 					issue(id, 'hidden', 'The node is hidden by its rendered style.', 'warning');
 				if (measured.overflow)
-					issue(id, 'overflow', 'Content is clipped or scrolls; inspect it visually.', 'warning');
+					issue(
+						id,
+						'overflow',
+						'Text is cut off or runs past the edge; make the widget larger or the text smaller.',
+						'warning'
+					);
 				if (measured.error) issue(id, 'render-error', measured.error);
 			}
 		}

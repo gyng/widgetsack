@@ -1,0 +1,249 @@
+// The MCP tools Studio answers, on top of a few editor actions the Canvas supplies. Their names and
+// inputs are listed for agents in widgetsack/src/mcp/tools.json.
+import { didYouMean } from '../core/closest';
+import type { WidgetDef } from '../core/layoutTree';
+import { studioCatalog, type CatalogContext, type CatalogRequest } from '../core/studioCatalog';
+import {
+	applyStudioOps,
+	decodeStudioOps,
+	sensorsIn,
+	type StudioOp,
+	type StudioOpsResult
+} from '../core/studioOps';
+import { outlineNode, readNode } from '../core/studioOutline';
+import {
+	checkThemeCss,
+	describeTheme,
+	themeNamed,
+	themeTokenEdits,
+	type ThemeRequest,
+	type ThemeState
+} from '../core/studioTheme';
+import type { StudioVerification } from '../core/studioVerification';
+import type { Tokens } from '../core/tokens';
+import { studioIntegrationTool } from './studioIntegrationTools';
+import type { StudioSnapshot } from './verifyStudioSnapshot';
+
+export type StudioActions = {
+	read(): StudioSnapshot;
+	/** Put an edited layout in the editor as one undo step. False when the editor has moved on. */
+	commit(next: StudioOpsResult, expected: StudioSnapshot): boolean;
+	/** Wait until the last change is on screen, then measure it. */
+	verify(expected: StudioSnapshot, signal?: AbortSignal): Promise<StudioVerification>;
+	ready(signal?: AbortSignal): Promise<void>;
+	catalog(): CatalogContext;
+	theme(): ThemeState;
+	setTheme(name: string): Promise<void>;
+	setTokens(tokens: Tokens): void;
+	saveTheme(name: string, css: string): Promise<void>;
+	openMonitor(key: string): Promise<void>;
+	openWidget(id: string): void;
+	newWidget(name: string, size?: { w: number; h: number }): Promise<void>;
+	closeWidget(): void;
+	undo(): boolean;
+	redo(): boolean;
+	save(): Promise<boolean>;
+	/** Where a node, or the canvas, is in the Studio window, in CSS pixels. */
+	region(id?: string): { x: number; y: number; w: number; h: number } | null;
+	makeId(type: string): string;
+};
+
+export type McpStudioTools = {
+	call(name: string, args: unknown, signal: AbortSignal, requestId: string): Promise<unknown>;
+	forget(revision: string): void;
+};
+
+const REVISIONS = 16;
+const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+export function createStudioTools(
+	studio: StudioActions,
+	integrations: typeof studioIntegrationTool = studioIntegrationTool
+): McpStudioTools {
+	const revisions = new Map<string, StudioSnapshot>();
+	const remember = (revision: string, snapshot: StudioSnapshot) => {
+		if (revisions.size >= REVISIONS) revisions.delete(revisions.keys().next().value!);
+		revisions.set(revision, snapshot);
+		return revision;
+	};
+
+	const describe = (snapshot: StudioSnapshot, revision: string) => {
+		const { monitor, library, ...rest } = snapshot;
+		const layout = outlineNode(monitor.root, library);
+		return {
+			...rest,
+			myWidgets: library?.defs.map((d: WidgetDef) => ({ id: d.id, name: d.name })) ?? [],
+			theme: describeTheme(studio.theme()).theme,
+			layout,
+			floating: monitor.floating.map((node) => outlineNode(node, library)),
+			revision
+		};
+	};
+
+	const read = (args: { id?: unknown }, revision: string) => {
+		const snapshot = studio.read();
+		if (args.id === undefined) return describe(snapshot, remember(revision, snapshot));
+		const { monitor, library } = snapshot;
+		const id = String(args.id);
+		for (const top of [monitor.root, ...monitor.floating]) {
+			const node = readNode(top, id, library);
+			if (node) return { id, node, revision: remember(revision, snapshot) };
+		}
+		throw new Error(`There is no node "${id}". studio_read without an id lists them.`);
+	};
+
+	const apply = async (
+		args: { revision?: string; ops?: unknown },
+		signal: AbortSignal,
+		revision: string
+	) => {
+		const ops: StudioOp[] = decodeStudioOps(args.ops);
+		const expected = args.revision ? revisions.get(args.revision) : undefined;
+		if (!expected)
+			throw new Error('That revision is missing or expired. Call studio_read for a new one.');
+		if (!expected.editable)
+			throw new Error(
+				'A template preview cannot be edited. Use studio_open to open something else.'
+			);
+		const result = applyStudioOps(expected.monitor, ops, studio.makeId, expected.library);
+		if (result.errors.length)
+			throw new Error(
+				`Nothing was changed; fix these and send the batch again with the same revision:\n${result.errors.join('\n')}`
+			);
+		if (!studio.commit(result, expected))
+			throw new Error('The layout changed since that revision. Call studio_read again.');
+		revisions.delete(args.revision!);
+		const known = studio.catalog().sensorIds;
+		const warnings = sensorsIn(ops)
+			.filter((id) => !known.includes(id))
+			.map((id) => `No sensor "${id}" has been seen.${didYouMean(id, known)}`);
+		const base = { applied: result.applied, addedIds: result.addedIds, refs: result.refs };
+		// The edit is in: a failed measurement must not read as a failed edit.
+		try {
+			await studio.ready(signal);
+			const snapshot = studio.read();
+			const { issues, measured } = await studio.verify(snapshot, signal);
+			const touched = [
+				...result.addedIds,
+				...ops.flatMap((op) =>
+					'id' in op ? [op.id.replace(/^\$(.*)/, (_, r) => result.refs[r])] : []
+				)
+			];
+			const near = (id: string) => touched.some((t) => id === t || id.startsWith(`${t}/`));
+			return {
+				...base,
+				warnings,
+				measured,
+				issues: issues.filter((issue) => near(issue.id)),
+				revision: remember(revision, snapshot)
+			};
+		} catch (error) {
+			return { ...base, warnings: [...warnings, `Not measured: ${String(error)}`] };
+		}
+	};
+
+	const theme = async (request: ThemeRequest, signal: AbortSignal) => {
+		const state = studio.theme();
+		const { userThemes } = state;
+		const saveAs = request.css === undefined ? undefined : checkThemeCss(request, userThemes);
+		const wanted = request.theme === undefined ? undefined : themeNamed(request.theme, userThemes);
+		// Settings and options are checked against the theme they will apply to, so switch to it first;
+		// tokens that do not depend on it are checked before anything changes.
+		themeTokenEdits({ options: request.options, tokens: request.tokens }, state);
+		if (saveAs !== undefined) await studio.saveTheme(saveAs, request.css!);
+		else if (wanted !== undefined) await studio.setTheme(wanted);
+		await studio.ready(signal);
+		const edits = themeTokenEdits(request, studio.theme());
+		if (Object.keys(edits).length) {
+			studio.setTokens(edits);
+			await studio.ready(signal);
+		}
+		return describeTheme(studio.theme());
+	};
+
+	const open = async (
+		args: { monitor?: unknown; widget?: unknown; create?: unknown; size?: unknown },
+		signal: AbortSignal,
+		revision: string
+	) => {
+		const { monitors, library, unsaved } = studio.read();
+		if (text(args.create)) {
+			const size = args.size as { w: number; h: number } | undefined;
+			if (size && !(size.w >= 1 && size.h >= 1 && size.w <= 10_000 && size.h <= 10_000))
+				throw new Error('"size" must be {w,h} from 1 to 10000.');
+			await studio.newWidget(args.create, size);
+		} else if (text(args.widget)) {
+			const defs = library?.defs ?? [];
+			const def = defs.find((d) => d.id === args.widget || d.name === args.widget);
+			if (!def) {
+				const names = defs.map((d) => d.name);
+				throw new Error(`My widgets has no "${args.widget}".${didYouMean(args.widget, names)}`);
+			}
+			studio.openWidget(def.id);
+		} else {
+			// Back to the layout, where a monitor can be chosen.
+			studio.closeWidget();
+			await studio.ready(signal);
+			const current = monitors.find((m) => m.current)?.key;
+			if (text(args.monitor) && args.monitor !== current) {
+				if (!monitors.some((m) => m.key === args.monitor))
+					throw new Error(
+						`There is no monitor "${args.monitor}". Monitors: ${monitors.map((m) => m.key).join(', ')}`
+					);
+				if (unsaved)
+					throw new Error('This monitor has unsaved changes. Save or undo them before switching.');
+				await studio.openMonitor(args.monitor);
+			}
+		}
+		await studio.ready(signal);
+		return read({}, revision);
+	};
+
+	const history = async (action: unknown, signal: AbortSignal, revision: string) => {
+		if (action === 'save') {
+			if (!(await studio.save())) throw new Error('Studio could not save the layout.');
+			await studio.ready(signal);
+			const saved = studio.read();
+			return { done: action, unsaved: saved.unsaved, revision: remember(revision, saved) };
+		} else if (action === 'undo' || action === 'redo') {
+			if (!studio[action]()) throw new Error(`There is nothing to ${action}.`);
+		} else throw new Error('"action" must be undo, redo or save.');
+		await studio.ready(signal);
+		return { done: action, ...read({}, revision) };
+	};
+
+	return {
+		forget: (revision) => void revisions.delete(revision),
+		async call(name, raw, signal, requestId) {
+			const args = (raw ?? {}) as Record<string, unknown>;
+			switch (name) {
+				case 'studio_read':
+					return read(args, requestId);
+				case 'studio_catalog':
+					return studioCatalog(args as CatalogRequest, studio.catalog());
+				case 'studio_apply':
+					return apply(args, signal, requestId);
+				case 'studio_verify':
+					return studio.verify(studio.read(), signal);
+				case 'studio_theme':
+					return theme(args as ThemeRequest, signal);
+				case 'studio_open':
+					return open(args, signal, requestId);
+				case 'studio_history':
+					return history(args.action, signal, requestId);
+				case 'studio_region': {
+					await studio.ready(signal);
+					const region = studio.region(text(args.id) ? args.id : undefined);
+					if (!region) throw new Error(`"${String(args.id ?? 'The canvas')}" is not on screen.`);
+					return region;
+				}
+				case 'studio_integrations':
+				case 'studio_configure_integration':
+				case 'studio_test_integration':
+					return integrations(name, raw, signal);
+				default:
+					throw new Error('Unknown studio tool.');
+			}
+		}
+	};
+}

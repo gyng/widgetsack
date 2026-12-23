@@ -1,0 +1,718 @@
+{
+	"tools": [
+		{
+			"name": "studio_read",
+			"description": "What is open in Studio: the target, monitors, canvas area, layout with node ids, saved widgets and the revision to edit against. Values left at their default are omitted. With \"id\", returns that node whole, including its full CSS.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Node id"
+					}
+				},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true
+			}
+		},
+		{
+			"name": "studio_catalog",
+			"description": "What can be built. Without arguments: every widget type, template and saved widget in one line each. \"types\" gives the config, sensor kind, size and default CSS of widgets. \"query\" searches widgets, templates, sensors (with live values) and themes.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"query": {
+						"type": "string",
+						"description": "Words to search for, such as \"cpu temp\""
+					},
+					"types": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Widget types to describe in full"
+					},
+					"templates": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Template ids to describe"
+					},
+					"topic": {
+						"type": "string",
+						"description": "sensors: all of them with values. themes: all of them. theming: the CSS and tokens reference. templating: text formats and formulas.",
+						"enum": [
+							"sensors",
+							"themes",
+							"theming",
+							"templating"
+						]
+					}
+				},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true
+			}
+		},
+		{
+			"name": "studio_apply",
+			"description": "Edit the open layout or widget. The batch is one undo step and applies completely or not at all; errors say what to fix. Returns new ids, layout problems found in what you changed, and the next revision, so there is no need to read again. The desktop shows the change at once; it is kept when saved. Editing inside one copy of a saved widget changes only that copy; use studio_open to change them all.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"revision": {
+						"type": "string",
+						"description": "The latest revision you were given"
+					},
+					"ops": {
+						"type": "array",
+						"minItems": 1,
+						"maxItems": 64,
+						"items": {
+							"type": "object",
+							"properties": {
+								"op": {
+									"type": "string",
+									"description": "insert {node, parent?, index?, rect?}: add a node to a container (\"root\" by default), or at a fixed place with rect.\nremove {id}. move {id, parent?, index?}: into a container. place {id, rect}: float a widget at a fixed place.\nsetConfig {id, config}: change the given keys. setSensor {id, sensor}. setStyle {id, css}: replaces the widget's CSS. setTokens {id, tokens}.\nsetLayout {id, layout}. setCondition {id, condition}: containers only.\napplyDesignPreset {id, style, density, replace?}. clear {}: remove everything; only when the user asks.",
+									"enum": [
+										"insert",
+										"remove",
+										"move",
+										"place",
+										"setConfig",
+										"setSensor",
+										"setStyle",
+										"setTokens",
+										"setLayout",
+										"setCondition",
+										"applyDesignPreset",
+										"clear"
+									]
+								},
+								"id": {
+									"type": "string",
+									"description": "Node id from studio_read, or \"$ref\" from earlier in this batch. Ids inside a group look like \"group/child\"."
+								},
+								"node": {
+									"type": "object",
+									"description": "One of: a container {kind, children, …}; a widget {type, sensor, config, …}; a template {template, options}; or a saved widget {widget}. Containers nest, so describe a whole block in one insert.",
+									"properties": {
+										"ref": {
+											"type": "string",
+											"description": "A name for this node. Later edits in the batch can use it as \"$name\"."
+										},
+										"kind": {
+											"type": "string",
+											"description": "Container",
+											"enum": [
+												"row",
+												"col",
+												"grid"
+											]
+										},
+										"children": {
+											"type": "array",
+											"items": {
+												"type": "object"
+											},
+											"description": "Container: nodes of this same shape"
+										},
+										"condition": {
+											"description": "Show a container only when {\"kind\":\"sensor\",\"sensorId\":\"battery.pct\",\"op\":\"<\",\"value\":\"20\"} or {\"kind\":\"appOpen\",\"matchExe\":\"…\"} holds. \"negate\":true flips it; null removes it."
+										},
+										"type": {
+											"type": "string",
+											"description": "Widget type from studio_catalog"
+										},
+										"sensor": {
+											"type": "string",
+											"description": "Sensor id from studio_catalog"
+										},
+										"config": {
+											"type": "object",
+											"description": "Widget config; keys are in studio_catalog {types}"
+										},
+										"css": {
+											"type": "string",
+											"description": "CSS for this widget only. Declarations style its root; `.part { … }` rules style what is inside. It cannot load anything from outside."
+										},
+										"tokens": {
+											"type": "object",
+											"description": "CSS variables for this widget only, such as {\"--np-accent\":\"#8df5dc\"}; \"\" clears one",
+											"additionalProperties": {
+												"type": "string"
+											}
+										},
+										"template": {
+											"type": "string",
+											"description": "Template id from studio_catalog"
+										},
+										"options": {
+											"type": "object",
+											"description": "Template options"
+										},
+										"widget": {
+											"type": "string",
+											"description": "Name or id from My widgets"
+										},
+										"params": {
+											"type": "object",
+											"description": "Saved widget parameters"
+										},
+										"basis": {
+											"description": "Size along the parent's direction: pixels, \"auto\" (own size), \"content\" (fit text) or {\"fr\":1} (share the rest)"
+										},
+										"margin": {
+											"description": "Pixels: a number, or {t,r,b,l}"
+										},
+										"pad": {
+											"description": "Pixels: a number, or {t,r,b,l}"
+										},
+										"w": {
+											"type": "number",
+											"description": "Widget width in pixels"
+										},
+										"h": {
+											"type": "number",
+											"description": "Widget height in pixels"
+										},
+										"halign": {
+											"type": "string",
+											"description": "Widget inside its slot",
+											"enum": [
+												"left",
+												"center",
+												"right",
+												"fill"
+											]
+										},
+										"valign": {
+											"type": "string",
+											"description": "Widget inside its slot",
+											"enum": [
+												"top",
+												"middle",
+												"bottom",
+												"fill"
+											]
+										},
+										"gap": {
+											"type": "number",
+											"description": "Container: pixels between children"
+										},
+										"align": {
+											"type": "string",
+											"description": "Container: across its direction",
+											"enum": [
+												"start",
+												"center",
+												"end",
+												"stretch"
+											]
+										},
+										"justify": {
+											"type": "string",
+											"description": "Container: along its direction",
+											"enum": [
+												"start",
+												"center",
+												"end",
+												"between",
+												"around"
+											]
+										},
+										"cols": {
+											"type": "number",
+											"description": "Grid columns"
+										},
+										"rows": {
+											"type": "number",
+											"description": "Grid rows"
+										},
+										"colFr": {
+											"type": "array",
+											"items": {
+												"type": "number"
+											},
+											"description": "Grid: relative column widths"
+										},
+										"rowFr": {
+											"type": "array",
+											"items": {
+												"type": "number"
+											},
+											"description": "Grid: relative row heights"
+										},
+										"cellW": {
+											"type": "number",
+											"description": "Grid: fixed cell width"
+										},
+										"cellH": {
+											"type": "number",
+											"description": "Grid: fixed cell height"
+										},
+										"aspect": {
+											"type": "number",
+											"description": "Grid: cell width divided by height"
+										},
+										"overlap": {
+											"type": "boolean",
+											"description": "Container: stack children on top of each other"
+										}
+									}
+								},
+								"parent": {
+									"type": "string",
+									"description": "Container id, \"$ref\" or \"root\""
+								},
+								"index": {
+									"type": "integer",
+									"description": "Position among the children; last by default"
+								},
+								"rect": {
+									"type": "object",
+									"description": "Position on the canvas in pixels. The widget floats over the layout.",
+									"properties": {
+										"x": {
+											"type": "number"
+										},
+										"y": {
+											"type": "number"
+										},
+										"w": {
+											"type": "number"
+										},
+										"h": {
+											"type": "number"
+										}
+									},
+									"required": [
+										"x",
+										"y",
+										"w",
+										"h"
+									]
+								},
+								"config": {
+									"type": "object",
+									"description": "Config keys to change"
+								},
+								"sensor": {
+									"type": "string",
+									"description": "Sensor id"
+								},
+								"css": {
+									"type": "string",
+									"description": "CSS for this widget only. Declarations style its root; `.part { … }` rules style what is inside. It cannot load anything from outside."
+								},
+								"tokens": {
+									"type": "object",
+									"description": "CSS variables for this widget only, such as {\"--np-accent\":\"#8df5dc\"}; \"\" clears one",
+									"additionalProperties": {
+										"type": "string"
+									}
+								},
+								"layout": {
+									"type": "object",
+									"description": "Placement to change",
+									"properties": {
+										"basis": {
+											"description": "Size along the parent's direction: pixels, \"auto\" (own size), \"content\" (fit text) or {\"fr\":1} (share the rest)"
+										},
+										"margin": {
+											"description": "Pixels: a number, or {t,r,b,l}"
+										},
+										"pad": {
+											"description": "Pixels: a number, or {t,r,b,l}"
+										},
+										"w": {
+											"type": "number",
+											"description": "Widget width in pixels"
+										},
+										"h": {
+											"type": "number",
+											"description": "Widget height in pixels"
+										},
+										"halign": {
+											"type": "string",
+											"description": "Widget inside its slot",
+											"enum": [
+												"left",
+												"center",
+												"right",
+												"fill"
+											]
+										},
+										"valign": {
+											"type": "string",
+											"description": "Widget inside its slot",
+											"enum": [
+												"top",
+												"middle",
+												"bottom",
+												"fill"
+											]
+										},
+										"gap": {
+											"type": "number",
+											"description": "Container: pixels between children"
+										},
+										"align": {
+											"type": "string",
+											"description": "Container: across its direction",
+											"enum": [
+												"start",
+												"center",
+												"end",
+												"stretch"
+											]
+										},
+										"justify": {
+											"type": "string",
+											"description": "Container: along its direction",
+											"enum": [
+												"start",
+												"center",
+												"end",
+												"between",
+												"around"
+											]
+										},
+										"cols": {
+											"type": "number",
+											"description": "Grid columns"
+										},
+										"rows": {
+											"type": "number",
+											"description": "Grid rows"
+										},
+										"colFr": {
+											"type": "array",
+											"items": {
+												"type": "number"
+											},
+											"description": "Grid: relative column widths"
+										},
+										"rowFr": {
+											"type": "array",
+											"items": {
+												"type": "number"
+											},
+											"description": "Grid: relative row heights"
+										},
+										"cellW": {
+											"type": "number",
+											"description": "Grid: fixed cell width"
+										},
+										"cellH": {
+											"type": "number",
+											"description": "Grid: fixed cell height"
+										},
+										"aspect": {
+											"type": "number",
+											"description": "Grid: cell width divided by height"
+										},
+										"overlap": {
+											"type": "boolean",
+											"description": "Container: stack children on top of each other"
+										}
+									}
+								},
+								"condition": {
+									"description": "Show a container only when {\"kind\":\"sensor\",\"sensorId\":\"battery.pct\",\"op\":\"<\",\"value\":\"20\"} or {\"kind\":\"appOpen\",\"matchExe\":\"…\"} holds. \"negate\":true flips it; null removes it."
+								},
+								"style": {
+									"type": "string",
+									"description": "Design preset",
+									"enum": [
+										"transparent",
+										"instrument",
+										"soft"
+									]
+								},
+								"density": {
+									"type": "string",
+									"description": "Design preset",
+									"enum": [
+										"compact",
+										"comfortable",
+										"large"
+									]
+								},
+								"replace": {
+									"type": "boolean",
+									"description": "Design preset: also replace values set by hand"
+								}
+							},
+							"required": [
+								"op"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"revision",
+					"ops"
+				],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false
+			}
+		},
+		{
+			"name": "studio_screenshot",
+			"description": "A PNG of the canvas, or of one node. Look at it before you say a design is done.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Node id. Leave out for the whole canvas."
+					},
+					"window": {
+						"type": "boolean",
+						"description": "Capture the whole Studio window instead"
+					}
+				},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true
+			}
+		},
+		{
+			"name": "studio_verify",
+			"description": "Measure the whole rendered layout: missing, collapsed, clipped, hidden and failed widgets.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true
+			}
+		},
+		{
+			"name": "studio_theme",
+			"description": "Read or change the theme for all widgets. Without arguments, returns the theme, its options with their choices, and its settings. Prefer theme and options; write CSS only when they cannot do it. Choosing another theme or saving CSS is not part of undo.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"theme": {
+						"type": "string",
+						"description": "Theme id or name; \"default\" for the standard look"
+					},
+					"options": {
+						"type": "object",
+						"description": "Change part of any theme; \"\" goes back to the theme's own",
+						"properties": {
+							"font": {
+								"type": "string",
+								"description": "Font"
+							},
+							"variant": {
+								"type": "string",
+								"description": "Geist Pixel variant"
+							},
+							"colors": {
+								"type": "string",
+								"description": "Colors of a theme, by id"
+							},
+							"style": {
+								"type": "string",
+								"description": "How bars, dials and buttons are drawn"
+							},
+							"size": {
+								"type": "string",
+								"description": "Text size"
+							}
+						},
+						"additionalProperties": false
+					},
+					"settings": {
+						"type": "object",
+						"description": "Settings the theme declares, by label, such as {\"Persistence\":\"Long\"}",
+						"additionalProperties": {
+							"type": "string"
+						}
+					},
+					"tokens": {
+						"type": "object",
+						"description": "Global CSS variables; \"\" clears one",
+						"additionalProperties": {
+							"type": "string"
+						}
+					},
+					"css": {
+						"type": "string",
+						"description": "Save this stylesheet as the user's theme \"name\" and use it"
+					},
+					"name": {
+						"type": "string",
+						"description": "Name for \"css\""
+					},
+					"replace": {
+						"type": "boolean",
+						"description": "Allow \"css\" to overwrite a theme of that name"
+					}
+				},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false
+			}
+		},
+		{
+			"name": "studio_open",
+			"description": "Choose what to edit, then returns the same as studio_read. Pass one of monitor, widget or create; with none, goes back to the layout.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"monitor": {
+						"type": "string",
+						"description": "Monitor key from studio_read"
+					},
+					"widget": {
+						"type": "string",
+						"description": "Saved widget to edit, by name or id. Changes reach every copy."
+					},
+					"create": {
+						"type": "string",
+						"description": "Name of a new saved widget to start"
+					},
+					"size": {
+						"type": "object",
+						"description": "Size of the new widget",
+						"properties": {
+							"w": {
+								"type": "number"
+							},
+							"h": {
+								"type": "number"
+							}
+						},
+						"required": [
+							"w",
+							"h"
+						]
+					}
+				},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false
+			}
+		},
+		{
+			"name": "studio_history",
+			"description": "Undo or redo one step, or save. Save only when the user asks for it or has agreed to it.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"action": {
+						"type": "string",
+						"description": "What to do",
+						"enum": [
+							"undo",
+							"redo",
+							"save"
+						]
+					}
+				},
+				"required": [
+					"action"
+				],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false
+			}
+		},
+		{
+			"name": "studio_integrations",
+			"description": "List the integrations that can be set up, their fields and the saved settings. Secrets are never returned.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true
+			}
+		},
+		{
+			"name": "studio_configure_integration",
+			"description": "Change integration settings. They are saved at once and are not part of undo. Fields you leave out keep their value. Read studio_integrations first.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"integration": {
+						"type": "string",
+						"description": "Integration",
+						"enum": [
+							"home-assistant",
+							"ai-provider",
+							"mqtt",
+							"stocks",
+							"weather",
+							"rss",
+							"agenda"
+						]
+					},
+					"settings": {
+						"type": "object",
+						"description": "Fields to change"
+					}
+				},
+				"required": [
+					"integration",
+					"settings"
+				],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true
+			}
+		},
+		{
+			"name": "studio_test_integration",
+			"description": "Test a Home Assistant or AI connection without saving it. An AI test sends a short prompt.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"integration": {
+						"type": "string",
+						"description": "Integration",
+						"enum": [
+							"home-assistant",
+							"ai-provider"
+						]
+					},
+					"settings": {
+						"type": "object",
+						"description": "Fields to try; saved values fill the rest"
+					}
+				},
+				"required": [
+					"integration"
+				],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false
+			}
+		}
+	]
+}

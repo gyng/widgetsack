@@ -16,6 +16,11 @@ Notable changes per release. Older releases are described by their auto-generate
 - **Vectorscope GPU** and **Overdrive GPU**, which draw the widgets with shaders. Both show their plain
   look when the graphics card can't be used.
 
+- Agents connected over **MCP** can now do everything needed to build and set up Widgetsack: search widgets,
+  templates and sensors, build a whole block in one step, change themes and their options, edit saved
+  widgets, switch monitor, take a picture of one widget, undo and save. Studio opens by itself when
+  an agent needs it.
+
 ### Changed
 
 - Studio has a new, simpler look with three columns. The left column lists your widgets, the middle
@@ -43,6 +48,7 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Fixed
 
+- Changing a theme's text size no longer removes its widget backgrounds and rounded corners.
 - The buttons in the theme CSS editor no longer go off-screen when a theme is long.
 - Bars in the Disks widget, and counts in Connections, line up from row to row.
 - On macOS, the Disks widget leaves out mounted installer images (read-only `.dmg` files).

@@ -111,8 +111,7 @@ export default defineConfig({
 				'src/lib/components/NowPlaying/source.ts',
 				'src/lib/components/NowPlaying/np-source.ts',
 				'src/lib/widgets/plugins/*-source.ts',
-				'src/lib/widgets/plugins/*-commands.ts',
-				'src/mcp/server.ts'
+				'src/lib/widgets/plugins/*-commands.ts'
 			],
 			// The included unit-test scope is held to literal 100% in every metric. Reachable behavior is
 			// covered by focused tests; invariant-only arms that a valid model or third-party callback cannot

@@ -1,6 +1,7 @@
-import type { Leaf } from './layoutTree';
+import type { Leaf, Library, MonitorLayout } from './layoutTree';
 import { describe, expect, it } from 'vitest';
-import { decodeStudioOps, applyStudioOps } from './studioOps';
+import { applyStudioOps, decodeStudioOps, sensorsIn } from './studioOps';
+import { listTemplateGroups } from './templates';
 import { emptyMonitorLayout as emptyMonitor, leaf, group, container } from './layoutTree';
 import { createWidget } from './widget';
 
@@ -44,7 +45,7 @@ describe('studio assistant actions', () => {
 		];
 		const result = applyStudioOps(
 			monitor,
-			[{ op: 'moveWidget', id: 'dashboard', rect: { x: 100, y: 150, w: 400, h: 620 } }],
+			[{ op: 'place', id: 'dashboard', rect: { x: 100, y: 150, w: 400, h: 620 } }],
 			() => 'unused'
 		);
 		expect(result.monitor.floating[0].unit).toMatchObject({
@@ -54,99 +55,80 @@ describe('studio assistant actions', () => {
 		});
 		expect(monitor.root.children[0]).not.toHaveProperty('unit.rect');
 	});
-	it('accepts the action vocabulary and rejects invalid IDs, config, placement, and remote CSS', () => {
+	it('accepts every edit and names each problem of a bad one by its path', () => {
+		const box = { x: -10, y: 0, w: 100, h: 100 };
 		const good = [
 			{ op: 'clear' },
-			{ op: 'addContainer', kind: 'row' },
+			{ op: 'insert', node: { kind: 'row', gap: 4, children: [{ type: 'clock', w: 90 }] } },
+			{ op: 'insert', node: { template: 'x', options: { a: 'b' } }, rect: box },
+			{ op: 'insert', node: { widget: 'Mine', params: { a: 1 } }, parent: 'root', index: 0 },
+			{ op: 'remove', id: 'a' },
+			{ op: 'move', id: 'a', parent: 'b', index: 1 },
+			{ op: 'place', id: 'a', rect: box },
+			{ op: 'setConfig', id: 'a', config: {} },
+			{ op: 'setSensor', id: 'a', sensor: 'gpu.util' },
+			{ op: 'setStyle', id: 'a', css: '' },
+			{ op: 'setTokens', id: 'a', tokens: { '--np-accent': 'red' } },
 			{
-				op: 'addWidget',
-				widgetType: 'sparkline',
-				sensor: 'cpu.total',
-				config: { smooth: true },
-				parent: 'root'
+				op: 'setLayout',
+				id: 'a',
+				layout: { basis: { fr: 1 }, margin: { t: 1, r: 2, b: 3, l: 4 }, halign: 'fill' }
 			},
-			{ op: 'removeWidget', id: 'cpu' },
-			{ op: 'setConfig', id: 'cpu', config: {} },
-			{ op: 'setSensor', id: 'cpu', sensor: 'gpu.util' },
-			{ op: 'setStyle', id: 'cpu', css: '' },
-			{ op: 'moveWidget', id: 'cpu', rect: { x: -10, y: 0, w: 100, h: 100 } }
+			{ op: 'setLayout', id: 'a', layout: { basis: 'auto', pad: 4, overlap: true, colFr: [1, 2] } },
+			{ op: 'setCondition', id: 'a', condition: null }
 		];
 		expect(decodeStudioOps(good)).toEqual(good);
-		expect(() => decodeStudioOps(Array(33).fill({ op: 'clear' }))).toThrow();
-		const invalid = [
-			null,
-			{ op: 'addContainer', kind: 'invalid' },
-			{ op: 'addContainer', kind: ['row'] },
-			{ op: 'addContainer', kind: 'col', parent: 1 },
-			{ op: 'removeWidget' },
-			{ op: 'setConfig' },
-			{ op: 'setConfig', id: 'x', config: null },
-			{ op: 'setSensor' },
-			{ op: 'setSensor', id: 'x', sensor: 1 },
-			{ op: 'addWidget', widgetType: 'clock', config: [] },
-			{ op: 'addWidget', widgetType: 'clock', parent: 1 },
-			{ op: 'addWidget', widgetType: 'clock', sensor: 1 },
-			{ op: 'setStyle', id: 'x', css: '}' },
-			{ op: 'addWidget', widgetType: 'x'.repeat(8193) },
-			{ op: 'setStyle', id: 'x', css: '@import "https://example.com";' },
-			{ op: 'setStyle', id: 'x', css: 'x'.repeat(8193) },
-			{ op: 'setStyle', id: 'x', css: 1 },
-			{ op: 'setStyle', css: '' },
-			{ op: 'moveWidget' },
-			{ op: 'moveWidget', id: 'x', rect: null },
-			...[NaN, 100_001, '1'].map((x) => ({
-				op: 'moveWidget',
-				id: 'x',
-				rect: { x, y: 0, w: 10, h: 10 }
-			})),
+		const problems = (ops: unknown) => {
+			try {
+				decodeStudioOps(ops);
+			} catch (error) {
+				return (error as Error).message;
+			}
+			return '';
+		};
+		for (const [op, path] of [
+			[null, 'ops[0].op must be one of'],
+			[{ op: 'instert' }, 'Did you mean "insert"'],
+			[{ op: 'remove' }, 'ops[0].id'],
+			[{ op: 'remove', id: 'x'.repeat(8193) }, 'ops[0].id'],
+			[{ op: 'remove', id: 'a', idd: 1 }, 'no field "idd"'],
+			[{ op: 'move', id: 'a', index: -1 }, 'ops[0].index'],
+			[{ op: 'setConfig', id: 'a', config: [] }, 'ops[0].config'],
+			[{ op: 'setTokens', id: 'a', tokens: 1 }, 'ops[0].tokens must be an object'],
+			[{ op: 'setTokens', id: 'a', tokens: { accent: 'red' } }, 'bad entry accent'],
+			[{ op: 'setTokens', id: 'a', tokens: { '--a': 'url(https://x.y/z)' } }, 'value of --a'],
+			[{ op: 'setStyle', id: 'a', css: 1 }, 'ops[0].css'],
+			[{ op: 'setStyle', id: 'a', css: '}' }, 'ops[0].css'],
+			[{ op: 'setCondition', id: 'a', condition: { kind: 'moon' } }, 'ops[0].condition'],
+			[{ op: 'setLayout', id: 'a', layout: { gap: 1001 } }, 'ops[0].layout.gap'],
+			[{ op: 'setLayout', id: 'a', layout: { gap: NaN } }, 'ops[0].layout.gap'],
+			[{ op: 'setLayout', id: 'a', layout: { basis: { fr: -1 } } }, 'ops[0].layout.basis'],
+			[{ op: 'setLayout', id: 'a', layout: { margin: 'wide' } }, 'ops[0].layout.margin'],
+			[{ op: 'setLayout', id: 'a', layout: { colFr: [0] } }, 'ops[0].layout.colFr'],
+			[{ op: 'insert', node: 1 }, 'ops[0].node'],
+			[{ op: 'insert', node: {} }, 'exactly one of'],
+			[{ op: 'insert', node: { kind: 'row', type: 'clock' } }, 'exactly one of'],
+			[{ op: 'insert', node: { kind: 'row', children: {} } }, 'ops[0].node.children'],
+			[{ op: 'insert', node: { kind: 'row', children: [1] } }, 'ops[0].node.children[0]'],
+			[{ op: 'insert', node: { type: 'clock', ref: 'a b' } }, 'ops[0].node.ref'],
 			...[
-				{ w: 0, h: 10 },
-				{ w: 10, h: 0 },
-				{ w: 10_001, h: 10 },
-				{ w: 10, h: 10_001 }
-			].map((size) => ({ op: 'moveWidget', id: 'x', rect: { x: 0, y: 0, ...size } }))
-		];
-		for (const item of invalid) expect(() => decodeStudioOps([item])).toThrow();
-	});
-	it('updates flow and floating styles, reports missing targets, and clears both layers', () => {
-		const monitor = emptyMonitor();
-		monitor.root.children = [leaf(createWidget('sparkline', 'flow'))];
-		monitor.floating = [
-			leaf(createWidget('clock', 'floating-clock')),
-			leaf(createWidget('bar', 'floating-bar'))
-		];
-		const result = applyStudioOps(
-			monitor,
-			[
-				{ op: 'setStyle', id: 'flow', css: 'color: red;' },
-				{ op: 'setStyle', id: 'floating-clock', css: 'color: blue;' },
-				{ op: 'setStyle', id: 'missing', css: '' },
-				{ op: 'moveWidget', id: 'root', rect: { x: 0, y: 0, w: 1, h: 1 } },
-				{ op: 'addWidget', widgetType: 'text', parent: 'floating' },
-				{ op: 'setSensor', id: 'flow', sensor: 'gpu.util' },
-				{ op: 'addContainer', kind: 'col' }
-			],
-			(type) => `${type}-new`
+				{ x: NaN },
+				{ x: 100_001 },
+				{ x: '1' },
+				{ w: 0 },
+				{ h: 0 },
+				{ w: 10_001 },
+				{ h: 10_001 }
+			].map((bad) => [{ op: 'place', id: 'a', rect: { ...box, ...bad } }, 'ops[0].rect'])
+		] as [unknown, string][])
+			expect(problems([op])).toContain(path);
+		for (const batch of [null, {}, [], Array(65).fill({ op: 'clear' })])
+			expect(problems(batch)).toContain('1 to 64');
+		const deep = Array.from({ length: 40 }).reduce(
+			(child) => ({ kind: 'row', children: [child] }),
+			{ type: 'clock' }
 		);
-		expect(result.applied).toBe(5);
-		expect(result.errors).toHaveLength(2);
-		expect(result.monitor.root.children[0]).toMatchObject({
-			unit: { css: 'color: red;', sensor: 'gpu.util' }
-		});
-		expect(result.monitor.floating[0]).toMatchObject({ unit: { css: 'color: blue;' } });
-		expect(applyStudioOps(result.monitor, [{ op: 'clear' }], () => 'unused').monitor).toMatchObject(
-			{ root: { children: [] }, floating: [] }
-		);
-	});
-	it('rejects the entire malformed batch before changing the layout', () => {
-		for (const ops of [
-			null,
-			{},
-			[{ op: 'shell' }],
-			[{ op: 'addWidget' }],
-			[{ op: 'moveWidget', id: 'x', rect: { x: 0, y: 0, w: -1, h: 10 } }]
-		])
-			expect(() => decodeStudioOps(ops)).toThrow();
+		expect(problems([{ op: 'insert', node: deep }])).toContain('too many nodes');
 	});
 	it('configures, moves, and removes floating widgets without touching the original snapshot', () => {
 		const monitor = emptyMonitor();
@@ -155,7 +137,7 @@ describe('studio assistant actions', () => {
 			monitor,
 			decodeStudioOps([
 				{ op: 'setConfig', id: 'cpu', config: { smooth: true } },
-				{ op: 'moveWidget', id: 'cpu', rect: { x: 20, y: 30, w: 300, h: 80 } }
+				{ op: 'place', id: 'cpu', rect: { x: 20, y: 30, w: 300, h: 80 } }
 			]),
 			() => 'unused'
 		);
@@ -166,16 +148,15 @@ describe('studio assistant actions', () => {
 		});
 		expect(monitor.floating[0].unit).toMatchObject({ config: { smooth: false } });
 		expect(
-			applyStudioOps(result.monitor, [{ op: 'removeWidget', id: 'cpu' }], () => 'unused').monitor
-				.floating
+			applyStudioOps(result.monitor, [{ op: 'remove', id: 'cpu' }], () => 'unused').monitor.floating
 		).toEqual([]);
 	});
 	it('inserts a widget, floats it, and applies scoped style as one new snapshot', () => {
 		const result = applyStudioOps(
 			emptyMonitor(),
 			decodeStudioOps([
-				{ op: 'addWidget', widgetType: 'clock' },
-				{ op: 'moveWidget', id: 'clock-new', rect: { x: 50, y: 60, w: 200, h: 70 } },
+				{ op: 'insert', node: { type: 'clock' } },
+				{ op: 'place', id: 'clock-new', rect: { x: 50, y: 60, w: 200, h: 70 } },
 				{ op: 'setStyle', id: 'clock-new', css: 'color: #77c4d3;' }
 			]),
 			(type) => `${type}-new`
@@ -207,14 +188,13 @@ it('edits grouped widgets by rendered ID without changing a shared definition or
 		source,
 		decodeStudioOps([
 			{ op: 'setConfig', id: 'one/cores', config: { smooth: true } },
-			{ op: 'setLayout', id: 'one/inner', gap: 12 },
-			{ op: 'setStyle', id: 'two/cores', css: 'opacity: .8;' },
-			{ op: 'setSensor', id: 'two/cores', sensor: 'cpu.total' }
+			{ op: 'setLayout', id: 'one/inner', layout: { gap: 12 } },
+			{ op: 'setStyle', id: 'two/cores', css: 'opacity: .8;' }
 		]),
 		() => 'unused',
 		library
 	);
-	expect(result.applied).toBe(4);
+	expect(result.applied).toBe(3);
 	expect(result.errors).toEqual([]);
 	const first = result.monitor.root.children[0] as Leaf;
 	expect(first.unit).not.toHaveProperty('def');
@@ -222,30 +202,231 @@ it('edits grouped widgets by rendered ID without changing a shared definition or
 	expect(def.child.children[0]).toHaveProperty('unit.config.smooth', false);
 	expect(source.root.children[0]).toEqual(leaf(one));
 });
-it('supports container spacing and rejects invalid spacing or unsupported nested actions without data loss', () => {
-	expect(() => decodeStudioOps([{ op: 'setLayout', id: 'root', gap: -1 }])).toThrow();
-	expect(() => decodeStudioOps([{ op: 'setLayout', id: 'root', gap: 1001 }])).toThrow();
-	expect(() => decodeStudioOps([{ op: 'setLayout', id: 'root', gap: NaN }])).toThrow();
-	const child = container('inner', 'col', [leaf(createWidget('clock', 'clock'))]);
-	const source = {
-		root: container('root', 'col', [leaf(group('g', { w: 100, h: 100 }, child))]),
+
+const ids = () => {
+	let n = 0;
+	return (type: string) => `${type}-${++n}`;
+};
+const run = (monitor: MonitorLayout, ops: unknown[], library?: Library) =>
+	applyStudioOps(monitor, decodeStudioOps(ops), ids(), library);
+const box = { x: 1, y: 2, w: 300, h: 200 };
+
+it('builds a nested block in one edit and lets later edits use its refs', () => {
+	const { monitor, refs, addedIds, errors } = run(emptyMonitor(), [
+		{
+			op: 'insert',
+			node: {
+				ref: 'grid',
+				kind: 'grid',
+				cols: 3,
+				condition: { kind: 'sensor', sensorId: 'battery.pct', op: '<', value: '20' },
+				children: [
+					{ ref: 'g', type: 'gauge', sensor: 'cpu.total', w: 90, tokens: { '--a': '1' }, css: '' },
+					{ kind: 'row' }
+				]
+			}
+		},
+		{ op: 'setTokens', id: '$g', tokens: { '--b': '2' } },
+		{ op: 'insert', parent: '$grid', index: 0, node: { type: 'clock', basis: { fr: 1 } } }
+	]);
+	expect(errors).toEqual([]);
+	expect(refs).toEqual({ grid: 'grid-1', g: 'gauge-2' });
+	expect(addedIds).toEqual(['grid-1', 'gauge-2', 'row-3', 'clock-4']);
+	expect(monitor.root.children[0]).toMatchObject({
+		cols: 3,
+		rows: 1,
+		condition: { sensorId: 'battery.pct' },
+		children: [
+			{ id: 'clock-4', basis: { fr: 1 } },
+			{ unit: { sensor: 'cpu.total', rect: { w: 90 }, tokens: { '--a': '1', '--b': '2' } } },
+			{ kind: 'row' }
+		]
+	});
+});
+
+it('places a container, whose ref then stands for the whole block', () => {
+	const first = run(emptyMonitor(), [
+		{
+			op: 'insert',
+			rect: box,
+			node: { ref: 'card', kind: 'col', children: [{ ref: 'c', type: 'clock' }] }
+		},
+		{ op: 'insert', parent: '$card', node: { ref: 't', type: 'text' } },
+		{ op: 'setLayout', id: '$card', layout: { gap: 9, w: 400, halign: 'left' } },
+		{ op: 'insert', rect: box, node: { kind: 'row' } }
+	]);
+	expect(first.errors).toEqual([]);
+	expect(first.refs).toEqual({ card: 'grp-1', c: 'grp-1/clock-3', t: 'grp-1/text-4' });
+	expect(first.monitor.floating).toMatchObject([
+		{
+			halign: 'left',
+			unit: { name: 'card', size: { w: 400, h: 200 }, config: box, child: { gap: 9 } }
+		},
+		{ unit: { name: 'Block' } }
+	]);
+	const moved = run(first.monitor, [
+		{ op: 'insert', node: { ref: 'out', kind: 'row', children: [{ ref: 'in', type: 'clock' }] } },
+		{ op: 'move', id: '$out', parent: 'grp-1', index: 0 },
+		{ op: 'setConfig', id: '$in', config: { format: 'HH' } },
+		{ op: 'remove', id: 'grp-1/text-4' },
+		{ op: 'place', id: 'grp-1', rect: { ...box, x: 50 } }
+	]);
+	expect(moved.errors).toEqual([]);
+	expect(moved.refs).toEqual({
+		out: 'grp-1/row-1',
+		in: 'grp-1/clock-2'
+	});
+	expect(moved.monitor.root.children).toEqual([]);
+	expect(moved.monitor.floating[1].unit).toMatchObject({
+		config: { x: 50 },
+		child: { children: [{ children: [{ unit: { config: { format: 'HH' } } }] }, { id: 'clock-3' }] }
+	});
+});
+
+it('inserts templates and saved widgets with their options, size and look', () => {
+	const template = listTemplateGroups()
+		.flatMap((g) => g.templates)
+		.find((t) => t.params?.some((p) => p.choices?.length))!;
+	const option = template.params!.find((p) => p.choices?.length)!;
+	const library = {
+		version: 1,
+		defs: [
+			{ id: 'def-1', name: 'Mine', size: { w: 80, h: 40 }, child: leaf(createWidget('clock', 'c')) }
+		]
+	} as Library;
+	const done = run(
+		emptyMonitor(),
+		[
+			{
+				op: 'insert',
+				node: { template: template.id, options: { [option.key]: option.choices![0].value } }
+			},
+			{ op: 'insert', node: { widget: 'Mine', params: { a: 1 }, h: 60 }, rect: box }
+		],
+		library
+	);
+	expect(done.errors).toEqual([]);
+	expect(done.monitor.root.children[0]).toMatchObject({ unit: { name: template.name } });
+	expect(done.monitor.floating[0]).toMatchObject({
+		unit: { def: 'def-1', params: { a: 1 }, size: { w: 80, h: 60 } }
+	});
+	const wrong = run(
+		emptyMonitor(),
+		[
+			{ op: 'insert', node: { template: 'nope' } },
+			{ op: 'insert', node: { template: template.id, options: { zzz: '1' } } },
+			{ op: 'insert', node: { template: template.id, options: { [option.key]: 'zzz' } } },
+			{ op: 'insert', node: { widget: 'Mina' }, rect: box }
+		],
+		library
+	);
+	expect(wrong.applied).toBe(0);
+	expect(wrong.errors.join('\n')).toMatch(
+		/no template "nope"[^]*no option "zzz"[^]*must be one of[^]*Did you mean "Mine"/
+	);
+	expect(run(emptyMonitor(), [{ op: 'insert', node: { widget: 'Mine' } }]).errors).toHaveLength(1);
+});
+
+it('explains every edit that cannot be done and what follows from it', () => {
+	const source: MonitorLayout = {
+		root: container('root', 'col', [
+			container('row', 'row', [leaf(createWidget('clock', 'c'))]),
+			leaf(createWidget('gauge', 'g')),
+			leaf(group('one', { w: 9, h: 9 }, leaf(createWidget('text', 'only'))))
+		]),
 		floating: []
 	};
-	const result = applyStudioOps(
-		source,
-		[
-			{ op: 'setLayout', id: 'root', gap: 8 },
-			{ op: 'setLayout', id: 'g/missing', gap: 8 },
-			{ op: 'setLayout', id: 'g/clock', gap: 8 },
-			{ op: 'moveWidget', id: 'g/clock', rect: { x: 0, y: 0, w: 100, h: 100 } },
-			{ op: 'setStyle', id: 'g/inner', css: '' }
-		],
-		() => 'unused'
-	);
-	expect(result.applied).toBe(1);
-	expect(result.errors).toHaveLength(4);
-	expect(result.monitor.root.gap).toBe(8);
-	expect(result.monitor.root.children[0]).toEqual(source.root.children[0]);
+	const { errors } = run(source, [
+		{ op: 'insert', node: { type: 'guage', ref: 'x' } },
+		{ op: 'remove', id: '$x' },
+		{ op: 'insert', node: { type: 'command' } },
+		{ op: 'insert', node: { type: 'clock', sensor: 'cpu.total' } },
+		{ op: 'insert', parent: 'g', node: { type: 'text' } },
+		{ op: 'insert', parent: 'zz', node: { type: 'text' } },
+		{ op: 'insert', parent: 'one', node: { type: 'text' } },
+		{ op: 'insert', rect: box, node: { kind: 'row', ref: 'r' } },
+		{ op: 'insert', rect: box, node: { kind: 'row', ref: 'r' } },
+		{ op: 'insert', node: { type: 'text', ref: 'r' } },
+		{ op: 'remove', id: 'root' },
+		{ op: 'remove', id: 'one/only' },
+		{ op: 'move', id: 'zz' },
+		{ op: 'move', id: 'row', parent: 'row' },
+		{ op: 'place', id: 'one/only', rect: box },
+		{ op: 'place', id: 'row', rect: box },
+		{ op: 'setLayout', id: 'row', layout: { halign: 'left' } },
+		{ op: 'setLayout', id: 'g', layout: { gap: 1 } },
+		{ op: 'setCondition', id: 'g', condition: null },
+		{ op: 'setStyle', id: 'row', css: '' },
+		{ op: 'setConfig', id: 'one', config: {} },
+		{ op: 'setSensor', id: 'c', sensor: 'cpu.total' },
+		{ op: 'setConfig', id: 'zz', config: {} }
+	]);
+	const at = (i: number) => errors.filter((e) => e.startsWith(`ops[${i}] `)).join(' ');
+	expect(at(0)).toContain('Did you mean "gauge"');
+	expect(at(1)).toContain('"$x" names nothing');
+	expect(at(2)).not.toBe('');
+	expect(at(3)).toContain('leave out "sensor"');
+	expect(at(4)).toContain('not a container');
+	expect(at(5)).toContain('no container "zz"');
+	expect(at(6)).toContain('not a container');
+	expect(at(7)).toBe('');
+	expect(at(8)).toContain('used twice');
+	expect(at(9)).toContain('used twice');
+	expect(at(10)).toContain('no removable');
+	expect(at(11)).toContain('no removable');
+	expect(at(12)).toContain('no movable');
+	expect(at(13)).toContain('inside itself');
+	expect(at(14)).toContain('cannot be placed');
+	expect(at(15)).toContain('cannot be placed');
+	expect(at(16)).toContain('does not apply to a container');
+	expect(at(17)).toContain('does not apply to a widget');
+	expect(at(18)).toContain('only a container');
+	expect(at(19)).toContain('is a container');
+	expect(at(20)).toContain('is a group');
+	expect(at(21)).toContain('finds its own data');
+	expect(at(22)).toContain('no node "zz"');
+});
+
+it('shows and hides containers, resizes widgets, and moves within the flow', () => {
+	const source: MonitorLayout = {
+		root: container('root', 'col', [
+			container('row', 'row', []),
+			leaf(createWidget('gauge', 'g')),
+			leaf(createWidget('clock', 'c'))
+		]),
+		floating: [leaf(group('f', { w: 9, h: 9 }, leaf(createWidget('text', 't'))))]
+	};
+	const { monitor, errors, addedIds } = run(source, [
+		{ op: 'setCondition', id: 'row', condition: { kind: 'appOpen', matchExe: 'obs' } },
+		{ op: 'setLayout', id: 'g', layout: { h: 77, valign: 'top' } },
+		{ op: 'setLayout', id: 'f', layout: { w: 50 } },
+		{ op: 'move', id: 'c', parent: 'row' },
+		{ op: 'move', id: 'f', index: 0 }
+	]);
+	expect(errors).toEqual([]);
+	expect(addedIds).toEqual([]);
+	expect(monitor.floating).toEqual([]);
+	expect(monitor.root.children).toMatchObject([
+		{ id: 'f', unit: { size: { w: 50, h: 9 } } },
+		{ id: 'row', condition: { matchExe: 'obs' }, children: [{ id: 'c' }] },
+		{ id: 'g', valign: 'top', unit: { rect: { h: 77 } } }
+	]);
+	expect(run(monitor, [{ op: 'clear' }]).monitor).toMatchObject({
+		root: { children: [] },
+		floating: []
+	});
+});
+
+it('lists the sensors a batch binds', () => {
+	expect(
+		sensorsIn(
+			decodeStudioOps([
+				{ op: 'insert', node: { kind: 'row', children: [{ type: 'gauge', sensor: 'a' }] } },
+				{ op: 'setSensor', id: 'x', sensor: 'b' },
+				{ op: 'clear' }
+			])
+		)
+	).toEqual(['a', 'b']);
 });
 
 it('rejects setStyle CSS that reaches outside the app however it is spelled', () => {
@@ -278,5 +459,80 @@ it('refuses remote capability config on grouped widgets without detaching the in
 	expect(result.errors[0]).toMatch(/remote-image/);
 	expect(result.monitor.root.children[0]).toMatchObject({
 		unit: { child: { unit: { config: { src: '' } } } }
+	});
+});
+
+describe('studio edit edge cases', () => {
+	it('resizes one side at a time and reports each edit it cannot make', () => {
+		const monitor = emptyMonitor();
+		monitor.root.children = [
+			leaf(createWidget('text', 'one')),
+			leaf(group('card', { w: 100, h: 80 }, leaf(createWidget('text', 'inside')))),
+			leaf({ ...createWidget('text', 'odd'), type: 'gone' })
+		];
+		const done = applyStudioOps(
+			monitor,
+			[
+				{ op: 'setLayout', id: 'one', layout: { w: 50 } },
+				{ op: 'setLayout', id: 'card', layout: { w: 150 } },
+				{ op: 'setLayout', id: 'card', layout: { h: 90 } },
+				{ op: 'setSensor', id: 'odd', sensor: 'cpu.total' },
+				{ op: 'insert', node: { ref: 'other', type: 'text' } },
+				{ op: 'move', id: 'one', parent: 'card' }
+			],
+			(type) => `${type}-new`
+		);
+		expect(done.errors).toEqual([expect.stringContaining('card')]);
+		const failed = applyStudioOps(
+			monitor,
+			[
+				{ op: 'insert', node: { kind: 'row', children: [{ type: 'nothing-like-it' }] } },
+				{ op: 'move', id: 'one', parent: 'missing' }
+			],
+			(type) => `${type}-new`
+		);
+		expect(failed.errors).toHaveLength(2);
+	});
+	it('moves a widget between groups without touching the refs of others', () => {
+		const monitor = emptyMonitor();
+		monitor.root.children = [
+			leaf(group('a', { w: 1, h: 1 }, container('boxA', 'col', []))),
+			leaf(group('b', { w: 1, h: 1 }, container('boxB', 'col', [])))
+		];
+		let n = 0;
+		const { refs, errors } = applyStudioOps(
+			monitor,
+			[
+				{ op: 'insert', parent: 'a/boxA', node: { ref: 'moved', type: 'text' } },
+				{ op: 'insert', parent: 'a/boxA', node: { ref: 'stays', type: 'text' } },
+				{ op: 'move', id: '$moved', parent: 'b/boxB' }
+			],
+			() => `t${n++}`
+		);
+		expect(errors).toEqual([]);
+		expect(refs).toEqual({ moved: 'b/t0', stays: 'a/t1' });
+	});
+	it('fills in a saved widget without parameters and names an unknown template option', () => {
+		const library = {
+			version: 1,
+			defs: [
+				{ id: 'd', name: 'Mine', size: { w: 9, h: 9 }, child: leaf(createWidget('text', 'x')) }
+			]
+		} as Library;
+		const plain = listTemplateGroups()
+			.flatMap((g) => g.templates)
+			.find((t) => !t.params?.length)!;
+		const result = applyStudioOps(
+			emptyMonitor(),
+			[
+				{ op: 'insert', node: { widget: 'Mine' } },
+				{ op: 'insert', node: { template: plain.id } },
+				{ op: 'insert', node: { template: plain.id, options: { nope: 'x' } } }
+			],
+			(type) => `${type}-1`,
+			library
+		);
+		expect((result.monitor.root.children[0] as Leaf).unit).not.toHaveProperty('params');
+		expect(result.errors).toHaveLength(1);
 	});
 });

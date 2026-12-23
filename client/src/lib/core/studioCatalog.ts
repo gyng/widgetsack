@@ -1,0 +1,170 @@
+// What an agent can build with, in pieces small enough to read: an overview first, then the details of
+// the widgets it picked, or a search. Pure; the caller supplies what is live.
+import { builtinName, BUILTIN_THEMES } from './builtinThemes';
+import { didYouMean } from './closest';
+import type { Library } from './layoutTree';
+import { displaySensorValue } from './sensorList';
+import type { SensorValue } from './telemetry';
+import { getTemplate, listTemplateGroups, type Template } from './templates';
+import { getMeta, type ConfigField, type WidgetMeta } from './widget';
+
+export type CatalogContext = {
+	/** Widget types this computer can show. */
+	types: string[];
+	library?: Library;
+	sensorIds: string[];
+	readSensor(id: string): SensorValue | null;
+	userThemes: string[];
+	docs(topic: 'theming' | 'templating'): Promise<string>;
+};
+export type CatalogRequest = {
+	query?: string;
+	types?: string[];
+	templates?: string[];
+	topic?: string;
+};
+
+const LIMIT = 40;
+const TOPICS = ['sensors', 'themes', 'theming', 'templating'] as const;
+const short = (value: string | undefined) => value?.split(/(?<=\.)\s/)[0] ?? '';
+
+const field = (f: ConfigField, meta: WidgetMeta) => {
+	const { showWhen: _hidden, group: _group, details, ...rest } = f;
+	const value = meta.defaultConfig?.[f.key] ?? f.default;
+	return {
+		...rest,
+		...(value === undefined ? {} : { default: value }),
+		...(details ? { help: [f.help, details].filter(Boolean).join(' ') } : {})
+	};
+};
+
+/** Everything needed to use one widget type. */
+export function describeWidget(meta: WidgetMeta) {
+	const declared = new Set((meta.configFields ?? []).map((f) => f.key));
+	const others = Object.entries(meta.defaultConfig ?? {}).filter(([key]) => !declared.has(key));
+	return {
+		type: meta.type,
+		label: meta.label,
+		about: meta.description,
+		sensor:
+			(meta.binds ?? 'scalar') === 'none'
+				? 'finds its own data; do not set "sensor"'
+				: `needs a ${meta.binds ?? 'scalar'} sensor`,
+		defaultSensor: meta.defaultSensor,
+		defaultSize: meta.defaultSize,
+		sizesToContent: meta.intrinsic,
+		config: (meta.configFields ?? []).map((f) => field(f, meta)),
+		...(others.length ? { otherConfig: Object.fromEntries(others) } : {}),
+		// The look of these widgets is their CSS: replacing it without this starts from nothing.
+		...(meta.defaultCss ? { defaultCss: meta.defaultCss } : {})
+	};
+}
+
+const describeTemplate = (t: Template) => ({
+	id: t.id,
+	name: t.name,
+	about: t.description,
+	size: t.size,
+	...(t.params?.length
+		? {
+				options: Object.fromEntries(
+					t.params.map((p) => [p.key, p.choices?.map((c) => c.value) ?? 'text'])
+				)
+			}
+		: {})
+});
+
+const metasOf = (context: CatalogContext) =>
+	context.types.flatMap((type) => getMeta(type) ?? []).filter((m) => m.type !== 'spacer');
+const allTemplates = () => listTemplateGroups().flatMap((g) => g.templates);
+const allThemes = (context: CatalogContext) => [
+	...BUILTIN_THEMES.map((t) => ({ theme: builtinName(t.id), name: t.name, group: t.group })),
+	...context.userThemes.map((name) => ({ theme: name, name, group: 'yours' }))
+];
+const reading = (context: CatalogContext, id: string) => {
+	const value = context.readSensor(id);
+	return value ? displaySensorValue(id, value) : 'no value yet';
+};
+const readings = (context: CatalogContext, ids: string[]) =>
+	Object.fromEntries(ids.map((id) => [id, reading(context, id)]));
+
+function overview(context: CatalogContext) {
+	const widgets: Record<string, Record<string, string>> = {};
+	for (const meta of metasOf(context))
+		(widgets[meta.category ?? 'Other'] ??= {})[meta.type] = short(meta.description);
+	return {
+		widgets,
+		templates: Object.fromEntries(allTemplates().map((t) => [t.id, short(t.description)])),
+		myWidgets: context.library?.defs.map((d) => d.name) ?? [],
+		sensorGroups: [...new Set(context.sensorIds.map((id) => id.split('.')[0]))],
+		topics: TOPICS,
+		next: 'Pass "types" for the config of the widgets you picked, "templates" for template options, or "query" to search everything.'
+	};
+}
+
+function search(context: CatalogContext, query: string) {
+	const words = query
+		.toLowerCase()
+		.split(/[\s,.]+/)
+		.filter(Boolean);
+	const all = find(context, words, 'every');
+	const any = words.length > 1 && all.count < 3;
+	// Few things match "cpu temperature" as a whole; what matches a part of it is still a lead.
+	return {
+		...(any ? { note: 'Few exact matches; these match some of the words.' } : {}),
+		...(any ? find(context, words, 'some') : all).found
+	};
+}
+
+function find(context: CatalogContext, words: string[], how: 'every' | 'some') {
+	const hit = (...texts: (string | undefined)[]) => {
+		const all = texts.join(' ').toLowerCase();
+		return words[how]((word) => all.includes(word));
+	};
+	const widgets = metasOf(context).filter((m) => hit(m.type, m.label, m.category, m.description));
+	const templates = allTemplates().filter((t) => hit(t.id, t.name, t.description));
+	const sensors = context.sensorIds.filter((id) => hit(id));
+	const themes = allThemes(context).filter((t) => hit(t.name, t.group));
+	const saved = (context.library?.defs ?? []).filter((d) => hit(d.name));
+	const cut = <T>(items: T[]) => items.slice(0, LIMIT);
+	const count = [widgets, templates, sensors, themes, saved].reduce((n, l) => n + l.length, 0);
+	const found = {
+		widgets: Object.fromEntries(cut(widgets).map((m) => [m.type, short(m.description)])),
+		templates: cut(templates).map(describeTemplate),
+		myWidgets: cut(saved).map((d) => d.name),
+		sensors: readings(context, cut(sensors)),
+		themes: cut(themes),
+		...(sensors.length > LIMIT ? { more: `${sensors.length - LIMIT} more sensors match` } : {})
+	};
+	return { count, found };
+}
+
+/** Answer one catalog request. Unknown names are errors that suggest the right one. */
+export async function studioCatalog(request: CatalogRequest, context: CatalogContext) {
+	const { types, templates, topic, query } = request;
+	if (types?.length || templates?.length) {
+		const widgets = (types ?? []).map((type) => {
+			const meta = context.types.includes(type) ? getMeta(type) : undefined;
+			if (!meta)
+				throw new Error(
+					`There is no widget type "${type}" on this computer.${didYouMean(type, context.types)}`
+				);
+			return describeWidget(meta);
+		});
+		const found = (templates ?? []).map((id) => {
+			const template = getTemplate(id);
+			if (!template) {
+				const ids = allTemplates().map((t) => t.id);
+				throw new Error(`There is no template "${id}".${didYouMean(id, ids)}`);
+			}
+			return describeTemplate(template);
+		});
+		return { ...(types ? { widgets } : {}), ...(templates ? { templates: found } : {}) };
+	}
+	if (topic === 'sensors') return { sensors: readings(context, context.sensorIds) };
+	if (topic === 'themes') return { themes: allThemes(context) };
+	if (topic === 'theming' || topic === 'templating')
+		return { topic, text: await context.docs(topic) };
+	if (topic) throw new Error(`There is no topic "${topic}". Topics: ${TOPICS.join(', ')}`);
+	return query?.trim() ? search(context, query) : overview(context);
+}

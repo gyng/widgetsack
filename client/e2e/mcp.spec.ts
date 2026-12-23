@@ -49,18 +49,31 @@ test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	};
 	const read = (await request('read', 'studio_read', {})) as {
 		revision: string;
-		editorTarget: string;
-		widgetTypes: unknown[];
+		target: string;
+		floating: unknown[];
 	};
 	expect(read.revision).toBe('read');
-	expect(read.editorTarget).toContain('monitor:');
-	expect(read.widgetTypes.length).toBeGreaterThan(30);
+	expect(read.target).toContain('monitor:');
 	const changed = (await request('edit', 'studio_apply', {
 		revision: read.revision,
-		ops: [{ op: 'addWidget', widgetType: 'clock', parent: 'floating', config: { format: 'HH:mm' } }]
-	})) as { applied: number; addedIds: string[] };
+		ops: [
+			{
+				op: 'insert',
+				rect: { x: 40, y: 40, w: 320, h: 200 },
+				node: {
+					ref: 'card',
+					kind: 'col',
+					gap: 8,
+					children: [
+						{ ref: 'time', type: 'clock', h: 60, config: { format: 'HH:mm' } },
+						{ type: 'gauge', sensor: 'cpu.total', h: 100 }
+					]
+				}
+			}
+		]
+	})) as { applied: number; refs: Record<string, string>; revision: string };
 	expect(changed.applied).toBe(1);
-	const widget = page.locator(`[data-w="${changed.addedIds[0]}"]`);
+	const widget = page.locator(`[data-w="${changed.refs.time}"]`);
 	await expect(widget).toBeVisible();
 	const verified = (await request('verify', 'studio_verify', {})) as {
 		measured: boolean;
@@ -72,22 +85,27 @@ test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	expect(verified.checked).toBeGreaterThan(0);
 	expect(verified.visualReviewRequired).toBe(true);
 	expect(
-		verified.issues.filter(
-			(issue) => issue.id === changed.addedIds[0] && issue.severity === 'error'
-		)
+		verified.issues.filter((issue) => issue.id === changed.refs.time && issue.severity === 'error')
 	).toEqual([]);
-	const repeated = (await request('repeat', 'studio_apply', { revision: 'read', ops: [] })) as {
+	const repeated = (await request('repeat', 'studio_apply', {
+		revision: 'read',
+		ops: [{ op: 'clear' }]
+	})) as {
 		error: string;
 	};
-	expect(repeated.error).toContain('revision');
+	expect(repeated.error).toContain('missing or expired');
+	const themed = (await request('theme', 'studio_theme', {
+		theme: 'vectorscope',
+		settings: { Persistence: 'Long' }
+	})) as { theme: string };
+	expect(themed.theme).toBe('vectorscope');
 	await request('before-manual', 'studio_read', {});
 	await addWidget(page, 'Text');
 	const stale = (await request('stale', 'studio_apply', {
 		revision: 'before-manual',
 		ops: [{ op: 'clear' }]
-	})) as { applied: number; errors: string[] };
-	expect(stale.applied).toBe(0);
-	expect(stale.errors.join(' ')).toContain('layout changed');
+	})) as { error: string };
+	expect(stale.error).toContain('layout changed');
 	await expect(widget).toBeVisible();
 	await page.getByRole('button', { name: 'MCP settings', exact: true }).click();
 	await expect(page.getByLabel('Enable MCP')).not.toBeChecked();

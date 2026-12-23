@@ -4824,6 +4824,7 @@ name = "widgetsack"
 version = "0.0.74"
 dependencies = [
  "aes-gcm",
+ "block2",
  "fontdb",
  "futures-util",
  "getrandom 0.4.4",
@@ -4835,6 +4836,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation",
+ "objc2-web-kit",
  "realfft",
  "reqwest",
  "rumqttc",

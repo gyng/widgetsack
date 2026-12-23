@@ -10,10 +10,16 @@
 
 use objc2::msg_send;
 use objc2::runtime::NSObjectProtocol;
-use objc2_app_kit::{NSScreen, NSWindow, NSWindowCollectionBehavior};
-use objc2_core_foundation::{CFRetained, CFUUID};
+use objc2_app_kit::{
+    NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSScreen, NSWindow,
+    NSWindowCollectionBehavior,
+};
+use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGDisplayModelNumber, CGEvent, CGWindowLevelForKey, CGWindowLevelKey};
-use objc2_foundation::{MainThreadMarker, NSNumber, ns_string};
+use objc2_foundation::{
+    MainThreadMarker, NSDataBase64EncodingOptions, NSDictionary, NSError, NSNumber, ns_string,
+};
+use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 use tauri::{ActivationPolicy, AppHandle, Manager, Webview, WebviewWindow};
 
 use crate::display::DisplayName;
@@ -110,6 +116,68 @@ pub fn webview_ready(webview: &Webview) {
         );
     });
     set_activates(&window, false);
+}
+
+/// Keep a window drawing while other windows cover it. WebKit pauses covered pages, and an agent works
+/// on Studio from a terminal that is usually on top of it. Private, so checked: without it, Studio has
+/// to be visible to be measured.
+pub fn render_when_covered(window: &WebviewWindow) {
+    let _ = window.with_webview(|view| {
+        // SAFETY: on the main thread, with the WKWebView Tauri keeps alive for this call.
+        let view: &WKWebView = unsafe { &*view.inner().cast() };
+        if view.respondsToSelector(objc2::sel!(_setWindowOcclusionDetectionEnabled:)) {
+            // SAFETY: the selector exists (checked) and takes one BOOL.
+            unsafe { msg_send![view, _setWindowOcclusionDetectionEnabled: false] }
+        }
+    });
+}
+
+/// A PNG (base64) of the page, or of `region` in it. The result goes to `done`.
+pub fn snapshot(
+    window: &WebviewWindow,
+    region: Option<crate::mcp::Region>,
+    done: tokio::sync::oneshot::Sender<Result<String, String>>,
+) -> Result<(), String> {
+    window
+        .with_webview(move |view| {
+            let Some(mtm) = MainThreadMarker::new() else {
+                return;
+            };
+            let done = std::cell::Cell::new(Some(done));
+            let finish = block2::RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
+                // SAFETY: WebKit passes either a valid image or a valid error, for this call only.
+                let result = match unsafe { (image.as_ref(), error.as_ref()) } {
+                    (Some(image), _) => png(image).ok_or("Could not encode the screenshot".into()),
+                    (None, Some(error)) => Err(error.localizedDescription().to_string()),
+                    (None, None) => Err("The screenshot is empty".into()),
+                };
+                if let Some(done) = done.take() {
+                    let _ = done.send(result);
+                }
+            });
+            // SAFETY: on the main thread (checked), with the WKWebView alive for this call; the block
+            // is copied by WebKit.
+            unsafe {
+                let view: &WKWebView = &*view.inner().cast();
+                let options = WKSnapshotConfiguration::new(mtm);
+                options.setAfterScreenUpdates(false);
+                if let Some(r) = region {
+                    options.setRect(CGRect::new(CGPoint::new(r.x, r.y), CGSize::new(r.w, r.h)));
+                }
+                view.takeSnapshotWithConfiguration_completionHandler(Some(&options), &finish);
+            }
+        })
+        .map_err(|error| error.to_string())
+}
+
+fn png(image: &NSImage) -> Option<String> {
+    let bitmap = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
+    // SAFETY: the properties dictionary is empty, so there are no values of a wrong type in it.
+    let data = unsafe {
+        bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
+    }?;
+    let text = data.base64EncodedStringWithOptions(NSDataBase64EncodingOptions::empty());
+    Some(text.to_string())
 }
 
 /// The menu bar menu. Tauri's default one quits and closes behind the app's back; here Quit lets every

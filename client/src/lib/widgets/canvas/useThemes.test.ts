@@ -376,6 +376,15 @@ describe('theme editor dialog', () => {
 		expect(loadThemeCss).not.toHaveBeenCalled();
 	});
 
+	it('saveTheme writes over the file, refreshes the list and selects the theme', async () => {
+		const { result, dispatch } = setup();
+		listThemes.mockResolvedValue(['mine.css']);
+		await act(() => result.current.saveTheme('mine.css', '.x{}'));
+		expect(saveThemeCss).toHaveBeenCalledWith('mine.css', '.x{}', true);
+		expect(result.current.themeList).toEqual(['mine.css']);
+		expect(dispatch).toHaveBeenCalledWith({ type: 'setTheme', name: 'mine.css' });
+	});
+
 	it('saveThemeEditor with a blank name is a no-op', async () => {
 		const { result } = setup();
 		act(() => result.current.setThemeDraftName('   '));

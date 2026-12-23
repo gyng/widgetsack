@@ -19,7 +19,7 @@ ${config}
 
 Add or update only the widgetsack server in the appropriate MCP settings for this client. Preserve all other servers and settings. Use the executable and arguments shown above; no Node.js wrapper is needed.
 
-Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if it is not enabled, and keep Widgetsack running with Studio open. Reconnect the server and call studio_read to verify the connection. If this client needs a restart or cannot update its own MCP settings, explain the exact remaining step. Do not edit my widgets or layout during setup.`
+Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if it is not enabled, and keep Widgetsack running. Reconnect the server and call studio_read to verify the connection. If this client needs a restart or cannot update its own MCP settings, explain the exact remaining step. Do not edit my widgets or layout during setup.`
 		: '';
 	const alive = useRef(true);
 	useEffect(() => {
@@ -102,7 +102,10 @@ Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if 
 					Copy setup prompt
 				</Action>
 			</Actions>
-			<Note>Paste the prompt into your agent’s chat. Keep Studio open while the agent works.</Note>
+			<Note>
+				Paste the prompt into your agent’s chat. Keep Widgetsack running; Studio opens by itself
+				when the agent needs it.
+			</Note>
 			<div role="status">{message && <Note tone="ok">{message}</Note>}</div>
 			{error && <Note tone="error">{error}</Note>}
 

@@ -13,7 +13,6 @@
 		"lint": "oxfmt --check . && oxlint . --max-warnings=0",
 		"lint:fix": "oxfmt --write . && oxlint . --max-warnings=0 --fix",
 		"format": "oxfmt --write .",
-		"mcp": "vite-node mcp/server.ts",
 		"gen:docs": "vite-node scripts/gen-widget-docs.ts",
 		"check:docs": "vite-node scripts/gen-widget-docs.ts --check",
 		"audit:ui": "node scripts/ui-audit.mjs",

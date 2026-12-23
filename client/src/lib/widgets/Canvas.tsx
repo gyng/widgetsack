@@ -5,7 +5,6 @@ import ArrangeSelectionDialog from './ArrangeSelectionDialog';
 import { measureContent } from './canvas/measureContent';
 import { useDefinitionUsage } from './canvas/useDefinitionUsage';
 import { selectionBreadcrumb } from '../core/widgetContext';
-import { DESIGN_STYLES, DESIGN_DENSITIES } from '../core/designPresets';
 import { useCanvasDrag } from './canvas/useCanvasDrag';
 import {
 	editingDefinitionId,
@@ -96,19 +95,24 @@ import { SYSTEM_GROUP } from '../core/sensorList';
 import StyleLayer from './StyleLayer';
 import { startDiagResponder, startMemoryTrail } from '../diag';
 import { paletteItems } from './registry';
-import { applyStudioOps, STUDIO_AGENT_INSTRUCTIONS, type StudioOp } from '../core/studioOps';
-import { verifyStudioLayout, type StudioMeasurement } from '../core/studioVerification';
+import {
+	verifyStudioLayout,
+	type StudioMeasurement,
+	type StudioVerification
+} from '../core/studioVerification';
 import { screenRectToLayout } from '../core/measureMath';
 import { createMcpStudioController } from '../llm/mcpStudioController';
+import { createStudioTools, type StudioActions } from '../llm/studioTools';
 import { listenMcpStudio, mcpStudioPorts } from '../bridge/mcp';
 import type { StudioSnapshot } from '../llm/verifyStudioSnapshot';
 import { verifyStudioSnapshot } from '../llm/verifyStudioSnapshot';
 import { currentWindowLabel } from '../bridge/studioWindow';
 import { toggleOverlayEdit } from '../bridge/editMode';
+import { contentOverflows } from './canvas/contentOverflow';
 import { waitForStudioRender } from './canvas/waitForStudioRender';
 import type { LayoutOp } from './ops';
 import { sensorCatalog } from '../core/sensors';
-import { getMeta } from '../core/widget';
+import { getMeta, listMetas } from '../core/widget';
 import { normalizeMacro, runMacro, type MacroAction } from '../core/macro';
 import {
 	copyToClipboard,
@@ -298,6 +302,7 @@ export default function Canvas({ studio = false }: Props) {
 		themeEditorDirty,
 		openThemeEditor,
 		saveThemeEditor,
+		saveTheme,
 		duplicateTheme,
 		deleteTheme
 	} = useThemes({ studio, selectedTheme, dispatch, commitOp });
@@ -1087,72 +1092,8 @@ export default function Canvas({ studio = false }: Props) {
 		await reconcileOverlays();
 		await setMainWindowVisible(monitorHasWidgets(monitorRef.current));
 	}, [monitorRef]);
-	const readAgentStudio = useCallback(
-		(): StudioSnapshot => ({
-			monitorKey: myMonitorRef.current,
-			editorTarget: previewing
-				? `preview:${previewDef?.id}`
-				: designing
-					? `definition:${editingDefId}`
-					: `monitor:${myMonitorRef.current}`,
-			editable: !previewing,
-			workArea,
-			instructions: STUDIO_AGENT_INSTRUCTIONS,
-			monitor: monitorRef.current,
-			library,
-			widgetTypes: widgetTypes.map((item) => getMeta(item.type)),
-			designPresets: { styles: DESIGN_STYLES, densities: DESIGN_DENSITIES },
-			tokenOverrides,
-			sensorIds: [...new Set([...hub.sensorIds(), ...sourceCatalogIds()])]
-		}),
-		[
-			myMonitorRef,
-			monitorRef,
-			library,
-			widgetTypes,
-			tokenOverrides,
-			hub,
-			designing,
-			previewing,
-			previewDef,
-			editingDefId,
-			workArea
-		]
-	);
-	const applyAgentStudio = useCallback(
-		(ops: StudioOp[], expected: StudioSnapshot) => {
-			if (
-				previewing ||
-				expected.editorTarget !== readAgentStudio().editorTarget ||
-				expected.monitorKey !== myMonitorRef.current ||
-				expected.monitor !== monitorRef.current ||
-				expected.library !== library
-			)
-				return {
-					applied: 0,
-					addedIds: [],
-					errors: ['The layout changed. Read the studio again before editing.']
-				};
-			const result = applyStudioOps(
-				monitorRef.current,
-				ops,
-				(type) => `${type}-${editHelpers.rand()}`,
-				library
-			);
-			if (result.applied) {
-				monitorRef.current = result.monitor;
-				commitOp((state) => ({
-					monitor: result.monitor,
-					selectedId: result.addedIds.at(-1) ?? state.selectedId
-				}));
-			}
-			return { applied: result.applied, addedIds: result.addedIds, errors: result.errors };
-		},
-		[commitOp, monitorRef, myMonitorRef, readAgentStudio, library, previewing]
-	);
-
 	const measureAgentStudio = useCallback(
-		(current: StudioSnapshot) => {
+		(current: StudioSnapshot): StudioVerification => {
 			const world = worldRef.current;
 			const measurements: Record<string, StudioMeasurement> = {};
 			if (world && document.visibilityState !== 'hidden') {
@@ -1164,9 +1105,7 @@ export default function Canvas({ studio = false }: Props) {
 					measurements[id] = {
 						rect: screenRectToLayout(element.getBoundingClientRect(), origin, zoom),
 						hidden: style.display === 'none' || style.visibility === 'hidden',
-						overflow:
-							element.scrollWidth > element.clientWidth + 1 ||
-							element.scrollHeight > element.clientHeight + 1,
+						overflow: contentOverflows(element),
 						...(error ? { error: error.title || 'Widget failed to render' } : {})
 					};
 				});
@@ -1181,45 +1120,21 @@ export default function Canvas({ studio = false }: Props) {
 		},
 		[library, workArea, widgetTypes, zoom]
 	);
-	const verifyAgentStudio = useCallback(
-		(
-			expected: StudioSnapshot,
-			signal?: AbortSignal
-		): Promise<ReturnType<typeof verifyStudioLayout>> =>
-			verifyStudioSnapshot(
-				expected,
-				{
-					ready: waitForStudioRender,
-					read: () => agentStudio.current.read(),
-					measure: (current) => agentStudio.current.measure(current)
-				},
-				signal
-			),
-		[]
-	);
-	const agentStudio = useRef({
-		read: readAgentStudio,
-		apply: applyAgentStudio,
-		verify: verifyAgentStudio,
-		measure: measureAgentStudio
-	});
+	const measureRef = useRef(measureAgentStudio);
 	useEffect(() => {
-		agentStudio.current = {
-			read: readAgentStudio,
-			apply: applyAgentStudio,
-			verify: verifyAgentStudio,
-			measure: measureAgentStudio
-		};
+		measureRef.current = measureAgentStudio;
 	});
+	// What MCP can do here. Filled in below, once every action it uses exists.
+	const agentStudio = useRef<StudioActions | null>(null);
 	useEffect(() => {
 		if (!studio) return;
 		let disposed = false;
 		let unlisten: (() => void) | undefined;
-		const controller = createMcpStudioController(mcpStudioPorts, {
-			read: () => agentStudio.current.read(),
-			apply: (ops, expected) => agentStudio.current.apply(ops, expected),
-			verify: (expected, signal) => agentStudio.current.verify(expected, signal)
+		// Every call goes through the ref, so a request that outlives a render sees the current editor.
+		const live = new Proxy({} as StudioActions, {
+			get: (_, key: keyof StudioActions) => agentStudio.current![key]
 		});
+		const controller = createMcpStudioController(mcpStudioPorts, createStudioTools(live));
 		void listenMcpStudio((request) => {
 			void controller.handle(request).catch((error) => console.warn('MCP reply failed', error));
 		})
@@ -1525,6 +1440,108 @@ export default function Canvas({ studio = false }: Props) {
 		renameWidget,
 		deleteWidget
 	} = useDefEditor({ editingDefId, previewing, stateRef, dispatch, handleOp, myMonitor });
+	useEffect(() => {
+		if (!studio) return;
+		const read = (): StudioSnapshot => ({
+			target: previewing
+				? `preview:${previewDef?.name}`
+				: designing
+					? `widget:${library?.defs.find((d) => d.id === editingDefId)?.name}`
+					: `monitor:${myMonitorRef.current}`,
+			editable: !previewing,
+			unsaved: dirty,
+			area: workArea,
+			monitors: monitorOptions.map((o) => ({
+				key: o.key,
+				label: o.label,
+				current: o.key === myMonitorRef.current
+			})),
+			monitor: monitorRef.current,
+			library
+		});
+		agentStudio.current = {
+			read,
+			commit(next, expected) {
+				const now = read();
+				if (
+					expected.target !== now.target ||
+					expected.monitor !== now.monitor ||
+					expected.library !== now.library
+				)
+					return false;
+				monitorRef.current = next.monitor;
+				commitOp((s) => ({
+					monitor: next.monitor,
+					selectedId: next.addedIds[0] ?? s.selectedId
+				}));
+				return true;
+			},
+			verify: (expected, signal) =>
+				verifyStudioSnapshot(
+					expected,
+					{
+						ready: waitForStudioRender,
+						read: () => agentStudio.current!.read(),
+						measure: (current) => measureRef.current(current)
+					},
+					signal
+				),
+			ready: waitForStudioRender,
+			catalog: () => ({
+				types: widgetTypes.map((item) => item.type),
+				library,
+				sensorIds: [...new Set([...hub.sensorIds(), ...sourceCatalogIds()])].sort(),
+				readSensor: (id) => hub.sensor(id).getSnapshot().value,
+				userThemes: themeList,
+				docs: async (topic) =>
+					topic === 'theming'
+						? (await import('../core/themingDocs')).themingReferenceMarkdown()
+						: (await import('../core/templatingDocs')).templatingReferenceMarkdown(listMetas())
+			}),
+			theme: () => ({
+				theme: selectedTheme,
+				css: themeCss,
+				overrides: tokenOverrides,
+				userThemes: themeList
+			}),
+			setTheme,
+			setTokens: (tokens) => handleOp({ op: 'setTokens', tokens }),
+			saveTheme,
+			openMonitor: switchMonitor,
+			openWidget: openExistingDef,
+			async newWidget(name, size) {
+				startNewWidget();
+				await waitForStudioRender();
+				const defId =
+					stateRef.current.mode.kind === 'definition' ? stateRef.current.mode.defId : null;
+				if (!defId) throw new Error('Studio could not start a new widget.');
+				handleOp({ op: 'renameDef', defId, name });
+				if (size) handleOp({ op: 'setDefSize', defId, ...size });
+			},
+			closeWidget: foldOpenDef,
+			undo() {
+				if (canUndo) undo();
+				return canUndo;
+			},
+			redo() {
+				if (canRedo) redo();
+				return canRedo;
+			},
+			save: commitSave,
+			region(id) {
+				const element = id
+					? document.querySelector(
+							`.world :is([data-id="${CSS.escape(id)}"], [data-w="${CSS.escape(id)}"])`
+						)
+					: worldRef.current;
+				const box = element?.getBoundingClientRect();
+				return box?.width && box.height
+					? { x: box.x, y: box.y, w: box.width, h: box.height }
+					: null;
+			},
+			makeId: (type) => `${type}-${editHelpers.rand()}`
+		};
+	});
 	// Leaving edit mode on the desktop must bring the desktop back, not leave one widget's parts on it.
 	useEffect(() => {
 		if (!studio && !editMode && editingDefId) foldOpenDef();

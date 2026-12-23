@@ -216,48 +216,6 @@ fn name_matches(proc_name: &str, watched: &str) -> bool {
     n.strip_suffix(".exe").unwrap_or(&n) == w.strip_suffix(".exe").unwrap_or(&w)
 }
 
-/// Flatten the latest-value map to a `{ id: number|string }` JSON object — Scalar and Text only
-/// (Series/Json are dropped; not useful in a flat snapshot). Pure seam for the MCP live-state file.
-fn flatten_latest(
-    latest: &HashMap<String, SensorValue>,
-) -> serde_json::Map<String, serde_json::Value> {
-    let mut out = serde_json::Map::new();
-    for (id, v) in latest {
-        match v {
-            SensorValue::Scalar(n) => {
-                out.insert(id.clone(), serde_json::json!(n));
-            }
-            SensorValue::Text(t) => {
-                out.insert(id.clone(), serde_json::json!(t));
-            }
-            _ => {}
-        }
-    }
-    out
-}
-
-/// Mirror the latest sensor values to `<config root>/mcp/state.json` so the (out-of-process) MCP
-/// server can read LIVE readings — the file-based MCP can't reach this in-memory state otherwise.
-/// The root follows `file_io::config_root` (an extra dev instance writes under `multi/`, like every
-/// other config file). Written to an `mcp/` SUBDIR so the NonRecursive config-dir watchers never see
-/// it, and atomically (temp + rename) so a reader never sees a truncated document. Best-effort.
-fn write_state_snapshot<R: Runtime>(app: &AppHandle<R>, latest: &HashMap<String, SensorValue>) {
-    let Ok(dir) = crate::file_io::config_root(app) else {
-        return;
-    };
-    let mcp_dir = dir.join("mcp");
-    if std::fs::create_dir_all(&mcp_dir).is_err() {
-        return;
-    }
-    let snapshot = serde_json::json!({
-        "ts_ms": now_ms(),
-        "sensors": flatten_latest(latest),
-    });
-    if let Ok(txt) = serde_json::to_string(&snapshot) {
-        let _ = crate::file_io::atomic_write(&mcp_dir.join("state.json"), &txt);
-    }
-}
-
 /// What a sampling tick does given whether the PREVIOUS sample has finished: run, or skip it (the
 /// sampler's state is still on the blocking thread). A stuck driver call (NVML during a display
 /// switch, a volume IOCTL on a sleeping disk) would otherwise stack a new blocking task per tick.
@@ -1077,8 +1035,6 @@ pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
         nvml,
         gpu_name,
         gpu_retry_at,
-        latest: HashMap::new(),
-        snap_tick: 0,
         recyclebin_cadence: crate::recyclebin::PollCadence::default(),
     });
     // The sample in progress (the sampler's state travels with it and comes back on completion).
@@ -1157,15 +1113,11 @@ struct Sampler<R: Runtime> {
     gpu_name: Option<String>,
     /// Earliest time to retry acquiring the GPU while `nvml` is `None`.
     gpu_retry_at: Option<std::time::Instant>,
-    /// Latest value per sensor id, mirrored to <config>/mcp/state.json every few ticks for the MCP
-    /// server's read_sensors tool (live readings for an external agent).
-    latest: HashMap<String, SensorValue>,
-    snap_tick: u32,
     recyclebin_cadence: crate::recyclebin::PollCadence,
 }
 
 impl<R: Runtime> Sampler<R> {
-    /// One full sampling pass: refresh, build the batch, emit `telemetry`, mirror the snapshot.
+    /// One full sampling pass: refresh, build the batch, emit `telemetry`.
     fn sample_once(&mut self) {
         let Sampler {
             app,
@@ -1180,8 +1132,6 @@ impl<R: Runtime> Sampler<R> {
             nvml,
             gpu_name,
             gpu_retry_at,
-            latest,
-            snap_tick,
             recyclebin_cadence,
         } = self;
         let logical_cores = *logical_cores;
@@ -1606,15 +1556,6 @@ impl<R: Runtime> Sampler<R> {
                 .field("error", err)
                 .emit();
         }
-
-        // Mirror the latest values to the MCP live-state snapshot (~every 3s — cheap, small file).
-        for s in &batch {
-            latest.insert(s.sensor.clone(), s.value.clone());
-        }
-        *snap_tick = snap_tick.wrapping_add(1);
-        if snap_tick.is_multiple_of(3) {
-            write_state_snapshot(app, latest);
-        }
     }
 }
 
@@ -2025,21 +1966,6 @@ mod tests {
         let proctop = active(&[("main", &["proc.cpu.top.name"])]);
         assert!(any_wanted(&proctop, |id| id.starts_with("proc.")));
         assert!(!any_wanted(&proctop, |id| id == "host.procs"));
-    }
-
-    #[test]
-    fn flatten_latest_keeps_scalar_and_text_drops_others() {
-        let mut latest: HashMap<String, SensorValue> = HashMap::new();
-        latest.insert("cpu.total".into(), SensorValue::Scalar(42.0));
-        latest.insert("net.adapter".into(), SensorValue::Text("Ethernet".into()));
-        latest.insert("cpu.series".into(), SensorValue::Series(vec![1.0, 2.0]));
-        let flat = flatten_latest(&latest);
-        assert_eq!(flat.get("cpu.total"), Some(&serde_json::json!(42.0)));
-        assert_eq!(
-            flat.get("net.adapter"),
-            Some(&serde_json::json!("Ethernet"))
-        );
-        assert!(!flat.contains_key("cpu.series")); // Series dropped
     }
 
     #[test]

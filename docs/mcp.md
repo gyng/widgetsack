@@ -1,6 +1,6 @@
 # MCP
 
-Connect an external agent to Studio to build widgets, check layouts, and configure integrations.
+Let your own AI agent build and set up Widgetsack: widgets, layouts, themes, saved widgets and integrations.
 
 ## Connect
 
@@ -9,7 +9,7 @@ Connect an external agent to Studio to build widgets, check layouts, and configu
 3. Turn on **Enable MCP**.
 4. Select **Copy setup prompt**.
 5. Paste the prompt into your agent's chat.
-6. Keep Widgetsack running and Studio open.
+6. Keep Widgetsack running. Studio opens by itself when the agent needs it.
 
 The prompt asks the agent to register the MCP server for you. It includes this app's executable and arguments.
 It tells the agent to keep your other MCP settings and to check the connection.
@@ -23,18 +23,36 @@ To set up the connection yourself:
 4. Add the configuration to your agent's MCP server settings.
 5. Reconnect the agent.
 
+## What to ask for
+
+Describe the result, not the steps. For example:
+
+- "Put a system panel in the top right: CPU, memory and GPU, with a small clock above it."
+- "Make everything look like an oscilloscope, with long persistence."
+- "Turn this block into a saved widget called Server, and add one for each of my disks."
+- "Set up weather for Singapore and show the next three days."
+
+Changes appear on the desktop at once. Use **Undo** in Studio to reverse them, one batch at a time. They are kept
+when you press **Save**, or when you tell the agent to save. Choosing another theme and changing an integration are not part of Undo.
+
 ## Tools
 
-| Tool                | Use                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `studio_read`       | Read the active editor target, layout, widget catalog, sensor IDs, work area, and revision.                                          |
-| `studio_apply`      | Apply up to 32 edits against a revision returned by `studio_read`. Each batch is undoable.                                           |
-| `studio_verify`     | Measure the rendered layout. Find missing nodes, zero-size boxes, overflow, hidden content, unknown widget types, and render errors. |
-| `studio_screenshot` | Return a PNG of the current Studio webview for a vision-capable agent. Restore Studio if minimized.                                  |
-
-| `studio_integrations` | Discover supported integrations, fields and redacted saved settings. |
-| `studio_configure_integration` | Patch authorized settings, persist them immediately, and restart the integration worker. |
+| Tool | Use |
+| --- | --- |
+| `studio_read` | The open layout as a short outline, or one node in full. |
+| `studio_catalog` | Search widgets, templates, sensors and themes; read the config of a widget type, or the theming and text format references. |
+| `studio_apply` | Add, move, configure, style or remove. Up to 64 edits, applied together or not at all. |
+| `studio_screenshot` | A picture of the canvas or of one widget. |
+| `studio_verify` | Find missing, collapsed, clipped, hidden or failed widgets. |
+| `studio_theme` | Choose a theme, change its font, colors, style, size and settings, or save a stylesheet as your own theme. |
+| `studio_open` | Switch monitor, edit a saved widget, or start a new one. |
+| `studio_history` | Undo, redo or save. |
+| `studio_integrations` | List integrations, their fields and saved settings. Secrets are never returned. |
+| `studio_configure_integration` | Change integration settings and restart that integration. |
 | `studio_test_integration` | Test a Home Assistant or AI connection without saving. AI tests send a small prompt. |
+
+An agent cannot add widgets that run commands, open web pages, load remote images or check services. Add those yourself in Studio;
+the agent can then move and style them.
 
 ### Configure integrations
 
@@ -50,23 +68,9 @@ Omitted settings are preserved. API keys, passwords, Home Assistant tokens and p
 
 Configuration saves immediately and is **outside layout Undo/Save**. Cancelling stops queued work; an already-issued save and its worker restart can finish. Results distinguish a failed save from a successful save whose restart failed. Reconnecting requests a worker restart; use its status telemetry to confirm readiness. Direct connection tests currently cover Home Assistant and AI only. These tools cannot enable MCP, browser debugging or the agent-control server.
 
-Use this workflow:
-
-1. Read the layout with `studio_read`.
-2. Apply a batch with `studio_apply`.
-3. Check the result with `studio_verify`.
-4. Take a screenshot with `studio_screenshot`.
-5. Review the screenshot before you accept the design.
-
-Use the returned widget IDs for later edits. Use each revision once.
-Read the layout again if the editor changes. Template previews are read-only.
-
-Changes appear immediately. Use **Undo** to reverse a batch. Use **Save** in Studio to keep the result.
 Cancel a request in your agent to stop pending work. Cancellation does not undo an applied batch.
 
-Verification checks widget sizes, clipping, and render errors. Review a screenshot to check appearance.
-Scrollable content can produce a clipping warning. Check each warning before you change the layout.
-The screenshot shows only Studio. It does not include other desktop windows.
+The screenshot shows only Studio's canvas, never your other windows. Look at it yourself if your agent's model cannot read images.
 
 ## Optional browser access
 
@@ -85,8 +89,8 @@ To close browser access, turn off **Allow browser tools** and restart Widgetsack
 
 ## Troubleshooting
 
-- Keep Studio open while the agent uses layout tools.
-- Read the layout again after you change the monitor or editor target.
+- If a tool reports that Studio did not answer, check that Widgetsack is running and **Enable MCP** is on.
+- If an edit reports that the layout changed, you edited at the same time. The agent can read the layout and try again.
 - Review screenshots yourself if the model cannot read images.
 
 See [MCP implementation](dev/mcp.md) for transport and tool contracts.

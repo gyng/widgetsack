@@ -11,6 +11,7 @@
 // Keep the types here in lock-step with the serde structs in widgetsack/src/llm.rs (the bridge
 // contract) and with llm-types.ts (the adapter mirror).
 
+import { didYouMean } from './closest';
 import type { WidgetInstance } from './layout';
 import {
 	container,
@@ -427,17 +428,26 @@ export type ApplyResult = {
 };
 
 /** Whether `value` is the primitive a config field of `kind` holds. */
-function fieldAccepts(field: ConfigField, value: unknown): boolean {
+/** What `field` needs instead of `value`, or null when it accepts it. */
+function fieldProblem(field: ConfigField, value: unknown): string | null {
 	switch (field.kind) {
-		case 'number':
-			return typeof value === 'number' && Number.isFinite(value);
+		case 'number': {
+			if (typeof value !== 'number' || !Number.isFinite(value)) return 'a number';
+			const { min = -Infinity, max = Infinity } = field;
+			return value < min || value > max ? `a number from ${min} to ${max}` : null;
+		}
 		case 'toggle':
-			return typeof value === 'boolean';
+			return typeof value === 'boolean' ? null : 'a toggle (true or false)';
 		case 'macro':
-			return Array.isArray(value);
+			return Array.isArray(value) ? null : 'a macro (a list of actions)';
+		case 'select':
+			// A catalog fills its options at run time, so only a fixed list can be checked.
+			return typeof value === 'string' && (field.catalog || field.options.includes(value))
+				? null
+				: `one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}`;
 		default:
-			// text / color / select / expr / monitorSources all hold a string
-			return typeof value === 'string';
+			// text / color / expr / monitorSources all hold a string
+			return typeof value === 'string' ? null : `a ${field.kind}`;
 	}
 }
 
@@ -471,8 +481,9 @@ export function sanitizeAssistantConfig(
 		}
 		const field = fields.get(key);
 		if (field) {
-			if (!fieldAccepts(field, value)) {
-				errors.push(`"${widgetType}": config "${key}" must be a ${field.kind}`);
+			const problem = fieldProblem(field, value);
+			if (problem) {
+				errors.push(`"${widgetType}": config "${key}" must be ${problem}`);
 				continue;
 			}
 			out[key] = field.kind === 'macro' ? normalizeMacro(value) : value;
@@ -489,7 +500,10 @@ export function sanitizeAssistantConfig(
 			errors.push(`"${widgetType}": config "${key}" must be a ${typeof dflt}`);
 			continue;
 		}
-		errors.push(`"${widgetType}": dropped unknown config key "${key}"`);
+		const names = [...new Set([...fields.keys(), ...Object.keys(defaults)])];
+		errors.push(
+			`"${widgetType}": dropped unknown config key "${key}".${didYouMean(key, names)} Keys: ${names.join(', ')}`
+		);
 	}
 	return { config: out, errors };
 }

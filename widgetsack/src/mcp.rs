@@ -74,6 +74,11 @@ impl McpState {
         }
         Ok(false)
     }
+    fn is_unclaimed(&self, request_id: &str) -> bool {
+        self.pending
+            .lock()
+            .is_ok_and(|pending| pending.get(request_id).is_some_and(|(_, claimed)| !claimed))
+    }
     pub fn new(browser_port: Option<u16>) -> Self {
         Self {
             browser_port: Mutex::new(browser_port),
@@ -230,7 +235,7 @@ async fn start_server(app: AppHandle) -> Result<Server, String> {
               let app = app.clone(); let token = token2.clone(); let sessions = sessions.clone();
               clients.spawn(async move {
                 serve_connection(&token, sessions, stream, move |name, args| async move {
-                    if name == "studio_screenshot" { capture_studio(&app).await }
+                    if name == "studio_screenshot" { screenshot(&app, args).await }
                     else { call_studio(&app, &name, args).await }
                 }).await;
               });
@@ -241,16 +246,18 @@ async fn start_server(app: AppHandle) -> Result<Server, String> {
     });
     Ok(Server { handle, endpoint })
 }
-pub fn tools() -> Value {
-    json!({"tools": [
-    {"name":"studio_read","description":"Read the active editor target, layout, catalog, sensor IDs and revision. Studio must be open; the assistant sidebar can stay closed.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},
-    {"name":"studio_apply","description":"Apply one undoable edit batch against the revision returned by studio_read. Use studio_verify afterward. Does not save automatically.","inputSchema":{"type":"object","properties":{"revision":{"type":"string"},"ops":{"type":"array","maxItems":32,"items":{"type":"object"}}},"required":["revision","ops"],"additionalProperties":false}},
-    {"name":"studio_verify","description":"Measure the rendered layout after edits. Reports missing, collapsed, hidden, overflowing and failed widgets. Geometry does not replace visual review.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},
-    {"name":"studio_integrations","description":"List configurable integrations, field schemas and redacted saved settings. Secrets are write-only.","inputSchema":{"type":"object","properties":{},"additionalProperties":false},"annotations":{"readOnlyHint":true}},
-    {"name":"studio_configure_integration","description":"Patch and persist authorized integration settings immediately, then restart its worker. Omitted settings and saved credentials are preserved. Not part of layout Undo/Save. Read studio_integrations first.","inputSchema":{"type":"object","properties":{"integration":{"type":"string","enum":["home-assistant","ai-provider","mqtt","stocks","weather","rss","agenda"]},"settings":{"type":"object"}},"required":["integration","settings"],"additionalProperties":false},"annotations":{"readOnlyHint":false}},
-    {"name":"studio_test_integration","description":"Test saved or proposed Home Assistant/AI connection settings without saving. Blank credentials reuse the saved credential for the same target. An AI test sends a small prompt.","inputSchema":{"type":"object","properties":{"integration":{"type":"string","enum":["home-assistant","ai-provider"]},"settings":{"type":"object"}},"required":["integration"],"additionalProperties":false},"annotations":{"readOnlyHint":false}},
-    {"name":"studio_screenshot","description":"Capture only the current Studio webview as a PNG for visual review. Restore Studio if minimized.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}
-    ]})
+/// The tools as agents see them. Studio answers them in `client/src/lib/llm/studioTools.ts`, where a
+/// test holds this list to what it accepts.
+pub fn tools() -> &'static Value {
+    static TOOLS: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("mcp/tools.json")).expect("mcp/tools.json is valid JSON")
+    });
+    &TOOLS
+}
+fn is_tool(name: &str) -> bool {
+    tools()["tools"]
+        .as_array()
+        .is_some_and(|tools| tools.iter().any(|tool| tool["name"] == name))
 }
 pub fn rpc_result(id: &Value, result: Value) -> Value {
     json!({"jsonrpc":"2.0","id":id,"result":result})
@@ -274,10 +281,10 @@ pub fn static_rpc(request: &Value) -> Option<Value> {
     match request["method"].as_str()? {
         "initialize" => Some(rpc_result(
             id,
-            json!({"protocolVersion": match request["params"]["protocolVersion"].as_str() { Some("2025-03-26") => "2025-03-26", Some("2025-06-18") => "2025-06-18", _ => "2025-11-25" },"capabilities":{"tools":{}},"serverInfo":{"name":"widgetsack","version":env!("CARGO_PKG_VERSION")},"instructions":"Read before editing. Apply against the returned revision, verify geometry, then review a Studio screenshot. Edits are live and undoable; Save keeps them."}),
+            json!({"protocolVersion": match request["params"]["protocolVersion"].as_str() { Some("2025-03-26") => "2025-03-26", Some("2025-06-18") => "2025-06-18", _ => "2025-11-25" },"capabilities":{"tools":{}},"serverInfo":{"name":"widgetsack","version":env!("CARGO_PKG_VERSION")},"instructions":include_str!("mcp/instructions.md")}),
         )),
         "ping" => Some(rpc_result(id, json!({}))),
-        "tools/list" => Some(rpc_result(id, tools())),
+        "tools/list" => Some(rpc_result(id, tools().clone())),
         "tools/call" => None,
         _ => Some(rpc_error(id, -32601, "Unknown method")),
     }
@@ -412,18 +419,7 @@ async fn serve_connection<F, Fut>(
             None => None,
         };
         let operation = async {
-            if [
-                "studio_screenshot",
-                "studio_read",
-                "studio_apply",
-                "studio_verify",
-                "studio_integrations",
-                "studio_configure_integration",
-                "studio_test_integration",
-            ]
-            .contains(&name)
-                && args.is_object()
-            {
+            if is_tool(name) && args.is_object() {
                 call(name.to_owned(), args).await
             } else {
                 Err("Unknown tool or invalid arguments".into())
@@ -466,10 +462,13 @@ async fn write_mcp_response(stream: &mut TcpStream, value: &Value, session: Opti
     let _ = stream.write_all(response.as_bytes()).await;
 }
 async fn call_studio(app: &AppHandle, name: &str, args: Value) -> Result<Value, String> {
-    if app.get_webview_window("studio").is_none() {
-        return Err(
-            "Open Studio to use layout tools. The assistant sidebar is not required.".into(),
-        );
+    let fresh = app.get_webview_window("studio").is_none();
+    if fresh {
+        crate::build_studio_window(app);
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(window) = app.get_webview_window("studio") {
+        crate::macos::render_when_covered(&window);
     }
     let state = app.state::<McpState>();
     let id = format!("mcp-{}", state.next.fetch_add(1, Ordering::Relaxed));
@@ -487,13 +486,20 @@ async fn call_studio(app: &AppHandle, name: &str, args: Value) -> Result<Value, 
             emit_studio_cancellation(&cancelled_app, id)
         })),
     };
-    app.emit_to(
-        "studio",
-        crate::bridge::MCP_STUDIO_REQUEST,
-        json!({"id":id,"name":name,"args":args}),
-    )
-    .map_err(|error| error.to_string())?;
-    let result = tokio::time::timeout(Duration::from_secs(20), recv).await;
+    let request = json!({"id":id,"name":name,"args":args});
+    let deliver = async {
+        // A window that is still loading hears nothing, so ask again until Studio claims the request.
+        while state.is_unclaimed(&id) {
+            let _ = app.emit_to("studio", crate::bridge::MCP_STUDIO_REQUEST, &request);
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        std::future::pending::<()>().await
+    };
+    let limit = Duration::from_secs(if fresh { 40 } else { 20 });
+    let result = tokio::select! {
+        result = tokio::time::timeout(limit, recv) => result,
+        () = deliver => unreachable!("delivery never finishes"),
+    };
     result
         .map_err(|_| "Studio did not answer in time".to_string())?
         .map_err(|_| "MCP request was cancelled".into())
@@ -533,7 +539,29 @@ pub fn mcp_studio_reply(
     }
     Ok(())
 }
-pub async fn capture_studio(app: &AppHandle) -> Result<Value, String> {
+/// A rectangle of the Studio page in CSS pixels.
+#[derive(Clone, Copy, Deserialize)]
+pub struct Region {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+async fn screenshot(app: &AppHandle, args: Value) -> Result<Value, String> {
+    let region = if args["window"] == true {
+        None
+    } else {
+        let region = call_studio(app, "studio_region", json!({"id": args["id"]})).await?;
+        if let Some(error) = region["error"].as_str() {
+            return Err(error.into());
+        }
+        Some(serde_json::from_value(region).map_err(|e| e.to_string())?)
+    };
+    capture_studio(app, region).await
+}
+
+async fn capture_studio(app: &AppHandle, region: Option<Region>) -> Result<Value, String> {
     let window = app
         .get_webview_window("studio")
         .ok_or("Open Studio before taking a screenshot")?;
@@ -543,6 +571,13 @@ pub async fn capture_studio(app: &AppHandle) -> Result<Value, String> {
     #[cfg(windows)]
     {
         use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+        let options = match region {
+            Some(Region { x, y, w, h }) => {
+                json!({"format":"png","clip":{"x":x,"y":y,"width":w,"height":h,"scale":1}})
+            }
+            None => json!({"format":"png"}),
+        }
+        .to_string();
         let (sender, recv) = oneshot::channel();
         let sender = std::sync::Arc::new(Mutex::new(Some(sender)));
         window
@@ -577,7 +612,7 @@ pub async fn capture_studio(app: &AppHandle) -> Result<Value, String> {
                     view.controller().CoreWebView2().and_then(|core| {
                         core.CallDevToolsProtocolMethod(
                             windows::core::w!("Page.captureScreenshot"),
-                            windows::core::w!("{\"format\":\"png\"}"),
+                            &windows::core::HSTRING::from(options.as_str()),
                             &handler,
                         )
                     })
@@ -595,9 +630,15 @@ pub async fn capture_studio(app: &AppHandle) -> Result<Value, String> {
             .map_err(|_| "Screenshot timed out".to_string())?
             .map_err(|_| "Studio closed during capture".to_string())?
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
-        Err("Studio screenshots require Windows".into())
+        let (sender, recv) = oneshot::channel();
+        crate::macos::snapshot(&window, region, sender)?;
+        let png = tokio::time::timeout(Duration::from_secs(15), recv)
+            .await
+            .map_err(|_| "Screenshot timed out".to_string())?
+            .map_err(|_| "Studio closed during capture".to_string())??;
+        Ok(json!({"data": png}))
     }
 }
 const STDIO_REQUEST_LIMIT: usize = 256_000;
@@ -1710,7 +1751,15 @@ mod tests {
         );
         let result = static_rpc(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})).unwrap();
         assert_eq!(result["result"]["protocolVersion"], "2025-06-18");
-        assert_eq!(tools()["tools"].as_array().unwrap().len(), 7);
+        let names: Vec<_> = tools()["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names.len(), 11);
+        assert!(names.iter().all(|name| is_tool(name)));
+        assert!(!is_tool("shell"));
         assert_eq!(
             static_rpc(&json!({"jsonrpc":"2.0","id":"x","method":"ping"})).unwrap()["result"],
             json!({})
