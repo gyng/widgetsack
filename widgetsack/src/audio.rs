@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
@@ -84,13 +84,6 @@ pub struct SpectrumFrame {
     /// Broadband RMS level (0..1-ish) of the window — lets the frontend stop its rAF loop on silence.
     pub rms: f32,
     pub ts_ms: u64,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // --- Off-UI-thread COM calls ------------------------------------------------------------------
@@ -1218,7 +1211,8 @@ mod capture {
                             return Ok(SessionEnd::DeviceLost { emitted });
                         }
                     }
-                    let frames = processor.compute_frames(&mono, &variants, level, now_ms());
+                    let frames =
+                        processor.compute_frames(&mono, &variants, level, crate::clock::now_ms());
 
                     let mut inner = state.lock();
                     let Some(capture) = inner.captures.get_mut(capture_device) else {

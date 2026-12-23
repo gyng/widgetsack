@@ -16,6 +16,7 @@
 //!
 //! Usage: `log::info("gsmtc", "session created").field("session_id", id).emit();`
 
+use crate::clock::now_ms;
 use std::cell::Cell;
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::OpenOptions;
@@ -24,7 +25,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -308,13 +308,6 @@ fn min_level() -> LogLevel {
     } else {
         LogLevel::Info
     }
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 fn truncate_text(mut value: String, max_bytes: usize) -> String {

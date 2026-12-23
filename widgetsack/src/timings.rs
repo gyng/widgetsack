@@ -7,10 +7,11 @@
 //! `ms_per_sec` (avg block time × how often it runs) is the headline number: the real load a subsystem
 //! imposes — e.g. a 5 ms process refresh at 1 Hz = 5 ms/s ≈ 0.5% of one core.
 
+use crate::clock::now_ms;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::State;
@@ -30,13 +31,6 @@ struct Accum {
 pub struct SubsystemTimings {
     enabled: AtomicBool,
     map: Mutex<HashMap<&'static str, Accum>>,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 impl SubsystemTimings {
