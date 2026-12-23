@@ -1,20 +1,25 @@
+import os from 'node:os';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
-// End-to-end layout checks against the SPA served by Vite with the dev Tauri mock (src/lib/devMock.ts)
+// End-to-end layout checks against a bundle of the SPA with the dev Tauri mock (src/lib/devMock.ts)
 // installed — a REAL browser (so a real layout engine, unlike happy-dom) drives the studio with a
 // stubbed backend. This covers the layout/interaction surface the vitest unit tests structurally can't
 // (geometry, flexbox, drag). No Tauri runtime → no live sensors/persistence; those need the native app.
 //
-// One dev server PER RUN, on its own port. With a fixed port + reuseExistingServer, a second concurrent
+// One bundle and server PER RUN, on its own port. With a fixed port + reuseExistingServer, a second concurrent
 // `test:e2e` (another terminal, another agent) silently attached to the first run's server — and lost it
 // mid-run when the first run finished and shut it down. Pick the port once in the runner; the workers
-// inherit it through the environment (they re-evaluate this file). Set E2E_PORT to pin/reuse a server.
+// inherit it through the environment (they re-evaluate this file). Set E2E_PORT to pin/reuse a server;
+// a reused one can also be `vite dev`, which skips the build and picks up edits.
 process.env.E2E_PORT ||= String(20000 + Math.floor(Math.random() * 10000));
 const PORT = Number(process.env.E2E_PORT);
+// The run's own bundle (e2e/vite.e2e.config.ts), deleted by the global teardown.
+process.env.E2E_OUT_DIR ||= path.join(os.tmpdir(), `widgetsack-e2e-${PORT}`);
 
 export default defineConfig({
 	testDir: './e2e',
-	globalSetup: './e2e/global-setup.ts', // warms the dev server's transform cache (see the file)
+	globalTeardown: './e2e/global-teardown.ts',
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
@@ -25,11 +30,10 @@ export default defineConfig({
 	reporter: 'list',
 	use: {
 		baseURL: `http://127.0.0.1:${PORT}`,
-		// retain-on-failure (not on-first-retry) so the FIRST failure — incl. CI runs with retries:0 —
-		// still leaves a trace/screenshot/video to debug from.
-		trace: 'retain-on-failure',
-		screenshot: 'only-on-failure',
-		video: 'retain-on-failure'
+		// Recording a trace costs about a third of the suite's CPU time, so only CI's retry of a failed
+		// test records one. To debug a local failure, rerun that test with `--trace on`.
+		trace: 'on-first-retry',
+		screenshot: 'only-on-failure'
 	},
 	// A realistic desktop studio height: the default Desktop Chrome 720px is shorter than the studio's
 	// tall context menus render to on Linux/CI fonts, which pushed bottom items (e.g. "Into 2×2 grid")
@@ -41,10 +45,13 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		// e2e/vite.e2e.config.ts = the app config with the file watcher/HMR off (see the file for why).
-		command: `npx vite --config e2e/vite.e2e.config.ts --port ${PORT} --host 127.0.0.1`,
+		// A development-mode bundle served as static files; e2e/vite.e2e.config.ts says why.
+		command:
+			'npx vite build --config e2e/vite.e2e.config.ts --logLevel warn && ' +
+			`npx vite preview --config e2e/vite.e2e.config.ts --port ${PORT} --strictPort --host 127.0.0.1`,
+		env: { NODE_ENV: 'development' },
 		url: `http://127.0.0.1:${PORT}`,
 		reuseExistingServer: !process.env.CI,
-		timeout: 60_000
+		timeout: 120_000
 	}
 });
