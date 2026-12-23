@@ -189,7 +189,7 @@ const effectError = (why: string) =>
 
 /** What to tell an agent about an effect that was tried out. Throws when it can't be used. */
 export function effectReport(
-	{ sensors, still }: Effect,
+	{ source, sensors, still }: Effect,
 	trial: EffectTrial,
 	knownSensors: string[]
 ): { msPerFrame: number; changePerSecond: number; warnings: string[] } {
@@ -207,7 +207,8 @@ export function effectReport(
 		warnings.push(
 			`It moves too fast to stay in the background: ${changePerSecond}% of the picture changes each second. Aim for under ${MAX_CHANGE}, or make it still.`
 		);
-	if (!still && changePerSecond === 0)
+	// Judged by what it reads: motion over minutes measures as 0 in the few seconds of a trial.
+	if (!still && !sensors.length && !/\b(time|hour)\b/.test(source))
 		warnings.push('Nothing in it moves. Pass "still": true so it only draws on a change.');
 	return { msPerFrame, changePerSecond, warnings };
 }

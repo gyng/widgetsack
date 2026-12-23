@@ -112,7 +112,7 @@ it('refuses what could not work before anything is saved', async () => {
 it('reports what an effect costs, and what to improve', () => {
 	const effect = readEffect(writeEffect('', { source, sensors: ['cpu.totel'] }))!;
 	const good = { msPerFrame: 2, changePerSecond: 0.2, drawn: true };
-	expect(effectReport({ ...effect, sensors: [] }, good, [])).toEqual({
+	expect(effectReport({ ...effect, source: 'x * time', sensors: [] }, good, [])).toEqual({
 		msPerFrame: 2,
 		changePerSecond: 0.2,
 		warnings: []
@@ -126,7 +126,10 @@ it('reports what an effect costs, and what to improve', () => {
 		expect.stringContaining('20 ms'),
 		expect.stringContaining('too fast')
 	]);
-	expect(effectReport(effect, { ...good, changePerSecond: 0 }, ['cpu.totel']).warnings).toEqual([
+	const slow = { ...good, changePerSecond: 0 };
+	const none = { ...effect, sensors: [] };
+	expect(effectReport({ ...none, source: 'x * time' }, slow, []).warnings).toEqual([]);
+	expect(effectReport({ ...none, source: 'x * 2.0' }, slow, []).warnings).toEqual([
 		expect.stringContaining('"still": true')
 	]);
 	expect(() => effectReport(effect, { errors: [{ line: 4, message: 'x' }] }, [])).toThrow(

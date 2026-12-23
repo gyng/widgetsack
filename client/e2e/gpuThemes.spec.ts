@@ -81,7 +81,8 @@ test('an agent writes an effect: errors by line, then drawn, then gone', async (
 	});
 
 	await request('off', 'studio_theme', { theme: 'nord' });
-	await expect(page.locator(stage)).toHaveCount(0);
+	// Within the time the copy for the picture would stay.
+	await expect(page.locator(stage)).toHaveCount(0, { timeout: 1000 });
 	await expect(page.locator('.world')).not.toHaveAttribute('data-shader');
 });
 
