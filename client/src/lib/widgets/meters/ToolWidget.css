@@ -56,6 +56,10 @@
 	opacity: 0.5;
 	cursor: default;
 }
+.np-tool-widget :is(pre, code) {
+	font-family: 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+	font-size: var(--np-text-caption, 12px);
+}
 .np-tool-widget :is(p, pre) {
 	margin: 4px 0 10px;
 	white-space: pre-wrap;

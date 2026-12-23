@@ -33,8 +33,8 @@ describe('HaLight', () => {
 	const lightOff = { state: 'off', attributes: { friendly_name: 'Kitchen' } };
 
 	it('shows ON/OFF from the entity state', () => {
-		expect(() => render(<HaLight value={lightOn} />).getByText('ON')).not.toThrow();
-		expect(() => render(<HaLight value={lightOff} />).getByText('OFF')).not.toThrow();
+		expect(() => render(<HaLight value={lightOn} />).getByText('On')).not.toThrow();
+		expect(() => render(<HaLight value={lightOff} />).getByText('Off')).not.toThrow();
 	});
 
 	it('calls onControl (light/toggle) on click', () => {

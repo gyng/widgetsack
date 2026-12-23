@@ -56,7 +56,7 @@ export default function HaFan({
 					{name}
 				</span>
 				<span className="state" data-part="state">
-					{on ? (hasSpeed ? `${pct}%` : 'ON') : 'OFF'}
+					{on ? (hasSpeed ? `${pct}%` : 'On') : 'Off'}
 				</span>
 			</button>
 			{hasSpeed && (

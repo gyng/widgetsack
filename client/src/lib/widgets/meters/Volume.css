@@ -45,7 +45,7 @@
 	background: linear-gradient(
 		to right,
 		var(--vol-accent, var(--np-accent, rgb(119, 196, 211))) 0 var(--vol-fill, 0%),
-		var(--np-label, rgba(255, 255, 255, 0.2)) var(--vol-fill, 0%) 100%
+		var(--np-track, rgba(255, 255, 255, 0.2)) var(--vol-fill, 0%) 100%
 	);
 	background-size: 100% 4px;
 	background-repeat: no-repeat;

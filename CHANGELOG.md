@@ -18,12 +18,17 @@ Notable changes per release. Older releases are described by their auto-generate
   and the Geist font. It applies to any layout with no theme selected. To get the previous look back,
   choose **Themes → Original** (formerly **App**). Layouts with a selected theme keep it, and CSS
   written for a single widget still applies.
+- The Timer's dial is now a thin ring with the time inside, instead of a drawn kitchen timer. You set
+  it the same way.
+- Home Assistant tiles say On and Off instead of ON and OFF.
 - Select boxes always show an outline and an arrow.
 - The theme CSS editor is wider, and a new theme starts from the default look.
 
 ### Fixed
 
 - **Save** and **Cancel** in the theme CSS editor no longer go off-screen when a theme is long.
+- Bars in the Disks widget, and counts in Connections, line up from row to row.
+- The Timer's text is readable with light themes.
 
 ## 0.0.74
 

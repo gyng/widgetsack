@@ -38,7 +38,7 @@ export default function HaSwitch({ value = null, haStatus, label, onControl }: P
 				{name}
 			</span>
 			<span className="state" data-part="state">
-				{on ? 'ON' : 'OFF'}
+				{on ? 'On' : 'Off'}
 			</span>
 		</button>
 	);

@@ -83,6 +83,11 @@
 	gap: var(--np-gap, 4px);
 	font-variant-numeric: tabular-nums;
 }
+.nc-counts > * {
+	/* Room for two digits, so the columns line up from row to row. */
+	min-width: 2ch;
+	text-align: right;
+}
 .nc-pub {
 	color: var(--nc-accent, var(--np-accent, rgb(119, 196, 211)));
 	font-weight: 700;

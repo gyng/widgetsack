@@ -57,7 +57,7 @@ export default function HaLight({
 					{name}
 				</span>
 				<span className="state" data-part="state">
-					{on ? 'ON' : 'OFF'}
+					{on ? 'On' : 'Off'}
 				</span>
 			</button>
 			{dimmable && (

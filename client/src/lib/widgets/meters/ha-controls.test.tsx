@@ -20,7 +20,7 @@ describe('HaSwitch', () => {
 				onControl={(e) => (detail = e)}
 			/>
 		);
-		expect(() => getByText('ON')).not.toThrow();
+		expect(() => getByText('On')).not.toThrow();
 		fireEvent.click(getByRole('button'));
 		expect(detail).toEqual({ domain: 'switch', service: 'toggle' });
 	});
@@ -152,7 +152,7 @@ describe('HaBinarySensor', () => {
 		const { getByText } = render(
 			<HaBinarySensor value={{ state: 'off', attributes: { friendly_name: 'X' } }} />
 		);
-		expect(() => getByText('OFF')).not.toThrow();
+		expect(() => getByText('Off')).not.toThrow();
 	});
 });
 
@@ -350,7 +350,7 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 		const { getByRole, getByText } = render(<HaSwitch />);
 		const btn = getByRole('button');
 		expect(getByText('Switch')).toBeTruthy();
-		expect(getByText('OFF')).toBeTruthy();
+		expect(getByText('Off')).toBeTruthy();
 		expect(btn.getAttribute('aria-pressed')).toBe('false');
 		expect(btn.className).not.toContain(' on');
 		// onControl is optional — clicking without it must not throw.
@@ -376,7 +376,7 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 	it('HaFan: null value → "Fan" + OFF, no slider/oscillate; toggle is a no-op without onControl', () => {
 		const { getByText, queryByRole, queryByLabelText } = render(<HaFan />);
 		expect(getByText('Fan')).toBeTruthy();
-		expect(getByText('OFF')).toBeTruthy();
+		expect(getByText('Off')).toBeTruthy();
 		expect(queryByRole('slider')).toBeNull();
 		expect(queryByLabelText('Fan oscillate')).toBeNull();
 		expect(() => fireEvent.click(getByText('Fan'))).not.toThrow();
@@ -395,7 +395,7 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 		const { getByText, queryByRole } = render(
 			<HaFan value={{ state: 'on', attributes: { friendly_name: 'Fan' } }} />
 		);
-		expect(getByText('ON')).toBeTruthy();
+		expect(getByText('On')).toBeTruthy();
 		expect(queryByRole('slider')).toBeNull();
 	});
 
@@ -419,7 +419,7 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 	it('HaLight: null value → "Light" + OFF; toggle is a no-op without onControl', () => {
 		const { getByText } = render(<HaLight />);
 		expect(getByText('Light')).toBeTruthy();
-		expect(getByText('OFF')).toBeTruthy();
+		expect(getByText('Off')).toBeTruthy();
 		expect(() => fireEvent.click(getByText('Light'))).not.toThrow();
 	});
 

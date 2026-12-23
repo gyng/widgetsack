@@ -11,7 +11,7 @@ describe('HaInput infers the control from the entity domain', () => {
 			<HaInput value={{ entity_id: 'input_boolean.x', state: 'on' }} onControl={onControl} />
 		);
 		const btn = container.querySelector('[data-part="toggle"]') as HTMLButtonElement;
-		expect(btn.textContent).toBe('ON');
+		expect(btn.textContent).toBe('On');
 		expect(btn.getAttribute('aria-pressed')).toBe('true');
 		expect(btn.className).toContain('on');
 		fireEvent.click(btn);
@@ -23,7 +23,7 @@ describe('HaInput infers the control from the entity domain', () => {
 			<HaInput value={{ entity_id: 'input_boolean.x', state: 'off' }} />
 		);
 		const btn = container.querySelector('[data-part="toggle"]') as HTMLButtonElement;
-		expect(btn.textContent).toBe('OFF');
+		expect(btn.textContent).toBe('Off');
 		expect(btn.getAttribute('aria-pressed')).toBe('false');
 		expect(btn.className).not.toContain(' on');
 	});

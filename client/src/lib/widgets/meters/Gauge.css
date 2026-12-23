@@ -20,6 +20,8 @@
 }
 
 .np-gauge .unit {
+	/* The value is centered by its middle; drop the smaller unit back onto the same baseline. */
+	baseline-shift: -0.3em;
 	font-size: 12px;
 	fill: var(--np-muted, rgba(255, 255, 255, 0.6));
 }

@@ -2,28 +2,30 @@
 .disks {
 	font-size: var(--np-text-body, 14px);
 	line-height: var(--np-line-body, 20px);
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
+	/* One shared grid, so every bar starts and ends at the same place whatever the text beside it. */
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-content: center;
 	width: 100%;
 	height: 100%;
 	box-sizing: border-box;
-	gap: var(--disk-gap, var(--np-gap, 4px));
+	gap: var(--disk-gap, var(--np-gap, 4px)) calc(var(--np-gap, 4px) * 2);
 	overflow: hidden;
 	font-family: var(--np-font-display, 'Bahnschrift', 'Arial Narrow', sans-serif);
 	color: var(--np-fg, rgb(255, 255, 255));
 }
 
 .disk-empty {
+	grid-column: 1 / -1;
 	color: var(--np-label, rgba(255, 255, 255, 0.5));
 	text-align: center;
 }
 
 .disk-row {
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	align-items: center;
-	gap: calc(var(--np-gap, 4px) * 2);
 	min-width: 0;
 }
 
@@ -53,6 +55,8 @@
 }
 
 .disk-meta {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
 	font-size: var(--disk-meta-size, var(--np-text-caption, 12px));
 	line-height: var(--np-line-caption, 16px);
 	white-space: nowrap;

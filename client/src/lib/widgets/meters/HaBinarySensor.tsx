@@ -40,7 +40,7 @@ export default function HaBinarySensor({ value = null, haStatus, label }: Props)
 	const state = s?.state ?? '—';
 	const on = state === 'on';
 	const dc = attrs.device_class as string | undefined;
-	const words = (dc && CLASS_WORDS[dc]) || ['ON', 'OFF'];
+	const words = (dc && CLASS_WORDS[dc]) || ['On', 'Off'];
 	const text = state === 'on' ? words[0] : state === 'off' ? words[1] : state;
 
 	// No live data (plugin unset / offline / entity unavailable / still waiting) → the shared notice.

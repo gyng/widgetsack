@@ -161,7 +161,7 @@ export default function HaInput({ value = null, haStatus, label, onControl }: Pr
 				aria-pressed={on}
 				onClick={() => emit('toggle')}
 			>
-				{on ? 'ON' : 'OFF'}
+				{on ? 'On' : 'Off'}
 			</button>
 		);
 	} else if (domain === 'input_button') {
