@@ -24,12 +24,26 @@
 }
 /* Two editors share the height; the effect gets the larger part. */
 .st-theme-editor > .css-editor {
+	display: flex;
 	flex: 1 1 160px;
 	min-height: 96px;
-	overflow: auto;
 }
 .st-theme-editor > .te-effect {
 	flex-grow: 2;
+}
+/* The code scrolls inside the frame, not the frame itself. */
+.st-theme-editor > .css-editor.css-editor .cm-editor {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	max-height: none;
+}
+.st-theme-editor > .css-editor.css-editor .cm-scroller {
+	max-height: none;
+}
+.st-theme-editor > .st-head .st-label {
+	margin-right: auto;
+	padding: 0;
 }
 .st-theme-editor > .st-action {
 	flex: none;

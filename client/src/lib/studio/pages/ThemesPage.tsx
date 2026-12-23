@@ -57,10 +57,12 @@ export default function ThemesPage({
 			<ThemePreview gpu={gpu} />
 			{gpu && <EffectNote view={gpu} />}
 			{hiddenByLayer && (
-				<Note>
-					On your desktop this effect is off, because your widgets are above other windows and it
-					would cover them. <Link onClick={onWidgetLayer}>Change the widget layer.</Link>
-				</Note>
+				<div className="st-effect-off">
+					<Note>
+						On your desktop this effect is off, because your widgets are above other windows and it
+						would cover them. <Link onClick={onWidgetLayer}>Change the widget layer.</Link>
+					</Note>
+				</div>
 			)}
 			<div className="st-options">
 				<ThemeOptionFields {...options} />

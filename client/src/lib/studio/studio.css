@@ -417,6 +417,13 @@
 }
 
 /* Short settings in as many columns as fit, so what follows stays in view. */
+.st-effect-off {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 16px;
+	margin-bottom: 16px;
+}
 .st-options {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

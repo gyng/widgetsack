@@ -2,12 +2,16 @@
 // screen. So just before Studio is captured, each running layer draws once more and lays an ordinary
 // copy over itself for a moment.
 const layers = new Map<HTMLCanvasElement, () => void>();
+const held = new Map<HTMLCanvasElement, () => void>();
 const HOLD = 3000;
 
 /** `draw` must draw the current frame at once. Returns the unregister function. */
 export function registerStill(canvas: HTMLCanvasElement, draw: () => void): () => void {
 	layers.set(canvas, draw);
-	return () => void layers.delete(canvas);
+	return () => {
+		layers.delete(canvas);
+		held.get(canvas)?.(); // or the copy would outlive the effect
+	};
 }
 
 export function holdStills(): void {
@@ -21,9 +25,13 @@ export function holdStills(): void {
 		copy.getContext('2d')!.drawImage(canvas, 0, 0);
 		canvas.after(copy);
 		canvas.style.visibility = 'hidden';
-		setTimeout(() => {
+		const release = () => {
+			clearTimeout(timer);
+			held.delete(canvas);
 			canvas.style.visibility = '';
 			copy.remove();
-		}, HOLD);
+		};
+		const timer = setTimeout(release, HOLD);
+		held.set(canvas, release);
 	}
 }
