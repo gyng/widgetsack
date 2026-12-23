@@ -69,6 +69,8 @@ describe('dashboard meters', () => {
 		expect(screen.getByTitle('Threshold 80')).toHaveStyle({ height: '20%' });
 		rerender(<History sensors={sensors} seconds={2} showStats={false} />);
 		expect(screen.getByText('CPU')).toBeVisible();
+		rerender(<History sensors={{ CPU: sensors.CPU }} label="Load" showStats={false} />);
+		expect(screen.getByText('CPU')).not.toBeVisible(); // one line needs no key
 	});
 	it('reports status, latency, certificate warnings, failures, and unconfigured health endpoints', () => {
 		const props = { result: null, label: 'NAS', url: '', slowMs: 1000, warnDays: 14, busy: false };

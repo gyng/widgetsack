@@ -133,3 +133,15 @@ export function decodeTasks(raw: string | null): Task[] {
 		return [];
 	}
 }
+
+const LINE_NAMES: Readonly<Record<string, string>> = {
+	'cpu.total': 'CPU',
+	'gpu.util': 'GPU',
+	'gpu.vram': 'VRAM',
+	'mem.used': 'Memory',
+	'swap.used': 'Swap',
+	'net.down': 'Download',
+	'net.up': 'Upload'
+};
+/** What a chart's legend calls a sensor: a plain name for the common ones, otherwise its id. */
+export const historyLineName = (id: string): string => LINE_NAMES[id] ?? id;

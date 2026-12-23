@@ -52,7 +52,7 @@
 }
 .np-dashboard [data-done='true'] span {
 	text-decoration: line-through;
-	opacity: 0.5;
+	opacity: 0.72;
 }
 .np-dashboard[data-state='down'],
 .np-dashboard [role='alert'] {
@@ -91,4 +91,15 @@
 	height: 8px;
 	margin-right: 6px;
 	border-radius: 50%;
+}
+
+.np-dashboard .history-legend[hidden] {
+	display: none;
+}
+.np-dashboard .dashboard-row button.row-remove {
+	border-color: transparent;
+	opacity: 0.6;
+}
+.np-dashboard .dashboard-row button.row-remove:is(:hover, :focus-visible) {
+	opacity: 1;
 }

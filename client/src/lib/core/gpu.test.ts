@@ -25,6 +25,6 @@ describe('gpuStats', () => {
 
 	it('includes fan when reported', () => {
 		const stats = gpuStats({ fan: 42.4 });
-		expect(stats).toEqual([{ key: 'fan', label: 'fan', value: '42%' }]);
+		expect(stats).toEqual([{ key: 'fan', label: 'Fan', value: '42%' }]);
 	});
 });

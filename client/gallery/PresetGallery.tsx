@@ -69,6 +69,7 @@ export default function PresetGallery() {
 											data-def={def.id}
 											style={{
 												width: def.size.w,
+												minWidth: def.size.w, // it is scaled, so the frame must not narrow it
 												height: def.size.h,
 												transform: scale < 1 ? `scale(${scale})` : undefined,
 												transformOrigin: 'top left'

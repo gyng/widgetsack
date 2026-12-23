@@ -22,10 +22,10 @@ test('preset screenshots have matching dimensions without stretching shorter das
 	);
 	for (const size of sizes) expect(size).toEqual(sizes[0]);
 	for (const group of await shots.locator('.preset-frame > div > [data-def^="dashboard-"]').all())
-		await expect(group).toHaveCSS('width', '392px');
+		await expect(group).toHaveCSS('width', '320px');
 	await expect(page.locator('[data-shot="preset-minimal"] [data-group=""]')).toHaveCSS(
 		'height',
-		'294px'
+		'320px'
 	);
 });
 test('Gaming preset keeps its media text and cover readable at the shipped size', async ({
@@ -69,7 +69,9 @@ test('new dashboard widgets preview and built-in sacks can be imported', async (
 	expect(log.mockWarns).toEqual([]);
 });
 
-test('all dashboard sacks import and insert as a styled group', async ({ page }) => {
+test('all dashboard sacks import and insert as a group with no card of its own', async ({
+	page
+}) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	page.on('dialog', (dialog) => dialog.accept());
@@ -85,8 +87,8 @@ test('all dashboard sacks import and insert as a styled group', async ({ page })
 			.locator(`[data-group=""][data-def="dashboard-${name.toLowerCase()}"]`)
 			.first();
 		await expect(group).toBeVisible();
-		await expect(group).toHaveCSS('border-radius', '14px');
-		await expect(group).toHaveCSS('width', '392px');
+		await expect(group).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await expect(group).toHaveCSS('width', '320px');
 		for (const control of await group.locator('.np-dashboard button, .np-dashboard input').all())
 			await expect(control).toBeDisabled();
 		await group.screenshot({ path: `test-results/dashboard-${name.toLowerCase()}.png` });

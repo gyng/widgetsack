@@ -48,7 +48,9 @@ export default function MonitorSwitch({
 			style={vars}
 		>
 			<div className="ms-head">
-				<span className="ms-title">{title}</span>
+				<span className="ms-title" title={title}>
+					{title}
+				</span>
 				{showStats && stats ? <span className="ms-stats">{stats}</span> : null}
 				<span
 					className="ms-refresh"
@@ -88,7 +90,9 @@ export default function MonitorSwitch({
 							disabled={loading || busyValue != null}
 							onClick={() => onPick(r.value)}
 						>
-							<span className="ms-name">{r.label}</span>
+							<span className="ms-name" title={r.label}>
+								{r.label}
+							</span>
 						</button>
 					))}
 				</div>

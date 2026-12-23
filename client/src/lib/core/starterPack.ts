@@ -26,13 +26,14 @@ const GAP = 32;
 const MUSIC_H = WIDTH + 56; // a square cover as wide as the column, a title and an artist
 const SYSTEM_H = systemHeight({});
 
-type Look = { sensor?: string; css?: string; h: number };
-function part(id: string, type: string, config: Record<string, unknown>, look: Look): Leaf {
-	const unit = createWidget(type, `starter-${id}`);
+type Look = { sensor?: string; css?: string; w?: number; h: number };
+/** One widget of a column that comes with the app, as wide as the column. */
+export function part(id: string, type: string, config: Record<string, unknown>, look: Look): Leaf {
+	const unit = createWidget(type, id);
 	return {
 		...leaf({
 			...unit,
-			rect: { x: 0, y: 0, w: WIDTH, h: look.h },
+			rect: { x: 0, y: 0, w: look.w ?? WIDTH, h: look.h },
 			config: { ...unit.config, ...config },
 			...(look.sensor ? { sensor: look.sensor } : {}),
 			...(look.css ? { css: look.css } : {})
@@ -44,7 +45,7 @@ function part(id: string, type: string, config: Record<string, unknown>, look: L
 
 const rate = (id: string, label: string, sensor: string) =>
 	part(
-		id,
+		`starter-${id}`,
 		'text',
 		{ label, format: 'rate', showSparkline: true, sparklineStretch: true },
 		{ sensor, h: 20, css: '.np-text .value { min-width: 84px; }' }
@@ -53,25 +54,39 @@ const rate = (id: string, label: string, sensor: string) =>
 const column = (id: string, gap: number, children: LayoutNode[]) =>
 	container(`starter-${id}-root`, 'col', children, { gap, align: 'stretch' });
 
-const defs: WidgetDef[] = [
-	{
-		id: 'starter-clock',
-		name: 'Time and date',
-		size: { w: WIDTH, h: 84 },
-		child: column('clock', 4, [
+/** A large time over the date, 84px tall. */
+export const timeAndDate = (prefix: string) =>
+	container(
+		`${prefix}-clock-root`,
+		'col',
+		[
 			part(
-				'time',
+				`${prefix}-time`,
 				'clock',
 				{ format: 'HH:mm' },
 				{ h: 56, css: '.np-clock .value { font-size: 56px; }' }
 			),
 			part(
-				'date',
+				`${prefix}-date`,
 				'clock',
 				{ format: 'dddd D MMMM' },
 				{ h: 24, css: '.np-clock .value { font-size: 16px; opacity: 0.7; }' }
 			)
-		])
+		],
+		{ gap: 4, align: 'stretch' }
+	);
+
+/** Title and artist under the cover. */
+export const MUSIC_CSS = `${NOWPLAYING_DEFAULT_CSS}
+.np-title { font-size: 16px; line-height: 1.3; margin-top: 8px; }
+.np-artist { font-size: 14px; line-height: 1.3; margin-bottom: 0; opacity: 0.7; }`;
+
+const defs: WidgetDef[] = [
+	{
+		id: 'starter-clock',
+		name: 'Time and date',
+		size: { w: WIDTH, h: 84 },
+		child: timeAndDate('starter')
 	},
 	{
 		id: 'starter-network',
@@ -85,14 +100,12 @@ const defs: WidgetDef[] = [
 		size: { w: WIDTH, h: MUSIC_H },
 		child: column('music', 0, [
 			part(
-				'music',
+				'starter-music',
 				'nowplaying',
 				{},
 				{
 					h: MUSIC_H,
-					css: `${NOWPLAYING_DEFAULT_CSS}
-.np-title { font-size: 16px; line-height: 1.3; margin-top: 8px; }
-.np-artist { font-size: 14px; line-height: 1.3; margin-bottom: 0; opacity: 0.7; }`
+					css: MUSIC_CSS
 				}
 			)
 		])
@@ -102,7 +115,7 @@ const defs: WidgetDef[] = [
 		id: 'starter-system',
 		name: 'System',
 		size: { w: WIDTH, h: SYSTEM_H },
-		child: column('system', 0, [part('system', 'system', {}, { h: SYSTEM_H })])
+		child: column('system', 0, [part('starter-system', 'system', {}, { h: SYSTEM_H })])
 	}
 ];
 

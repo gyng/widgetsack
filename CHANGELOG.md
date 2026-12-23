@@ -29,6 +29,9 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Changed
 
+- The Work, Gaming, Home and Minimal sets have the new look: no card or colors of their own, so they follow
+  your theme. Dashboards you already added don't change.
+- History charts name common sensors plainly, such as **CPU** instead of `cpu.total`.
 - New **System monitor** widget: CPU, memory, swap, GPU and VRAM, with optional history graphs and a chart
   for each CPU core or thread. The box resizes as you turn things on. The earlier System monitor templates
   are now marked **(legacy)**.

@@ -76,7 +76,7 @@ async function boot(): Promise<void> {
 			{ id: 'ship', text: 'Ship the update', done: false },
 			{ id: 'reply', text: 'Reply to Sam', done: false }
 		],
-		'dashboard-home-4': [
+		'dashboard-home-3': [
 			{ id: 'plants', text: 'Water the plants', done: true },
 			{ id: 'shopping', text: 'Pick up groceries', done: false }
 		]

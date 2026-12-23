@@ -29,6 +29,6 @@ export function gpuStats(v: {
 	if (num(v.power)) out.push({ key: 'power', label: 'Power', value: `${Math.round(v.power)} W` });
 	if (num(v.clockCore))
 		out.push({ key: 'clock', label: 'Clock', value: `${Math.round(v.clockCore)} MHz` });
-	if (num(v.fan)) out.push({ key: 'fan', label: 'fan', value: `${Math.round(v.fan)}%` });
+	if (num(v.fan)) out.push({ key: 'fan', label: 'Fan', value: `${Math.round(v.fan)}%` });
 	return out;
 }

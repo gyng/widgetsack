@@ -37,6 +37,7 @@ export default function Checklist({
 					/>
 					<span>{t.text}</span>
 					<button
+						className="row-remove"
 						disabled={editMode}
 						aria-label={`Remove ${t.text}`}
 						onClick={() => onRemove(t.id)}

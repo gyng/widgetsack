@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	alertRules,
 	activeAlerts,
+	historyLineName,
 	historySummary,
 	historyScale,
 	historyWindow,
@@ -143,4 +144,9 @@ describe('dashboard contracts', () => {
 		])
 			expect(decodeTasks(JSON.stringify([task]))).toEqual([]);
 	});
+});
+
+it('names common sensors plainly and leaves others as their id', () => {
+	expect(historyLineName('gpu.util')).toBe('GPU');
+	expect(historyLineName('disk.c.used.pct')).toBe('disk.c.used.pct');
 });

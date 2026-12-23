@@ -1,5 +1,5 @@
 import type { SensorState } from '../../core/telemetry';
-import { historyScale, historySummary, historyWindow } from '../../core/dashboard';
+import { historyLineName, historyScale, historySummary, historyWindow } from '../../core/dashboard';
 import Sparkline from './Sparkline';
 import './Dashboard.css';
 const COLORS = [
@@ -73,13 +73,14 @@ export default function History({
 					</div>
 				))}
 			</div>
-			<div className="history-legend">
+			{/* One line needs no key: the title says what it is. */}
+			<div className="history-legend" hidden={lines.length === 1 && !showStats}>
 				{lines.map((l, i) => {
 					const stats = historySummary(l.history);
 					return (
 						<span key={l.id}>
 							<i style={{ background: COLORS[i % COLORS.length] }} />
-							{l.id}
+							{historyLineName(l.id)}
 							{showStats && stats
 								? ` · min ${stats.min.toFixed(1)} / avg ${stats.average.toFixed(1)} / max ${stats.max.toFixed(1)}`
 								: ''}
