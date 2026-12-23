@@ -91,6 +91,8 @@ export type LayoutOp =
 	// `coalesce`: an undo-coalescing key (e.g. `patchWidget:<id>:<configKey>`) so a per-keystroke
 	// burst of edits to ONE field folds into a single undo step (useEditorModel.recordHistory).
 	| { op: 'patchWidget'; id: string; patch: Partial<WidgetInstance>; coalesce?: string }
+	// One config key, merged into the config as it is by then: two quick edits must not undo each other.
+	| { op: 'setConfig'; id: string; key: string; value: unknown; coalesce?: string }
 	| { op: 'resetWidget'; id: string } // restore config/css/sensor to the widget type's defaults
 	| { op: 'patchContainer'; id: string; patch: Partial<Container> }
 	// Move a node into a container, at `index` among its other children or at the end.

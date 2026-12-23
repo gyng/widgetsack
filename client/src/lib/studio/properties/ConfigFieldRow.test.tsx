@@ -9,7 +9,11 @@ vi.mock('../../ddc/monitors', () => ({
 }));
 
 const onOp = vi.fn();
-const patched = () => onOp.mock.lastCall?.[0].patch.config;
+// oxlint-disable-next-line typescript/no-explicit-any -- the value's shape depends on the field
+const patched = (): Record<string, any> => {
+	const { key, value } = onOp.mock.lastCall![0];
+	return { [key]: value };
+};
 const pick = (name: string, option: string) => {
 	fireEvent.click(screen.getByRole('combobox', { name }));
 	fireEvent.click(screen.getByText(option, { selector: '.np-select-opt-label' }));
@@ -47,21 +51,16 @@ describe('typed fields', () => {
 			const input = screen.getByLabelText('label');
 			fireEvent.input(input, { target: { value: typed } });
 			expect(onOp).toHaveBeenLastCalledWith({
-				op: 'patchWidget',
+				op: 'setConfig',
 				id: 'w1',
-				patch: { config: { k: stored } },
-				coalesce: 'patchWidget:w1:k'
+				key: 'k',
+				value: stored,
+				coalesce: 'setConfig:w1:k'
 			});
 			fireEvent.input(input, { target: { value: '' } });
 			expect(patched()).toEqual({ k: undefined });
 		}
 	);
-
-	it('keeps the other settings', () => {
-		show({ key: 'k', label: 'label', kind: 'text' }, { other: 1 });
-		fireEvent.input(screen.getByLabelText('label'), { target: { value: 'x' } });
-		expect(patched()).toEqual({ other: 1, k: 'x' });
-	});
 });
 
 it('writes a color on blur, from the swatch at once, and clears it', () => {
@@ -118,7 +117,7 @@ describe('choices', () => {
 		show({ key: 'layout', label: 'layout', kind: 'select', options }, {}, { widget });
 		expect(screen.getByRole('combobox', { name: 'layout' })).toHaveTextContent('Minimal');
 		pick('layout', 'Detailed');
-		expect(patched()).toEqual({ minimal: true, layout: 'detailed' });
+		expect(patched()).toEqual({ layout: 'detailed' });
 	});
 });
 
@@ -138,10 +137,11 @@ describe('formulas', () => {
 		fireEvent.click(button());
 		fireEvent.input(screen.getByLabelText('value'), { target: { value: 'a.b/2' } });
 		expect(onOp).toHaveBeenLastCalledWith({
-			op: 'patchWidget',
+			op: 'setConfig',
 			id: 'w1',
-			patch: { config: { k: 'a.b/2' } },
-			coalesce: 'patchWidget:w1:k'
+			key: 'k',
+			value: 'a.b/2',
+			coalesce: 'setConfig:w1:k'
 		});
 		fireEvent.input(screen.getByLabelText('value'), { target: { value: '' } });
 		expect(patched()).toEqual({ k: undefined });

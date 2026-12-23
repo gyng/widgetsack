@@ -66,7 +66,13 @@ export default function WidgetProperties({
 		defaultOf: (field) =>
 			field.default !== undefined ? field.default : meta?.defaultConfig?.[field.key],
 		setConfig: (key, value, typed) =>
-			patch({ config: { ...widget.config, [key]: value } }, typed ? key : undefined)
+			onOp({
+				op: 'setConfig',
+				id,
+				key,
+				value,
+				...(typed ? { coalesce: `setConfig:${id}:${key}` } : {})
+			})
 	};
 	const groups = fieldGroups(fields, widget.config);
 	const all = groups.flatMap((group) => group.fields);

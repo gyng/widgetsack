@@ -708,6 +708,17 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		const id = result.current.state.selectedId!;
 
 		act(() => result.current.handleOp({ op: 'patchWidget', id, patch: { config: { custom: 1 } } }));
+		// Two edits sent before either is drawn both count.
+		act(() => {
+			result.current.handleOp({ op: 'setConfig', id, key: 'first', value: 1 });
+			result.current.handleOp({ op: 'setConfig', id, key: 'second', value: 2 });
+		});
+		const edited = result.current.state.monitor.root.children.find((c) => c.id === id)!;
+		expect(isLeaf(edited) && (edited.unit as WidgetInstance).config).toMatchObject({
+			custom: 1,
+			first: 1,
+			second: 2
+		});
 		act(() => result.current.handleOp({ op: 'setBasis', id, basis: { fr: 2 } }));
 		act(() => result.current.handleOp({ op: 'setLeafAlign', id, halign: 'center', valign: 'top' }));
 		act(() => result.current.handleOp({ op: 'setLeafBox', id, field: 'pad', value: 7 }));

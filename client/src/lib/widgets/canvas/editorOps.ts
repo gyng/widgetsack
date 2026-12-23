@@ -1062,9 +1062,14 @@ export function patchUnit(s: EditorState, id: string, patch: Partial<WidgetInsta
 	};
 }
 
-// Set one config key on EVERY selected primitive widget (flow + floating). One commit → one undo.
-export function bulkPatchConfig(s: EditorState, key: string, value: unknown): Patch {
-	const ids = new Set(selectionIds(s));
+// Set one config key on EVERY given primitive widget (flow + floating), the selected ones unless said
+// otherwise. One commit → one undo.
+export function bulkPatchConfig(
+	s: EditorState,
+	key: string,
+	value: unknown,
+	ids: ReadonlySet<string> = new Set(selectionIds(s))
+): Patch {
 	if (!ids.size) return {};
 	const apply = (u: WidgetInstance): WidgetInstance => ({
 		...u,

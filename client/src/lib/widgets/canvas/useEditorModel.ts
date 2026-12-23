@@ -266,6 +266,9 @@ export function useEditorModel(studio: boolean, seedFloating: Leaf[]): EditorMod
 				case 'patchWidget':
 					commitOp((s) => patchUnit(s, op.id, op.patch), op.coalesce);
 					return;
+				case 'setConfig':
+					commitOp((s) => bulkPatchConfig(s, op.key, op.value, new Set([op.id])), op.coalesce);
+					return;
 				case 'setBasis':
 					commitOp((s) => setNodeBasis(s, op.id, op.basis));
 					return;
