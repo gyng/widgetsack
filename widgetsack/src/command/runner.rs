@@ -89,7 +89,7 @@ pub(super) async fn execute(command: &str, deadline: Duration) -> Result<Command
         .map_err(|e| format!("Could not start the shell: {e}"))?;
     #[cfg(windows)]
     let _job =
-        crate::studio_agent::ProcessJob::attach(child.id().ok_or("Command has no process ID")?)?;
+        crate::process_job::ProcessJob::attach(child.id().ok_or("Command has no process ID")?)?;
     #[cfg(unix)]
     let _group = ProcessGroup(child.id().ok_or("Command has no process ID")?);
     let stdout = child.stdout.take().expect("stdout is piped");

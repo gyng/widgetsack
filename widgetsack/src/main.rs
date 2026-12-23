@@ -70,6 +70,8 @@ pub mod overlay_diag;
 mod overlay_recovery;
 pub mod ping;
 pub mod process_diag;
+#[cfg(windows)]
+mod process_job;
 pub mod recyclebin;
 pub mod rss;
 mod sample_cache;
@@ -78,8 +80,6 @@ pub mod sensors;
 pub mod service_health;
 pub mod state;
 pub mod stocks;
-pub mod studio_agent;
-mod studio_agent_cli;
 pub mod timings;
 pub mod update;
 pub mod watchdog;
@@ -332,12 +332,6 @@ async fn main() -> Result<(), ()> {
                 // without this the WASAPI loopback + FFT thread keeps running for a dead consumer.
                 let spectrum = window.app_handle().state::<audio::SpectrumState>();
                 audio::forget_window(&spectrum, window.label());
-                if window.label() == "studio" {
-                    let agent = window
-                        .app_handle()
-                        .state::<studio_agent::StudioAgentState>();
-                    studio_agent::forget_studio(&agent);
-                }
             }
             // Flush window geometry to disk when the studio OR an overlay goes away: the overlays'
             // saved rects are the evidence the layout-key migration uses to put a layout back on its
@@ -370,7 +364,6 @@ async fn main() -> Result<(), ()> {
         .manage(mcp::McpState::new(browser_port))
         .manage(ha::HaState::default())
         .manage(llm::LlmState::default())
-        .manage(studio_agent::StudioAgentState::default())
         .manage(mqtt::MqttState::default())
         .manage(stocks::StocksState::default())
         .manage(weather::WeatherState::default())
@@ -389,10 +382,6 @@ async fn main() -> Result<(), ()> {
         })
         .invoke_handler(tauri::generate_handler![
             get_initial_sessions,
-            studio_agent::studio_agent_status,
-            studio_agent::studio_agent_run,
-            studio_agent::studio_agent_reply,
-            studio_agent::studio_agent_cancel,
             command::runner::run_widget_command,
             custom_html::register_custom_html,
             custom_html::release_custom_html,

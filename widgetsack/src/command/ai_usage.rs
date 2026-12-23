@@ -253,7 +253,7 @@ async fn codex_read() -> Result<Value, String> {
         .map_err(|_| "Codex CLI could not start. Install it and sign in.".to_string())?;
     #[cfg(windows)]
     let _job =
-        crate::studio_agent::ProcessJob::attach(child.id().ok_or("Codex has no process ID")?)?;
+        crate::process_job::ProcessJob::attach(child.id().ok_or("Codex has no process ID")?)?;
     let mut stdin = child.stdin.take().unwrap();
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     stdin.write_all(b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"widgetsack_usage\",\"version\":\"1\"},\"capabilities\":{\"experimentalApi\":true}}}\n").await.map_err(|e| e.to_string())?;
