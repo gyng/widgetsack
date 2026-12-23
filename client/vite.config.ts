@@ -10,6 +10,7 @@ const DOM_TESTS = [
 	'src/**/use*.test.ts',
 	'src/stores/*.test.ts',
 	'src/lib/studio/**/*.test.ts',
+	'src/lib/widgets/shader/*.test.ts',
 	'src/lib/{appUpdate,tts}.test.ts',
 	'src/lib/overlay.{display,reveal,watch}.test.ts',
 	'src/lib/calendar/processor.test.ts',
