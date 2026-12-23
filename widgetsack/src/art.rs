@@ -30,6 +30,7 @@ use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager, Runtime, UriSchemeContext};
 
 use crate::listener::{ImageWrapper, SessionUpdateEventWrapper};
+use crate::local_url::local_url;
 use crate::state::SessionRecord;
 
 /// How many distinct covers to retain in memory. Covers dedupe by content hash (same album → one
@@ -47,12 +48,9 @@ pub fn art_hash(data: &[u8]) -> u64 {
     hasher.finish()
 }
 
-/// The webview URL for a cover hash. On Windows/WebView2 an app-registered scheme `art` is served
-/// at `http://art.localhost/<path>` (NOT `art://…`, which is the macOS/Linux form); this app is
-/// Windows-only, so the http form is emitted directly. Mirror any change in the CSP `img-src` in
-/// tauri.conf.json and in `parse_hash`.
+/// The webview URL for a cover hash (platform-specific form: see local_url.rs).
 pub fn art_url(hash: u64) -> String {
-    format!("http://art.localhost/{hash}")
+    local_url("art", &hash.to_string())
 }
 
 /// Extract the cover hash from a request path like `/12345`. Portable across platforms (the key is
@@ -228,7 +226,7 @@ mod tests {
     fn art_url_and_parse_round_trip() {
         let h = art_hash(&[9, 9, 9]);
         let url = art_url(h);
-        assert_eq!(url, format!("http://art.localhost/{h}"));
+        assert_eq!(url, local_url("art", &h.to_string()));
         // The webview hands us only the path portion.
         assert_eq!(parse_hash(&format!("/{h}")), Some(h));
         assert_eq!(parse_hash("/not-a-number"), None);
@@ -299,7 +297,7 @@ mod tests {
     #[test]
     fn note_record_registers_media_cover_only() {
         use crate::listener::SessionUpdateEventWrapper;
-        use gsmtc::SessionModel;
+        use crate::media_model::SessionModel;
         let model = SessionModel {
             playback: None,
             timeline: None,

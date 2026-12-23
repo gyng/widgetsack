@@ -1,4 +1,4 @@
-//! Native WebView2 crash handling. A dead renderer can leave a perfectly valid HWND,
+//! Native webview crash handling. A dead renderer can leave a perfectly valid window,
 //! so window enumeration (and a refit event sent to JavaScript) cannot detect it.
 use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
@@ -139,25 +139,7 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
                         let Some(window) = app.get_webview_window(&label) else {
                             continue;
                         };
-                        // Tauri's reload() reports dispatch errors only. Check the native
-                        // result too so a dead controller escalates to a full rebuild.
-                        let handle = app.clone();
-                        let target = label.clone();
-                        if window
-                            .with_webview(move |view| {
-                                let result = unsafe {
-                                    view.controller()
-                                        .CoreWebView2()
-                                        .and_then(|core| core.Reload())
-                                };
-                                if result.is_err() {
-                                    schedule(&handle, &target, true, "WebView2 reload failed");
-                                }
-                            })
-                            .is_err()
-                        {
-                            schedule(&app, &label, true, "rebuild after reload failure");
-                        }
+                        reload(&app, &label, &window);
                     }
                 }
                 Some(Action::Rebuild) => rebuild(&app),
@@ -165,6 +147,36 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
             }
         });
     });
+}
+
+// Tauri's reload() reports dispatch errors only. Check the native result too so a dead controller
+// escalates to a full rebuild.
+#[cfg(windows)]
+fn reload(app: &tauri::AppHandle, label: &str, window: &tauri::WebviewWindow) {
+    let handle = app.clone();
+    let target = label.to_owned();
+    if window
+        .with_webview(move |view| {
+            let result = unsafe {
+                view.controller()
+                    .CoreWebView2()
+                    .and_then(|core| core.Reload())
+            };
+            if result.is_err() {
+                schedule(&handle, &target, true, "WebView2 reload failed");
+            }
+        })
+        .is_err()
+    {
+        schedule(app, label, true, "rebuild after reload failure");
+    }
+}
+
+#[cfg(not(windows))]
+fn reload(app: &tauri::AppHandle, label: &str, window: &tauri::WebviewWindow) {
+    if window.reload().is_err() {
+        schedule(app, label, true, "rebuild after reload failure");
+    }
 }
 
 pub fn refresh(app: &tauri::AppHandle) {
@@ -212,13 +224,35 @@ fn rebuild(app: &tauri::AppHandle) {
     });
 }
 
+/// Every new webview passes through here: note a rebuilt `main`, then subscribe to its failures.
 pub fn watch(webview: tauri::Webview) {
-    use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
     let label = webview.label().to_owned();
     if !overlay(&label) {
         return;
     }
     RECOVERY.lock().unwrap().ready(&label);
+    #[cfg(windows)]
+    subscribe(&webview, label);
+}
+
+/// WebKit's renderer-exit hook. There is no shared browser process to lose, so a reload is enough.
+#[cfg(target_os = "macos")]
+pub fn renderer_exited(webview: &tauri::Webview) {
+    let label = webview.label();
+    if !overlay(label) || RECOVERY.lock().unwrap().ignore_exit(Instant::now()) {
+        return;
+    }
+    schedule(
+        webview.app_handle(),
+        label,
+        false,
+        "WebKit content process exited",
+    );
+}
+
+#[cfg(windows)]
+fn subscribe(webview: &tauri::Webview, label: String) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
     let app = webview.app_handle().clone();
     if let Err(err) = webview.with_webview(move |view| {
         let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {

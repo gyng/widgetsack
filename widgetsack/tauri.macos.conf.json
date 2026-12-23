@@ -1,0 +1,21 @@
+{
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "scope": {
+          "allow": [
+            "/System/Library/Fonts/**",
+            "/Library/Fonts/**",
+            "$HOME/Library/Fonts/**",
+            "$APPCONFIG/wallpapers/**",
+            "$APPCONFIG/multi/wallpapers/**"
+          ],
+          "requireLiteralLeadingDot": true
+        }
+      }
+    }
+  },
+  "bundle": {
+    "targets": ["app"]
+  }
+}

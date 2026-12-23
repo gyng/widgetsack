@@ -2,8 +2,10 @@
     all(not(debug_assertions), target_os = "windows"),
     windows_subsystem = "windows"
 )]
+// Many pure seams only have a Windows caller so far; they stay compiled and tested everywhere. The
+// Windows lint still reports genuinely dead code.
+#![cfg_attr(not(windows), allow(dead_code))]
 
-use listener::{ManagerEventWrapper, SessionUpdateEventWrapper, session_listener_windows_gsmtc};
 use state::SessionRecord;
 use std::collections::HashMap;
 use tauri::async_runtime::Mutex;
@@ -42,9 +44,13 @@ pub mod keepalive;
 mod layout_grants;
 pub mod listener;
 pub mod llm;
+mod local_url;
 pub mod log;
 pub mod mcp;
 pub mod media;
+pub mod media_model;
+#[cfg(windows)]
+mod media_windows;
 pub mod mqtt;
 pub mod navguard;
 pub mod netconn;
@@ -179,23 +185,11 @@ async fn main() -> Result<(), ()> {
     // (before `log::init` wires the app handle) still hits stderr + the file.
     std::panic::set_hook(Box::new(log::log_panic));
 
-    // GSMTC (the Windows media-session manager) feeds the now-playing widget ONLY. If it can't be
-    // created — media APIs unavailable, a transient WinRT failure — degrade gracefully instead of
-    // crashing: log it and start the rest of the overlay app with the media pipeline disabled. One
-    // widget's data source must never take the whole overlay down (2026-07-10). `None` here skips
-    // spawning the listener task in `setup` below.
-    let rx_session_manager = match gsmtc::SessionManager::create().await {
-        Ok(rx) => Some(rx),
-        Err(err) => {
-            log::error("startup", "gsmtc unavailable; media sessions disabled")
-                .field("error", err)
-                .emit();
-            None
-        }
-    };
+    // `None` (no media source, or it failed to start) skips the listener task in `setup` below.
+    let media_source = listener::connect().await;
     // Capacity 16 (was 1): a burst of media events (e.g. a track change firing several
-    // SessionUpdateEvents) can't briefly block the gsmtc listener task on a full channel.
-    let (tx_gsmtc, mut rx_gsmtc) = mpsc::channel(16);
+    // SessionUpdateEvents) can't briefly block the media listener task on a full channel.
+    let (tx_media, mut rx_media) = mpsc::channel(16);
 
     // Single-instance MUST be the first plugin (its callback fires synchronously on a second
     // launch, before windows exist). A second launch opens/focuses the running app's studio
@@ -213,6 +207,10 @@ async fn main() -> Result<(), ()> {
             open_or_focus_studio(app);
         }))
     };
+    // WebKit reports a dead renderer through this app-wide hook; WebView2 needs a per-webview
+    // subscription instead (overlay_recovery::watch).
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(overlay_recovery::renderer_exited);
     builder
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("overlay-recovery")
@@ -329,7 +327,7 @@ async fn main() -> Result<(), ()> {
         .manage(sensors::ActiveSensors::default())
         .manage(audio::SpectrumState::default())
         .manage(process_diag::ProcDiag::default())
-        // Serve album art from memory over `art` (Windows/WebView2: http://art.localhost/<hash>).
+        // Serve album art from memory over `art` (URL form: local_url.rs).
         // Available to every webview (all overlays + the studio); keep the CSP `img-src` token in
         // tauri.conf.json in sync. The closure just forwards to the tested handler in art.rs.
         .register_uri_scheme_protocol("art", |ctx, request| art::serve_art(ctx, request))
@@ -496,23 +494,21 @@ async fn main() -> Result<(), ()> {
                 build_studio_window(app.handle());
             }
 
-            // Spawn the gsmtc listener ONLY when the session manager was created (see `main`). When it
-            // wasn't, `tx_gsmtc` is never moved into a listener task and drops at the end of `setup`,
-            // closing the channel so the consumer loop below exits cleanly instead of spinning.
-            if let Some(rx_session_manager) = rx_session_manager {
-                tauri::async_runtime::spawn(async move {
-                    session_listener_windows_gsmtc(rx_session_manager, tx_gsmtc).await
-                });
+            // Spawn the media listener ONLY when a source connected (see `main`). Otherwise `tx_media`
+            // is never moved into a listener task and drops at the end of `setup`, closing the channel
+            // so the consumer loop below exits cleanly instead of spinning.
+            if let Some(source) = media_source {
+                tauri::async_runtime::spawn(listener::run(source, tx_media));
             }
 
             let app_handle = app.handle().clone();
 
             tauri::async_runtime::spawn(async move {
                 // `while let` (not `loop { if let Some(..) }`): once the sender is dropped — which
-                // happens immediately when the listener above was never spawned (gsmtc failed) —
+                // happens immediately when the listener above was never spawned (no media source) —
                 // `recv()` returns `None` and the loop EXITS, instead of hot-spinning forever on a
                 // permanently-closed channel.
-                while let Some(event) = rx_gsmtc.recv().await {
+                while let Some(event) = rx_media.recv().await {
                     let state: State<AppState> = app_handle.state();
                     let mut sessions = state.sessions.lock().await;
                     let delta = updater(&mut sessions, event);

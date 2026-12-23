@@ -3,7 +3,9 @@ use std::{collections::HashMap, time::SystemTime};
 use serde::Serialize;
 
 use crate::bridge::{SESSION_CREATE_EVENT, SESSION_DELETE_EVENT, SESSION_UPDATE_EVENT};
-use crate::{ManagerEventWrapper, SessionUpdateEventWrapper, event::NpSessionEvent, log};
+use crate::event::NpSessionEvent;
+use crate::listener::{ManagerEventWrapper, SessionUpdateEventWrapper};
+use crate::log;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SessionRecord {
@@ -57,8 +59,6 @@ pub fn updater(
                     .emit();
                 return ("unsupported", None);
             };
-            // TODO: create np-widget-specific models for sessions and map gsmtc to it
-
             let mut updated_record = SessionRecord {
                 session_id: existing.session_id,
                 source: existing.source.clone(),
@@ -115,7 +115,7 @@ pub fn updater(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gsmtc::SessionModel;
+    use crate::media_model::SessionModel;
 
     /// A minimal `SessionModel` for building `SessionUpdateEventWrapper` events without any media
     /// hardware. Only `source` is meaningful here; the rest are absent (None/empty).

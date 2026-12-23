@@ -20,10 +20,11 @@ export type CssThreat = {
 const RESOURCE_REF = /(?:url|image|(?:-webkit-)?image-set|src)\(\s*(?=(['"]?)([^()'"]*))/gi;
 
 // Schemes that stay inside the webview, and the app's own custom-protocol hosts (convertFileSrc →
-// asset.localhost, the app origin tauri.localhost, album art art.localhost — see art.rs). The host
+// asset.localhost, the app origin tauri.localhost, album art art.localhost — see local_url.rs). WebKit
+// (macOS) uses the bare schemes instead: asset://localhost, tauri://localhost, art://localhost. The host
 // must END at a port / path / query / fragment, so `asset.localhost.evil.example` and
 // `asset.localhost@evil.example` (userinfo) are still remote.
-const LOCAL_SCHEME = /^(?:data|blob|asset):/i;
+const LOCAL_SCHEME = /^(?:data|blob|asset|tauri|art):/i;
 const LOCAL_HOST = /^https?:\/\/(?:asset|tauri|art)\.localhost(?::\d*)?(?:[/?#]|$)/i;
 const SCHEME = /^[a-z][a-z0-9+.-]+:/i;
 
@@ -32,7 +33,7 @@ const SCHEME = /^[a-z][a-z0-9+.-]+:/i;
  * something OUTSIDE the app when loaded against the app origin (http://tauri.localhost). Mirrors the
  * WHATWG URL parser's leniency rather than matching only canonical `https://`: leading C0/space and
  * embedded tab/newline are stripped, `\` counts as `/`, so a leading `//` (or `\\`, `/\`) is
- * scheme-relative, and ANY scheme other than data:/blob:/asset: or an app host — `https:evil.example`,
+ * scheme-relative, and ANY scheme other than data:/blob:, an app scheme or an app host — `https:evil.example`,
  * `https:/evil`, `ftp:`, `file:` — is treated as remote. A bare relative / root-relative path is
  * local; a one-letter "scheme" is a Windows drive path (`C:\…`), which the URL parser cannot fetch.
  * Pure.

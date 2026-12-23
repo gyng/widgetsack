@@ -3,6 +3,7 @@
 //! WebView2 renderer has stopped answering the JS diagnostics bridge.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(windows)]
 use tauri::Manager;
 
 /// Repeated tray clicks can request many after-action snapshots within 1.5 seconds. Keep only

@@ -441,6 +441,7 @@ pub fn forget_studio(state: &StudioAgentState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
     use tokio::io::{AsyncBufReadExt, BufReader};
     #[tokio::test]
     #[ignore = "Read-only smoke check of installed agents; requires local Pi/Codex/Claude installations"]

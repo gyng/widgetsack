@@ -18,7 +18,9 @@
 //! pump — `WM_DISPLAYCHANGE` is only delivered to a window whose thread pumps messages, and the
 //! clickthrough/keepalive threads have none. No-op off Windows.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
+#[cfg(windows)]
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 /// Coalesce display signals for three seconds to let returning monitors enumerate before recovery.

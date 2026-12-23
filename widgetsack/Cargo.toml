@@ -43,7 +43,9 @@ serde = { version = "1.0", features = ["derive", "rc"] }
 # unit-tested on any OS even though capture (wasapi) is Windows-only.
 realfft = "3"
 sysinfo = "0.39"
-tauri = { version = "2", features = ["devtools", "protocol-asset", "tray-icon"] }
+# macos-private-api: transparent windows on macOS (no effect elsewhere). It must match
+# `macOSPrivateApi` in tauri.conf.json, which the Tauri build script checks on every platform.
+tauri = { version = "2", features = ["devtools", "macos-private-api", "protocol-asset", "tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 tokio = { version = "1", features = ["full"] }
 # HA WebSocket stream. native-tls handles wss:// (valid certs transparently via connect_async;
