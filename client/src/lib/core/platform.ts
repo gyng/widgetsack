@@ -12,7 +12,6 @@ export function isMacWebview(userAgent: string): boolean {
 export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 	'audiomixer', // macOS has no per-app volume
 	'monitorswitch',
-	'nowplaying',
 	'recyclebin', // reading the Trash needs Full Disk Access
 	'spectrum', // needs the system audio recording permission
 	'zone'

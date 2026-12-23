@@ -29,7 +29,11 @@ pub async fn connect() -> Option<SessionSource> {
 }
 
 /// Forward session events until the manager goes away.
-pub async fn run(mut manager_rx: SessionSource, tx: mpsc::Sender<NpSessionEvent>) {
+pub async fn run(
+    _app: tauri::AppHandle,
+    mut manager_rx: SessionSource,
+    tx: mpsc::Sender<NpSessionEvent>,
+) {
     while let Some(evt) = manager_rx.recv().await {
         match evt {
             ManagerEvent::SessionCreated {

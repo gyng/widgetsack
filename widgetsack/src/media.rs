@@ -1,7 +1,7 @@
 //! Media transport control + capabilities for the now-playing widget. The GSMTC listener
 //! (listener.rs) is read-only — it hands back metadata, not a controllable session — so playback
 //! control and the per-session "which controls are enabled" flags go straight to the Windows
-//! GlobalSystemMediaTransportControlsSessionManager here. Windows-only.
+//! GlobalSystemMediaTransportControlsSessionManager here (media_macos.rs on macOS).
 
 use serde::Serialize;
 
@@ -172,7 +172,15 @@ fn session_for_source(
     None
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+use crate::media_macos::control;
+
+#[cfg(target_os = "macos")]
+async fn capabilities(source: Option<String>) -> Result<Option<MediaCaps>, String> {
+    Ok(crate::media_macos::capabilities(source.as_deref()))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 async fn control(
     _action: String,
     _source: Option<String>,
@@ -181,7 +189,7 @@ async fn control(
     Err("media control is only available on Windows".to_string())
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 async fn capabilities(_source: Option<String>) -> Result<Option<MediaCaps>, String> {
     Err("media control is only available on Windows".to_string())
 }

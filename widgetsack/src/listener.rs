@@ -1,6 +1,6 @@
 //! Media-session events in the app's own types, and the platform source that produces them. The
-//! source is the Windows media-session manager (media_windows.rs); other platforms have none yet, so
-//! the now-playing pipeline there simply stays empty.
+//! source is the Windows media-session manager (media_windows.rs) or the macOS players
+//! (media_macos.rs); elsewhere there is none and the now-playing pipeline simply stays empty.
 
 use std::fmt;
 use std::sync::Arc;
@@ -10,12 +10,14 @@ use serde::{Serialize, Serializer};
 
 use crate::media_model::SessionModel;
 
+#[cfg(target_os = "macos")]
+pub use crate::media_macos::{connect, run};
 #[cfg(windows)]
 pub use crate::media_windows::{connect, run};
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub use no_source::{connect, run};
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 mod no_source {
     use tokio::sync::mpsc;
 
@@ -29,7 +31,11 @@ mod no_source {
         None
     }
 
-    pub async fn run(source: SessionSource, _tx: mpsc::Sender<NpSessionEvent>) {
+    pub async fn run(
+        _app: tauri::AppHandle,
+        source: SessionSource,
+        _tx: mpsc::Sender<NpSessionEvent>,
+    ) {
         match source {}
     }
 }

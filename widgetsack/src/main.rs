@@ -56,6 +56,8 @@ mod macos_audio;
 mod macos_sensors;
 pub mod mcp;
 pub mod media;
+#[cfg(target_os = "macos")]
+mod media_macos;
 pub mod media_model;
 #[cfg(windows)]
 mod media_windows;
@@ -517,7 +519,7 @@ async fn main() -> Result<(), ()> {
             // is never moved into a listener task and drops at the end of `setup`, closing the channel
             // so the consumer loop below exits cleanly instead of spinning.
             if let Some(source) = media_source {
-                tauri::async_runtime::spawn(listener::run(source, tx_media));
+                tauri::async_runtime::spawn(listener::run(app.handle().clone(), source, tx_media));
             }
 
             let app_handle = app.handle().clone();

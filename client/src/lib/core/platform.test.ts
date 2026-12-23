@@ -16,8 +16,7 @@ describe('isMacWebview', () => {
 
 describe('MAC_UNSUPPORTED_WIDGETS', () => {
 	it('names real widget types', () => {
-		// now-playing is registered by its plugin, not as a built-in.
-		const unknown = [...MAC_UNSUPPORTED_WIDGETS].filter((t) => t !== 'nowplaying' && !getMeta(t));
+		const unknown = [...MAC_UNSUPPORTED_WIDGETS].filter((t) => !getMeta(t));
 		expect(unknown).toEqual([]);
 	});
 });
