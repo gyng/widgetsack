@@ -1,6 +1,17 @@
 // Theme requests from an agent: the same choices as the Themes page, checked and turned into token
 // edits. Pure.
-import { builtinIdOf, builtinName, BUILTIN_THEMES } from './builtinThemes';
+import { builtinIdOf, builtinName, BUILTIN_THEMES, EFFECT_THEME_CSS } from './builtinThemes';
+import {
+	effectErrorText,
+	effectProblems,
+	MAX_SENSORS,
+	readEffect,
+	writeEffect,
+	type Effect,
+	type EffectTrial
+} from './effect';
+import { GOOD_MS, MAX_CHANGE } from './effectGuard';
+import { shaderOf } from './traceScene';
 import { didYouMean } from './closest';
 import { DESIGN_DENSITIES } from './designPresets';
 import { cssProblem, tokenProblem } from './studioOps';
@@ -27,6 +38,14 @@ export type ThemeRequest = {
 	css?: string;
 	name?: string;
 	replace?: boolean;
+	/** A GPU effect for the theme `name`; null takes it out. */
+	effect?: EffectRequest | null;
+};
+export type EffectRequest = {
+	source: string;
+	sensors?: string[];
+	still?: boolean;
+	merged?: boolean;
 };
 export type ThemeState = { theme: string; css: string; overrides: Tokens; userThemes: string[] };
 
@@ -43,7 +62,9 @@ const SIZE_TOKENS = Object.keys(DESIGN_DENSITIES[0].tokens);
 /** The theme in use, what each option is set to, and what else it can be. */
 export function describeTheme({ theme, css, overrides }: ThemeState) {
 	const now = readThemeOptions(overrides);
-	const settings = themeSettings(composeTheme(theme, css, overrides));
+	const composed = composeTheme(theme, css, overrides);
+	const settings = themeSettings(composed);
+	const effect = readEffect(composed);
 	// Listed as an option or a setting already, so not again as loose tokens.
 	const known = [...settings.map((s) => s.key), ...(now.size ? SIZE_TOKENS : [])];
 	return {
@@ -63,7 +84,15 @@ export function describeTheme({ theme, css, overrides }: ThemeState) {
 			Object.entries(overrides).filter(
 				([key]) => !/^--np-(theme-|design-)/.test(key) && !known.includes(key)
 			)
-		)
+		),
+		...(effect && {
+			effect: {
+				source: effect.source,
+				still: effect.still,
+				merged: effect.merged,
+				sensors: effect.sensors
+			}
+		})
 	};
 }
 
@@ -114,6 +143,73 @@ export function themeTokenEdits(request: ThemeRequest, state: ThemeState): Token
 	const problem = request.tokens && tokenProblem(request.tokens);
 	if (problem) throw new Error(`"tokens" ${problem}`);
 	return { ...edits, ...request.tokens };
+}
+
+/**
+ * The stylesheet a request saves and the name it gets, checked, or null when it saves none. An effect
+ * without `css` goes into the theme it replaces, else on the default look with text that follows the
+ * wallpaper. `read` loads one of the user's themes.
+ */
+export async function themeToSave(
+	request: ThemeRequest,
+	userThemes: string[],
+	read: (name: string) => Promise<string>
+): Promise<{ name: string; css: string; effect: Effect | null } | null> {
+	const { effect } = request;
+	if (request.css === undefined && effect === undefined) return null;
+	if (effect) checkEffect(effect);
+	const name = checkThemeCss({ ...request, css: request.css ?? '' }, userThemes);
+	const css = request.css ?? (userThemes.includes(name) ? await read(name) : EFFECT_THEME_CSS);
+	const next = effect === undefined ? css : writeEffect(css, effect);
+	checkThemeCss({ ...request, css: next }, userThemes);
+	const found = readEffect(next);
+	if (!found && shaderOf(next) === 'custom')
+		throw new Error(
+			'"css" asks for --np-shader: custom but has no "/* @effect" … "@end */" block. Send the effect as "effect" instead.'
+		);
+	return { name, css: next, effect: found };
+}
+
+function checkEffect({ source, sensors = [] }: EffectRequest) {
+	if (typeof source !== 'string' || !source.trim())
+		throw new Error('"effect" needs a "source" of GLSL. Read studio_catalog {"topic":"effects"}.');
+	const errors = effectProblems(source);
+	if (errors.length) throw effectError(effectErrorText(errors));
+	if (
+		!Array.isArray(sensors) ||
+		sensors.length > MAX_SENSORS ||
+		!sensors.every((id) => typeof id === 'string' && /^[\w.:/-]{1,80}$/.test(id))
+	)
+		throw new Error(`"sensors" must be up to ${MAX_SENSORS} sensor ids.`);
+}
+const effectError = (why: string) =>
+	new Error(
+		`The effect was not saved and the theme did not change. Lines are those of your source:\n${why}`
+	);
+
+/** What to tell an agent about an effect that was tried out. Throws when it can't be used. */
+export function effectReport(
+	{ sensors, still }: Effect,
+	trial: EffectTrial,
+	knownSensors: string[]
+): { msPerFrame: number; changePerSecond: number; warnings: string[] } {
+	if ('errors' in trial) throw effectError(effectErrorText(trial.errors));
+	if ('refused' in trial)
+		throw new Error(`The effect was not saved and the theme did not change. ${trial.refused}`);
+	const { msPerFrame, changePerSecond, drawn } = trial;
+	const warnings = sensors
+		.filter((id) => !knownSensors.includes(id))
+		.map((id) => `No sensor "${id}" has been seen, so it reads 0.${didYouMean(id, knownSensors)}`);
+	if (!drawn) warnings.push('It draws nothing with a normal widget layout.');
+	if (msPerFrame > GOOD_MS)
+		warnings.push(`It is heavy: ${msPerFrame} ms per frame. Aim for under ${GOOD_MS}.`);
+	if (changePerSecond > MAX_CHANGE)
+		warnings.push(
+			`It moves too fast to stay in the background: ${changePerSecond}% of the picture changes each second. Aim for under ${MAX_CHANGE}, or make it still.`
+		);
+	if (!still && changePerSecond === 0)
+		warnings.push('Nothing in it moves. Pass "still": true so it only draws on a change.');
+	return { msPerFrame, changePerSecond, warnings };
 }
 
 /** Check a stylesheet to save as one of the user's themes. */

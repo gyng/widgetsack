@@ -550,6 +550,8 @@ pub struct Region {
 
 async fn screenshot(app: &AppHandle, args: Value) -> Result<Value, String> {
     let region = if args["window"] == true {
+        // Asking also tells Studio to hold its GPU layers still; without them the picture is only plainer.
+        let _ = call_studio(app, "studio_region", json!({})).await;
         None
     } else {
         let region = call_studio(app, "studio_region", json!({"id": args["id"]})).await?;

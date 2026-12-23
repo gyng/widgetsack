@@ -85,5 +85,6 @@ it('answers by topic', async () => {
 		expect.objectContaining({ theme: 'Dial theme' })
 	);
 	expect(await ask({ topic: 'theming' })).toEqual({ topic: 'theming', text: 'about theming' });
+	expect(await ask({ topic: 'effects' })).toEqual({ topic: 'effects', text: 'about effects' });
 	await expect(ask({ topic: 'weather' })).rejects.toThrow('Topics: sensors');
 });

@@ -43,12 +43,13 @@
 					},
 					"topic": {
 						"type": "string",
-						"description": "sensors: all of them with values. themes: all of them. theming: the CSS and tokens reference. templating: text formats and formulas.",
+						"description": "sensors: all of them with values. themes: all of them. theming: the CSS and tokens reference. templating: text formats and formulas. effects: how to write a GPU effect for a theme.",
 						"enum": [
 							"sensors",
 							"themes",
 							"theming",
-							"templating"
+							"templating",
+							"effects"
 						]
 					}
 				},
@@ -556,11 +557,38 @@
 					},
 					"name": {
 						"type": "string",
-						"description": "Name for \"css\""
+						"description": "Name for \"css\" or \"effect\""
 					},
 					"replace": {
 						"type": "boolean",
-						"description": "Allow \"css\" to overwrite a theme of that name"
+						"description": "Allow \"css\" or \"effect\" to change a theme of that name"
+					},
+					"effect": {
+						"type": ["object", "null"],
+						"description": "Put a GPU effect behind the widgets in the theme \"name\"; null takes it out. Read studio_catalog {\"topic\":\"effects\"} first",
+						"properties": {
+							"source": {
+								"type": "string",
+								"description": "GLSL that defines look() or overlay()"
+							},
+							"sensors": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "Sensor ids it reads"
+							},
+							"still": {
+								"type": "boolean",
+								"description": "Draw only when something changes. Prefer this"
+							},
+							"merged": {
+								"type": "boolean",
+								"description": "Treat widgets less than 24 pixels apart as one box"
+							}
+						},
+						"required": ["source"],
+						"additionalProperties": false
 					}
 				},
 				"additionalProperties": false

@@ -65,12 +65,15 @@ import {
 import { assembleStyles } from '../core/style';
 import { extractFontFamilies, tokensToCss } from '../core/tokens';
 import { composeTheme, themeOptionEdit, themeSettings } from '../core/themeOptions';
+import { loadThemeCss } from '../bridge/themes';
 import { shaderOf } from '../core/traceScene';
 import { readEffect, type Effect } from '../core/effect';
 import { pictureFor } from '../core/effectScene';
 import { drawSize, effectScale } from '../core/gpuLimits';
 import { useDesktopPicture } from './canvas/useDesktopPicture';
 import GpuLayer, { type GpuView } from './shader/GpuLayer';
+import { effectProblem } from './shader/effectState';
+import { holdStills } from './shader/stills';
 import StageGrid from './canvas/StageGrid';
 import BackgroundLayer from './BackgroundLayer';
 import { findNode, findParent, removeNode } from '../core/layoutEdit';
@@ -1533,9 +1536,11 @@ export default function Canvas({ studio = false }: Props) {
 				readSensor: (id) => hub.sensor(id).getSnapshot().value,
 				userThemes: themeList,
 				docs: async (topic) =>
-					topic === 'theming'
-						? (await import('../core/themingDocs')).themingReferenceMarkdown()
-						: (await import('../core/templatingDocs')).templatingReferenceMarkdown(listMetas())
+					topic === 'effects'
+						? (await import('../core/effectDocs')).effectGuideMarkdown()
+						: topic === 'theming'
+							? (await import('../core/themingDocs')).themingReferenceMarkdown()
+							: (await import('../core/templatingDocs')).templatingReferenceMarkdown(listMetas())
 			}),
 			theme: () => ({
 				theme: selectedTheme,
@@ -1546,6 +1551,9 @@ export default function Canvas({ studio = false }: Props) {
 			setTheme,
 			setTokens: (tokens) => handleOp({ op: 'setTokens', tokens }),
 			saveTheme,
+			readTheme: (name) => loadThemeCss(name, true),
+			tryEffect,
+			effectProblem,
 			openMonitor: switchMonitor,
 			openWidget: openExistingDef,
 			async newWidget(name, size) {
@@ -1568,6 +1576,7 @@ export default function Canvas({ studio = false }: Props) {
 			},
 			save: commitSave,
 			region(id) {
+				holdStills(); // Rust asks where to look right before it takes the picture
 				const element = id
 					? document.querySelector(
 							`.world :is([data-id="${CSS.escape(id)}"], [data-w="${CSS.escape(id)}"])`
