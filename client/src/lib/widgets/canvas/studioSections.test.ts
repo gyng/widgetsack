@@ -16,14 +16,13 @@ describe('studio nav SECTIONS', () => {
 		]);
 	});
 
-	it('puts Settings in the foot group (the <gap> before it)', () => {
+	it('puts Settings in the foot group ', () => {
 		expect(SECTIONS.filter((s) => s.group === 'foot').map((s) => s.id)).toEqual(['settings']);
 	});
 
-	it('has unique ids and a non-empty icon + short label for each', () => {
+	it('has unique ids and a non-empty short label for each', () => {
 		expect(new Set(SECTIONS.map((s) => s.id)).size).toBe(SECTIONS.length);
 		for (const s of SECTIONS) {
-			expect(s.icon).toBeTruthy();
 			expect(s.short).toBeTruthy();
 		}
 	});
@@ -44,17 +43,6 @@ describe('studio nav SECTIONS', () => {
 		for (const s of SECTIONS) {
 			expect(`${s.label} ${s.short}`).not.toMatch(/\b(Defs|Backdrop|Sacks)\b/);
 		}
-	});
-
-	it('uses a distinct glyph per section (no overloaded icons)', () => {
-		const icons = SECTIONS.map((s) => s.icon);
-		expect(new Set(icons).size).toBe(icons.length);
-	});
-
-	it('keeps the nav glyphs off the in-canvas "copy" (⧉) and "container/grid" (▦) signifiers', () => {
-		const icons = SECTIONS.map((s) => s.icon);
-		expect(icons).not.toContain('⧉');
-		expect(icons).not.toContain('▦');
 	});
 });
 

@@ -2702,9 +2702,13 @@ export default function Canvas({ studio = false }: Props) {
 									>
 										<Icon name="menu" />
 									</button>
+									<Suspense fallback={null}>
+										<NavRail active={navSection} onSelect={navToSection} />
+									</Suspense>
+									<div className="bar-space" data-tauri-drag-region />
 									{/* Quick theme switch, mirroring the Themes section's picker — global, so it stays
 										    enabled while designing a widget; the full editor lives in the Themes section. */}
-									<span className="lbl" data-tauri-drag-region>
+									<span className="lbl theme-label" data-tauri-drag-region>
 										Theme
 									</span>
 									<Select
@@ -2755,18 +2759,6 @@ export default function Canvas({ studio = false }: Props) {
 											Cancel
 										</button>
 									)}
-									{/* The studio previews every edit straight to the desktop: while dirty, say so in one
-									    persistent line next to the Save decision (the tooltip alone was easy to miss). */}
-									{dirty && (
-										<span className="save-hint" role="status">
-											Changes are live on your desktop · Save to keep · Cancel to revert
-										</span>
-									)}
-									{showSubbar && (
-										<button type="button" aria-label="Add widget" onClick={focusAddPalette}>
-											<Icon name="plus" /> Add widget
-										</button>
-									)}
 									<button
 										type="button"
 										aria-label="Studio AI assistant"
@@ -2775,7 +2767,7 @@ export default function Canvas({ studio = false }: Props) {
 											setAssistantOpen((open) => !open);
 										}}
 									>
-										<Icon name="chat" /> Assistant
+										<Icon name="chat" /> <span className="bar-label">Assistant</span>
 									</button>
 									{/* Dev/extra-instance badge (main.rs is_dev_instance): a --multi or debug build run
 									    alongside the installed release shows this so the two are distinguishable. */}
@@ -2942,6 +2934,9 @@ export default function Canvas({ studio = false }: Props) {
 											developer={developerMode}
 											copyDebug={copyDebug}
 										/>
+										<button type="button" aria-label="Add widget" onClick={focusAddPalette}>
+											<Icon name="plus" /> Add widget
+										</button>
 									</div>
 								)}
 								{!designing && (
@@ -2961,6 +2956,12 @@ export default function Canvas({ studio = false }: Props) {
 									className="powerbar"
 									aria-label={showSubbar ? 'Keyboard and pointer shortcuts' : 'Studio status'}
 								>
+									{/* Every edit is already on the desktop: while dirty, say so and name the way back. */}
+									{dirty && (
+										<span className="save-hint" role="status">
+											Changes are live on your desktop · Save to keep · Cancel to revert
+										</span>
+									)}
 									{savedFlash && (
 										<span className="seg flash" key="saved-flash">
 											<span className="lbl">✓ saved</span>
@@ -3134,7 +3135,6 @@ export default function Canvas({ studio = false }: Props) {
 						{studio ? (
 							<>
 								<Suspense fallback={null}>
-									<NavRail active={navSection} onSelect={navToSection} />
 									{sharedEditRequest &&
 										library?.defs.find((def) => def.id === sharedEditRequest) && (
 											<SharedWidgetEditDialog
@@ -3313,7 +3313,7 @@ export default function Canvas({ studio = false }: Props) {
 										<ErrorBoundary label="Themes" resetKey={navSection} onCopy={copyToClipboard}>
 											<div className="rail-panel">
 												<h2 className="rp-hd">Themes</h2>
-												{/* Built-in presets (grouped Classic / Light / Dark / Fun) are immutable — they offer
+												{/* Built-in presets (grouped Minimal / Classic / Light / Dark / Fun) are immutable — they offer
 										    "duplicate to edit" (⎘) only. Your own themes get raw-CSS edit (✎), duplicate (⎘),
 										    and delete (✕); "(default)" stays a plain reset. */}
 												<ThemeList

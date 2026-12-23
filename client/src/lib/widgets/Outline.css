@@ -125,7 +125,7 @@
 	position: absolute;
 	left: 6px;
 	top: 0;
-	border-left: 1px solid rgba(var(--ui-accent-rgb), 0.4);
+	border-left: 1px solid var(--ui-border);
 }
 /* An ancestor that still has siblings below → a full-height vertical guide. */
 .outline .lane.v::before {
@@ -145,7 +145,7 @@
 	left: 6px;
 	top: 50%;
 	width: 7px;
-	border-top: 1px solid rgba(var(--ui-accent-rgb), 0.4);
+	border-top: 1px solid var(--ui-border);
 }
 
 .outline .row.root {
@@ -159,11 +159,10 @@
 }
 
 .outline .row.sel {
-	background: rgba(var(--ui-accent-rgb), 0.18);
-	/* A solid 2px (vs the dashed/faint drop states) full-opacity outline so selection reads by SHAPE,
-	   not only the mint tint — survives low vision / low-quality panels (WCAG 1.4.1). */
-	outline: 2px solid rgb(var(--ui-accent-rgb));
-	outline-offset: -1px;
+	background: rgba(var(--ui-accent-rgb), 0.12);
+	/* A full-opacity bar on the leading edge so selection reads by SHAPE, not only the tint
+	   (WCAG 1.4.1), and stays distinct from the dashed drop states. */
+	box-shadow: inset 2px 0 0 rgb(var(--ui-accent-rgb));
 }
 
 /* Cross-highlight: this row's widget/container is hovered on the stage (or this row is hovered). */
@@ -294,8 +293,9 @@
 }
 
 .outline button {
-	background: var(--ui-raised);
-	border: 1px solid var(--ui-border-strong);
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
 	font-size: var(--text-sm);
@@ -303,7 +303,7 @@
 }
 
 .outline button:hover:not(:disabled) {
-	border-color: rgb(var(--ui-accent-rgb));
+	background: rgba(var(--ui-accent-rgb), 0.08);
 }
 
 .outline button:disabled {

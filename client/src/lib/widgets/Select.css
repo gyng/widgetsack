@@ -1,5 +1,5 @@
-/* The shared <Select> control. Mirrors the studio's native input/select look (themeable, Plex Sans,
-   var(--text-md), var(--ui-border) border, accent on hover/focus). The menu is portaled to <body> and fixed-positioned, so these
+/* The shared <Select> control. Mirrors the studio's native input/select look (themeable, Geist,
+   var(--text-md), an outline and a chevron at rest, accent on hover/focus). The menu is portaled to <body> and fixed-positioned, so these
    .np-select-menu styles are intentionally NOT scoped to any panel. */
 
 .np-select {
@@ -8,14 +8,16 @@
 	min-width: 0;
 }
 
-.np-select-trigger {
+/* Two classes, so a panel's own `button` rules can't strip the outline. */
+.np-select .np-select-trigger {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
 	width: 100%;
 	box-sizing: border-box;
 	background: var(--ui-raised);
-	border: 1px solid var(--ui-border);
+	/* Outlined at rest: a select must not pass for a label. */
+	border: 1px solid var(--ui-control-line);
 	border-radius: var(--radius-control);
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
@@ -26,11 +28,11 @@
 	text-align: left;
 	cursor: pointer;
 }
-.np-select-combo .np-select-trigger {
+.np-select.np-select-combo .np-select-trigger {
 	padding: 0; /* the inner <input> carries the padding */
 	cursor: text;
 }
-.np-select-trigger:hover {
+.np-select .np-select-trigger:hover {
 	border-color: rgb(var(--ui-accent-rgb));
 }
 .np-select-combo:focus-within .np-select-trigger {
@@ -65,9 +67,10 @@
 	flex: 0 0 auto;
 	background: transparent;
 	border: none;
-	color: var(--ui-fg-dim);
-	font-size: var(--text-xs);
-	line-height: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--ui-fg);
 	padding: 0 var(--space-1);
 	cursor: pointer;
 }
@@ -88,7 +91,7 @@
 	padding: var(--space-1);
 	list-style: none;
 	background: var(--ui-raised);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.5);
+	border: 1px solid var(--ui-border);
 	border-radius: var(--radius-panel);
 	max-height: 248px;
 	overflow-y: auto;
@@ -151,4 +154,35 @@
 	max-width: 45%;
 	white-space: normal;
 	overflow-wrap: anywhere;
+}
+
+/* Native selects draw the same outline and chevron as the shared control. `.edit` is always present
+   while the chrome shows; it lifts this above each panel's own `select` rules. */
+.canvas.studio.edit
+	:is(.rail-panel, .inspector, .outline, .studio-bar, .studio-assistant)
+	select:not([data-w] *) {
+	appearance: none;
+	min-height: var(--control-h);
+	padding: var(--space-1) 28px var(--space-1) var(--space-4);
+	border: 1px solid var(--ui-control-line);
+	border-radius: var(--radius-control);
+	color: var(--ui-fg);
+	font-family: var(--ui-font);
+	font-size: var(--text-md);
+	cursor: pointer;
+	background:
+		linear-gradient(45deg, transparent 43%, var(--ui-fg) 43% 57%, transparent 57%) right 14px
+			center / 5px 5px no-repeat,
+		linear-gradient(-45deg, transparent 43%, var(--ui-fg) 43% 57%, transparent 57%) right 9px
+			center / 5px 5px no-repeat,
+		var(--ui-raised);
+}
+.canvas.studio.edit
+	:is(.rail-panel, .inspector, .outline, .studio-bar, .studio-assistant)
+	select:not([data-w] *):hover {
+	border-color: rgb(var(--ui-accent-rgb));
+}
+.np-select .np-select-caret {
+	border: 0;
+	background: transparent;
 }

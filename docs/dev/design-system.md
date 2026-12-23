@@ -5,22 +5,23 @@ Preserve configurable widget fonts, colors, and themes.
 
 ## References and direction
 
+Studio is monochrome and built from columns: text, alignment, and hairlines carry the structure.
 Use [Fluent 2 typography](https://fluent2.microsoft.design/typography) and
-[spacing](https://fluent2.microsoft.design/layout) as the structural reference. Use surface hierarchy and action placement from
-[Linear's interface refresh](https://linear.app/now/behind-the-latest-design-refresh).
+[spacing](https://fluent2.microsoft.design/layout) as the structural reference.
 
-These references guide hierarchy and layout. Widgetsack owns its fonts, colors, and theme system.
-
-- Studio uses locally bundled [IBM Plex Sans](https://github.com/IBM/plex), with system sans-serif fallbacks.
+- Studio uses locally bundled [Geist](https://github.com/vercel/geist-font), with system sans-serif fallbacks.
+- Panel titles use Geist Pixel Square through `--ui-font-display`.
 - Code, expressions, and identifiers use a separate monospace token.
 - Widget readings retain Bahnschrift and the existing `--np-font` / `--np-font-display` overrides.
-- Use teal for selection, focus, and useful emphasis. Reserve state colors for actual state.
-- Prefer spacing and surface changes to repeated boxes and accent-colored borders.
+- The default accent is the text color. Show selection with an underline, a leading bar, or a quiet fill.
+- Reserve color for state. A selected theme can still give Studio its own accent.
+- Prefer spacing to boxes. Separate columns and sections with a 1px `--ui-border` line.
+- Navigation is a row of text labels in the title bar. Do not add icons to it.
 
 ## Typography
 
-Define font size and line height together. Use weight 450 for Studio content and controls, and
-600 for headings. The slightly firmer body weight improves small text on dark surfaces.
+Define font size and line height together. Use weight 400 for Studio content and controls, and
+600 for section headings. Geist Pixel has one weight, so use it at 400.
 All sizes below are CSS pixels before the user's display scaling.
 
 | Role    | Size / line height | Use                                                 |
@@ -59,10 +60,13 @@ Compact secondary controls may use 28px when their labels and focus rings still 
 radio glyphs keep their own size; their surrounding label is the click target. Preserve the
 existing 44px widget touch-target option.
 
+Selects, native or shared, always show a `--ui-control-line` outline and a chevron. Actions can be plain text;
+a control that opens a list must not look like a label.
+
 Use 4px control corners and 6px panel/menu corners. Avoid enclosing every row in a card. Keep the current theme colors and visible keyboard focus.
 
 Studio shell actions use the shared stroke icons, control corners and selected-state colours.
-Panel titles use sentence case at 20/26 with weight 600; section headings use 16/22.
+Panel titles use sentence case at 20/26; section headings use 16/22.
 Settings uses a compact navigation column. Integration navigation can grow with its pane.
 Forms and shortcut rows must wrap inside the available detail column, including beside Assistant.
 Keep simple Background, Share and Saved layouts forms within 640px; browsing grids can use the full pane.
@@ -110,7 +114,11 @@ Add semantic roles rather than scattering new font and spacing literals through 
 
 Bundle the font locally and retain its license. The app must not need a font CDN or a network
 connection to render the Studio. Wait for fonts before taking documentation screenshots.
-The packaged font license is `licenses/ibm-plex-sans.txt`.
+The packaged font license is `licenses/geist.txt`. Declare faces in `client/src/fonts.css` and list them in
+`client/src/lib/core/bundledFonts.ts`, so the installed-font loader skips them.
+
+The Minimal widget styles (Hairline, Type Only, Pixel, Teal Hairline) are built-in themes. Their tokens are in
+`core/builtinThemes.ts` and their rules in `core/widgetStyles.ts`.
 
 ## Validation
 

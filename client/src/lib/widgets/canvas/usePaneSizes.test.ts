@@ -57,7 +57,7 @@ describe('usePaneSizes', () => {
 	it('studio role seeds from defaults and exposes inline CSS vars', () => {
 		const { result } = renderHook(() => usePaneSizes(true));
 		expect(result.current.vars).toEqual({
-			'--rail-l': '274px',
+			'--rail-l': '224px',
 			'--rail-r':
 				'min(360px, max(280px, calc(100vw - var(--rail-l) - var(--assistant-w) - var(--tree-inset, 0px) - 400px)))',
 			'--tree-w': '200px'
@@ -93,7 +93,7 @@ describe('usePaneSizes', () => {
 		localStorage.setItem(KEY, JSON.stringify({ railR: 300 })); // railL + treeW absent → defaults
 		const { result } = renderHook(() => usePaneSizes(true));
 		expect(result.current.vars).toEqual({
-			'--rail-l': '274px',
+			'--rail-l': '224px',
 			'--rail-r':
 				'min(300px, max(280px, calc(100vw - var(--rail-l) - var(--assistant-w) - var(--tree-inset, 0px) - 400px)))',
 			'--tree-w': '200px'
@@ -107,20 +107,20 @@ describe('usePaneSizes', () => {
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 140 }));
 		});
-		// 274 (start) + 40 (dx) = 314.
-		expect(result.current.vars['--rail-l' as keyof typeof result.current.vars]).toBe('314px');
+		// 224 (start) + 40 (dx) = 264.
+		expect(result.current.vars['--rail-l' as keyof typeof result.current.vars]).toBe('264px');
 
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointerup'));
 		});
 		// Persisted on release.
-		expect(JSON.parse(localStorage.getItem(KEY)!).railL).toBe(314);
+		expect(JSON.parse(localStorage.getItem(KEY)!).railL).toBe(264);
 
 		// Listeners removed: a further move after pointerup does nothing.
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 999 }));
 		});
-		expect(result.current.vars['--rail-l' as keyof typeof result.current.vars]).toBe('314px');
+		expect(result.current.vars['--rail-l' as keyof typeof result.current.vars]).toBe('264px');
 	});
 
 	it('the right rail grows as its divider moves left (-dx)', () => {

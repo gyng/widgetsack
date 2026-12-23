@@ -40,9 +40,9 @@
 	--subbar-h: 0px;
 	/* The footer keeps its height across sections; only its contextual contents change. */
 	--bar-b: 24px;
-	--nav-w: 80px;
+	--nav-w: 0px; /* navigation sits in the title bar; panels start at the window edge */
 	--tree-w: 200px; /* widget-designer: the def's structure tree, between the list and the canvas */
-	--rail-l: 274px;
+	--rail-l: 224px;
 	--rail-r: 360px;
 	--assistant-w: 0px;
 	--pane-gap: 6px; /* empty gutter at each resizable divider — the drag handle lives here */
@@ -443,7 +443,7 @@
 	overflow-y: auto;
 	padding: var(--space-1);
 	background: var(--ui-bar-bg);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.6);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-panel);
 	z-index: 10;
 	pointer-events: auto;
@@ -505,8 +505,6 @@
 	padding: var(--space-1) var(--space-4);
 	font-family: var(--ui-font);
 	font-size: var(--text-sm);
-	text-transform: uppercase;
-	letter-spacing: 1px;
 	color: rgb(var(--ui-accent-rgb));
 }
 
@@ -625,18 +623,23 @@
 	-webkit-user-drag: none;
 }
 
+/* Pushes the actions to the right; an empty stretch of title bar to drag the window by. */
+.canvas .studio-bar .bar-space {
+	flex: 1 1 0;
+	min-width: 0;
+	align-self: stretch;
+}
+
 /* The window-control cluster (— ▢ ✕), pushed to the far right; the gap before it is a drag region. */
 /* Dev/extra-instance badge: an amber pill that takes the title bar's free space (margin-left:auto), so
    it sits immediately left of the window controls (whose own auto-margin then collapses to 0). */
 .canvas .studio-bar .dev-badge {
-	margin-left: auto;
 	align-self: center;
 	padding: 1px 8px;
 	border-radius: 999px;
 	font-size: var(--text-sm, 0.72rem);
 	font-weight: 700;
 	letter-spacing: 0.05em;
-	text-transform: uppercase;
 	color: #1a1a1a;
 	background: rgba(230, 170, 0, 0.92);
 	white-space: nowrap;
@@ -644,8 +647,20 @@
 	-webkit-user-select: none;
 }
 
+/* Narrow windows keep every action: labels go first, then the wordmark, then the tabs scroll. */
+@media (max-width: 1150px) {
+	.canvas .studio-bar:not(.studio-subbar) {
+		gap: var(--space-2);
+	}
+	.canvas .studio-bar :is(.sb-mascot, .bar-label, .theme-label) {
+		display: none;
+	}
+	.canvas .studio-bar .np-select.sb-select {
+		max-width: 120px;
+	}
+}
+
 .canvas .studio-bar .win-controls {
-	margin-left: auto;
 	display: flex;
 	align-items: center;
 	gap: var(--space-1);
@@ -689,7 +704,7 @@
 	right: calc(var(--rail-r, 360px) + var(--assistant-w));
 	height: var(--subbar-h, 30px);
 	background: var(--ui-bar-bg);
-	border-bottom-color: rgba(var(--ui-accent-rgb), 0.25);
+	border-bottom-color: var(--ui-border);
 	/* Clip to the stage column so a tight fit (narrow window / widened details rail) can't spill the
 	   controls rightward over the Inspector — it sits at a lower z-index, so the overflow would paint
 	   on top of it. The rightmost (least-essential) controls clip first; undo/redo + toggles survive. */
@@ -697,10 +712,10 @@
 }
 
 .stage-tools {
+	flex: 1 1 auto;
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	width: 100%;
 	min-width: 0;
 }
 .stage-tools > button {
@@ -764,7 +779,7 @@
 	display: flex;
 	flex-direction: column;
 	background: var(--ui-bar-bg);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.4);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-panel);
 	box-shadow: 0 8px 22px var(--ui-scrim);
 	pointer-events: auto;
@@ -815,7 +830,7 @@
 }
 @media (max-width: 1150px) {
 	.canvas.studio {
-		--rail-l: 244px !important;
+		--rail-l: 200px !important;
 	}
 	.stage-tools .tool-label {
 		display: none;
@@ -848,13 +863,13 @@
 	letter-spacing: 0.5px;
 	color: rgb(var(--ui-accent-rgb));
 	background: var(--ui-surface);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.4);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-control);
 	pointer-events: none;
 	z-index: 5;
 }
 
-/* Item 2: the bottom "powerline" hint bar — a full-width strip of contextual key→action segments
+/* Item 2: the bottom hint bar — a full-width strip of contextual key→action segments
    in the reserved bottom margin (below the rails, never over the stage). */
 .canvas .powerbar {
 	position: fixed;
@@ -868,8 +883,8 @@
 	gap: 0;
 	padding: 0;
 	background: var(--ui-bar-bg);
-	border-top: 1px solid rgba(var(--ui-accent-rgb), 0.5);
-	color: var(--ui-fg-muted);
+	border-top: 1px solid var(--ui-border);
+	color: var(--ui-fg-dim);
 	font-family: var(--ui-font);
 	font-size: var(--text-sm);
 	pointer-events: auto;
@@ -887,41 +902,22 @@
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-2);
-	padding: 0 10px 0 12px;
-	/* The angled powerline notch between segments. */
-	clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-	margin-left: -8px;
+	padding: 0 var(--space-4);
 }
 
 .canvas .powerbar .seg:first-child {
-	margin-left: 0;
-	padding-left: 10px;
-	clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-}
-
-/* Alternate the segment shading so the angled edges read as powerline arrows. */
-.canvas .powerbar .seg:nth-child(odd) {
-	background: rgba(var(--ui-accent-rgb), 0.1);
-}
-
-.canvas .powerbar .seg:nth-child(even) {
-	background: rgba(var(--ui-accent-rgb), 0.04);
+	padding-left: var(--space-5);
 }
 
 .canvas .powerbar .seg kbd {
 	font-family: var(--ui-font);
 	font-size: var(--text-sm);
-	color: var(--ui-bg);
-	background: rgb(var(--ui-accent-rgb));
-	border-radius: var(--radius-control);
-	padding: 0 var(--space-2);
-	line-height: 14px;
+	color: var(--ui-fg-muted);
 }
 
 .canvas .powerbar .seg .lbl {
-	color: var(--ui-fg-muted);
+	color: var(--ui-fg-dim);
 	text-transform: lowercase;
-	letter-spacing: 0.3px;
 }
 .canvas .powerbar[aria-label='Studio status'] .lbl {
 	text-transform: none;
@@ -955,9 +951,9 @@
 
 .canvas .studio-bar select,
 .canvas .studio-bar button {
-	background: var(--ui-raised);
+	background: transparent;
 	color: var(--ui-fg);
-	border: 1px solid var(--ui-border);
+	border: 1px solid transparent;
 	border-radius: var(--radius-control);
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
@@ -975,8 +971,8 @@
 		transform var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
 
-.canvas .studio-bar button:hover {
-	border-color: rgb(var(--ui-accent-rgb));
+.canvas .studio-bar button:hover:not(:disabled) {
+	background: rgba(var(--ui-accent-rgb), 0.08);
 }
 
 /* Tactile press on toolbar buttons (transform only — no layout shift). */
@@ -989,19 +985,17 @@
 	   read as "broken". */
 	opacity: var(--disabled-opacity);
 	cursor: default;
-	border-color: var(--ui-border);
 }
 
-/* Save glows while there are unsaved changes; disabled (= "Saved") when clean. */
-.canvas .studio-bar button.save.hot {
-	border-color: rgb(var(--ui-accent-rgb));
-	color: var(--ui-accent-fg);
-	background: rgba(var(--ui-accent-rgb), 0.18);
+/* Save is the one filled control, and only while there is something to save. */
+.canvas .studio-bar button.save.hot,
+.canvas .studio-bar button.save.hot:hover {
+	color: var(--ui-bg);
+	background: rgb(var(--ui-accent-rgb));
 	opacity: 1;
 }
 .canvas .studio-bar button[aria-pressed='true'] {
 	color: var(--ui-accent-fg);
-	border-color: var(--ui-accent-fg);
 	background: rgba(var(--ui-accent-rgb), 0.12);
 }
 
@@ -1009,8 +1003,7 @@
    positive status shouldn't read as deactivation. (Overrides the :disabled dim above by specificity.) */
 .canvas .studio-bar button.save.saved {
 	opacity: 1;
-	color: var(--ui-success-fg);
-	border-color: rgba(var(--ui-success-rgb), 0.35);
+	color: var(--ui-fg-muted);
 	background: transparent;
 }
 
@@ -1025,7 +1018,7 @@
 	gap: var(--space-3);
 	padding: var(--space-4);
 	background: var(--ui-bar-bg);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.6);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-panel);
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
@@ -1039,8 +1032,6 @@
 	justify-content: space-between;
 	align-items: center;
 	color: rgb(var(--ui-accent-rgb));
-	text-transform: uppercase;
-	letter-spacing: 1px;
 	font-size: var(--text-sm);
 }
 
@@ -1143,7 +1134,7 @@
 	padding: var(--space-1) var(--space-3);
 	font-family: var(--ui-font);
 	font-size: var(--text-sm);
-	color: var(--ui-fg);
+	color: var(--ui-bg);
 	background: rgba(var(--ui-accent-rgb), 0.85);
 	border-radius: var(--radius-control);
 	pointer-events: none;
@@ -1161,16 +1152,14 @@
 	vertical-align: middle;
 }
 
-/* The live-preview reminder next to Save while dirty: one quiet line, never wraps. */
-.canvas .studio-bar .save-hint {
-	margin-left: var(--space-2);
+/* The live-preview reminder, first in the footer while dirty: one line, never wraps. */
+.canvas .powerbar .save-hint {
+	align-self: center;
+	padding-left: var(--space-5);
 	font-family: var(--ui-font);
 	font-size: var(--text-sm);
-	color: var(--ui-fg-muted);
+	color: var(--ui-fg);
 	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	pointer-events: none;
 }
 
 /* The onboarding hint follows the monitor picker without covering the stage's widgets. */
@@ -1191,7 +1180,7 @@
 	box-sizing: border-box;
 	color: var(--ui-fg);
 	background: var(--ui-raised);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.5);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-panel);
 	box-shadow: 0 4px 14px var(--ui-scrim);
 	white-space: normal;
@@ -1256,7 +1245,7 @@
 
 .canvas .stage-empty button {
 	padding: var(--space-2) var(--space-4);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.6);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-control);
 	background: rgba(var(--ui-accent-rgb), 0.15);
 	color: var(--ui-fg);
@@ -1312,7 +1301,7 @@
 
 .canvas .overlay-powerbar .seg button.revert {
 	padding: 0 var(--space-2);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.7);
+	border: 1px solid var(--ui-border-strong);
 	border-radius: var(--radius-control);
 	background: transparent;
 	color: inherit;
@@ -1346,6 +1335,8 @@
 }
 
 .canvas .monitor-badge.monitor-switcher {
+	border: 0;
+	background: transparent;
 	pointer-events: auto;
 	padding: 0;
 	width: min(520px, calc(100% - 20px));
@@ -1357,9 +1348,7 @@
 	min-width: 140px;
 }
 .canvas .monitor-switcher .np-select-trigger {
-	background: transparent;
-	border: 0;
-	color: var(--ui-accent-fg);
+	color: var(--ui-fg-muted);
 	min-height: 28px;
 	font-size: var(--text-sm);
 }
@@ -1372,19 +1361,20 @@
 	height: 40px;
 	display: flex;
 	align-items: stretch;
-	padding-inline: var(--space-3);
+	padding-inline: var(--space-5);
 	box-sizing: border-box;
 	background: var(--ui-surface);
 	border-bottom: 1px solid var(--ui-border);
 	border-left: 1px solid var(--ui-border);
 	z-index: 8;
-	gap: var(--space-2);
+	gap: var(--space-5);
 }
 .canvas .right-pane-tabs button {
-	flex: 1;
+	flex: 0 0 auto;
+	padding: 0;
 	color: var(--ui-fg-muted);
 	border: 0;
-	border-bottom: 2px solid transparent;
+	border-bottom: 1px solid transparent;
 	border-radius: 0;
 	background: transparent;
 	font: var(--text-md)/var(--line-body) var(--ui-font);
@@ -1470,4 +1460,9 @@
 
 .canvas .widget[data-presentation='minimal'] [data-part='label'] {
 	display: none;
+}
+
+/* Native checkboxes, radios and ranges take the foreground, not the browser's blue. */
+.canvas.studio {
+	accent-color: rgb(var(--ui-accent-rgb));
 }

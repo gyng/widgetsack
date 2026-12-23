@@ -1,16 +1,12 @@
-import Icon from './Icon';
-// The studio's left nav strip (presentational molecule): a permanent vertical column of section
-// buttons carved from the left rail. Props-only — the active section + selection are owned by the
-// Canvas. The matching panel (Outline / designer / sensors / …) renders beside it. The one
+// The studio's section tabs (presentational molecule): a row of text buttons in the title bar.
+// Props-only — the active section + selection are owned by the
+// Canvas. The matching panel (Outline / designer / sensors / …) renders below it. The one
 // self-sourced bit is the Settings item's update badge: it mirrors the backend's background
 // update check (lib/appUpdate.ts store) so a newer release is visible from any section.
 import { SECTIONS, type Section, type SectionId } from './canvas/studioSections';
 import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
 import './NavRail.css';
-
-// Longer labels omit tracking so the full text fits at the standard caption size.
-const LONG_SHORT_LABEL = 8;
 
 type Props = {
 	active: SectionId;
@@ -39,17 +35,7 @@ export default function NavRail({ active, onSelect }: Props) {
 			aria-current={s.id === active ? 'page' : undefined}
 			onClick={() => onSelect(s.id)}
 		>
-			{/* Decorative glyph: the aria-label already names the button, so hide the icon from screen
-			    readers to avoid a doubled / emoji-name announcement. */}
-			<span className="nav-icon" aria-hidden="true">
-				<Icon name={s.icon} size={20} />
-			</span>
-			{/* Keep the full label at a readable size in the 80px navigation strip. */}
-			<span
-				className={s.short.length >= LONG_SHORT_LABEL ? 'nav-short nav-short--long' : 'nav-short'}
-			>
-				{s.short}
-			</span>
+			<span className="nav-short">{s.short}</span>
 			{s.id === 'settings' && badge && (
 				<span
 					className="nav-badge"
@@ -71,9 +57,7 @@ export default function NavRail({ active, onSelect }: Props) {
 	);
 	return (
 		<nav className="nav-rail" aria-label="Studio sections">
-			{SECTIONS.filter((s) => s.group === 'main').map(item)}
-			<div className="nav-spacer" />
-			{SECTIONS.filter((s) => s.group === 'foot').map(item)}
+			{SECTIONS.map(item)}
 		</nav>
 	);
 }

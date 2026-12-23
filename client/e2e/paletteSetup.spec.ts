@@ -1,13 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { addWidget, gotoStudio, openSection, watchConsole } from './helpers';
 
-test('palette setup links open the matching integration and use vector icons', async ({ page }) => {
+test('palette setup links open the matching integration', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	await addWidget(page, 'Clock');
 	await page.getByRole('tab', { name: 'Add', exact: true }).click();
 	await expect(page.locator('.inspector .add-panel')).toHaveAttribute('open', '');
-	await expect(page.locator('.nav-icon svg')).toHaveCount(9);
 	for (const name of ['Home Assistant', 'AI Provider']) {
 		await page.getByRole('button', { name: `Configure ${name}`, exact: true }).click();
 		await expect(page.locator('.nav-item[data-section="plugins"]')).toHaveAttribute(

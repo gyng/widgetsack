@@ -15,28 +15,20 @@ import { appUpdateStore } from '../appUpdate';
 
 beforeEach(() => appUpdateStore.set(null));
 
-// NavRail is a presentational molecule: it renders one button per studio section, split into the
-// `main` group and the `foot` group around a spacer, and reports clicks via onSelect. The title /
+// NavRail is a presentational molecule: it renders one text tab per studio section and reports clicks via onSelect. The title /
 // aria-label / aria-current attribute logic is the interesting surface — drive it through the real
 // SECTIONS data so the test tracks the rail.
 
 const noop = () => undefined;
 
 describe('NavRail', () => {
-	it('renders one button per section, in two groups around the spacer', () => {
+	it('renders one tab per section, main sections first and Settings last', () => {
 		const { container } = render(<NavRail active="layouts" onSelect={noop} />);
-		const buttons = container.querySelectorAll('button.nav-item');
-		expect(buttons.length).toBe(SECTIONS.length);
-
-		const spacer = container.querySelector('.nav-spacer');
-		expect(spacer).not.toBeNull();
-
-		// The foot group renders after the spacer (Settings is the sole foot item).
-		const foot = SECTIONS.filter((s) => s.group === 'foot');
-		const lastBtn = container.querySelector(`button[data-section="${foot[0].id}"]`)!;
-		// spacer precedes the foot button in document order
-		const order = Array.from(container.querySelector('.nav-rail')!.children);
-		expect(order.indexOf(spacer!)).toBeLessThan(order.indexOf(lastBtn));
+		const ids = [...container.querySelectorAll<HTMLElement>('button.nav-item')].map(
+			(b) => b.dataset.section
+		);
+		expect(ids).toEqual(SECTIONS.map((s) => s.id));
+		expect(ids.at(-1)).toBe('settings');
 	});
 
 	it('marks only the active section with the active class and aria-current=page', () => {
@@ -84,15 +76,6 @@ describe('NavRail', () => {
 		expect(custom.querySelector('.nav-short')!.textContent).toBe('Build');
 	});
 
-	it('marks long short-labels (Background, Settings) with the compact class so they fit the strip', () => {
-		const { container } = render(<NavRail active="layouts" onSelect={noop} />);
-		const bg = container.querySelector('button[data-section="background"] .nav-short')!;
-		expect(bg.textContent).toBe('Background');
-		expect(bg.classList.contains('nav-short--long')).toBe(true);
-		const layout = container.querySelector('button[data-section="layouts"] .nav-short')!;
-		expect(layout.classList.contains('nav-short--long')).toBe(false);
-	});
-
 	it('does not annotate the (non-stub) real sections with "(coming soon)"', () => {
 		const { container } = render(<NavRail active="layouts" onSelect={noop} />);
 		for (const s of SECTIONS) {
@@ -101,13 +84,11 @@ describe('NavRail', () => {
 		}
 	});
 
-	it('hides the decorative glyph from assistive tech and shows the short label', () => {
+	it('shows the short label as plain text, with no icon', () => {
 		const { container } = render(<NavRail active="layouts" onSelect={noop} />);
-		const icon = container.querySelector('button[data-section="layouts"] .nav-icon')!;
-		expect(icon.getAttribute('aria-hidden')).toBe('true');
-		expect(container.querySelector('button[data-section="layouts"] .nav-short')!.textContent).toBe(
-			'Layout'
-		);
+		const layout = container.querySelector('button[data-section="layouts"]')!;
+		expect(layout.textContent).toBe('Layout');
+		expect(layout.querySelector('svg')).toBeNull();
 	});
 });
 
@@ -146,12 +127,11 @@ describe('NavRail — stub section ("coming soon" arm)', () => {
 		vi.resetModules();
 		vi.doMock('./canvas/studioSections', () => ({
 			SECTIONS: [
-				{ id: 'layouts', label: 'Layouts', short: 'Layout', icon: '▤', group: 'main' },
+				{ id: 'layouts', label: 'Layouts', short: 'Layout', group: 'main' },
 				{
 					id: 'future',
 					label: 'Future thing',
 					short: 'Future',
-					icon: '✦',
 					group: 'main',
 					stub: true
 				}

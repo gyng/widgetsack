@@ -3,6 +3,19 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## Unreleased
+
+### Added
+
+- Ten **Minimal** widget styles in Themes: Hairline and Type Only (each in dark and light), Pixel
+  Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
+
+### Changed
+
+- Studio has a simpler monochrome look. Sections are text tabs in the title bar, and **Add widget**
+  is above the canvas. Existing widgets and selected themes keep their appearance.
+- Select boxes always show an outline and an arrow.
+
 ## 0.0.74
 
 Widgetsack can bring widgets back after a WebView2 crash. You can also refresh every overlay

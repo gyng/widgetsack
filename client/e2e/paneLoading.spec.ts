@@ -89,7 +89,7 @@ test('a slow Custom library uses only its own rail and leaves Layout reachable',
 		await expect(loading).toBeVisible();
 		const bounds = await loading.boundingBox();
 		const nav = await page.locator('.nav-rail').boundingBox();
-		expect(bounds!.x).toBeGreaterThanOrEqual(nav!.x + nav!.width);
+		expect(bounds!.y).toBeGreaterThanOrEqual(nav!.y + nav!.height);
 		expect(bounds!.width).toBeLessThan(250);
 		await page.locator('[data-section="layouts"]').click();
 		await expect(page.locator('.outline.docked')).toBeVisible();

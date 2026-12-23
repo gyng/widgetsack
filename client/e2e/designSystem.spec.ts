@@ -11,13 +11,11 @@ test('Studio uses readable local typography while widget theme fonts remain inde
 	const inspector = page.locator('.inspector.docked');
 	await expect(inspector).toHaveCSS('font-size', '14px');
 	await expect(inspector).toHaveCSS('line-height', '20px');
-	expect(await inspector.evaluate((node) => getComputedStyle(node).fontFamily)).toContain(
-		'IBM Plex Sans'
-	);
+	expect(await inspector.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Geist');
 	expect(
 		await page.evaluate(() =>
 			Array.from(document.fonts).some(
-				(font) => font.family.includes('IBM Plex Sans') && font.status === 'loaded'
+				(font) => font.family.includes('Geist') && font.status === 'loaded'
 			)
 		)
 	).toBe(true);
@@ -52,4 +50,20 @@ test('Studio uses readable local typography while widget theme fonts remain inde
 		document.documentElement.style.zoom = '';
 	});
 	expect(log.errors).toEqual([]);
+});
+
+test('select boxes look like controls at rest: an outline and a chevron', async ({ page }) => {
+	await gotoStudio(page);
+	const shared = page.locator('.outline .np-select-trigger, .studio-bar .np-select-trigger');
+	await expect(shared).toHaveCount(2); // the title bar's theme and the left column's monitor
+	for (const trigger of await shared.all()) {
+		await expect(trigger.locator('.np-select-caret svg')).toBeVisible();
+		await expect(trigger).toHaveCSS('border-top-width', '1px');
+		// Drawn, not a transparent placeholder that only appears on hover.
+		await expect(trigger).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+	}
+	await openSection(page, 'background');
+	const native = page.locator('.rail-panel select').first();
+	await expect(native).toHaveCSS('appearance', 'none');
+	expect(await native.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('gradient');
 });

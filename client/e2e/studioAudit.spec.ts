@@ -54,9 +54,7 @@ test('plugin list, empty packages, and input controls share readable alignment',
 	await page.evaluate(() => document.fonts.ready);
 	await panel.screenshot({ path: 'test-results/studio-plugin-audit.png' });
 	await expect(source).toHaveCSS('font-size', '14px');
-	expect(await source.evaluate((node) => getComputedStyle(node).fontFamily)).toContain(
-		'IBM Plex Sans'
-	);
+	expect(await source.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Geist');
 	expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 	const dot = panel.locator('.pl-item .pl-dot').first();
 	const bounds = await dot.boundingBox();

@@ -1,3 +1,4 @@
+import Icon from './Icon';
 import { selectMenuPlacement } from './selectMenuPlacement';
 // One shared dropdown control for the whole studio, built on Downshift (headless → themed with the
 // studio's own CSS, accessible WAI-ARIA combobox/listbox, keyboard nav). Two internal variants behind
@@ -151,7 +152,7 @@ function SelectListbox({
 					{selectedItem?.label ?? placeholder ?? ''}
 				</span>
 				<span className="np-select-caret" aria-hidden="true">
-					▾
+					<Icon name="chevron" size={16} />
 				</span>
 			</button>
 			{createPortal(
@@ -340,7 +341,7 @@ function SelectCombobox({
 					aria-label="Toggle options"
 					{...getToggleButtonProps({ disabled })}
 				>
-					▾
+					<Icon name="chevron" size={16} />
 				</button>
 			</div>
 			{createPortal(

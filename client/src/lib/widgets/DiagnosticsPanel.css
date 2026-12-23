@@ -13,7 +13,7 @@
 	flex-direction: column;
 	gap: var(--space-2);
 	padding: var(--space-3) var(--space-4);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.18);
+	border: 1px solid var(--ui-border);
 	border-radius: var(--radius-panel);
 	background: rgba(var(--ui-accent-rgb), 0.04);
 }

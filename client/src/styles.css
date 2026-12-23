@@ -28,9 +28,10 @@ body {
    --np-* text roles alongside meter-specific sizing, and stays themable. */
 :root {
 	/* Spacing scale (gaps, paddings, margins) */
-	--ui-font: 'IBM Plex Sans Variable', 'Segoe UI', sans-serif;
-	--ui-font-mono: 'Cascadia Code', Consolas, monospace;
-	--ui-font-weight: 450;
+	--ui-font: 'Geist', 'Segoe UI', 'Helvetica Neue', sans-serif;
+	--ui-font-display: 'Geist Pixel Square', var(--ui-font); /* panel titles and the wordmark */
+	--ui-font-mono: 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+	--ui-font-weight: 400;
 	--space-1: 2px;
 	--space-2: 4px;
 	--space-3: 6px;
@@ -61,7 +62,7 @@ body {
 /* --- Studio-chrome theme tokens ------------------------------------------------------------------
    The editor UI's colour vocabulary, centralized so surfaces/text/borders/accents aren't copy-pasted
    as literals across a dozen chrome stylesheets — change a colour HERE, not in 11 files. The defaults
-   below ARE today's dark/teal look. Unlike before, chrome is now THEMEABLE: a theme (built-in or
+   below are the monochrome Studio look (docs/dev/design-system.md). Unlike before, chrome is now THEMEABLE: a theme (built-in or
    user) sets these `--ui-*` at `:root` (alongside the widget `--np-*` tokens) and the whole studio —
    title bar, rails, panels, backgrounds — follows it, so a light theme yields a light studio. The
    active theme's CSS is injected after this block (via <StyleLayer>), so it wins the cascade. Accent
@@ -71,21 +72,23 @@ body {
    have no chrome, so these are inert there. */
 :root {
 	/* Surfaces */
-	--ui-bg: #0b0b0e; /* base window + opaque panels */
-	--ui-surface: rgba(10, 10, 12, 0.92); /* translucent rails / docked panels */
-	--ui-bar-bg: rgba(10, 10, 12, 0.95); /* top / sub / bottom bars */
-	--ui-raised: #1a1a1e; /* inputs, buttons, raised rows */
+	--ui-bg: #0c0c0c; /* base window + opaque panels */
+	--ui-surface: #0c0c0c; /* rails / docked panels */
+	--ui-bar-bg: #0c0c0c; /* top / sub / bottom bars */
+	--ui-raised: #171717; /* inputs, buttons, raised rows */
 	--ui-scrim: rgba(0, 0, 0, 0.5); /* menu / modal backdrops */
 	/* Text */
-	--ui-fg: #eee; /* primary text */
-	--ui-fg-muted: #b8b8c0; /* secondary text */
-	--ui-fg-dim: #a8a8b2; /* help text, still readable on raised surfaces */
+	--ui-fg: #ededed; /* primary text */
+	--ui-fg-muted: #a3a3a3; /* secondary text */
+	--ui-fg-dim: #949494; /* help text, still readable on raised surfaces */
 	/* Borders */
-	--ui-border: #2a2a30;
-	--ui-border-strong: #444;
-	/* Accent (mint/cyan) */
-	--ui-accent-rgb: 119, 196, 211;
-	--ui-accent-fg: rgb(150, 214, 228); /* bright accent text / icons */
+	--ui-border: #262626;
+	--ui-border-strong: #3a3a3a;
+	/* The outline of a control you can open or type in: 3:1 against the surface on any theme. */
+	--ui-control-line: color-mix(in srgb, var(--ui-fg) 45%, var(--ui-bg));
+	/* Accent: the foreground itself. Emphasis is weight and underline, not a hue. */
+	--ui-accent-rgb: 237, 237, 237;
+	--ui-accent-fg: #ffffff; /* bright accent text / icons */
 	/* State */
 	--ui-danger-rgb: 220, 120, 120;
 	--ui-danger-fg: rgb(230, 160, 160);
@@ -133,7 +136,7 @@ html.ov-fade-in #root {
 	background: var(--ui-bg);
 }
 
-/* Slightly firmer variable-font weight makes small chrome text easier to read on dark surfaces. */
+/* One text weight across the chrome; headings opt into more. */
 .canvas.studio
 	:is(
 		.rail-panel,
@@ -200,7 +203,7 @@ html.overlay-windowed body {
 	border: 0;
 }
 
-/* Keyboard-focus baseline (WCAG 2.4.7 Focus Visible): a consistent mint ring on any keyboard-focused
+/* Keyboard-focus baseline (WCAG 2.4.7 Focus Visible): a consistent accent ring on any keyboard-focused
    control inside the app. `:focus-visible` only matches keyboard/programmatic focus, so a mouse click
    never draws the ring. Many studio surfaces (nav rail, top bar, inspector, menus) previously styled
    only :hover and showed NO focus at all. Components that intentionally swap the ring for a

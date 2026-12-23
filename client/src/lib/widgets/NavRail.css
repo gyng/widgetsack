@@ -1,85 +1,59 @@
-/* The studio left nav strip: a fixed vertical column in the leftmost slice of the left rail
-   (--nav-w), between the top studio-bar and the bottom powerbar. The active section's panel
-   (.outline.docked under "Layouts", or a .rail-panel) fills the rest of the rail to its right. */
+/* The studio's section tabs: plain text inside the title bar. The active section's panel starts at
+   the window's left edge underneath. */
 .canvas .nav-rail {
-	position: fixed;
-	top: var(--bar-h, 36px);
-	left: 0;
-	bottom: var(--bar-b, 0);
-	width: var(--nav-w, 56px);
-	box-sizing: border-box;
+	flex: 0 1 auto;
+	min-width: 0;
+	align-self: stretch;
 	display: flex;
-	flex-direction: column;
-	padding: var(--space-2) 0;
-	background: var(--ui-surface);
-	border-right: 1px solid var(--ui-border);
-	z-index: 6;
-	pointer-events: auto;
-}
-
-.canvas .nav-rail .nav-spacer {
-	flex: 1 1 auto;
+	align-items: center;
+	overflow-x: auto;
+	scrollbar-width: none;
 }
 
 .canvas .nav-rail .nav-item {
+	flex: 0 0 auto;
 	display: flex;
-	flex-direction: column;
 	align-items: center;
-	gap: var(--space-1);
-	width: 100%;
-	padding: var(--space-3) var(--space-1);
+	gap: var(--space-2);
+	min-height: var(--control-h);
+	padding: 0 var(--space-4);
 	border: none;
-	border-left: 2px solid transparent;
 	background: transparent;
 	color: var(--ui-fg-muted);
 	font-family: var(--ui-font);
+	font-size: var(--text-md);
 	cursor: pointer;
-	/* The active-section indicator slides in (border) and the hover tint eases, so switching sections
-	   feels tracked rather than snapping. */
-	transition:
-		color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		border-left-color var(--motion, 150ms) var(--ease-out, ease-out);
+	transition: color var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
 
-.canvas .nav-rail .nav-item:hover {
+.canvas .studio-bar .nav-rail .nav-item:hover {
+	background: transparent;
 	color: var(--ui-fg);
-	background: rgba(var(--ui-accent-rgb), 0.1);
 }
 
 .canvas .nav-rail .nav-item.active {
 	color: var(--ui-accent-fg);
-	background: rgba(var(--ui-accent-rgb), 0.16);
-	border-left-color: rgb(var(--ui-accent-rgb));
+}
+.canvas .nav-rail .nav-item.active .nav-short {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 6px;
 }
 
-/* Inset the keyboard-focus ring on the flush full-width rail items (the global offset:1px baseline
-   would clip against the rail edge). */
+/* Inset the focus ring: the scrolling strip would clip the global offset. */
 .canvas .nav-rail .nav-item:focus-visible {
 	outline: 2px solid var(--ui-accent-fg);
 	outline-offset: -2px;
 }
 
-.canvas .nav-rail .nav-icon {
-	font-size: 16px;
-	line-height: 1.1;
-}
-
 .canvas .nav-rail .nav-short {
-	font-size: var(--text-xs);
-	letter-spacing: 0.2px;
-	text-transform: none;
-	/* The shared rail width accommodates the full section names. */
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	display: inline-block;
 	white-space: nowrap;
 }
-
-/* Longer labels keep the readable caption size; the full name is available in the tooltip. */
-.canvas .nav-rail .nav-short--long {
-	font-size: var(--text-xs);
-	letter-spacing: 0;
+@media (max-width: 1150px) {
+	.canvas .nav-rail .nav-item {
+		padding: 0 var(--space-3);
+	}
 }
 
 /* A section panel (every section except Layouts, which is the stage + Outline + Inspector). It
@@ -139,7 +113,7 @@
 	overflow-y: auto;
 	padding: var(--space-4); /* same panel inset as the Outline / Inspector rails */
 	background: var(--ui-surface);
-	border-right: 1px solid rgba(var(--ui-accent-rgb), 0.5);
+	border-right: 1px solid var(--ui-border);
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
@@ -152,7 +126,7 @@
 	margin-bottom: var(--space-3);
 	padding: var(--space-3);
 	background: rgba(var(--ui-accent-rgb), 0.16);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.6);
+	border: 1px solid var(--ui-border);
 	color: var(--ui-accent-fg);
 	font-family: var(--ui-font);
 	font-size: var(--text-lg);
@@ -183,8 +157,6 @@
 
 .canvas .designer-list .rp-hd {
 	color: rgb(var(--ui-accent-rgb));
-	text-transform: uppercase;
-	letter-spacing: 1px;
 	font-size: var(--text-sm);
 	margin: var(--space-4) 0 var(--space-2);
 }
@@ -325,8 +297,6 @@
 .canvas .designer-empty .de-title {
 	color: rgb(var(--ui-accent-rgb));
 	font-size: var(--text-xl);
-	text-transform: uppercase;
-	letter-spacing: 1px;
 }
 
 .canvas .designer-empty .de-hint {
@@ -343,6 +313,8 @@
 	margin: var(--space-4) 0 var(--space-2);
 }
 .canvas .rail-panel > h2.rp-hd {
+	font-family: var(--ui-font-display);
+	font-weight: 400;
 	font-size: var(--text-xl);
 	line-height: var(--line-title);
 	margin-bottom: var(--space-4);
@@ -531,8 +503,6 @@
 
 .canvas .rail-panel.bg-panel .rp-sub {
 	color: var(--ui-fg-dim);
-	text-transform: uppercase;
-	letter-spacing: 1px;
 	font-size: var(--text-sm);
 }
 
@@ -736,7 +706,7 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	padding: 0 var(--space-3);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.45);
+	border: 1px solid var(--ui-border);
 	border-radius: 999px;
 	font-size: var(--text-xs);
 	line-height: 1.5;
@@ -902,8 +872,6 @@
 	border-bottom: 1px solid var(--ui-border);
 	border-radius: 0;
 	color: rgb(var(--ui-accent-rgb));
-	text-transform: uppercase;
-	letter-spacing: 1px;
 	font-size: var(--text-sm);
 }
 
@@ -1186,7 +1154,8 @@
 .canvas .plugins-panel .pl-title {
 	font-size: var(--text-xl);
 	line-height: var(--line-title);
-	font-weight: 600;
+	font-family: var(--ui-font-display);
+	font-weight: 400;
 	text-transform: none;
 	letter-spacing: normal;
 	color: var(--ui-fg);
@@ -1356,7 +1325,7 @@
 .canvas .plugins-panel .nps-badge-now {
 	flex: 0 0 auto;
 	background: rgba(var(--ui-accent-rgb), 0.2);
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.5);
+	border: 1px solid var(--ui-border);
 	border-radius: var(--radius-control);
 	color: var(--ui-accent-fg);
 	font-size: var(--text-xs);
@@ -1372,7 +1341,7 @@
 /* The read-only "live session" region, set off from the editable settings above. */
 .canvas .plugins-panel .nps-live {
 	margin-top: var(--space-5);
-	border-top: 1px solid rgba(var(--ui-accent-rgb), 0.35);
+	border-top: 1px solid var(--ui-border);
 	padding-top: var(--space-1);
 }
 
