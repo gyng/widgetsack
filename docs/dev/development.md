@@ -6,7 +6,7 @@ Read [AGENTS.md](../../AGENTS.md) before making changes.
 
 ## Setup
 
-Install the Windows prerequisites for Tauri and Rust 1.95 or later.
+Install the Windows prerequisites for Tauri and Rust 1.100 or later.
 Use Node 24 with npm, as CI does.
 The commands below pin Tauri CLI 2.12.4 to match the release workflow. Older CLIs do not support
 the project's `build.windows.staticVCRuntime` setting.
