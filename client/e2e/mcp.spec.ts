@@ -1,52 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { addWidget, gotoStudio, openPart, studioPage, watchConsole } from './helpers';
+import { addWidget, gotoStudio, mcpClient, openPart, studioPage, watchConsole } from './helpers';
 
 test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
-	await page.evaluate(() => {
-		const w = window as unknown as {
-			__TAURI_INTERNALS__: {
-				invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
-			};
-			mcpReplies: Record<string, unknown>;
-		};
-		w.mcpReplies = {};
-		const invoke = w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__);
-		w.__TAURI_INTERNALS__.invoke = (command, args = {}) => {
-			if (command === 'mcp_studio_reply') {
-				w.mcpReplies[String(args.requestId)] = args.result;
-				return Promise.resolve();
-			}
-			return invoke(command, args);
-		};
-	});
-	const request = async (id: string, name: string, args: unknown) => {
-		await page.evaluate(
-			({ id, name, args }) =>
-				(
-					window as unknown as {
-						__TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
-					}
-				).__TAURI_INTERNALS__.invoke('plugin:event|emit', {
-					event: 'mcp_studio_request',
-					payload: { id, name, args }
-				}),
-			{ id, name, args }
-		);
-		await expect
-			.poll(() =>
-				page.evaluate(
-					(id) => !!(window as unknown as { mcpReplies: Record<string, unknown> }).mcpReplies[id],
-					id
-				)
-			)
-			.toBe(true);
-		return page.evaluate(
-			(id) => (window as unknown as { mcpReplies: Record<string, unknown> }).mcpReplies[id],
-			id
-		);
-	};
+	const request = await mcpClient(page);
 	const read = (await request('read', 'studio_read', {})) as {
 		revision: string;
 		target: string;
