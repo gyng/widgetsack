@@ -10,13 +10,14 @@
 //! `<config>.lock`; created with `mkdir`, stale after 60 s), then re-read the credentials inside
 //! the lock and skip the refresh if another process already renewed them.
 //! Tokens never leave Rust and are never logged.
+use crate::clock::now_ms;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     io::ErrorKind,
     path::{Path, PathBuf},
     sync::{LazyLock, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime},
 };
 
 const TOKEN_URL: &str = "https://platform.claude.com/v1/oauth/token";
@@ -27,13 +28,6 @@ const EXPIRY_MARGIN_MS: u64 = 5 * 60 * 1000;
 /// Matches the CLI's lock staleness, after which a holder is assumed dead.
 const LOCK_STALE: Duration = Duration::from_secs(60);
 const LOCK_WAIT: Duration = Duration::from_secs(10);
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
 
 /// Whether the stored access token is missing, expired, or about to expire.
 fn needs_refresh(oauth: &Value, now: u64) -> bool {
@@ -280,6 +274,7 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::UNIX_EPOCH;
 
     #[test]
     fn only_invalid_grants_pause_renewal_until_that_profile_changes() {

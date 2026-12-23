@@ -456,15 +456,11 @@ pub async fn install_plugin_package(
             assets.push((file.to_string(), body));
         }
     }
-    let installed_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
     let sidecar = serde_json::json!({
         "source": resolved.display_source,
         "ref": resolved.reff,
         "version": version,
-        "installedAt": installed_at,
+        "installedAt": crate::clock::now_ms(),
     });
     let _guard = plugin_install_lock().lock().await;
     install_package_directory(

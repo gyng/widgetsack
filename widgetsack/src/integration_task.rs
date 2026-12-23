@@ -1,7 +1,17 @@
 //! App-owned integration worker: ensure and restart share one transition lock.
 use std::future::Future;
+use std::time::Duration;
 use tauri::async_runtime::JoinHandle;
 use tokio::sync::Mutex;
+
+/// How long a polling integration waits before its next request: `interval` after a success, then
+/// 2× … 16× that on a run of `fails` failures, capped at `max`.
+pub(crate) fn poll_wait(interval: Duration, fails: u32, max: Duration) -> Duration {
+    if fails == 0 {
+        return interval;
+    }
+    interval.saturating_mul(1u32 << fails.min(4)).min(max)
+}
 
 #[derive(Default)]
 pub struct IntegrationTask {
@@ -51,6 +61,20 @@ mod tests {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+    #[test]
+    fn poll_wait_backs_off_to_a_cap_and_recovers() {
+        let secs = Duration::from_secs;
+        let wait = |fails| poll_wait(secs(300), fails, secs(4000));
+        assert_eq!(wait(0), secs(300));
+        assert_eq!(wait(1), secs(600));
+        assert_eq!(wait(3), secs(2400));
+        assert_eq!(wait(4), secs(4000));
+        // Growth stops at 16x even below the cap.
+        assert_eq!(poll_wait(secs(15), 9, secs(4000)), secs(240));
+        // The cap only limits backoff: a success keeps the configured interval.
+        assert_eq!(poll_wait(secs(3600), 0, secs(1800)), secs(3600));
+    }
+
     #[tokio::test]
     async fn ensure_replaces_a_finished_worker() {
         let task = IntegrationTask::default();

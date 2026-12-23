@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { __disposeFormulaEngine, initFormulaEngine } from './engine';
 import { createPackageSandbox, type SandboxResponse } from './packageSandbox';
 
@@ -158,15 +158,26 @@ describe('createPackageSandbox', () => {
 	});
 
 	it('gives the one-time compile more time than a call, but still stops a runaway', async () => {
-		// ~200 ms of top-level setup: over a call's budget, within the compile budget.
-		const slowSetup = `var until = Date.now() + 200; while (Date.now() < until) {}
-${GOOD_SCRIPT}`;
-		const slow = await createPackageSandbox(slowSetup);
-		expect(slow.ok).toBe(true);
-		if (slow.ok) slow.sandbox.dispose();
-		const runaway = await createPackageSandbox(`while (true) {}
+		// Virtual clock: the sandbox reads it every few thousand instructions, and each reading is 10 ms
+		// after the last, so the script's own work spends the budget, not how busy the machine is.
+		let clock = 0;
+		const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 10));
+		try {
+			// Over a call's budget (100 ms), within the compile budget (1 s).
+			const slow = await createPackageSandbox(
+				`for (var i = 0; i < 100000; i++) {}
+${GOOD_SCRIPT}`
+			);
+			expect(slow.ok).toBe(true);
+			expect(clock).toBeGreaterThan(200);
+			expect(clock).toBeLessThan(1000);
+			if (slow.ok) slow.sandbox.dispose();
+			const runaway = await createPackageSandbox(`while (true) {}
 ${GOOD_SCRIPT}`);
-		expect(runaway.ok).toBe(false);
+			expect(runaway.ok).toBe(false);
+		} finally {
+			now.mockRestore();
+		}
 	});
 
 	it('kills a runaway transform() via the per-call deadline', async () => {

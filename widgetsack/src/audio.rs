@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
@@ -84,13 +84,6 @@ pub struct SpectrumFrame {
     /// Broadband RMS level (0..1-ish) of the window — lets the frontend stop its rAF loop on silence.
     pub rms: f32,
     pub ts_ms: u64,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // --- Off-UI-thread COM calls ------------------------------------------------------------------
@@ -1218,7 +1211,8 @@ mod capture {
                             return Ok(SessionEnd::DeviceLost { emitted });
                         }
                     }
-                    let frames = processor.compute_frames(&mono, &variants, level, now_ms());
+                    let frames =
+                        processor.compute_frames(&mono, &variants, level, crate::clock::now_ms());
 
                     let mut inner = state.lock();
                     let Some(capture) = inner.captures.get_mut(capture_device) else {
@@ -1636,26 +1630,34 @@ mod tests {
         assert_eq!(v, Ok(42));
     }
 
+    /// Wait until every closure has finished, so none counts against a later call's bound.
+    async fn drained() {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while COM_CALLS_IN_FLIGHT.load(std::sync::atomic::Ordering::Acquire) > 0 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "in-flight count never drained"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
     /// …and releases the caller with an error (naming the command) when it overruns the budget,
     /// instead of blocking for as long as the (stuck) COM call takes.
     #[tokio::test]
     async fn com_call_times_out_and_names_the_command() {
         let _serial = serial().await;
-        let started = std::time::Instant::now();
-        let v = com_call("get_audio_volume", Duration::from_millis(30), || {
-            std::thread::sleep(Duration::from_millis(400));
-            1u8
+        let (release, stuck) = std::sync::mpsc::channel::<()>();
+        let v = com_call("get_audio_volume", Duration::from_millis(30), move || {
+            let _ = stuck.recv();
         })
         .await;
+        // The closure is still blocked on `release`, so the caller was not held until it finished.
         let err = v.unwrap_err();
         assert!(err.contains("get_audio_volume"), "{err}");
         assert!(err.contains("timed out"), "{err}");
-        assert!(
-            started.elapsed() < Duration::from_millis(350),
-            "caller was released early"
-        );
-        // Let the stuck closure finish so it doesn't count against the next test's bound.
-        tokio::time::sleep(Duration::from_millis(450)).await;
+        drop(release);
+        drained().await;
     }
 
     /// While `COM_CALL_MAX_IN_FLIGHT` calls are stuck, a further one fails fast (no new pool thread
@@ -1688,14 +1690,7 @@ mod tests {
         assert!(err.contains("busy"), "{err}");
         // Release them and wait for the count to drain; then the call goes through.
         drop(release_tx);
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while COM_CALLS_IN_FLIGHT.load(std::sync::atomic::Ordering::Acquire) > 0 {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "in-flight count never drained"
-            );
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        drained().await;
         assert_eq!(com_call("ok", Duration::from_secs(1), || 1u8).await, Ok(1));
     }
 }
