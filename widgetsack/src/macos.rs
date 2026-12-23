@@ -100,6 +100,56 @@ pub fn webview_ready(webview: &Webview) {
     set_activates(&window, false);
 }
 
+/// The menu bar menu. Tauri's default one quits and closes behind the app's back; here Quit lets every
+/// window save first and Close goes through the studio's own unsaved-changes check.
+pub fn install_menu(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+    let quit = MenuItemBuilder::with_id("app-quit", "Quit widgetsack")
+        .accelerator("Cmd+Q")
+        .build(app)?;
+    let close = MenuItemBuilder::with_id("app-close", "Close Window")
+        .accelerator("Cmd+W")
+        .build(app)?;
+    let main = SubmenuBuilder::new(app, "widgetsack")
+        .about(None)
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .item(&quit)
+        .build()?;
+    let file = SubmenuBuilder::new(app, "File").item(&close).build()?;
+    // Copy, paste and friends reach text fields through this menu.
+    let edit = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+    let window = SubmenuBuilder::new(app, "Window")
+        .minimize()
+        .maximize()
+        .build()?;
+    let menu = MenuBuilder::new(app)
+        .items(&[&main, &file, &edit, &window])
+        .build()?;
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| match event.id().as_ref() {
+        "app-quit" => crate::command::windows::quit_after_flush(app),
+        "app-close" => {
+            if let Some(studio) = app.get_webview_window(STUDIO) {
+                let _ = studio.close();
+            }
+        }
+        _ => {}
+    });
+    Ok(())
+}
+
 pub fn window_destroyed(app: &AppHandle, label: &str) {
     if label == STUDIO {
         set_policy(app, ActivationPolicy::Accessory);

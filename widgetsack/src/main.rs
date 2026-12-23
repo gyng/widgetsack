@@ -631,9 +631,16 @@ async fn main() -> Result<(), ()> {
             .build(app)?;
             update::set_tray_item(app.handle(), update_item.clone());
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
-            let tray_menu = MenuBuilder::new(app)
-                .item(&designer_item)
-                .item(&arrange_item)
+            #[cfg(target_os = "macos")]
+            macos::install_menu(app)?;
+            let tray_menu = MenuBuilder::new(app).item(&designer_item);
+            // Window zones are Windows-only.
+            let tray_menu = if cfg!(target_os = "macos") {
+                tray_menu
+            } else {
+                tray_menu.item(&arrange_item)
+            };
+            let tray_menu = tray_menu
                 .item(&refit_item)
                 .item(&refresh_item)
                 .item(&autostart_item)
