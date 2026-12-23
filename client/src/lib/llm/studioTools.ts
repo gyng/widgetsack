@@ -64,6 +64,9 @@ export type McpStudioTools = {
 const REVISIONS = 16;
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
+/** How often to look for a new theme before giving up: a few seconds. */
+const MAX_THEME_WAITS = 100;
+
 export function createStudioTools(
 	studio: StudioActions,
 	integrations: typeof studioIntegrationTool = studioIntegrationTool
@@ -168,6 +171,18 @@ export function createStudioTools(
 		if (saving) await studio.saveTheme(saving.name, saving.css);
 		else if (wanted !== undefined) await studio.setTheme(wanted);
 		await studio.ready(signal);
+		// A busy graphics card can delay the render that brings the new theme in.
+		const target = saving?.name ?? wanted;
+		const shown = () => {
+			const { theme, css } = studio.theme();
+			return target === undefined || (theme === target && (!saving || css === saving.css));
+		};
+		for (let tries = 0; !shown(); tries++) {
+			if (tries === MAX_THEME_WAITS) throw new Error(`Studio did not show "${target}" in time.`);
+			// A real pause: a hidden Studio is always "ready", and would never get to render.
+			await new Promise((resolve) => setTimeout(resolve, 30));
+			await studio.ready(signal);
+		}
 		const edits = themeTokenEdits(request, studio.theme());
 		if (Object.keys(edits).length) {
 			studio.setTokens(edits);
