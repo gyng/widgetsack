@@ -11,8 +11,6 @@
 }
 .canvas .settings-panel .pl-item {
 	display: flex;
-	min-height: var(--control-h);
-	align-items: center;
 }
 @container studio-detail (max-width: 360px) {
 	.canvas .settings-panel .set-row {

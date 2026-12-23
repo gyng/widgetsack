@@ -89,8 +89,6 @@
 
 .canvas .rail-panel .rp-grid button {
 	margin: 0;
-	padding: var(--space-5) var(--space-3);
-	text-align: center;
 }
 
 /* The live sensor list spreads into responsive columns across the full width. */
@@ -124,35 +122,12 @@
 .canvas .designer-list .dl-new {
 	width: 100%;
 	margin-bottom: var(--space-3);
-	padding: var(--space-3);
-	background: rgba(var(--ui-accent-rgb), 0.16);
-	border: 1px solid var(--ui-border);
-	color: var(--ui-accent-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-lg);
-	cursor: pointer;
-}
-
-.canvas .designer-list .dl-new:hover {
-	border-color: rgb(var(--ui-accent-rgb));
 }
 
 /* Secondary action: copy the generated widget reference (agent handoff). */
 .canvas .designer-list .dl-ref {
 	width: 100%;
 	margin-bottom: var(--space-4);
-	padding: var(--space-2);
-	background: var(--ui-raised);
-	border: 1px solid var(--ui-border-strong);
-	color: var(--ui-fg-muted);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	cursor: pointer;
-}
-
-.canvas .designer-list .dl-ref:hover {
-	border-color: rgb(var(--ui-accent-rgb));
-	color: var(--ui-accent-fg);
 }
 
 .canvas .designer-list .rp-hd {
@@ -204,13 +179,6 @@
 .canvas .designer-list .dl-name-input {
 	flex: 1;
 	min-width: 0;
-	box-sizing: border-box;
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-2);
-	background: var(--ui-raised);
-	border: 1px solid rgb(var(--ui-accent-rgb));
-	color: var(--ui-fg);
 }
 
 .canvas .designer-list .dl-editing {
@@ -330,70 +298,13 @@
 	padding-top: var(--space-5);
 }
 
-.canvas .rail-panel button {
-	background: var(--ui-raised);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-3);
-	margin: 0 var(--space-1) var(--space-1) 0;
-	min-height: var(--control-h);
-	cursor: pointer;
-}
-
-.canvas .rail-panel button:hover {
-	border-color: rgb(var(--ui-accent-rgb));
-}
-
-.canvas .rail-panel button.rp-danger {
-	border-color: rgba(var(--ui-danger-rgb), 0.5);
-	color: var(--ui-danger-fg);
-}
-
-.canvas .rail-panel button.rp-danger:hover {
-	border-color: rgb(var(--ui-danger-rgb));
-}
-
 .canvas .rail-panel select {
 	width: 100%;
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-control);
 	min-width: 0;
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-2);
 	margin-bottom: var(--space-2);
-	min-height: var(--control-h);
 }
 
 /* Text controls share a baseline; native checkbox/range/color controls keep their own geometry. */
-.canvas
-	.rail-panel
-	:is(
-		input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
-		textarea
-	) {
-	min-height: var(--control-h);
-	box-sizing: border-box;
-	min-width: 0;
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	padding: var(--space-3) var(--space-4);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	font-weight: var(--ui-font-weight);
-	line-height: var(--line-body);
-}
-.canvas .rail-panel :is(input, textarea)::placeholder {
-	color: var(--ui-fg-dim);
-	opacity: 1;
-}
 
 /* Theme token override fields (mirrors the Inspector's "Theme tokens" group). */
 .canvas .rail-panel .tk-field {
@@ -406,24 +317,6 @@
 
 .canvas .rail-panel .tk-field input {
 	width: 100%;
-	box-sizing: border-box;
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-2);
-	min-height: var(--control-h);
-}
-
-.canvas .rail-panel .tk-field input:focus {
-	outline: none;
-	border-color: rgb(var(--ui-accent-rgb));
-}
-
-/* A token value that isn't a valid CSS colour (a typo) — flag it instead of silently falling back. */
-.canvas .rail-panel .tk-field input[aria-invalid='true'] {
-	border-color: rgb(var(--ui-danger-rgb));
 }
 
 /* "Clear N overrides" — a quiet, full-width reset under the token fields; only shown when overrides
@@ -431,20 +324,6 @@
 .canvas .rail-panel button.tk-clear {
 	width: 100%;
 	margin-top: var(--space-1);
-	background: transparent;
-	border: 1px solid var(--ui-border-strong);
-	color: var(--ui-fg-dim);
-	border-radius: var(--radius-control);
-	padding: var(--space-2) var(--space-3);
-	cursor: pointer;
-	transition:
-		border-color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		color var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .rail-panel button.tk-clear:hover {
-	border-color: rgb(var(--ui-danger-rgb));
-	color: var(--ui-danger-fg);
 }
 
 /* --- Background (wallpaper) section ------------------------------------------------------------- */
@@ -465,23 +344,10 @@
 .canvas .rail-panel.bg-panel .bg-field input[type='text'] {
 	flex: 1 1 0;
 	min-width: 0;
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border-strong);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-2);
-	min-height: var(--control-h);
 }
 
 .canvas .rail-panel.bg-panel .bg-field input[type='color'] {
 	flex: 0 0 auto;
-	width: 40px;
-	height: var(--control-h);
-	padding: 0;
-	background: transparent;
-	border: 1px solid var(--ui-border-strong);
-	cursor: pointer;
 }
 
 .canvas .rail-panel.bg-panel .bg-range {
@@ -559,20 +425,6 @@
 .canvas .rail-panel.bg-panel button.bg-clear {
 	width: 100%;
 	margin-top: var(--space-4);
-	background: transparent;
-	border: 1px solid var(--ui-border-strong);
-	color: var(--ui-fg-dim);
-	border-radius: var(--radius-control);
-	padding: var(--space-2) var(--space-3);
-	cursor: pointer;
-	transition:
-		border-color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		color var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .rail-panel.bg-panel button.bg-clear:hover {
-	border-color: rgb(var(--ui-danger-rgb));
-	color: var(--ui-danger-fg);
 }
 
 /* Presets: the inline "name + Save" form (no prompt) and its outcome line. */
@@ -620,18 +472,10 @@
 	gap: 0;
 }
 .canvas .rail-panel .rp-list :is(.sack-item, .rp-list-row > button) {
-	min-height: 44px;
 	margin: 0;
-	padding-inline: 0;
-	border: 0 solid var(--ui-border);
-	border-radius: 0;
-	background: transparent;
 }
 .canvas .rail-panel .rp-list > :is(button.sack-item, div.rp-list-row) {
 	border-bottom: 1px solid var(--ui-border);
-}
-.canvas .rail-panel .rp-list :is(.sack-item, .rp-list-row > button):hover {
-	background: rgba(var(--ui-accent-rgb), 0.08);
 }
 
 .canvas .rail-panel .rp-list-row > button:first-child {
@@ -639,8 +483,6 @@
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	white-space: nowrap;
-	text-align: left;
 }
 
 .canvas .rail-panel .rp-list-row > button.rp-danger {
@@ -802,7 +644,7 @@
 
 .canvas .rail-panel button.theme-row.active {
 	border-color: rgb(var(--ui-accent-rgb));
-	background: rgba(var(--ui-accent-rgb), 0.12);
+	background: var(--ui-selected);
 	color: var(--ui-fg);
 }
 
@@ -836,25 +678,6 @@
 
 .canvas .rail-panel .theme-item .dl-icon {
 	flex-shrink: 0;
-	border: none;
-	background: transparent;
-	color: var(--ui-fg-dim);
-	padding: var(--space-1) var(--space-3);
-	cursor: pointer;
-	opacity: 0;
-	transition:
-		opacity var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		color var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .rail-panel .theme-item:hover .dl-icon,
-.canvas .rail-panel .theme-item.cur .dl-icon,
-.canvas .rail-panel .theme-item:focus-within .dl-icon {
-	opacity: 1;
-}
-
-.canvas .rail-panel .theme-item .dl-icon:hover {
-	color: rgb(var(--ui-accent-rgb));
 }
 
 .canvas .rail-panel .theme-item .dl-del:hover {
@@ -866,9 +689,7 @@
 .canvas .rail-panel .sack-item {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
 	gap: var(--space-1);
-	text-align: left;
 }
 
 .canvas .rail-panel .sack-item .sack-sub {
@@ -884,22 +705,9 @@
 
 .canvas .rail-panel button.rp-group-hd {
 	display: flex;
-	align-items: center;
 	gap: var(--space-4);
 	width: 100%;
 	margin: 0 0 var(--space-1);
-	padding: var(--space-2) var(--space-3);
-	text-align: left;
-	background: transparent;
-	border: none;
-	border-bottom: 1px solid var(--ui-border);
-	border-radius: 0;
-	color: rgb(var(--ui-accent-rgb));
-	font-size: var(--text-sm);
-}
-
-.canvas .rail-panel button.rp-group-hd:hover {
-	color: var(--ui-accent-fg);
 }
 
 .canvas .rail-panel .rp-group-caret {
@@ -925,19 +733,6 @@
 .canvas .rail-panel .rp-filter input {
 	flex: 1 1 auto;
 	min-width: 0;
-	box-sizing: border-box;
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	padding: var(--space-2) var(--space-4);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-}
-
-.canvas .rail-panel .rp-filter input:focus {
-	outline: none;
-	border-color: rgb(var(--ui-accent-rgb));
 }
 
 .canvas .rail-panel .rp-count {
@@ -969,24 +764,10 @@
 .canvas .plugins-panel .pl-item {
 	display: grid;
 	grid-template-columns: 12px minmax(0, 1fr);
-	align-items: center;
 	gap: var(--space-4);
-	min-height: 44px;
 	width: 100%;
-	text-align: left;
 	margin: 0 0 var(--space-1);
-	padding: var(--space-3);
-	background: transparent;
-	border: none;
-	border-radius: 0;
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	cursor: pointer;
-}
-
-.canvas .plugins-panel .pl-item:hover {
-	background: rgba(var(--ui-accent-rgb), 0.1);
+	padding-block: var(--space-2);
 }
 
 /* Per-plugin status dot (PluginStatusDot): ok = live/configured, warn = connecting/error/failed
@@ -1041,12 +822,6 @@
 	border-color: var(--ui-warn-fg);
 }
 
-/* A plugin whose registration threw: an inert row (not selectable — it has no detail pane). */
-.canvas .plugins-panel .pl-item.pl-failed {
-	color: var(--ui-fg-dim);
-	cursor: default;
-}
-
 /* Third-party package rows: an enable checkbox + name/version line over a dim contents line.
    Mirrors .pl-item's inset/rhythm; .pl-failed greys an unparseable package the same way. */
 .canvas .plugins-panel .pkg-item {
@@ -1069,10 +844,6 @@
 	align-items: center;
 	gap: var(--space-2);
 	cursor: pointer;
-}
-
-.canvas .plugins-panel .pkg-toggle input:disabled {
-	cursor: default;
 }
 
 .canvas .plugins-panel .pkg-item .pkg-sub {
@@ -1105,7 +876,6 @@
 
 .canvas .plugins-panel .pkg-install-field input {
 	width: 100%;
-	box-sizing: border-box;
 }
 
 .canvas .plugins-panel form.pkg-install > button {
@@ -1134,15 +904,7 @@
 }
 
 .canvas .plugins-panel .pkg-actions button {
-	font-size: var(--text-sm);
-	min-height: 0;
-	padding: 0 var(--space-2);
 	margin: 0;
-}
-
-.canvas .plugins-panel .pkg-actions button.pkg-update {
-	border-color: rgb(var(--ui-accent-rgb));
-	color: var(--ui-accent-fg);
 }
 
 .canvas .plugins-panel .pkg-actions .pkg-status {
@@ -1151,11 +913,6 @@
 
 .canvas .plugins-panel .pkg-actions .pkg-status--err {
 	color: var(--ui-danger-fg);
-}
-
-.canvas .plugins-panel .pl-item.cur {
-	background: rgba(var(--ui-accent-rgb), 0.16);
-	color: var(--ui-accent-fg);
 }
 
 .canvas .plugins-panel .pl-detail {
@@ -1196,15 +953,6 @@
    little breathing room, and the About repo wraps instead of overflowing. */
 .canvas .settings-panel .pl-detail > button {
 	margin-top: var(--space-3);
-}
-
-.canvas .settings-panel .pl-item.set-danger {
-	color: var(--ui-danger-fg);
-}
-
-.canvas .settings-panel .pl-item.set-danger.cur {
-	background: rgba(var(--ui-danger-rgb), 0.14);
-	color: var(--ui-danger-fg);
 }
 
 .canvas .settings-panel .pl-title.set-danger-title {
@@ -1601,25 +1349,6 @@
 
 .canvas .plugins-panel .has-field input {
 	width: 100%;
-	box-sizing: border-box;
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-2) var(--space-3);
-	min-height: var(--control-h);
-}
-
-.canvas .plugins-panel .has-field input:focus {
-	outline: none;
-	border-color: rgb(var(--ui-accent-rgb));
-}
-
-/* Inline field validation: red border on the offending input + a small message under it (used by the
-   Weather / RSS / Agenda panels instead of a single hint next to Save). */
-.canvas .plugins-panel .has-field input[aria-invalid='true'] {
-	border-color: var(--ui-danger-fg);
 }
 
 .canvas .plugins-panel .has-field-err {
@@ -1735,23 +1464,6 @@
 	margin-top: var(--space-4);
 }
 
-.canvas .plugins-panel .has-actions button.has-primary {
-	border-color: rgba(var(--ui-accent-rgb), 0.6);
-	color: var(--ui-accent-fg);
-}
-
-.canvas .plugins-panel .has-actions button:disabled {
-	opacity: var(--disabled-opacity);
-	cursor: not-allowed;
-}
-
-/* In-flight (Testing…/Saving…/Refreshing…) affordance: a busy cursor + slight dim so a slow round-trip
-   reads as "working", not "did my click register?". Paired with aria-busy on the button. */
-.canvas .plugins-panel .has-actions button[aria-busy='true'] {
-	cursor: progress;
-	opacity: 0.85;
-}
-
 .canvas .plugins-panel .has-ok {
 	color: var(--ui-success-fg);
 	font-size: var(--text-md);
@@ -1822,7 +1534,7 @@
 .canvas .plugins-panel .has-browser-bar {
 	display: flex;
 	gap: var(--space-3);
-	align-items: center;
+	align-items: flex-end;
 	margin-bottom: var(--space-2);
 }
 
@@ -1843,8 +1555,9 @@
 	border-color: rgb(var(--ui-accent-rgb));
 }
 
-.canvas .plugins-panel .has-browser-bar button {
+.canvas .plugins-panel .has-browser-bar > button {
 	flex: 0 0 auto;
+	margin-bottom: var(--space-4);
 }
 
 .canvas .plugins-panel .has-browser-count {

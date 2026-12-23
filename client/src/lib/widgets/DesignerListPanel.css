@@ -18,36 +18,21 @@
 }
 .canvas .designer-list .dl-toolbar button {
 	display: inline-flex;
-	align-items: center;
-	justify-content: center;
 	gap: var(--space-2);
-	min-height: var(--control-h);
 	margin: 0;
-	font-size: var(--text-md);
-	border-radius: var(--radius-control);
 }
 .canvas .designer-list .dl-toolbar .dl-new {
 	flex: 1;
 	min-width: 0;
 	width: auto;
-	white-space: nowrap;
-	padding-inline: var(--space-2);
 }
 .canvas .designer-list .dl-ref {
 	flex: none;
 	width: var(--control-h);
-	padding: var(--space-2);
 }
 .canvas .designer-list .dl-tools input {
 	min-width: 0;
 	width: 100%;
-	box-sizing: border-box;
-	font: inherit;
-	color: var(--ui-fg);
-	background: var(--ui-raised);
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-control);
-	padding: var(--space-3);
 }
 .canvas .designer-list .dl-editing {
 	display: grid;
@@ -113,23 +98,6 @@
 .canvas .designer-list .dl-item:has(.dl-use) .dl-label {
 	flex: 1;
 }
-.canvas :is(.designer-list .dl-new, .designer-empty .dl-create) {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-height: var(--control-h);
-	padding: var(--space-3);
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-control);
-	background: rgba(var(--ui-accent-rgb), 0.16);
-	color: var(--ui-accent-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	cursor: pointer;
-}
-.canvas .designer-empty .dl-create:hover {
-	border-color: rgb(var(--ui-accent-rgb));
-}
 .canvas .designer-empty .dl-create:focus-visible {
 	outline: 2px solid var(--ui-accent-fg);
 	outline-offset: 2px;
@@ -194,9 +162,6 @@
 	}
 	.canvas .designer-list .dl-toolbar {
 		flex-wrap: wrap;
-	}
-	.canvas .designer-list .dl-toolbar .dl-new {
-		white-space: normal;
 	}
 }
 
@@ -311,4 +276,10 @@
 	.libitem:is(:hover, :focus-within)
 	> .catalog-action {
 	opacity: 1;
+}
+
+/* Build's column is narrow and its rows have no star, so names get the full width. */
+.canvas .designer-list .palette-section .libitem.dl-template > .catalog-entry-label {
+	padding-block: var(--space-1);
+	padding-right: var(--space-4);
 }

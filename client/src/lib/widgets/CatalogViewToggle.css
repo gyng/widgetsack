@@ -3,22 +3,6 @@
 }
 .catalog-view button {
 	display: inline-flex;
-	align-items: center;
-	justify-content: center;
 	gap: var(--space-2);
 	min-width: 28px;
-	min-height: 28px;
-	padding: var(--space-1) var(--space-2);
-	border: 0;
-	border-radius: var(--radius-control);
-	background: transparent;
-	color: var(--ui-fg-muted);
-	font-size: var(--text-sm);
-}
-.catalog-view button[aria-pressed='true'] {
-	background: rgba(var(--ui-accent-rgb), 0.16);
-	color: var(--ui-fg);
-}
-.catalog-view button:hover {
-	color: var(--ui-fg);
 }

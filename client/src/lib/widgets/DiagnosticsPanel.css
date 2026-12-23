@@ -85,23 +85,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-5);
-	margin-top: var(--space-1);
-}
-
-.diag-actions button {
-	background: rgba(var(--ui-accent-rgb), 0.85);
-	color: var(--ui-bg);
-	border: none;
-	border-radius: var(--radius-control);
-	padding: var(--space-1) var(--space-4);
-	cursor: pointer;
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-}
-
-.diag-actions button:hover {
-	background: rgb(var(--ui-accent-rgb));
+	gap: var(--space-3);
+	margin-block: var(--space-3);
 }
 
 .diag-toggle {

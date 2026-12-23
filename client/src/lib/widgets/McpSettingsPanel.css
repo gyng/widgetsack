@@ -76,30 +76,3 @@
 .canvas .mcp-settings .set-help-list li + li {
 	margin-top: var(--space-3);
 }
-
-.canvas .mcp-settings input[type='checkbox'] {
-	width: 16px;
-	min-height: 16px;
-	padding: 0;
-	flex: none;
-}
-.canvas .mcp-settings .detail-tabs {
-	display: flex;
-	gap: var(--space-3);
-	border-bottom: 1px solid var(--ui-border);
-}
-.canvas .mcp-settings .detail-tabs button {
-	flex: 1;
-	margin: 0;
-	border: 0;
-	border-bottom: 1px solid transparent;
-	border-radius: 0;
-	background: transparent;
-	color: var(--ui-fg-muted);
-	font: inherit;
-	min-height: var(--control-h);
-}
-.canvas .mcp-settings .detail-tabs button.active {
-	color: var(--ui-accent-fg);
-	border-bottom-color: var(--ui-accent-fg);
-}

@@ -463,34 +463,6 @@
 	}
 }
 
-.canvas .ctx button {
-	background: transparent;
-	border: none;
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-lg);
-	text-align: left;
-	padding: var(--space-2) var(--space-4);
-	border-radius: var(--radius-control);
-	cursor: pointer;
-	transition: background var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .ctx button:hover,
-.canvas .ctx button:focus-visible {
-	background: rgba(var(--ui-accent-rgb), 0.25);
-	outline: none;
-}
-
-.canvas .ctx button.rm {
-	color: var(--ui-danger-fg);
-}
-
-/* The currently-targeted item in the overlap stack picker. */
-.canvas .ctx button.cur {
-	color: var(--ui-accent-fg);
-}
-
 .canvas .ctx-sep {
 	height: 1px;
 	margin: var(--space-2);
@@ -529,13 +501,6 @@
 }
 
 .canvas .def-banner button {
-	background: var(--ui-bg);
-	color: var(--ui-accent-fg);
-	border: none;
-	border-radius: var(--radius-control);
-	padding: var(--space-1) var(--space-3);
-	cursor: pointer;
-	font-family: var(--ui-font);
 	flex: none;
 }
 
@@ -547,10 +512,6 @@
 /* Dashed amber framing and explicit text distinguish read-only previews. */
 .canvas .def-banner.preview {
 	border: 1px dashed var(--ui-warn-fg);
-}
-
-.canvas .def-banner.preview button {
-	color: var(--ui-warn-fg);
 }
 
 /* "Layout changed on disk — Reload / Keep mine": another writer changed widgets.json while this
@@ -573,16 +534,6 @@
 	box-shadow: 0 4px 14px var(--ui-scrim);
 	pointer-events: auto;
 	z-index: 31;
-}
-
-.canvas .layout-banner button {
-	background: var(--ui-bg);
-	color: var(--ui-warn-fg);
-	border: none;
-	border-radius: var(--radius-control);
-	padding: var(--space-1) var(--space-3);
-	cursor: pointer;
-	font-family: var(--ui-font);
 }
 
 /* The studio's full-width top bar (in the reserved margin above the stage). Doubles as the borderless
@@ -717,11 +668,8 @@
 .stage-tools > button {
 	flex: 0 0 auto;
 	display: inline-flex;
-	align-items: center;
-	justify-content: center;
 	gap: var(--space-2);
 	min-width: 30px;
-	white-space: nowrap;
 }
 .stage-tools .tool-divider {
 	height: 18px;
@@ -753,13 +701,6 @@
 	gap: 10px;
 }
 
-/* Top-bar overflow (≡) menu: quick access to actions otherwise buried in nav sections. The dropdown
-   and a full-screen backdrop are fixed and sit above the studio chrome (rails / bars / inspector). */
-.canvas .studio-bar button.hmenu {
-	font-size: var(--text-xl);
-	line-height: 1;
-	padding: var(--space-1) var(--space-4);
-}
 .canvas .studio-menu-backdrop {
 	position: fixed;
 	inset: 0;
@@ -783,19 +724,6 @@
 .canvas .studio-menu button {
 	display: block;
 	width: 100%;
-	text-align: left;
-	padding: var(--space-3) var(--space-5);
-	border: none;
-	border-radius: var(--radius-control);
-	background: transparent;
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	cursor: pointer;
-	transition: background var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-.canvas .studio-menu button:hover {
-	background: rgba(var(--ui-accent-rgb), 0.18);
 }
 
 .canvas .studio-bar .lbl {
@@ -945,62 +873,9 @@
 	color: var(--ui-success-fg);
 }
 
-.canvas .studio-bar select,
-.canvas .studio-bar button {
-	background: transparent;
-	color: var(--ui-fg);
-	border: 1px solid transparent;
-	border-radius: var(--radius-control);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-3);
-	min-height: var(--control-h);
-	cursor: pointer;
-	/* Keep multi-token labels (e.g. "● Save" / "✓ Saved") on a single row — the bar is a fixed-height
-	   flex strip, so a wrapped label would clip instead of growing the bar. */
-	white-space: nowrap;
-	transition:
-		color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		border-color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		opacity var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		transform var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .studio-bar button:hover:not(:disabled) {
-	background: rgba(var(--ui-accent-rgb), 0.08);
-}
-
 /* Tactile press on toolbar buttons (transform only — no layout shift). */
 .canvas .studio-bar button:not(:disabled):active {
 	transform: translateY(1px);
-}
-
-.canvas .studio-bar button:disabled {
-	/* The shared half-dim (not lower) so the rest state — empty undo/redo history on open — doesn't
-	   read as "broken". */
-	opacity: var(--disabled-opacity);
-	cursor: default;
-}
-
-/* Save is the one filled control, and only while there is something to save. */
-.canvas .studio-bar button.save.hot,
-.canvas .studio-bar button.save.hot:hover {
-	color: var(--ui-bg);
-	background: rgb(var(--ui-accent-rgb));
-	opacity: 1;
-}
-.canvas .studio-bar button[aria-pressed='true'] {
-	color: var(--ui-accent-fg);
-	background: rgba(var(--ui-accent-rgb), 0.12);
-}
-
-/* Clean state: a calm full-opacity "✓ Saved" confirmation, not a dimmed/disabled-looking control —
-   positive status shouldn't read as deactivation. (Overrides the :disabled dim above by specificity.) */
-.canvas .studio-bar button.save.saved {
-	opacity: 1;
-	color: var(--ui-fg-muted);
-	background: transparent;
 }
 
 /* Item 5: the theme editor panel (a floating modal over the stage). */
@@ -1054,18 +929,6 @@
 	gap: var(--space-1);
 }
 
-.canvas .theme-editor input,
-.canvas .theme-editor textarea {
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: var(--space-2);
-	min-height: var(--control-h);
-	box-sizing: border-box;
-}
-
 .canvas .theme-editor .te-css {
 	height: 200px;
 	resize: vertical;
@@ -1078,39 +941,8 @@
 	gap: var(--space-3);
 }
 
-.canvas .theme-editor .te-actions button {
-	background: rgb(var(--ui-accent-rgb));
-	color: var(--ui-bg);
-	border: none;
-	border-radius: var(--radius-control);
-	padding: var(--space-2) var(--space-5);
-	cursor: pointer;
-	font-family: var(--ui-font);
-	transition:
-		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		border-color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		transform var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .theme-editor .te-actions button:hover {
-	background: var(--ui-accent-fg);
-}
-
 .canvas .theme-editor .te-actions button:active {
 	transform: translateY(1px);
-}
-
-/* Cancel is the secondary action: a ghost button so "Save & apply" stays the clear primary. */
-.canvas .theme-editor .te-actions button.te-cancel {
-	background: transparent;
-	color: var(--ui-fg-muted);
-	border: 1px solid var(--ui-border-strong);
-}
-
-.canvas .theme-editor .te-actions button.te-cancel:hover {
-	background: transparent;
-	border-color: rgb(var(--ui-accent-rgb));
-	color: var(--ui-fg);
 }
 
 /* Help and empty-state copy share the studio typeface. Code keeps its separate monospace role. */
@@ -1143,14 +975,6 @@
 /* ---- UX round 1 additions ------------------------------------------------------------------- */
 
 /* Subbar checkboxes ("into grids" / "into cells"): a 16×16 hit box, matching the Inspector's. */
-.canvas .studio-bar .chk input[type='checkbox'] {
-	width: 16px;
-	height: 16px;
-	min-width: 16px;
-	min-height: 16px;
-	margin: 0;
-	vertical-align: middle;
-}
 
 /* The live-preview reminder, first in the footer while dirty: one line, never wraps. */
 .canvas .powerbar .save-hint {
@@ -1194,11 +1018,6 @@
 }
 .canvas .monitor-onboarding button {
 	flex: none;
-	padding: 0 var(--space-2);
-	border: none;
-	background: transparent;
-	color: var(--ui-fg-muted);
-	cursor: pointer;
 }
 
 /* Keep studio list scrollbars quiet and visible in both dark and light themes. */
@@ -1244,13 +1063,6 @@
 }
 
 .canvas .stage-empty button {
-	padding: var(--space-2) var(--space-4);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	background: rgba(var(--ui-accent-rgb), 0.15);
-	color: var(--ui-fg);
-	font: inherit;
-	cursor: pointer;
 	pointer-events: auto;
 }
 
@@ -1284,10 +1096,6 @@
 	min-width: 0;
 }
 
-.canvas .sack-export input[aria-invalid='true'] {
-	border-color: var(--ui-warn-fg);
-}
-
 .canvas .sack-status code {
 	overflow-wrap: anywhere;
 }
@@ -1301,16 +1109,6 @@
 .canvas:not(.studio) .overlay-powerbar {
 	--bar-b: 24px;
 	background: rgba(0, 0, 0, 0.7);
-}
-
-.canvas .overlay-powerbar .seg button.revert {
-	padding: 0 var(--space-2);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
 }
 
 .canvas .studio-bar:not(.studio-subbar) {
@@ -1372,21 +1170,6 @@
 	border-left: 1px solid var(--ui-border);
 	z-index: 8;
 	gap: var(--space-5);
-}
-.canvas .right-pane-tabs button {
-	flex: 0 0 auto;
-	padding: 0;
-	color: var(--ui-fg-muted);
-	border: 0;
-	border-bottom: 1px solid transparent;
-	border-radius: 0;
-	background: transparent;
-	font: var(--text-md)/var(--line-body) var(--ui-font);
-	cursor: pointer;
-}
-.canvas .right-pane-tabs button[aria-selected='true'] {
-	color: var(--ui-accent-fg);
-	border-bottom-color: var(--ui-accent-fg);
 }
 .canvas.studio .inspector.workspace.docked,
 .canvas.studio .inspector.multi.docked {

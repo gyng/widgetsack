@@ -54,19 +54,13 @@
 .outline .add {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-2) var(--space-5);
+	gap: var(--space-1);
 }
 
 .outline .hd2 {
 	border-top: 1px solid var(--ui-border);
 	margin-top: var(--space-5);
 	padding-top: var(--space-5);
-}
-
-.outline .add button {
-	white-space: nowrap;
-	padding: var(--space-1) 0;
-	min-height: 28px;
 }
 
 .outline .row {
@@ -107,16 +101,12 @@
 	border-bottom: 1px solid var(--ui-border);
 }
 .outline-breadcrumb button {
-	padding: 2px 4px;
-	font-size: var(--text-sm);
 	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .outline-breadcrumb button + button::before {
 	content: '› ';
-	color: var(--ui-fg-muted);
 }
 /* Shared vertical stroke for both a continuing ancestor lane (.v) and a node's own elbow. */
 .outline .lane.v::before,
@@ -229,8 +219,6 @@
 .outline .btns button {
 	min-width: 24px;
 	height: 24px;
-	padding: 0;
-	line-height: 22px;
 }
 
 /* Reveal the row actions (✕ + the ⋯ overflow holding ↑ ↓ ⟸ ⟹ ⤓ / ⤒) only while the row is hovered
@@ -246,8 +234,6 @@
 .outline .row.menu-open .btns button.mv,
 .outline .row-menu button.mv {
 	display: inline-flex;
-	align-items: center;
-	justify-content: center;
 }
 
 /* The ▸/▾ collapse chevron on a container row (mouse; ←/→ on the keyboard). */
@@ -287,36 +273,10 @@
    affordance. */
 .outline .btns button.rm {
 	margin-left: var(--space-3);
-	color: var(--ui-fg-dim);
-}
-
-.outline .btns button.rm:hover:not(:disabled) {
-	color: var(--ui-danger-fg);
-	border-color: rgb(var(--ui-danger-rgb));
-}
-
-.outline button {
-	background: transparent;
-	border: 1px solid transparent;
-	border-radius: var(--radius-control);
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	cursor: pointer;
-}
-
-.outline button:hover:not(:disabled) {
-	background: rgba(var(--ui-accent-rgb), 0.08);
-}
-
-.outline button:disabled {
-	opacity: var(--disabled-opacity);
-	cursor: default;
 }
 
 /* Keyboard focus must be visible against the dark rail (the UA default ring is faint here). */
 .outline button:focus-visible {
-	outline: 2px solid var(--ui-accent-fg);
 	outline-offset: -1px;
 }
 
@@ -328,7 +288,7 @@
 .layout-monitor-picker .lbl {
 	display: block;
 	font-size: var(--text-sm);
-	color: var(--ui-muted);
+	color: var(--ui-fg-muted);
 	margin-bottom: var(--space-2);
 }
 .layout-monitor-picker .np-select.sb-select {
@@ -350,8 +310,4 @@
 }
 .layout-monitor-picker .monitor-onboarding button {
 	flex: none;
-	border: 0;
-	background: transparent;
-	padding: 0;
-	color: var(--ui-muted);
 }

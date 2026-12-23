@@ -82,7 +82,7 @@ Use them with `rgb()` or `rgba()` in CSS.
 | --- | --- |
 | `--ui-font` | Studio font family. |
 | `--ui-font-mono` | Code, expressions, and identifiers. |
-| `--ui-font-weight` | Studio body and control weight (450 by default). |
+| `--ui-font-weight` | Studio body and control weight (400 by default). |
 | `--ui-bg` | Window and panel background. |
 | `--ui-surface` | Sidebar and docked panel backgrounds. |
 | `--ui-bar-bg` | Toolbar, title bar, and status bar backgrounds. |

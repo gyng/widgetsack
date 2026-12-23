@@ -29,6 +29,7 @@
 	cursor: pointer;
 }
 .np-select.np-select-combo .np-select-trigger {
+	height: var(--control-h);
 	padding: 0; /* the inner <input> carries the padding */
 	cursor: text;
 }
@@ -57,7 +58,7 @@
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-2);
+	padding: 0 var(--space-4);
 }
 .np-select-input:focus {
 	outline: none;

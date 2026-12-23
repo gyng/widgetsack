@@ -57,6 +57,7 @@ body {
 	--disabled-opacity: 0.5;
 	/* One control height for inputs/selects/buttons (use as min-height when content might wrap) */
 	--control-h: 32px;
+	--control-h-sm: 24px; /* icon buttons and row actions */
 }
 
 /* --- Studio-chrome theme tokens ------------------------------------------------------------------
@@ -86,6 +87,10 @@ body {
 	--ui-border-strong: #3a3a3a;
 	/* The outline of a control you can open or type in: 3:1 against the surface on any theme. */
 	--ui-control-line: color-mix(in srgb, var(--ui-fg) 45%, var(--ui-bg));
+	/* Interaction fills, derived so every theme gets them. */
+	--ui-field: var(--ui-raised);
+	--ui-hover: rgba(var(--ui-accent-rgb), 0.08);
+	--ui-selected: rgba(var(--ui-accent-rgb), 0.14);
 	/* Accent: the foreground itself. Emphasis is weight and underline, not a hue. */
 	--ui-accent-rgb: 237, 237, 237;
 	--ui-accent-fg: #ffffff; /* bright accent text / icons */
@@ -149,36 +154,6 @@ html.ov-fade-in #root {
 		.ctx
 	) {
 	font-weight: var(--ui-font-weight);
-}
-.canvas.studio
-	:is(.rail-panel, .inspector, .outline, .studio-assistant, .studio-bar, .theme-editor, .ctx)
-	:is(button, input, select, textarea) {
-	font-weight: var(--ui-font-weight);
-}
-
-/* Baseline for chrome text entry. Widget controls keep their own styling. */
-.canvas.studio
-	:where(.rail-panel, .inspector, .outline, .studio-bar, .theme-editor, .studio-assistant)
-	:where(
-		input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
-				.np-select-input
-			),
-		textarea
-	) {
-	box-sizing: border-box;
-	min-height: var(--control-h);
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	padding: var(--space-3) var(--space-4);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	line-height: var(--line-body);
-}
-.canvas.studio :where(input, textarea)::placeholder {
-	color: var(--ui-fg-dim);
-	opacity: 1;
 }
 
 /* Windowed-debug mode (Settings → Overlay → Debug): an overlay temporarily rendered as a normal

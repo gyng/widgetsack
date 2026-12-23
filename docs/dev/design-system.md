@@ -56,8 +56,21 @@ check text alignment separately.
 | 24px | Major sections                                     |
 | 32px | Large structural separation                        |
 
-Studio controls default to 32px minimum height. Use a 20px body line with space around it.
-Compact secondary controls may use 28px when their labels and focus rings still fit. Checkbox and
+Studio's buttons, fields, checkboxes, tabs and list rows are styled once, in
+[controls.css](../../client/src/controls.css). Panel stylesheets position controls and never restyle
+them; `controls.test.ts` fails if one does, or if a stylesheet uses a token nobody defines.
+
+| Token              | Use                                            |
+| ------------------ | ---------------------------------------------- |
+| `--control-h`      | 32px: buttons, fields, selects and tabs        |
+| `--control-h-sm`   | 24px: icon buttons and row actions             |
+| `--ui-field`       | Field fill                                     |
+| `--ui-hover`       | Hovered button or row                          |
+| `--ui-selected`    | Selected row, or a toggle that is on           |
+| `--ui-control-line`| Outline that must be seen: selects, checkboxes |
+
+Buttons are outlined by default. Toolbar, menu and row buttons are quiet: no outline. A view has at
+most one filled, primary action; danger is a text color. Checkbox and
 radio glyphs keep their own size; their surrounding label is the click target. Preserve the
 existing 44px widget touch-target option.
 

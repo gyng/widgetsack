@@ -19,23 +19,7 @@
 	overflow: hidden;
 	container: assistant / inline-size;
 }
-.studio-assistant :is(button, input, select, textarea) {
-	font: inherit;
-	color: var(--ui-fg);
-	background: var(--ui-bg-2, var(--ui-bg));
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-control);
-	padding: var(--space-3) var(--space-4);
-	min-height: var(--control-h);
-}
-.studio-assistant button {
-	cursor: pointer;
-}
-.studio-assistant button:hover {
-	border-color: rgb(var(--ui-accent-rgb));
-}
 .studio-assistant :is(button, input, select, textarea):focus-visible {
-	outline: 2px solid rgb(var(--ui-accent-rgb));
 	outline-offset: 2px;
 }
 .studio-assistant :disabled {
@@ -104,13 +88,7 @@
 	display: grid;
 	gap: 4px;
 }
-.studio-assistant :is(select, input, textarea) {
-	width: 100%;
-	min-width: 0;
-	box-sizing: border-box;
-}
 .studio-assistant textarea {
-	min-height: 80px;
 	resize: vertical;
 }
 .studio-assistant form {
@@ -144,7 +122,7 @@
 	padding: var(--space-4);
 	border: 1px solid var(--ui-border);
 	border-radius: var(--radius-control);
-	background: var(--ui-bg-2);
+	background: var(--ui-field);
 }
 .assistant-empty {
 	display: grid;
@@ -154,9 +132,6 @@
 .assistant-empty p {
 	margin: 0;
 	color: var(--ui-fg-dim);
-}
-.assistant-empty button {
-	text-align: left;
 }
 .studio-assistant [role='alert'] {
 	margin: 0;
@@ -196,11 +171,6 @@
 	padding-top: var(--space-3);
 	border-top: 1px solid var(--ui-border);
 }
-.studio-assistant .assistant-actions button[type='submit'] {
-	background: var(--ui-accent-fg);
-	color: var(--ui-bg);
-	border-color: var(--ui-accent-fg);
-}
 .studio-assistant .assistant-capabilities {
 	border-top: 1px solid var(--ui-border);
 	padding-top: var(--space-4);
@@ -220,22 +190,4 @@
 		grid-column: 1 / -1;
 		justify-self: start;
 	}
-}
-.studio-assistant .detail-tabs {
-	display: flex;
-	border-bottom: 1px solid var(--ui-border);
-	gap: var(--space-3);
-	flex: none;
-}
-.studio-assistant .detail-tabs button {
-	flex: 1;
-	background: transparent;
-	border: 0;
-	border-bottom: 1px solid transparent;
-	border-radius: 0;
-	color: var(--ui-fg-muted);
-}
-.studio-assistant .detail-tabs button.active {
-	color: var(--ui-accent-fg);
-	border-bottom-color: var(--ui-accent-fg);
 }

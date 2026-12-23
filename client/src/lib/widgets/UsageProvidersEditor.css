@@ -20,13 +20,10 @@
 .usage-providers-editor select,
 .usage-providers-editor textarea {
 	width: 100%;
-	box-sizing: border-box;
 	min-width: 0;
 }
 .usage-providers-editor textarea {
-	min-height: 55px;
 	resize: vertical;
-	font: inherit;
 }
 .usage-providers-editor .usage-editor-actions {
 	display: flex;
@@ -81,7 +78,6 @@
 .usage-providers-editor .usage-reading-order button {
 	width: 22px;
 	height: 26px;
-	padding: 0;
 }
 .usage-providers-editor .usage-row-options {
 	grid-column: 1/-1;

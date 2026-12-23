@@ -5,13 +5,6 @@
 .widget-catalog .palette-filter {
 	width: 100%;
 	min-width: 0;
-	box-sizing: border-box;
-	padding: var(--space-3);
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-control);
-	background: var(--ui-raised);
-	color: var(--ui-fg);
-	font: inherit;
 }
 .widget-catalog .libitem {
 	display: flex;
@@ -19,32 +12,9 @@
 	min-width: 0;
 	gap: var(--space-1);
 }
-.widget-catalog .detail-tabs {
-	display: flex;
-	min-width: 0;
-}
-.widget-catalog .detail-tabs button {
-	min-height: 32px;
-	border: 0;
-	border-bottom: 1px solid transparent;
-	border-radius: 0;
-	background: transparent;
-	color: var(--ui-fg-muted);
-	font: inherit;
-}
-.widget-catalog .detail-tabs button[aria-selected='true'] {
-	color: var(--ui-accent-fg);
-	border-bottom-color: var(--ui-accent-fg);
-}
 .widget-catalog .catalog-action {
 	flex: none;
-	min-height: 28px;
 	min-width: 28px;
-	border: 1px solid transparent;
-	border-radius: var(--radius-control);
-	background: transparent;
-	color: var(--ui-fg-muted);
-	cursor: pointer;
 }
 .widget-catalog .palette-empty {
 	padding: var(--space-3);
@@ -72,18 +42,13 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-3);
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 }
-.widget-catalog .catalog-tab-row > .detail-tabs {
-	flex: 1 1 auto;
-	min-width: 0;
+.widget-catalog [role='tablist'] {
+	gap: var(--space-4);
 }
-.widget-catalog .catalog-tab-row .detail-tabs {
-	gap: var(--space-3);
-}
-.widget-catalog .catalog-tab-row .detail-tabs button {
-	padding-inline: 0;
-	white-space: nowrap;
+.widget-catalog [role='tab'] {
+	font-size: var(--text-sm);
 }
 .widget-catalog .catalog-view-row {
 	flex: none;
@@ -125,18 +90,9 @@
 	flex: 1;
 	width: 100%;
 	min-width: 0;
-	min-height: 36px;
-	padding: var(--space-3);
-	text-align: left;
-	line-height: var(--line-caption);
-	border-color: transparent;
-	background: transparent;
-	border-radius: var(--radius-control);
-}
-.widget-catalog :is(.catalog-widget-item, .libitem) > button:first-of-type:hover {
-	background: rgba(var(--ui-accent-rgb), 0.1);
-	border-color: rgba(var(--ui-accent-rgb), 0.3);
-	box-shadow: none;
+	/* Long names wrap: a clipped name can't be told from its neighbour. */
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 .widget-catalog .palette button:hover {
 	transform: none;
@@ -159,9 +115,12 @@
 	border-radius: var(--radius-control);
 	overflow: hidden;
 }
-.widget-catalog .preview-tiles .catalog-widget-item > button {
-	border: 0;
+/* Tile captions: built-ins, templates and saved widgets share one inset and line height. */
+.widget-catalog .preview-tiles :is(.catalog-widget-item, .libitem) > button:first-of-type {
 	min-height: 44px;
+	padding: var(--space-3);
+	line-height: var(--line-caption);
+	white-space: normal;
 }
 .widget-catalog .preview-tiles .catalog-widget-item > button::after {
 	content: '';
@@ -213,14 +172,11 @@
 	box-sizing: border-box;
 }
 .widget-catalog .libitem > button:first-of-type {
-	white-space: normal;
 	overflow-wrap: anywhere;
 }
 .widget-catalog .libitem > :is(.tpl-preview, .x) {
 	flex: none;
 	align-self: center;
-	background: transparent;
-	border-color: transparent;
 }
 .widget-catalog .palette .tpl-opts-name {
 	color: var(--ui-fg);
@@ -250,23 +206,11 @@
 		gap: var(--space-2);
 		flex-wrap: nowrap;
 	}
-	.widget-catalog .catalog-tab-row .detail-tabs button {
-		font-size: var(--text-sm);
-	}
 }
 
-.widget-catalog .palette-section:not(.preview-tiles) .catalog-item-name > span {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 @container catalog (max-width: 240px) {
 	.widget-catalog .palette {
 		grid-template-columns: minmax(0, 1fr);
-	}
-	.widget-catalog .detail-tabs {
-		flex-wrap: wrap;
 	}
 }
 
@@ -286,7 +230,10 @@
 	transform: translateY(-50%);
 	z-index: 1;
 }
-.widget-catalog .catalog-widget-item > button:first-of-type {
+.widget-catalog
+	.palette-section:not(.preview-tiles)
+	:is(.catalog-widget-item, .libitem)
+	> button:first-of-type {
 	padding-right: 32px;
 }
 .widget-catalog .preview-tiles .catalog-favourite {
@@ -307,15 +254,8 @@
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
 }
-.widget-catalog button {
-	font-family: inherit;
-	color: var(--ui-fg);
-}
 .widget-catalog .catalog-widget-item > button:first-of-type {
 	font: inherit;
-}
-.widget-catalog .catalog-action {
-	color: var(--ui-fg-muted);
 }
 .widget-catalog .catalog-favourite[aria-pressed='true'] {
 	color: var(--ui-accent-fg);

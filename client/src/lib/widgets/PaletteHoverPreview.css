@@ -17,7 +17,7 @@
 	padding: var(--space-5);
 	background: var(--ui-raised);
 	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-md, 6px);
+	border-radius: var(--radius-panel);
 	box-shadow: 0 6px 24px var(--ui-scrim, rgba(0, 0, 0, 0.45));
 	pointer-events: none;
 }
@@ -26,8 +26,8 @@
 	height: 120px;
 	align-self: center;
 	overflow: hidden;
-	border-radius: var(--radius-sm, 4px);
-	background: var(--ui-sunken, rgba(0, 0, 0, 0.25));
+	border-radius: var(--radius-control);
+	background: var(--ui-field);
 }
 .palette-preview .pp-meta {
 	display: flex;

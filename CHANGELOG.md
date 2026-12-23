@@ -16,6 +16,8 @@ Notable changes per release. Older releases are described by their auto-generate
   is above the canvas. In Layout and Build, the monitor picker is only in the left column and the
   Assistant is only a tab in the right column.
 - Selected tabs and rows in Studio use a straight underline or a flat fill, without the curved accent.
+- Studio's buttons, fields, checkboxes and tabs now share one size and look in every section. Themes can
+  restyle them with `--ui-field`, `--ui-hover` and `--ui-selected`.
 - Studio columns share the same edges and spacing. Build shows full template names, and stars and copy
   buttons appear on the row in use.
 - Widgets have a new default look, Hairline: thin bars and arcs, sentence-case labels, one text color

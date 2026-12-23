@@ -35,7 +35,6 @@
 
 /* A field whose selected widgets disagree: faint, with a "mixed" hint via the placeholder. */
 .inspector.multi .mixed input::placeholder {
-	color: var(--ui-warn-fg);
 	font-style: italic;
 }
 
@@ -63,6 +62,4 @@
 }
 .inspector.multi .multi-align button {
 	min-width: 28px;
-	min-height: 24px;
-	padding: 0 var(--space-2);
 }

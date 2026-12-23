@@ -65,8 +65,3 @@
 	gap: var(--space-2);
 	flex-wrap: wrap;
 }
-
-.controls-panel .cp-actions button {
-	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-3);
-}

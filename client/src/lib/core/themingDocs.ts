@@ -14,7 +14,7 @@ const CHROME_TOKENS: { name: string; purpose: string }[] = [
 		purpose: 'Studio font family.'
 	},
 	{ name: '--ui-font-mono', purpose: 'Code, expressions, and identifiers.' },
-	{ name: '--ui-font-weight', purpose: 'Studio body and control weight (450 by default).' },
+	{ name: '--ui-font-weight', purpose: 'Studio body and control weight (400 by default).' },
 	{ name: '--ui-bg', purpose: 'Window and panel background.' },
 	{ name: '--ui-surface', purpose: 'Sidebar and docked panel backgrounds.' },
 	{ name: '--ui-bar-bg', purpose: 'Toolbar, title bar, and status bar backgrounds.' },
