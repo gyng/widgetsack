@@ -121,6 +121,8 @@ export function installDevMock(opts: { layout?: string } = {}): void {
 			case COMMANDS.loadTheme:
 			case COMMANDS.readSack:
 			case COMMANDS.readPluginPackageAsset:
+			case COMMANDS.desktopPicture:
+			case COMMANDS.watchDesktopPicture:
 				return null;
 			case COMMANDS.installPluginPackage:
 			case COMMANDS.checkPluginPackageUpdate:

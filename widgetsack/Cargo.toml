@@ -67,10 +67,10 @@ security-framework = "3"
 # Window levels, Spaces behaviour, cursor and display identity (macos.rs). Same versions as Tauri's.
 block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSBitmapImageRep", "NSImage", "NSImageRep", "NSResponder", "NSScreen", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSBitmapImageRep", "NSColor", "NSColorSpace", "NSImage", "NSImageRep", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "objc2-core-graphics"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFUUID"] }
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGDirectDisplay", "CGDisplayConfiguration", "CGEvent", "CGEventTypes", "CGWindowLevel"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSObject", "NSString", "NSURL", "NSValue"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGDirectDisplay", "CGDisplayConfiguration", "CGEvent", "CGEventTypes", "CGImage", "CGWindowLevel"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSPropertyList", "NSString", "NSURL", "NSUserDefaults", "NSValue"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKSnapshotConfiguration", "WKWebView"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
@@ -92,6 +92,11 @@ wasapi = "0.26"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    # The desktop picture (desktop_picture_windows.rs): WIC decodes, scales and encodes it. Reading a
+    # photo's orientation needs PROPVARIANT (StructuredStorage + Variant).
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
     # Friendly monitor names (display.rs): the Connecting-and-Configuring-Displays API —
     # QueryDisplayConfig + DisplayConfigGetDeviceInfo (DISPLAYCONFIG_TARGET/SOURCE_DEVICE_NAME) maps the
     # GDI device name (\\.\DISPLAYn) Tauri exposes to the EDID model name for the studio's switcher.

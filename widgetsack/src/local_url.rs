@@ -1,4 +1,4 @@
-//! URLs for the app's own URI schemes (`art`, `customhtml`). WebView2 only serves a registered
+//! URLs for the app's own URI schemes (`art`, `desktoppicture`, `customhtml`). WebView2 only serves a registered
 //! scheme at `http://<scheme>.localhost/…`; WebKit (macOS, Linux) serves it as `<scheme>://localhost/…`.
 //! The CSP in tauri.conf.json must allow both forms, and so must the frontend's local-URL checks
 //! (`core/cssThreats.ts`, `plugins/customhtml-commands.ts`).
@@ -41,7 +41,11 @@ mod tests {
                 .split(' ')
                 .collect::<Vec<_>>()
         };
-        for (name, scheme) in [("img-src", "art"), ("frame-src", "customhtml")] {
+        for (name, scheme) in [
+            ("img-src", "art"),
+            ("img-src", crate::desktop_picture::SCHEME),
+            ("frame-src", "customhtml"),
+        ] {
             let sources = directive(name);
             assert!(sources.contains(&format!("http://{scheme}.localhost").as_str()));
             assert!(sources.contains(&format!("{scheme}:").as_str()));

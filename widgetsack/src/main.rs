@@ -31,6 +31,11 @@ pub mod control;
 pub mod custom_html;
 pub mod ddc;
 pub mod desktop_layer;
+pub mod desktop_picture;
+#[cfg(target_os = "macos")]
+mod desktop_picture_macos;
+#[cfg(windows)]
+mod desktop_picture_windows;
 pub mod diag;
 pub mod display;
 pub mod displaywatch;
@@ -308,6 +313,11 @@ async fn main() -> Result<(), ()> {
             {
                 keepalive::main_respawned();
             }
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                // The page that asked for changes is gone.
+                let pictures = webview.state::<desktop_picture::DesktopPictures>();
+                pictures.forget_window(webview.label());
+            }
         })
         // The window-state plugin only flushes geometry to disk on a clean RunEvent::Exit. An app
         // UPGRADE that force-kills the process (installer / taskkill) would otherwise lose the studio's
@@ -326,6 +336,10 @@ async fn main() -> Result<(), ()> {
                     .app_handle()
                     .state::<clickthrough::InteractiveRects>();
                 clickthrough::forget_window(&rects, window.label());
+                let pictures = window
+                    .app_handle()
+                    .state::<desktop_picture::DesktopPictures>();
+                pictures.forget_window(window.label());
                 // A dead HWND must not stay in the desktop layer's Show Desktop set.
                 desktop_layer::forget_window(window.label());
                 // And its spectrum channel: a destroyed webview never calls `stop_spectrum`, so
@@ -355,6 +369,7 @@ async fn main() -> Result<(), ()> {
         // Album-art store: covers are served to the webview over the `art` URI scheme (below)
         // instead of being shipped as JSON byte arrays. See art.rs.
         .manage(art::ArtState::default())
+        .manage(desktop_picture::DesktopPictures::default())
         .manage(custom_html::CustomHtmlState::default())
         .manage(clickthrough::InteractiveRects::default())
         .manage(command::windows::OverlayEditState::default())
@@ -377,6 +392,9 @@ async fn main() -> Result<(), ()> {
         // Available to every webview (all overlays + the studio); keep the CSP `img-src` token in
         // tauri.conf.json in sync. The closure just forwards to the tested handler in art.rs.
         .register_uri_scheme_protocol("art", |ctx, request| art::serve_art(ctx, request))
+        .register_uri_scheme_protocol(desktop_picture::SCHEME, |ctx, request| {
+            desktop_picture::serve(ctx, request)
+        })
         .register_uri_scheme_protocol("customhtml", |ctx, request| {
             custom_html::serve(ctx, request)
         })
@@ -453,6 +471,8 @@ async fn main() -> Result<(), ()> {
             clickthrough::current_work_area,
             clickthrough::set_overlay_wallpaper,
             desktop_layer::set_overlay_desktop,
+            desktop_picture::desktop_picture,
+            desktop_picture::watch_desktop_picture,
             sensors::set_active_sensors,
             sensors::get_system_sensor_catalog,
             audio::start_spectrum,
