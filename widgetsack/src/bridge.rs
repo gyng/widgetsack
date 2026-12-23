@@ -45,6 +45,10 @@ pub const REFIT_OVERLAYS_EVENT: &str = "refit_overlays";
 /// interactive dropped its per-widget rects, so the window (payload = its label) re-sends them.
 pub const RESYNC_INTERACTIVE_RECTS_EVENT: &str = "resync_interactive_rects";
 
+/// The desktop picture behind some subscribed window changed (desktop_picture.rs). No payload: each
+/// window asks for its own again.
+pub const DESKTOP_PICTURE_CHANGED_EVENT: &str = "desktop_picture_changed";
+
 /// Foreign-window drag watcher (windowmgr.rs → DragSnapLayer.tsx).
 pub const WIN_DRAG_START_EVENT: &str = "win_drag_start";
 pub const WIN_DRAG_END_EVENT: &str = "win_drag_end";

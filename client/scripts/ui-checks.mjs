@@ -8,7 +8,7 @@
  * @returns {{ rule: string, what: string, detail: string, count: number }[]}
  */
 export function inspect(root, { widget, backdrop }) {
-	const TYPE_SCALE = [12, 14, 18, 22];
+	const TYPE_SCALE = [12, 14, 16, 18, 22];
 	const found = [];
 	const seen = new Map();
 	const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

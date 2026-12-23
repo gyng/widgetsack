@@ -122,6 +122,8 @@ widgetsack/                 Rust / Tauri backend (the workspace member)
     menubar.rs              macOS menu bar text + widget panel (client: MenuBarPanel.tsx); prototype
     keychain.rs             macOS credential encryption (AES-GCM, key in the login Keychain)
     display.rs              Friendly monitor names via the Windows CCD API
+    desktop_picture.rs      The desktop picture as a texture for GPU effects: `desktoppicture` URI scheme,
+                            change watcher; OS calls in desktop_picture_{macos,windows}.rs
     control.rs              Opt-in localhost agent-control HTTP endpoint (media/HA actuation)
     clickthrough.rs         Per-widget interactive rects + click-through cursor watcher
     process_diag.rs         Host-process CPU/mem snapshot for the studio Diagnostics panel
