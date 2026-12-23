@@ -40,7 +40,7 @@ function rest(hash: string, until: number): void {
 }
 document.addEventListener('visibilitychange', () => {
 	if (document.hidden) return;
-	for (const hash of [...timers.keys()]) {
+	for (const hash of timers.keys()) {
 		const verdict = judge('seen', Date.now(), histories.get(hash)!);
 		if (verdict.do === 'pause') rest(hash, verdict.until);
 		else resume(hash);

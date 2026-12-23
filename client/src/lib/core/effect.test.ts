@@ -108,6 +108,8 @@ for (int i = 0; i < 0; i++) { }`)
 		expect(messages('/* x */\nvec3 look(')[0]).toMatch(/^1 use \/\/ comments/);
 		expect(messages(look('#define A 1'))).toEqual([expect.stringMatching(/^2 no preprocessor/)]);
 		expect(messages(look('// ok # \\ while\n\\'))).toEqual([expect.stringMatching(/^3 no \\/)]);
+		const two = messages(look('for (;;) {}\nwhile (true) {}'));
+		expect(two.map((message) => message[0])).toEqual(['2', '3']); // in the order of the source
 		expect(messages(look('while (true) {}'))).toEqual([expect.stringMatching(/^2 no while/)]);
 		expect(messages(`void f(inout int i) {}\n${look('')}`)[0]).toMatch(/^1 an int parameter/);
 		expect(messages('void f() {}')).toEqual([expect.stringMatching(/^1 define one of/)]);
@@ -139,6 +141,8 @@ for (int i = 0; i < 0; i++) { }`)
 				expect.stringMatching(/^3 the loop counter i/)
 			]);
 		expect(messages(look('for (int i = 0; i < 4; i++) { v.i = 1.0;'))).toEqual([]); // compiler's turn
+		const unclosed = 'vec3 look(vec2 uv, vec2 p, vec3 bg) {\nfor (int i = 0; i < 4; i++) {\ni--;';
+		expect(messages(unclosed)).toEqual([expect.stringMatching(/^3 the loop counter i/)]);
 		expect(
 			messages(look('for (int i = 0; i < 4; i++) for (int j = 0; j < 2; j++) 1;'))
 		).toHaveLength(1);
