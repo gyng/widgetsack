@@ -26,6 +26,7 @@ pub mod audio_mixer;
 pub mod autostart;
 pub mod bridge;
 pub mod clickthrough;
+mod clock;
 pub mod command;
 pub mod control;
 pub mod custom_html;

@@ -9,11 +9,13 @@
 //! `new Date()` it directly (JS doesn't parse the ICS basic format); no epoch/leap-year math here.
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use crate::clock::now_ms;
+use crate::integration_task::poll_wait;
 use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
 
 const MIN_INTERVAL: u64 = 300; // 5 min
@@ -69,13 +71,6 @@ pub struct AgendaState {
     /// The latest emitted batch (incl. `agenda.status`), to prime windows that mount between
     /// polls (`prime_window`).
     latest: crate::sample_cache::SampleCache,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // ---- pure seams (unit-tested, no I/O) ----
@@ -698,14 +693,12 @@ pub async fn run_agenda_client<R: Runtime>(app: AppHandle<R>, cfg: AgendaConfig)
                 fails = (fails + 1).min(5);
             }
         }
-        let wait = if fails == 0 {
-            interval
-        } else {
-            interval
-                .saturating_mul(1u32 << fails.min(4))
-                .min(Duration::from_secs(MAX_INTERVAL))
-        };
-        tokio::time::sleep(wait).await;
+        tokio::time::sleep(poll_wait(
+            interval,
+            fails,
+            Duration::from_secs(MAX_INTERVAL),
+        ))
+        .await;
     }
 }
 

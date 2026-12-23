@@ -17,7 +17,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -26,6 +26,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{Connector, connect_async, connect_async_tls_with_config};
 
+use crate::clock::now_ms;
 use crate::log;
 use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
 
@@ -394,13 +395,6 @@ fn accept_art_chunk(buf: &mut Vec<u8>, chunk: &[u8], max: usize) -> Result<(), S
     }
     buf.extend_from_slice(chunk);
     Ok(())
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // ---- liveness budgets ----

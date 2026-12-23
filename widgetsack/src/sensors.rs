@@ -40,7 +40,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use nvml_wrapper::{
     Nvml,
@@ -51,6 +51,7 @@ use serde::Serialize;
 use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
+use crate::clock::now_ms;
 use crate::log;
 
 /// The `telemetry` event name on the Tauri bridge (re-exported so ha/mqtt/stocks keep importing
@@ -95,13 +96,6 @@ impl SensorSample {
             value: SensorValue::Text(value.into()),
         }
     }
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 /// Base sampling interval. Per-sensor intervals arrive later in Phase 1.

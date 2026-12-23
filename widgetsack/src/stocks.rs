@@ -15,12 +15,14 @@
 //! (Yahoo needs none); `StocksStatus` is fully non-secret.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use crate::clock::now_ms;
+use crate::integration_task::poll_wait;
 use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
 
 /// Poll cadence guardrails (seconds). Clamped server-side so a bad config can't hammer the provider.
@@ -80,13 +82,6 @@ pub struct StocksState {
     /// symbol that never resolves is never cached, so without this every re-demand would wake the
     /// poll again.
     attempted: std::sync::Mutex<std::collections::HashSet<String>>,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // ---- config I/O (server-side) ----
@@ -457,14 +452,7 @@ pub async fn run_stocks_client<R: Runtime>(app: AppHandle<R>, cfg: StocksConfig)
         // Shared status vocabulary (haStatus.ts badge): connecting | connected | error.
         emit_status(&app, if fetched { "connected" } else { "error" });
         fails = if fetched { 0 } else { (fails + 1).min(5) };
-        let wait = if fails == 0 {
-            interval
-        } else {
-            // 2× … 16× the interval on a run of failures, capped at 30 min.
-            interval
-                .saturating_mul(1u32 << fails.min(4))
-                .min(Duration::from_secs(1800))
-        };
+        let wait = poll_wait(interval, fails, Duration::from_secs(1800));
         // A newly demanded, never-tried symbol ends the wait early — but never during a failure
         // backoff, so a rate-limited provider isn't hammered by widgets (re)mounting — and only once
         // demand settles and the previous fetch is far enough back (`wake_fetch_at`).

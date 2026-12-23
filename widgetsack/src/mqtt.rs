@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use rumqttc::{
     AsyncClient, ClientError, Event, MqttOptions, Packet, QoS, SubscribeFilter, TlsConfiguration,
@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use crate::clock::now_ms;
 use crate::log;
 use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
 
@@ -150,13 +151,6 @@ pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[Strin
     if !batch.is_empty() {
         let _ = window.emit_to(window.label(), TELEMETRY_EVENT, &batch);
     }
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // ---- config I/O (server-side; password never leaves) ----

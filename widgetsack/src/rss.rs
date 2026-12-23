@@ -9,11 +9,13 @@
 //! network. Demand-gated (default OFF) like the other external-fetch sources.
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use crate::clock::now_ms;
+use crate::integration_task::poll_wait;
 use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
 
 /// Poll cadence guardrails (seconds). Feeds update slowly, so the floor is generous.
@@ -68,13 +70,6 @@ pub struct RssState {
     /// The latest emitted batch (incl. `rss.status`), to prime windows that mount between
     /// polls (`prime_window`).
     latest: crate::sample_cache::SampleCache,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 // ---- pure seams (unit-tested, no I/O) ----
@@ -331,14 +326,12 @@ pub async fn run_rss_client<R: Runtime>(app: AppHandle<R>, cfg: RssConfig) {
                 fails = (fails + 1).min(5);
             }
         }
-        let wait = if fails == 0 {
-            interval
-        } else {
-            interval
-                .saturating_mul(1u32 << fails.min(4))
-                .min(Duration::from_secs(MAX_INTERVAL))
-        };
-        tokio::time::sleep(wait).await;
+        tokio::time::sleep(poll_wait(
+            interval,
+            fails,
+            Duration::from_secs(MAX_INTERVAL),
+        ))
+        .await;
     }
 }
 

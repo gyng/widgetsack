@@ -11,23 +11,17 @@
 use std::collections::{HashMap, HashSet};
 #[cfg(target_os = "windows")]
 use std::net::Ipv4Addr;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use crate::clock::now_ms;
 use crate::sensors::{ActiveSensors, SensorSample, TELEMETRY_EVENT};
 
 /// How often to ping the mounted hosts. "Is my internet up" doesn't need sub-second resolution.
 const INTERVAL: Duration = Duration::from_secs(3);
 /// Per-host ICMP timeout — past this the host is reported down for the tick.
 const PING_TIMEOUT_MS: u32 = 1000;
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
 
 /// Extract `<host>` from `net.ping.<host>.ms` / `net.ping.<host>.up`. `None` for anything else. The
 /// host may itself contain dots (an IP literal), so we strip the fixed prefix + suffix rather than
