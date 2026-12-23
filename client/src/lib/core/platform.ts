@@ -10,18 +10,10 @@ export function isMacWebview(userAgent: string): boolean {
 
 /** Widget types with no macOS backend. Remove a type when its Rust side gains one. */
 export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
-	'audioswitch',
-	'battery',
-	'command', // runs PowerShell
-	'disks', // sensors are keyed by drive letter
-	'gpu', // NVIDIA only
+	'audiomixer', // macOS has no per-app volume
 	'monitorswitch',
-	'netconn',
 	'nowplaying',
-	'ping',
-	'recyclebin',
-	'spectrum',
-	'volume',
-	'wifi',
+	'recyclebin', // reading the Trash needs Full Disk Access
+	'spectrum', // needs the system audio recording permission
 	'zone'
 ]);

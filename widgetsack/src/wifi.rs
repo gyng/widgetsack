@@ -26,6 +26,8 @@ pub struct WifiInfo {
     pub tx_kbps: u32,
     /// `DOT11_PHY_TYPE` ordinal.
     pub phy: u32,
+    /// The band when the OS reports one; empty = infer it from the channel.
+    pub band: &'static str,
 }
 
 /// Map Windows' 0–100 signal quality to an approximate RSSI in dBm: the documented linear scale where
@@ -82,11 +84,14 @@ pub fn wifi_samples_from(info: &WifiInfo, ts: u64) -> Vec<SensorSample> {
         f64::from(rssi_from_quality(info.quality)),
     ));
     // kbps → Mbps for display (Wi-Fi link rates read in Mbps).
-    out.push(SensorSample::scalar(
-        "net.wifi.rx",
-        ts,
-        f64::from(info.rx_kbps) / 1000.0,
-    ));
+    // 0 = not reported (macOS only gives the transmit rate).
+    if info.rx_kbps > 0 {
+        out.push(SensorSample::scalar(
+            "net.wifi.rx",
+            ts,
+            f64::from(info.rx_kbps) / 1000.0,
+        ));
+    }
     out.push(SensorSample::scalar(
         "net.wifi.tx",
         ts,
@@ -98,7 +103,11 @@ pub fn wifi_samples_from(info: &WifiInfo, ts: u64) -> Vec<SensorSample> {
             ts,
             f64::from(info.channel),
         ));
-        let band = band_from_channel(info.channel);
+        let band = if info.band.is_empty() {
+            band_from_channel(info.channel)
+        } else {
+            info.band
+        };
         if !band.is_empty() {
             out.push(SensorSample::text("net.wifi.band", ts, band));
         }
@@ -164,6 +173,7 @@ fn read_wifi() -> Option<WifiInfo> {
                     let len =
                         (assoc.dot11Ssid.uSSIDLength as usize).min(assoc.dot11Ssid.ucSSID.len());
                     let mut wifi = WifiInfo {
+                        band: "",
                         ssid: ssid_to_string(&assoc.dot11Ssid.ucSSID[..len]),
                         quality: assoc.wlanSignalQuality,
                         channel: 0,
@@ -216,7 +226,14 @@ pub fn wifi_samples(ts: u64) -> Vec<SensorSample> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+pub fn wifi_samples(ts: u64) -> Vec<SensorSample> {
+    crate::macos_sensors::read_wifi()
+        .map(|info| wifi_samples_from(&info, ts))
+        .unwrap_or_default()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 pub fn wifi_samples(_ts: u64) -> Vec<SensorSample> {
     Vec::new()
 }
@@ -253,6 +270,7 @@ mod tests {
     #[test]
     fn samples_carry_the_expected_ids_and_conversions() {
         let info = WifiInfo {
+            band: "",
             ssid: "Home".into(),
             quality: 80,
             channel: 36,

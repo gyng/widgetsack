@@ -595,6 +595,15 @@ pub fn forget_window(state: &SpectrumState, label: &str) {
     }
 }
 
+#[cfg(target_os = "macos")]
+/// CoreAudio calls can wait on a slow device; keep them off the UI thread.
+#[cfg(target_os = "macos")]
+async fn on_pool<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// List the system's audio OUTPUT (render) endpoints, so the inspector can offer a device picker.
 /// An empty selection means "system default". Windows-only; elsewhere there is no loopback backend
 /// so the list is empty (the meter just shows nothing). Runs off the UI thread with a budget
@@ -626,7 +635,13 @@ fn enumerate_outputs() -> Result<Vec<AudioDevice>, String> {
     Ok(out)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn list_audio_outputs() -> Result<Vec<AudioDevice>, String> {
+    on_pool(crate::macos_audio::outputs).await
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 #[tauri::command]
 pub async fn list_audio_outputs() -> Result<Vec<AudioDevice>, String> {
     Ok(Vec::new())
@@ -660,7 +675,16 @@ fn read_default_output() -> Option<String> {
         .ok()
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn default_audio_output() -> Option<String> {
+    on_pool(crate::macos_audio::default_output)
+        .await
+        .ok()
+        .flatten()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 #[tauri::command]
 pub async fn default_audio_output() -> Option<String> {
     None
@@ -783,7 +807,13 @@ fn write_default_output(id: &str) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn set_default_audio_output(id: String) -> Result<(), String> {
+    on_pool(move || crate::macos_audio::set_default_output(&id)).await?
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 #[tauri::command]
 pub async fn set_default_audio_output(_id: String) -> Result<(), String> {
     Err("setting the default audio output is only supported on Windows".into())
@@ -869,7 +899,13 @@ fn read_volume() -> Option<AudioVolume> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn get_audio_volume() -> Option<AudioVolume> {
+    on_pool(crate::macos_audio::volume).await.ok().flatten()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 #[tauri::command]
 pub async fn get_audio_volume() -> Option<AudioVolume> {
     None
@@ -893,7 +929,14 @@ pub async fn set_audio_volume(level: f32, device: Option<String>) -> Result<(), 
     .await?
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn set_audio_volume(level: f32, device: Option<String>) -> Result<(), String> {
+    let device = device.unwrap_or_default();
+    on_pool(move || crate::macos_audio::set_volume(level, &device)).await?
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 #[tauri::command]
 pub async fn set_audio_volume(_level: f32, _device: Option<String>) -> Result<(), String> {
     Err("setting the volume is only supported on Windows".into())
@@ -914,7 +957,13 @@ pub async fn set_audio_mute(muted: bool) -> Result<(), String> {
     .await?
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn set_audio_mute(muted: bool) -> Result<(), String> {
+    on_pool(move || crate::macos_audio::set_mute(muted)).await?
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 #[tauri::command]
 pub async fn set_audio_mute(_muted: bool) -> Result<(), String> {
     Err("muting is only supported on Windows".into())

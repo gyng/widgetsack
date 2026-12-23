@@ -22,7 +22,7 @@ export default function Wifi({ sensors = {}, showDetail = true, color }: Props) 
 	const ssid = textOf(sensors.ssid);
 	const signal = scalar(sensors.signal);
 	const rssi = scalar(sensors.rssi);
-	const rx = scalar(sensors.rx);
+	const rate = scalar(sensors.rx) ?? scalar(sensors.tx); // macOS reports the transmit rate only
 	const band = textOf(sensors.band);
 	const channel = scalar(sensors.channel);
 	const phy = textOf(sensors.phy);
@@ -37,7 +37,7 @@ export default function Wifi({ sensors = {}, showDetail = true, color }: Props) 
 		channel != null ? `ch ${channel}` : null,
 		phy ? `802.11${phy}` : null,
 		rssi != null ? `${Math.round(rssi)} dBm` : null,
-		rx != null && rx > 0 ? `${Math.round(rx)} Mbps` : null
+		rate != null && rate > 0 ? `${Math.round(rate)} Mbps` : null
 	].filter(Boolean) as string[];
 
 	return (

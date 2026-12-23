@@ -75,7 +75,9 @@ export default function Disks({ showBytes = true, color }: Props) {
 							style={{ '--disk-pct': `${pct}%` } as CSSProperties}
 							data-level={pct >= 90 ? 'full' : undefined}
 						>
-							<span className="disk-label">{v.letter}:</span>
+							<span className="disk-label">
+								{v.letter.length === 1 ? `${v.letter}:` : v.letter}
+							</span>
 							<div className="disk-bar">
 								<span className="disk-fill" />
 							</div>

@@ -33,6 +33,11 @@ describe('Wifi meter', () => {
 		expect(detail).toContain('866 Mbps');
 	});
 
+	it('falls back to the transmit rate when no receive rate is reported', () => {
+		const { container } = render(<Wifi sensors={{ ssid: tx('Wi-Fi'), tx: sc(1633) }} />);
+		expect(container.querySelector('.wf-detail')?.textContent).toContain('1633 Mbps');
+	});
+
 	it('shows "Not connected" with no SSID and hides detail', () => {
 		const { container } = render(<Wifi sensors={{}} />);
 		expect(container.querySelector('.wf-ssid')?.textContent).toBe('Not connected');

@@ -138,7 +138,43 @@ fn ping_host(host: &str) -> Option<f64> {
     icmp_ping(resolve_ipv4(host)?, PING_TIMEOUT_MS)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn ping_host(host: &str) -> Option<f64> {
+    if !pingable(host) {
+        return None;
+    }
+    // The system tool may send ICMP without privileges; -W is in milliseconds.
+    let output = std::process::Command::new("/sbin/ping")
+        .args(["-n", "-q", "-c", "1", "-W", &PING_TIMEOUT_MS.to_string()])
+        .args(["-t", "2", "--", host])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| parse_ping(&String::from_utf8_lossy(&output.stdout)))?
+}
+
+/// Pure: a plausible host name or address. The value comes from a layout, which can be imported.
+#[cfg(any(target_os = "macos", test))]
+fn pingable(host: &str) -> bool {
+    host.len() <= 253
+        && !host.starts_with('-')
+        && host
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
+/// Pure: the round trip from ping's summary, `round-trip min/avg/max/stddev = 1.2/1.2/1.2/0.0 ms`.
+#[cfg(any(target_os = "macos", test))]
+fn parse_ping(output: &str) -> Option<f64> {
+    let summary = output.lines().find(|line| line.contains("min/avg/max"))?;
+    let (_, values) = summary.split_once(" = ")?;
+    values.split('/').nth(1)?.trim().parse().ok()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn ping_host(_host: &str) -> Option<f64> {
     None
 }
@@ -199,6 +235,27 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn ping_summary_gives_the_average_round_trip() {
+        let output = "--- 1.1.1.1 ping statistics ---\n\
+            1 packets transmitted, 1 packets received, 0.0% packet loss\n\
+            round-trip min/avg/max/stddev = 4.100/4.250/4.400/0.000 ms\n";
+        assert_eq!(parse_ping(output), Some(4.25));
+        assert_eq!(
+            parse_ping("1 packets transmitted, 0 packets received"),
+            None
+        );
+    }
+
+    #[test]
+    fn only_plain_hosts_reach_the_ping_command() {
+        assert!(pingable("example.com"));
+        assert!(pingable("fe80::1"));
+        assert!(!pingable("-f"));
+        assert!(!pingable("a b"));
+        assert!(!pingable("$(id)"));
     }
 
     #[test]

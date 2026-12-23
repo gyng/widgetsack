@@ -225,16 +225,16 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		label: 'CLI Command',
 		category: 'Utilities',
 		description:
-			'Run a configured PowerShell command and show its output and exit status. Select Run to start. Execution stops after 30 seconds.',
+			'Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.',
 		binds: 'none',
 		interactive: true,
 		defaultSize: { w: 360, h: 220 },
 		defaultConfig: { label: 'CLI Command', command: '' },
 		configFields: [
 			text('label', 'title', { group: DATA, help: 'Header displayed above the output.' }),
-			text('command', 'PowerShell command', {
+			text('command', 'shell command', {
 				group: DATA,
-				help: 'Command or script to run when you press Run. Executes with your Windows user permissions.'
+				help: 'Command or script to run when you press Run. Executes with your user permissions.'
 			})
 		]
 	},
@@ -778,7 +778,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		// map. No NVIDIA/NVML → no gpu.* samples, so it shows "—".
 		type: 'gpu',
 		description:
-			'Show NVIDIA GPU usage and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.',
+			'Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.',
 		binds: 'none',
 		sensors: () => ({
 			util: 'gpu.util',

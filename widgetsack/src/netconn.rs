@@ -301,7 +301,71 @@ pub fn connection_samples(ts: u64) -> Vec<SensorSample> {
     build_samples(ts, &conns, &names)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+pub fn connection_samples(ts: u64) -> Vec<SensorSample> {
+    // Without administrator rights lsof lists the current user's processes only.
+    let output = std::process::Command::new("/usr/sbin/lsof")
+        .args(["-nP", "-iTCP", "-F", "pcTn"])
+        .stdin(std::process::Stdio::null())
+        .output();
+    // lsof exits non-zero when anything was unreadable, but still prints the rest.
+    let Ok(output) = output else {
+        return Vec::new();
+    };
+    let (conns, names) = parse_lsof(&String::from_utf8_lossy(&output.stdout));
+    build_samples(ts, &conns, &names)
+}
+
+/// Pure: lsof's field output (`-F pcTn`, one field per line: `p`id, `c`ommand, then per socket `f`d,
+/// `n`ame `local->remote`, `TST=`state) as raw rows. IPv6 sockets count, but as private: the model
+/// holds IPv4 remotes only.
+#[cfg(any(target_os = "macos", test))]
+fn parse_lsof(output: &str) -> (Vec<RawConn>, HashMap<u32, String>) {
+    let mut conns = Vec::new();
+    let mut names = HashMap::new();
+    let mut pid = 0;
+    let mut remote = (0, 0);
+    for line in output.lines() {
+        let Some((kind, value)) = line.split_at_checked(1) else {
+            continue;
+        };
+        match kind {
+            "p" => pid = value.parse().unwrap_or(0),
+            "c" => {
+                names.insert(pid, value.to_string());
+            }
+            "f" => remote = (0, 0),
+            "n" => {
+                remote = value
+                    .split_once("->")
+                    .and_then(|(_, to)| to.parse::<std::net::SocketAddrV4>().ok())
+                    .map_or((0, 0), |to| {
+                        (
+                            u32::from_le_bytes(to.ip().octets()),
+                            u32::from(to.port().to_be()),
+                        )
+                    });
+            }
+            "T" => {
+                let state = match value {
+                    "ST=ESTABLISHED" => STATE_ESTAB,
+                    "ST=LISTEN" => STATE_LISTEN,
+                    _ => continue,
+                };
+                conns.push(RawConn {
+                    pid,
+                    state,
+                    remote_addr: remote.0,
+                    remote_port: remote.1,
+                });
+            }
+            _ => {}
+        }
+    }
+    (conns, names)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 pub fn connection_samples(_ts: u64) -> Vec<SensorSample> {
     Vec::new()
 }
@@ -321,6 +385,21 @@ mod tests {
     // Build the raw (network-byte-order, low-word) port DWORD from a host port.
     fn port(p: u16) -> u32 {
         u32::from(p.to_be())
+    }
+
+    #[test]
+    fn lsof_fields_become_per_process_rows() {
+        let output = "p42\ncBrowser\nf5\nn10.0.0.2:5000->93.184.216.34:443\nTST=ESTABLISHED\nTQR=0\n\
+            f6\nn[fe80::1]:5->[fe80::2]:6\nTST=ESTABLISHED\np43\ncserver\nf3\nn*:8080\nTST=LISTEN\n";
+        let (conns, names) = parse_lsof(output);
+        let (rows, totals) = aggregate(&conns, &names);
+        assert_eq!(
+            (totals.established, totals.listening, totals.public),
+            (2, 1, 1)
+        );
+        assert_eq!(rows[0].proc, "Browser");
+        assert_eq!(rows[0].remotes, ["93.184.216.34:443"]);
+        assert_eq!(rows[1].proc, "server");
     }
 
     #[test]

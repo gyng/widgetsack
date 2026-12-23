@@ -448,15 +448,13 @@ export const TEMPLATES: Template[] = [
 	{
 		id: 'cli-command',
 		name: 'CLI Command',
-		description: 'Run a PowerShell command and see its output',
+		description: 'Run a shell command and see its output',
 		size: { w: 360, h: 220 },
 		tree: () =>
 			leaf(
 				prim('cli-command', 'command', { label: 'CLI Command', command: '' }, { w: 360, h: 220 })
 			),
-		params: [
-			{ key: 'command', label: 'PowerShell command', default: '', target: 'unit.config.command' }
-		]
+		params: [{ key: 'command', label: 'Shell command', default: '', target: 'unit.config.command' }]
 	},
 	{
 		id: 'clock-jp',

@@ -253,11 +253,7 @@ export function treeThreatSummary(threats: readonly TreeThreat[]): string {
 	const commands = n('shell-command');
 	if (commands)
 		bits.push(
-			plural(
-				commands,
-				'widget that runs PowerShell commands',
-				'widgets that run PowerShell commands'
-			)
+			plural(commands, 'widget that runs shell commands', 'widgets that run shell commands')
 		);
 	const parameters = n('parameter-controls');
 	if (parameters)

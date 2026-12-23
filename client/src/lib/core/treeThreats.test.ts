@@ -94,7 +94,7 @@ describe('scanTreeThreats', () => {
 		const threats = scanTreeThreats(def);
 		expect(threats.some((t) => t.kind === 'shell-command')).toBe(true);
 		expect(threats.some((t) => t.kind === 'parameter-controls')).toBe(true);
-		expect(treeThreatSummary(threats)).toContain('PowerShell');
+		expect(treeThreatSummary(threats)).toContain('shell commands');
 	});
 
 	it('discloses blank command widgets and both CSS and token parameter targets', () => {

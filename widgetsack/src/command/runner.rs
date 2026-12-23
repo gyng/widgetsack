@@ -1,4 +1,4 @@
-//! Explicit, bounded PowerShell execution for the CLI widget. No automatic or scheduled runs.
+//! Explicit, bounded shell execution (PowerShell; zsh off Windows) for the CLI widget. No automatic or scheduled runs.
 use serde::Serialize;
 use std::{process::Stdio, time::Duration};
 use tokio::io::{AsyncRead, AsyncReadExt};
@@ -29,15 +29,15 @@ async fn read_bounded(mut reader: impl AsyncRead + Unpin) -> std::io::Result<(St
 }
 fn validate_command(command: &str) -> Result<(), String> {
     if command.trim().is_empty() {
-        return Err("Set a PowerShell command first".into());
+        return Err("Set a command first".into());
     }
     if command.len() > 8192 {
         return Err("Command exceeds 8192 bytes".into());
     }
     Ok(())
 }
-pub(super) async fn execute(command: &str, deadline: Duration) -> Result<CommandResult, String> {
-    validate_command(command)?;
+#[cfg(windows)]
+fn shell(command: &str) -> tokio::process::Command {
     let mut process = tokio::process::Command::new("powershell.exe");
     let script = format!(
         "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); \
@@ -45,7 +45,39 @@ pub(super) async fn execute(command: &str, deadline: Duration) -> Result<Command
     );
     process
         .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
-        .arg(script)
+        .arg(script);
+    process
+}
+
+/// A login shell, so PATH matches the user's terminal (an app launched from Finder has a bare one).
+/// It leads its own process group so a timeout can end everything it started.
+#[cfg(unix)]
+fn shell(command: &str) -> tokio::process::Command {
+    let mut process = tokio::process::Command::new("/bin/zsh");
+    process.args(["-l", "-c", command]).process_group(0);
+    process
+}
+
+/// Kills whatever is left of the command's process group, as the job object does on Windows.
+#[cfg(unix)]
+struct ProcessGroup(u32);
+#[cfg(unix)]
+impl Drop for ProcessGroup {
+    fn drop(&mut self) {
+        unsafe extern "C" {
+            fn killpg(group: i32, signal: i32) -> i32;
+        }
+        const SIGKILL: i32 = 9;
+        // SAFETY: a plain syscall on the group this command created; an empty group is an error we
+        // can ignore.
+        unsafe { killpg(self.0 as i32, SIGKILL) };
+    }
+}
+
+pub(super) async fn execute(command: &str, deadline: Duration) -> Result<CommandResult, String> {
+    validate_command(command)?;
+    let mut process = shell(command);
+    process
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -54,10 +86,12 @@ pub(super) async fn execute(command: &str, deadline: Duration) -> Result<Command
     process.creation_flags(0x08000000); // CREATE_NO_WINDOW
     let mut child = process
         .spawn()
-        .map_err(|e| format!("Could not start PowerShell: {e}"))?;
+        .map_err(|e| format!("Could not start the shell: {e}"))?;
     #[cfg(windows)]
     let _job =
         crate::studio_agent::ProcessJob::attach(child.id().ok_or("Command has no process ID")?)?;
+    #[cfg(unix)]
+    let _group = ProcessGroup(child.id().ok_or("Command has no process ID")?);
     let stdout = child.stdout.take().expect("stdout is piped");
     let stderr = child.stderr.take().expect("stderr is piped");
     let work = async {
@@ -135,6 +169,31 @@ mod tests {
         let json = serde_json::to_value(result).unwrap();
         assert_eq!(json["exitCode"], 7);
         assert_eq!(json["truncated"], false);
+    }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn runs_in_a_shell_and_reports_output_and_exit_status() {
+        let result = execute(
+            "printf hello; printf failure >&2; exit 7",
+            Duration::from_secs(15),
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.stdout, "hello");
+        assert!(result.stderr.ends_with("failure"));
+        assert_eq!(result.exit_code, Some(7));
+    }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_timeout_also_ends_what_the_command_started() {
+        let marker = std::env::temp_dir().join(format!("widgetsack-runner-{}", std::process::id()));
+        let command = format!("(sleep 1; touch '{}') & sleep 60", marker.display());
+        let error = execute(&command, Duration::from_millis(600))
+            .await
+            .unwrap_err();
+        assert!(error.contains("timed out"));
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(!marker.exists());
     }
     #[cfg(windows)]
     #[tokio::test]

@@ -50,6 +50,10 @@ mod local_url;
 pub mod log;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod macos_audio;
+#[cfg(target_os = "macos")]
+mod macos_sensors;
 pub mod mcp;
 pub mod media;
 pub mod media_model;

@@ -19,7 +19,7 @@ For the layout file structure, see the [developer reference](dev/layout-format.m
 
 ![CLI Command widget](img/widgets/command.png)
 
-Run a configured PowerShell command and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
+Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
 
 - **Default size:** 360×220
 - **Controls:** available on the desktop.
@@ -27,7 +27,7 @@ Run a configured PowerShell command and show its output and exit status. Select 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `label` | text | "CLI Command" |  | Header displayed above the output. |
-| `command` | text | "" |  | Command or script to run when you press Run. Executes with your Windows user permissions. |
+| `command` | text | "" |  | Command or script to run when you press Run. Executes with your user permissions. |
 
 ### Gauge — `gauge`
 
@@ -225,7 +225,7 @@ Show battery charge and charging status or remaining time. A computer without a 
 
 ![GPU widget](img/widgets/gpu.png)
 
-Show NVIDIA GPU usage and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.
+Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.
 
 - **Default size:** 260×144
 

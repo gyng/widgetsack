@@ -19,7 +19,7 @@ export default function Command({ label, command, executed, result, error, busy,
 				</button>
 			</header>
 			<div className="tool-output">
-				<code>{executed || command || 'Set a PowerShell command in the widget properties.'}</code>
+				<code>{executed || command || 'Set a command in the widget properties.'}</code>
 				{error && <p role="alert">{error}</p>}
 				{result && (
 					<>

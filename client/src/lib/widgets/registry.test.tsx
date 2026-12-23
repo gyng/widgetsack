@@ -68,8 +68,8 @@ describe('registry', () => {
 
 	it('paletteItems leaves out widgets with no macOS backend, on macOS only', () => {
 		const types = (mac: boolean) => paletteItems(mac).map((i) => i.type);
-		expect(types(false)).toContain('volume');
-		expect(types(true)).not.toContain('volume');
+		expect(types(false)).toContain('zone');
+		expect(types(true)).not.toContain('zone');
 		expect(types(true)).toContain('clock');
 	});
 

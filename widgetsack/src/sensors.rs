@@ -290,6 +290,32 @@ impl OverrunGuard {
     }
 }
 
+/// The id slug for a mounted volume, or `None` for one to leave out: a drive letter on Windows, a name
+/// elsewhere ("system" for the startup disk).
+fn disk_slug(mount: &Path) -> Option<String> {
+    if cfg!(target_os = "macos") {
+        volume_slug(mount)
+    } else {
+        disk_letter(mount)
+    }
+}
+
+/// macOS: `/` → "system", `/Volumes/My Disk` → "my-disk". The rest are the system's own volumes. The
+/// slug sits between dots in `disk.<slug>.used`, so it must not contain one.
+fn volume_slug(mount: &Path) -> Option<String> {
+    if mount == Path::new("/") {
+        return Some("system".into());
+    }
+    let name = mount.strip_prefix("/Volumes").ok()?.to_string_lossy();
+    let slug: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
+    let slug = slug.trim_matches('-');
+    (!slug.is_empty()).then(|| slug.to_string())
+}
+
 /// The lowercased drive-letter slug for a volume's mount point, e.g. `C:\` → `"c"`. Used to build
 /// the dynamic per-disk sensor ids (`disk.<letter>.{total,free,used,used.pct}`). Volumes whose
 /// mount point doesn't begin with a letter (rare on Windows) are skipped (returns None).
@@ -357,8 +383,11 @@ fn battery_samples(ts: u64) -> Vec<SensorSample> {
     out
 }
 
-/// Non-Windows builds have no battery source.
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+use crate::macos_sensors::{battery_samples, idle_seconds};
+
+/// Other platforms have no battery source.
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn battery_samples(_ts: u64) -> Vec<SensorSample> {
     Vec::new()
 }
@@ -507,7 +536,7 @@ fn idle_seconds() -> Option<u64> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn idle_seconds() -> Option<u64> {
     None
 }
@@ -824,14 +853,17 @@ pub fn get_system_sensor_catalog() -> Vec<String> {
         let mask = unsafe { windows::Win32::Storage::FileSystem::GetLogicalDrives() };
         (0..26)
             .filter(|bit| mask & (1 << bit) != 0)
-            .map(|bit| (b'a' + bit) as char)
+            .map(|bit| ((b'a' + bit) as char).to_string())
             .collect::<Vec<_>>()
     };
     #[cfg(not(windows))]
-    let drives: Vec<char> = Vec::new();
+    let drives: Vec<String> = sysinfo::Disks::new_with_refreshed_list()
+        .iter()
+        .filter_map(|disk| disk_slug(disk.mount_point()))
+        .collect();
     hardware_sensor_catalog(cores, &drives)
 }
-fn hardware_sensor_catalog(cores: usize, drives: &[char]) -> Vec<String> {
+fn hardware_sensor_catalog(cores: usize, drives: &[String]) -> Vec<String> {
     let mut ids = Vec::new();
     for index in 0..cores {
         ids.push(core_sensor_id(index));
@@ -1362,7 +1394,7 @@ impl<R: Runtime> Sampler<R> {
             let _t = timings.start("sensors.disk");
             disks.refresh(true);
             for disk in disks.list() {
-                let Some(letter) = disk_letter(disk.mount_point()) else {
+                let Some(letter) = disk_slug(disk.mount_point()) else {
                     continue;
                 };
                 if want_disks {
@@ -1518,6 +1550,12 @@ impl<R: Runtime> Sampler<R> {
             *gpu_retry_at = Some(now + GPU_RETRY);
         }
 
+        #[cfg(target_os = "macos")]
+        if want_gpu {
+            let _t = timings.start("sensors.gpu");
+            batch.extend(crate::macos_sensors::gpu_samples(ts));
+        }
+
         if want_perf {
             let _t = timings.start("sensors.perf");
             batch.extend(perf_info_samples(ts));
@@ -1569,7 +1607,7 @@ mod tests {
 
     #[test]
     fn hardware_catalog_discovers_ids_without_samples() {
-        let ids = hardware_sensor_catalog(2, &['c', 'z', 'c']);
+        let ids = hardware_sensor_catalog(2, &["c", "z", "c"].map(String::from));
         assert!(ids.contains(&"cpu.core.1.freq".to_string()));
         assert!(ids.contains(&"disk.z.read".to_string()));
         assert!(!ids.contains(&"cpu.core.2".to_string()));
@@ -1665,6 +1703,18 @@ mod tests {
     fn core_sensor_id_is_zero_indexed() {
         assert_eq!(core_sensor_id(0), "cpu.core.0");
         assert_eq!(core_sensor_id(7), "cpu.core.7");
+    }
+
+    #[test]
+    fn volume_slugs_name_user_visible_volumes_only() {
+        let slug = |path: &str| volume_slug(Path::new(path));
+        assert_eq!(slug("/").as_deref(), Some("system"));
+        assert_eq!(
+            slug("/Volumes/My v1.2 Disk").as_deref(),
+            Some("my-v1-2-disk")
+        );
+        assert_eq!(slug("/System/Volumes/Data"), None);
+        assert_eq!(slug("/Volumes/..."), None);
     }
 
     #[test]

@@ -230,7 +230,7 @@ it('accepts a command when inserting the CLI template', () => {
 	const onOp = vi.fn();
 	render(<Inspector onOp={onOp} />);
 	fireEvent.click(screen.getByRole('button', { name: 'Set up CLI Command' }));
-	fireEvent.change(screen.getByRole('textbox', { name: 'CLI Command — PowerShell command' }), {
+	fireEvent.change(screen.getByRole('textbox', { name: 'CLI Command — Shell command' }), {
 		target: { value: 'Get-Date' }
 	});
 	const card = screen
@@ -249,7 +249,7 @@ it('cancels template setup without inserting, retains the draft, and returns foc
 	render(<Inspector onOp={onOp} />);
 	const trigger = screen.getByRole('button', { name: 'Set up CLI Command' });
 	fireEvent.click(trigger);
-	const input = screen.getByLabelText('CLI Command — PowerShell command');
+	const input = screen.getByLabelText('CLI Command — Shell command');
 	expect(input).toHaveFocus();
 	fireEvent.change(input, { target: { value: 'Get-Date' } });
 	fireEvent.keyDown(input, { key: 'Tab' });
@@ -257,7 +257,7 @@ it('cancels template setup without inserting, retains the draft, and returns foc
 	expect(screen.queryByRole('dialog')).toBeNull();
 	expect(trigger).toHaveFocus();
 	fireEvent.click(trigger);
-	expect(screen.getByLabelText('CLI Command — PowerShell command')).toHaveValue('Get-Date');
+	expect(screen.getByLabelText('CLI Command — Shell command')).toHaveValue('Get-Date');
 	const handledEscape = new KeyboardEvent('keydown', {
 		key: 'Escape',
 		bubbles: true,

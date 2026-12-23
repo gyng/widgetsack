@@ -116,6 +116,8 @@ widgetsack/                 Rust / Tauri backend (the workspace member)
     audio.rs                WASAPI loopback FFT → spectrum widget frames over a Tauri Channel
     windowmgr.rs            Foreign-window enumeration + landing-zone snapping (Win32 edge)
     macos.rs                macOS edge: window levels, Spaces, activation, cursor, display identity
+    macos_sensors.rs        macOS battery + GPU (IORegistry), Wi-Fi (CoreWLAN), idle time
+    macos_audio.rs          macOS output devices, volume and mute (CoreAudio)
     keychain.rs             macOS credential encryption (AES-GCM, key in the login Keychain)
     display.rs              Friendly monitor names via the Windows CCD API
     control.rs              Opt-in localhost agent-control HTTP endpoint (media/HA actuation)

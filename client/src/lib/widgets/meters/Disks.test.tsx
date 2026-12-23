@@ -41,6 +41,20 @@ describe('Disks meter', () => {
 		expect(rows[1].getAttribute('data-level')).toBe('full'); // 95% ≥ 90
 	});
 
+	it('shows a named volume (macOS) without a drive-letter colon', async () => {
+		const hub = createTelemetryHub();
+		hub.ingestBatch([s('disk.system.used.pct', 57), s('disk.system.total', 1e12)]);
+		let container!: HTMLElement;
+		await act(async () => {
+			container = render(
+				<TelemetryHubContext.Provider value={hub}>
+					<Disks />
+				</TelemetryHubContext.Provider>
+			).container;
+		});
+		expect(container.querySelector('.disk-label')?.textContent).toBe('system');
+	});
+
 	it('drops a volume that stopped reporting (ejected drive) instead of freezing its last reading', async () => {
 		const hub = createTelemetryHub();
 		const tick = (ts: number, letters: string[]) =>
