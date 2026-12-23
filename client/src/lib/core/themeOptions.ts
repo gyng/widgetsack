@@ -7,6 +7,7 @@ import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
 import {
 	applyDesignPreset,
 	DESIGN_DENSITIES,
+	DESIGN_STYLES,
 	type DesignDensity,
 	type DesignStyle
 } from './designPresets';
@@ -117,8 +118,14 @@ export function themeOptionEdit(
 			return { [STYLE]: value };
 		case 'size': {
 			if (!value) return cleared([DENSITY, ...Object.keys(DESIGN_DENSITIES[0].tokens)]);
-			const surface = (overrides['--np-design-style'] ?? 'transparent') as DesignStyle;
-			return applyDesignPreset(overrides, surface, value as DesignDensity);
+			const surface = overrides['--np-design-style'] as DesignStyle | undefined;
+			const next = applyDesignPreset(overrides, surface ?? 'transparent', value as DesignDensity);
+			if (surface) return next;
+			// Size alone must not restyle surfaces: leave the theme its own backgrounds and corners.
+			const styled = ['--np-design-style', ...Object.keys(DESIGN_STYLES[0].tokens)];
+			return Object.fromEntries(
+				Object.entries(next).filter(([key]) => !styled.includes(key) || key in overrides)
+			);
 		}
 	}
 }
