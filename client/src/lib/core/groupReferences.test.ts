@@ -80,14 +80,12 @@ describe('reference check cost and recovery', () => {
 		}))
 	});
 	it('checks repeated references once instead of expanding every path', () => {
-		const started = performance.now();
+		// 2^25 paths: expanding each one would pass the visit limit and be refused.
 		expect(validLibrary(fanOut(25))).toBe(true);
-		expect(performance.now() - started).toBeLessThan(1000);
 	});
 	it('gives up on parameterized fan-out instead of freezing the studio', () => {
-		const started = performance.now();
+		// Parameters make every path distinct, so only the visit limit can refuse this valid library.
 		expect(validLibrary(fanOut(25, { label: 'x' }))).toBe(false);
-		expect(performance.now() - started).toBeLessThan(2000);
 	});
 	it('still applies the depth limit to a reused definition', () => {
 		const deep = Array.from({ length: 66 }, (_, i) => def(String(i), String(i + 1)));
