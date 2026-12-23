@@ -29,6 +29,8 @@ export const EVENTS = {
 	refitOverlays: 'refit_overlays',
 	// a window was set passive again (set_window_interactive(false)); payload = its label → re-send rects
 	resyncInteractiveRects: 'resync_interactive_rects',
+	// the desktop picture behind a subscribed window changed (desktop_picture.rs; no payload)
+	desktopPictureChanged: 'desktop_picture_changed',
 	// foreign-window drag watcher (windowmgr.rs)
 	winDragStart: 'win_drag_start',
 	winDragEnd: 'win_drag_end',
@@ -109,6 +111,9 @@ export const COMMANDS = {
 	setOverlayWallpaper: 'set_overlay_wallpaper',
 	setOverlayDesktop: 'set_overlay_desktop',
 	setOverlayFocusable: 'set_overlay_focusable',
+	// the desktop picture as a texture (desktop_picture.rs; bridge/desktopPicture.ts)
+	desktopPicture: 'desktop_picture',
+	watchDesktopPicture: 'watch_desktop_picture',
 	listDisplayNames: 'list_display_names',
 	// monitor input-source switcher — DDC/CI VCP 0x60 (ddc.rs, the Monitor Switch widget)
 	listMonitorInputs: 'list_monitor_inputs',

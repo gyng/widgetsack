@@ -16,6 +16,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - **Vectorscope GPU** and **Overdrive GPU**, which draw the widgets with shaders. Both show their plain
   look when the graphics card can't be used.
 
+- Desktop effects can use your desktop picture, on macOS and Windows. Widgetsack reads the picture file, never
+  the screen, and skips folders macOS would ask permission for.
 - Agents connected over **MCP** can now do everything needed to build and set up Widgetsack: search widgets,
   templates and sensors, build a whole block in one step, change themes and their options, edit saved
   widgets, switch monitor, take a picture of one widget, undo and save. Studio opens by itself when
