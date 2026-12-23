@@ -100,16 +100,19 @@ widgetsack/                 Rust / Tauri backend (the workspace member)
     main.rs                 Entry point, AppState, wires channels + Tauri builder + tray + hotkeys
     hotkey.rs               Configurable global edit hotkey (prefs.json `edit_hotkey`, default Ctrl+Alt+E,
                             "Off" = none): parse/validate seam + runtime re-registration
-    listener.rs             GSMTC adapter: listens, wraps external types (From impls)
+    listener.rs             Media-session events + the per-platform source (`connect` / `run`)
     event.rs                NpSessionEvent model + emit_to_bridge (Tauri adapter)
     state.rs                SessionRecord + updater() — the pure session reducer
     sensors.rs              System sensor poll loop (CPU/mem/net/GPU) → "telemetry"; pure seams
     ha.rs                   Home Assistant proxy (WS + REST); token stays server-side; pure seams
     mqtt.rs / stocks.rs     Peer telemetry sources (broker proxy / quote poller) — same shape as ha.rs
     llm.rs                  AI-provider proxy (Anthropic/OpenAI/Ollama); API key stays server-side
+    media_model.rs          Media-session domain types (mirrored by stores.ts); no platform types
+    media_windows.rs        GSMTC adapter (Windows only): converts gsmtc types into media_model.rs
+    local_url.rs            URLs of the app's own URI schemes (WebView2 vs WebKit form)
     media.rs                Media transport control + per-session capability flags (GSMTC write side)
     art.rs                  Album-art store + `art` URI-scheme handler — serves covers to the webview
-                            (http://art.localhost/<hash>) instead of shipping bytes through the JSON bridge
+                            (URL form: local_url.rs) instead of shipping bytes through the JSON bridge
     audio.rs                WASAPI loopback FFT → spectrum widget frames over a Tauri Channel
     windowmgr.rs            Foreign-window enumeration + landing-zone snapping (Win32 edge)
     display.rs              Friendly monitor names via the Windows CCD API
@@ -185,8 +188,10 @@ Generated / vendored — **do not hand-edit**: `client/node_modules/`, `target/`
 
 ## 3. Commands
 
-> **Build platform: Windows only.** `win-gsmtc` and the Win32/sensor code are `cfg`-gated to
-> Windows; a full Tauri build/run requires Windows + [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+> **Build platforms: Windows (shipping) and macOS (in development, unreleased).** The backend
+> builds, tests and runs on both; `win-gsmtc`, WebView2 and Win32 code is `cfg`-gated to Windows, and
+> many features are still stubs on macOS. Don't ship a macOS build yet: `secure_config.rs` stores
+> credentials unencrypted off Windows. Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 > The React client and its tests run on any OS.
 
 Shell here is **PowerShell** — chain with `;` or `&&` (pwsh 7 supports both). Avoid `cd`
@@ -238,7 +243,9 @@ Run the same gates CI runs ([.github/workflows/test.yml](.github/workflows/test.
 - Client E2E (if you touched the studio UI/layout): `npm run test:e2e` — Playwright drives the
   studio in a real browser via the dev Tauri mock ([devMock.ts](client/src/lib/devMock.ts)); it
   catches layout/interaction regressions happy-dom can't. First run: `npx playwright install chromium`.
-- Backend (Windows, after building the client): `cargo test && cargo clippy`
+- Backend (after building the client): `cargo test && cargo clippy --all-targets -- -D warnings`.
+  Run it locally on macOS before pushing: the macOS CI job is deliberately minimal
+  ([test-macos.yml](.github/workflows/test-macos.yml): backend pull requests only).
 
 ---
 
@@ -376,8 +383,8 @@ Inner rings know nothing about outer rings — the domain must not import framew
 
 **Rules for this repo:**
 - **Keep external types at the edge.** The `ManagerEventWrapper` /
-  `SessionUpdateEventWrapper` / `ImageWrapper` types with their `From<gsmtc::*>` impls in
-  [listener.rs](widgetsack/src/listener.rs) are an *anti-corruption layer* — they stop the
+  `SessionUpdateEventWrapper` / `ImageWrapper` types in [listener.rs](widgetsack/src/listener.rs),
+  with the `From<gsmtc::*>` impls in [media_windows.rs](widgetsack/src/media_windows.rs), are an *anti-corruption layer* — they stop the
   `gsmtc` dependency from leaking inward. `sensors.rs` (wrapping `sysinfo`/`nvml`) and
   `ha.rs` follow the same shape: a thin I/O outer layer plus **pure seam** functions
   (`ws_url_from`, `state_to_samples`, `entity_from_state`, `percent`, `rate_per_sec`) that
@@ -408,7 +415,8 @@ Inner rings know nothing about outer rings — the domain must not import framew
   ring. See §6.
 - **Type-mirroring is a domain contract.** The TS types in
   [stores.ts](client/src/stores/stores.ts) mirror serde-serialized Rust structs in
-  [state.rs](widgetsack/src/state.rs) / [listener.rs](widgetsack/src/listener.rs), and the
+  [state.rs](widgetsack/src/state.rs) / [listener.rs](widgetsack/src/listener.rs) /
+  [media_model.rs](widgetsack/src/media_model.rs), and the
   `SensorSample`/`SensorValue` types in [core/telemetry.ts](client/src/lib/core/telemetry.ts)
   mirror [sensors.rs](widgetsack/src/sensors.rs). Layout/widget/sack JSON is **frontend-owned**
   (`lib/core/`) — the backend only does dumb file I/O for `widgets.json`, `themes/*.css`, and
@@ -521,11 +529,11 @@ presentational (pure) components**. Current code already models the key split:
    `"ha_call_service"`, …) must match on both ends.
 5. **Make small, focused diffs.** Don't reformat untouched code. Don't add dependencies
    without a clear need — this is a deliberately lean app.
-6. **Verify.** Run the gates in §3. If you can't run the Rust side (non-Windows), say so
-   explicitly rather than claiming it passed; the client gates still run anywhere.
+6. **Verify.** Run the gates in §3. The Rust gates cover only the OS you run them
+   on: from macOS, say explicitly that the Windows code was not tested.
 7. **Report honestly.** If a test fails, show the output. If a step was skipped (e.g.
    Windows-only build), state it. Don't mark something verified that you didn't verify.
-8. **Respect generated/vendored paths** (§2) and the Windows-only build constraint (§3).
+8. **Respect generated/vendored paths** (§2) and the platform constraints (§3).
 
 ### Reviewing and releasing pull requests
 

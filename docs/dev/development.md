@@ -1,12 +1,13 @@
 # Development
 
-Build the full application on Windows.
+Widgetsack ships for Windows. A macOS port is in development: the backend builds, tests and runs
+there, but many features are missing and credentials are not encrypted, so do not distribute it.
 The React client and its tests can also run on other operating systems.
 Read [AGENTS.md](../../AGENTS.md) before making changes.
 
 ## Setup
 
-Install the Windows prerequisites for Tauri and Rust 1.100 or later.
+Install the Tauri prerequisites for your OS and Rust 1.100 or later.
 Use Node 24 with npm, as CI does.
 The commands below pin Tauri CLI 2.12.4 to match the release workflow. Older CLIs do not support
 the project's `build.windows.staticVCRuntime` setting.
@@ -48,12 +49,14 @@ After building the client, run these commands from the repository root:
 ```powershell
 cargo fmt --check
 cargo test
-cargo clippy
+cargo clippy --all-targets -- -D warnings
 ```
 
 Tauri embeds `client/build`, so build the frontend before Rust checks.
 Use `npx --yes @tauri-apps/cli@2.12.4 build` to create an installer.
 See [CI checks](../../.github/workflows/test.yml) for the current gate configuration.
+[macOS CI](../../.github/workflows/test-macos.yml) runs one job, only on pull requests that change the
+backend. Run the Rust checks on a Mac before pushing instead of relying on it.
 
 ## Documentation and screenshots
 

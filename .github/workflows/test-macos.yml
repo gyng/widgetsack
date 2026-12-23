@@ -1,0 +1,45 @@
+name: Test macOS
+
+# macOS runners are the most expensive GitHub-hosted ones (free for this repo only while it is
+# public), so this is ONE job, kept out of test.yml so that it can be limited to:
+# - pull requests that change something the macOS backend is built from. Client-only and docs-only
+#   changes are fully covered by the Linux jobs in test.yml;
+# - no run on merge to main: it would repeat the pull request's run;
+# - only the newest push of a pull request.
+# Don't make it a required check: a path-filtered workflow never reports on the PRs it skips.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "widgetsack/**"
+      - "!widgetsack/windows/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/test-macos.yml"
+
+concurrency:
+  group: test-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  rust_macos:
+    name: Lint and test Rust backend (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Placeholder frontend
+        run: mkdir -p client/build && echo '<!doctype html>' > client/build/index.html
+      - run: rustup update stable && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      # One job for both, so checkout, toolchain and cache are paid for once.
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
