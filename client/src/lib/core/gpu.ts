@@ -19,16 +19,16 @@ export function gpuStats(v: {
 	fan?: number | null;
 }): GpuStat[] {
 	const out: GpuStat[] = [];
-	if (num(v.temp)) out.push({ key: 'temp', label: 'temp', value: `${Math.round(v.temp)}°` });
+	if (num(v.temp)) out.push({ key: 'temp', label: 'Temp', value: `${Math.round(v.temp)}°` });
 	if (num(v.vramUsed) && num(v.vramTotal))
 		out.push({
 			key: 'vram',
-			label: 'vram',
+			label: 'VRAM',
 			value: formatBytesPair(v.vramUsed, v.vramTotal)
 		});
-	if (num(v.power)) out.push({ key: 'power', label: 'power', value: `${Math.round(v.power)} W` });
+	if (num(v.power)) out.push({ key: 'power', label: 'Power', value: `${Math.round(v.power)} W` });
 	if (num(v.clockCore))
-		out.push({ key: 'clock', label: 'clock', value: `${Math.round(v.clockCore)} MHz` });
+		out.push({ key: 'clock', label: 'Clock', value: `${Math.round(v.clockCore)} MHz` });
 	if (num(v.fan)) out.push({ key: 'fan', label: 'fan', value: `${Math.round(v.fan)}%` });
 	return out;
 }

@@ -32,7 +32,7 @@ describe('themingReferenceMarkdown', () => {
 		expect(md).toMatch(/Built-in themes/i);
 		expect(md).toContain('Duplicate');
 		expect(md).not.toContain('builtin:<id>');
-		for (const name of ['App', 'Nord', 'Solarized Light'])
+		for (const name of ['Original', 'Nord', 'Solarized Light'])
 			expect(BUILTIN_THEMES.some((t) => t.name === name)).toBe(true);
 		expect(md).toContain('Nord');
 	});

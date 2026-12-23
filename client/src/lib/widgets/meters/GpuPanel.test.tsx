@@ -25,7 +25,7 @@ describe('GpuPanel meter', () => {
 		expect(container.querySelector('.gpu-name')?.textContent).toBe('NVIDIA RTX 4080');
 		expect(container.querySelector('.gpu-util-val')?.textContent).toBe('43%');
 		const labels = [...container.querySelectorAll('.gpu-stat-label')].map((e) => e.textContent);
-		expect(labels).toEqual(['temp', 'vram', 'power', 'clock']); // fan absent → dropped
+		expect(labels).toEqual(['Temp', 'VRAM', 'Power', 'Clock']); // fan absent → dropped
 	});
 
 	it('falls back to "GPU" / "—" and no stats grid when nothing is reported', () => {

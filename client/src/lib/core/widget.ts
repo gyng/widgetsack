@@ -671,7 +671,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		label: 'Button / Macro',
 		category: 'Utility',
 		defaultSize: { w: 90, h: 44 },
-		defaultConfig: { label: 'tap', actions: [] },
+		defaultConfig: { label: 'Tap', actions: [] },
 		interactive: true,
 		configFields: [
 			text('label', 'label', { group: DATA, help: 'text on the button' }),

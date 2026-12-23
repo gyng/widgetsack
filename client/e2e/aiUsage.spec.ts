@@ -22,7 +22,7 @@ test('AI Usage defaults to Codex and Claude and exposes provider options', async
 	await icon.selectOption('auto');
 	await expect(meter.locator('[data-provider-icon="codex"]')).toHaveCSS(
 		'background-color',
-		'rgb(255, 255, 255)'
+		'rgb(237, 237, 237)'
 	);
 	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
 	await page.getByLabel('provider icons', { exact: true }).uncheck();

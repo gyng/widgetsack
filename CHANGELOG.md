@@ -13,8 +13,17 @@ Notable changes per release. Older releases are described by their auto-generate
 ### Changed
 
 - Studio has a simpler monochrome look. Sections are text tabs in the title bar, and **Add widget**
-  is above the canvas. Existing widgets and selected themes keep their appearance.
+  is above the canvas.
+- Widgets have a new default look, Hairline: thin bars and arcs, sentence-case labels, one text color
+  and the Geist font. It applies to any layout with no theme selected. To get the previous look back,
+  choose **Themes → Original** (formerly **App**). Layouts with a selected theme keep it, and CSS
+  written for a single widget still applies.
 - Select boxes always show an outline and an arrow.
+- The theme CSS editor is wider, and a new theme starts from the default look.
+
+### Fixed
+
+- **Save** and **Cancel** in the theme CSS editor no longer go off-screen when a theme is long.
 
 ## 0.0.74
 

@@ -15,7 +15,7 @@ import {
 import { parseTokens, swatchFromTokens, type Swatch } from '../../core/tokens';
 import { unusedFileName } from '../../core/fileNames';
 import { cssBraceImbalance } from '../../core/style';
-import { builtinById, builtinIdOf } from '../../core/builtinThemes';
+import { builtinById, DEFAULT_THEME_CSS, builtinIdOf } from '../../core/builtinThemes';
 import type { EditorModel } from './useEditorModel';
 
 type Deps = {
@@ -59,9 +59,6 @@ export type Themes = {
 	duplicateTheme: (name: string) => Promise<void>;
 	deleteTheme: (name: string) => Promise<void>;
 };
-
-// The scaffold a brand-new theme opens with (no active theme to seed from).
-const STARTER_THEME_CSS = ':root {\n\t--np-accent: #77c4d3;\n\t--np-fg: #ffffff;\n}\n';
 
 export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): Themes {
 	// Theme css + list (the CSS is a side-effect of selectedTheme; held in component state).
@@ -187,7 +184,7 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 				} else {
 					opened = {
 						name: target || 'custom',
-						css: target ? await loadThemeCss(target, true) : STARTER_THEME_CSS
+						css: target ? await loadThemeCss(target, true) : DEFAULT_THEME_CSS
 					};
 				}
 			} catch (error) {

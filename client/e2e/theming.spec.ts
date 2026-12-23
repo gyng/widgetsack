@@ -19,12 +19,12 @@ test('the theme picker lists grouped built-ins and the user section', async ({ p
 	// Grouped headers + a representative preset from two groups.
 	await expect(page.locator('.theme-group .rp-hd', { hasText: 'Classic' })).toBeVisible();
 	await expect(page.locator('.theme-group .rp-hd', { hasText: 'Dark' })).toBeVisible();
-	await expect(page.locator('.theme-row', { hasText: 'App' })).toBeVisible();
+	await expect(page.locator('.theme-row', { hasText: 'Original' })).toBeVisible();
 	// 'Dracula' is unique (unlike 'Nord', which is also a prefix of 'Nord Light').
 	await expect(page.locator('.theme-row', { hasText: 'Dracula' })).toBeVisible();
 
 	// Each built-in row shows a colour swatch (surface fill + accent/fg dots) so the gallery is scannable.
-	const appSw = page.locator('.theme-row', { hasText: 'App' }).locator('.np-swatch');
+	const appSw = page.locator('.theme-row', { hasText: 'Original' }).locator('.np-swatch');
 	await expect(appSw).toBeVisible();
 	await expect(appSw.locator('.np-swatch-dot')).toHaveCount(2);
 });

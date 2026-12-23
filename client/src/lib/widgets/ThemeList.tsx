@@ -5,7 +5,8 @@
 // themes get edit (✎) / duplicate (⎘) / delete (✕). A filter box appears once the list is long
 // enough to be worth searching, and matches across every group by label.
 import { useState } from 'react';
-import { DEFAULT_SWATCH, type Swatch } from '../core/tokens';
+import { DEFAULT_THEME_SWATCH } from '../core/builtinThemes';
+import type { Swatch } from '../core/tokens';
 import ColorSwatch from './ColorSwatch';
 
 /** Case-insensitive substring filter over a list of labels (pure — unit-tested). Empty query → all. */
@@ -156,7 +157,7 @@ export default function ThemeList({
 							<ThemeRow
 								label="(default)"
 								value=""
-								swatch={DEFAULT_SWATCH}
+								swatch={DEFAULT_THEME_SWATCH}
 								active={active === ''}
 								onPick={onPick}
 							/>

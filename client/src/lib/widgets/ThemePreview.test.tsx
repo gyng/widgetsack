@@ -8,6 +8,6 @@ describe('ThemePreview', () => {
 		// one cell per seeded widget
 		expect(container.querySelectorAll('.tp-cell').length).toBe(6);
 		// the button meter renders its label — a stable, non-time-dependent assertion
-		expect(getByText('tap')).toBeTruthy();
+		expect(getByText('Tap')).toBeTruthy();
 	});
 });

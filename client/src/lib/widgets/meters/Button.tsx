@@ -14,7 +14,7 @@ type Props = {
 	onControl?: (e: ControlEvent) => void;
 };
 
-export default function Button({ label = 'tap', actions, onControl }: Props) {
+export default function Button({ label = 'Tap', actions, onControl }: Props) {
 	const macro = normalizeMacro(actions);
 	const run = () => {
 		if (macro.length === 0) return; // inert until actions are configured

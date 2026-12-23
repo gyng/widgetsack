@@ -3,6 +3,8 @@ import {
 	BUILTIN_THEMES,
 	BUILTIN_GROUP_ORDER,
 	BUILTIN_PREFIX,
+	DEFAULT_THEME_CSS,
+	DEFAULT_THEME_SWATCH,
 	builtinById,
 	builtinCss,
 	builtinGroups,
@@ -12,6 +14,7 @@ import {
 	isBuiltinName
 } from './builtinThemes';
 import { cssBraceImbalance } from './style';
+import { DEFAULT_TOKENS, tokensToCss } from './tokens';
 
 describe('hexToRgb', () => {
 	it('expands #rrggbb and #rgb to an "r, g, b" triple', () => {
@@ -118,5 +121,21 @@ describe('minimal widget styles', () => {
 	it('emits balanced rules, so a style cannot swallow the CSS injected after it', () => {
 		for (const { css: sheet, name } of BUILTIN_THEMES)
 			expect(cssBraceImbalance(sheet), name).toBeNull();
+	});
+
+	it('uses Hairline when no theme is selected, and keeps the old default as Original', () => {
+		expect(DEFAULT_THEME_CSS).toBe(builtinCss('builtin:hairline'));
+		expect(DEFAULT_THEME_SWATCH).toEqual(builtinById('hairline')?.swatch);
+		// Every token the bare meters rely on, so choosing it undoes the new default completely.
+		expect(builtinCss('builtin:app')).toContain(tokensToCss(DEFAULT_TOKENS));
+	});
+
+	it('styles widgets no more heavily than their own CSS does, so per-widget CSS still wins', () => {
+		const rules = DEFAULT_THEME_CSS.split('\n').filter((l) => l.startsWith('[data-w][data-w]'));
+		expect(rules.length).toBeGreaterThan(5);
+		for (const rule of rules) {
+			const selector = rule.slice('[data-w][data-w]'.length, rule.indexOf(' {'));
+			expect(selector).toMatch(/^( :where\(.*\))+$/);
+		}
 	});
 });

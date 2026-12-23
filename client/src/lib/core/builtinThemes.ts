@@ -196,12 +196,12 @@ const MINIMAL_SPECS: Spec[] = [
 ];
 
 // The catalog. Order within each group is the picker order. Keep `app` first — it reproduces the
-// canonical dark/teal defaults, so it's the explicit "back to the house look" preset.
+// look that was the default before Hairline: teal, Bahnschrift, filled bars.
 const SPECS: Spec[] = [
 	// --- Classic ---
 	{
 		id: 'app',
-		name: 'App',
+		name: 'Original',
 		group: 'classic',
 		bg: '#0b0b0e',
 		surface: 'rgba(10, 10, 12, 0.92)',
@@ -219,7 +219,9 @@ const SPECS: Spec[] = [
 		warn: '#ffa05a',
 		warnFg: '#dcb48c',
 		npFg: '#ffffff',
-		npLabel: '#daede2'
+		npLabel: '#daede2',
+		// The bare token defaults, so this is exactly the look from before Hairline became the default.
+		rules: tokensToCss(DEFAULT_TOKENS)
 	},
 	{
 		id: 'mono',
@@ -708,6 +710,12 @@ export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
 });
 
 const BY_ID = new Map(BUILTIN_THEMES.map((t) => [t.id, t]));
+
+/** The look with no theme selected ("(default)"): Hairline. A selected theme replaces it entirely, so
+ * themes written against the bare meters keep their look. */
+const DEFAULT_THEME = BY_ID.get('hairline')!;
+export const DEFAULT_THEME_CSS: string = DEFAULT_THEME.css;
+export const DEFAULT_THEME_SWATCH: Swatch = DEFAULT_THEME.swatch;
 
 /** Order the groups appear in the picker. */
 export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = ['minimal', 'classic', 'light', 'dark', 'fun'];

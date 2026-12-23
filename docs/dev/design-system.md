@@ -117,6 +117,11 @@ connection to render the Studio. Wait for fonts before taking documentation scre
 The packaged font license is `licenses/geist.txt`. Declare faces in `client/src/fonts.css` and list them in
 `client/src/lib/core/bundledFonts.ts`, so the installed-font loader skips them.
 
+With no theme selected, widgets use `DEFAULT_THEME_CSS` (Hairline) from `builtinThemes.ts`. The meters'
+own CSS and `DEFAULT_TOKENS` still hold the older teal look, because user themes and sacks were written
+against it; the built-in Original theme shows it as is. Shared rules in `widgetStyles.ts` must weigh no
+more than two classes (use `W` with `:where()`), so that a widget's own CSS keeps winning.
+
 The Minimal widget styles (Hairline, Type Only, Pixel, Teal Hairline) are built-in themes. Their tokens are in
 `core/builtinThemes.ts` and their rules in `core/widgetStyles.ts`.
 

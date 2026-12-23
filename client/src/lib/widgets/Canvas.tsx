@@ -66,7 +66,7 @@ import {
 	resolveGroup
 } from '../core/solve';
 import { assembleStyles } from '../core/style';
-import { DEFAULT_SWATCH, extractFontFamilies, tokensToCss } from '../core/tokens';
+import { extractFontFamilies, tokensToCss } from '../core/tokens';
 import BackgroundLayer from './BackgroundLayer';
 import { findNode, findParent, removeNode } from '../core/layoutEdit';
 import { PANEL_SELECTOR } from './canvas/stageHit';
@@ -155,7 +155,13 @@ import { buildDebugInfo } from './canvas/debugInfo';
 import { commonConfigFields, commonBasisMode } from './canvas/multiSelect';
 import { usePaneSizes } from './canvas/usePaneSizes';
 import { RAIL_ORDER, type SectionId } from './canvas/studioSections';
-import { BUILTIN_THEMES, builtinGroups, builtinName } from '../core/builtinThemes';
+import {
+	BUILTIN_THEMES,
+	DEFAULT_THEME_CSS,
+	DEFAULT_THEME_SWATCH,
+	builtinGroups,
+	builtinName
+} from '../core/builtinThemes';
 import { useThemes } from './canvas/useThemes';
 import { sackSummary, useSacks } from './canvas/useSacks';
 import { useSavedLayouts } from './canvas/useSavedLayouts';
@@ -675,7 +681,7 @@ export default function Canvas({ studio = false }: Props) {
 				// of truth — meters resolve bare var(--np-*) to a defined value, and the theme + overrides
 				// (appended after) still win via the cascade.
 				// The token overrides go separately so a broken theme (dropped) can't take them with it.
-				themeCss,
+				themeCss: selectedTheme ? themeCss : DEFAULT_THEME_CSS,
 				tokenCss,
 				library,
 				monitor,
@@ -684,7 +690,7 @@ export default function Canvas({ studio = false }: Props) {
 				// assembleStyles; say so, or a sack's CSS silently does nothing.
 				onRejectCss: (sel, reason) => console.warn(`[style] dropped css for ${sel}: ${reason}`)
 			}),
-		[themeCss, tokenCss, library, monitor]
+		[selectedTheme, themeCss, tokenCss, library, monitor]
 	);
 
 	// Load every font family named ANYWHERE in the assembled stylesheet — the font tokens AND any
@@ -2715,7 +2721,7 @@ export default function Canvas({ studio = false }: Props) {
 										className="sb-select"
 										value={selectedTheme}
 										options={[
-											{ value: '', label: '(default)', swatch: DEFAULT_SWATCH },
+											{ value: '', label: '(default)', swatch: DEFAULT_THEME_SWATCH },
 											...BUILTIN_THEMES.map((t) => ({
 												value: builtinName(t.id),
 												label: t.name,

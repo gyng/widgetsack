@@ -3,7 +3,7 @@ import { historyScale, historySummary, historyWindow } from '../../core/dashboar
 import Sparkline from './Sparkline';
 import './Dashboard.css';
 const COLORS = [
-	'#77c4d3',
+	'var(--np-accent, #77c4d3)',
 	'#ffbc77',
 	'#c5a3ff',
 	'#9bd385',

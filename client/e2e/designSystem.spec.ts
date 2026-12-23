@@ -29,9 +29,17 @@ test('Studio uses readable local typography while widget theme fonts remain inde
 	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
 	const control = page.getByRole('combobox', { name: 'orientation' });
 	expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(32);
-	expect(
-		await widget.evaluate((node) => getComputedStyle(node).getPropertyValue('--np-font'))
-	).toContain('Bahnschrift');
+	// Picking a widget theme changes the widget's font, never the Studio's.
+	const widgetFont = () =>
+		widget.evaluate((node) => getComputedStyle(node).getPropertyValue('--np-font'));
+	expect(await widgetFont()).toContain('Geist');
+	await openSection(page, 'themes');
+	await page.locator('.theme-row', { hasText: 'Original' }).click();
+	await expect.poll(widgetFont).toContain('Bahnschrift');
+	await expect(page.locator('.studio-bar')).toHaveCSS('font-family', /Geist/);
+	await openSection(page, 'layouts');
+	await widget.click();
+	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
 	for (const width of [1280, 1024]) {
 		await page.setViewportSize({ width, height: 960 });
 		expect(await control.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);

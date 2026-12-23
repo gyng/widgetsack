@@ -714,7 +714,7 @@ export function demoSeed(): Leaf[] {
 		id: `button-${rand()}`,
 		type: 'button',
 		rect: { x: 16, y: 310, w: 90, h: 44 },
-		config: { label: 'tap' },
+		config: { label: 'Tap' },
 		interactive: true
 	};
 	return [

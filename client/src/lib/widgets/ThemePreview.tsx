@@ -58,7 +58,7 @@ export default function ThemePreview() {
 				build('sparkline', 'tp-spark', 150, 44, 'cpu.total', { fill: true }),
 				build('text', 'tp-text', 150, 24, 'net.down', { format: 'rate', label: '↓ ' }),
 				build('clock', 'tp-clock', 150, 36, undefined, { format: 'HH:mm:ss' }),
-				build('button', 'tp-btn', 90, 38, undefined, { label: 'tap' })
+				build('button', 'tp-btn', 90, 38, undefined, { label: 'Tap' })
 			]
 		};
 	}, [now]);

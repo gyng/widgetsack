@@ -185,7 +185,7 @@ Run Home Assistant service calls or media controls when you select the button.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `label` | text | "tap" |  | text on the button |
+| `label` | text | "Tap" |  | text on the button |
 | `actions` | macro | [] |  | run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous) |
 
 ### CPU — `cpu`
