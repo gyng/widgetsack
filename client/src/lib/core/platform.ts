@@ -16,3 +16,29 @@ export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 	'spectrum', // needs the system audio recording permission
 	'zone'
 ]);
+
+/** What Settings calls the parts of the desktop, and what each widget layer does there. On a Mac,
+ *  Show Desktop never moves the widgets. */
+export function desktopWords(mac: boolean) {
+	return mac
+		? {
+				login: 'Starts with widgets only. Open Studio from the menu bar.',
+				workArea: 'Keep clear of the Dock and menu bar',
+				layers: {
+					bottom: 'Behind apps, above desktop icons.',
+					desktop: 'Behind apps. Show Desktop keeps the widgets visible.',
+					top: 'Above every other window.',
+					wallpaper: 'Between your wallpaper and the desktop icons.'
+				}
+			}
+		: {
+				login: 'Starts with widgets only. Open Studio from the tray.',
+				workArea: 'Keep clear of the taskbar',
+				layers: {
+					bottom: 'Behind apps, above desktop icons. Show Desktop hides the widgets.',
+					desktop: 'Behind apps. Show Desktop keeps the widgets visible and clickable.',
+					top: 'Above every other window.',
+					wallpaper: 'Under the desktop icons. This Windows feature is experimental.'
+				}
+			};
+}

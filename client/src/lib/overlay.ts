@@ -17,7 +17,7 @@ import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWind
 import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import type { Rect } from './core/layout';
-import { compareMonitorOptions, monitorOptionLabel } from './monitorLabel';
+import { compareMonitorOptions, monitorOptionLabel, tellApart } from './monitorLabel';
 import { gdiTag, monitorByKey, monitorDeviceKey, type StableIds } from './monitorKey';
 import { migrateMonitorKeys } from './core/migration';
 import { decodeLayoutDocument } from './core/layoutDocument';
@@ -753,10 +753,10 @@ export async function studioMonitorOptions(): Promise<
 				friendly,
 				isPrimary,
 				w,
-				h,
-				x: m.position.x,
-				y: m.position.y
+				h
 			}),
+			x: m.position.x,
+			y: m.position.y,
 			name,
 			friendly,
 			w,
@@ -765,7 +765,9 @@ export async function studioMonitorOptions(): Promise<
 	});
 	// Primary first, then natural device order — the raw enumeration order is arbitrary and can
 	// differ between sessions, which made the dropdown shuffle.
-	return options.sort(compareMonitorOptions);
+	return tellApart(options)
+		.sort(compareMonitorOptions)
+		.map(({ x: _x, y: _y, ...option }) => option);
 }
 
 /** Per-display identity from the Win32 backend (`list_display_names`), keyed by the stripped GDI device

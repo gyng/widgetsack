@@ -70,7 +70,9 @@ export function useDefinitionUsage(
 		? ''
 		: !ready || loading
 			? 'Checking widget usage…'
-			: `${ready.incomplete ? 'Usage partly unavailable · ' : ''}Used in ${locations.length} layout${locations.length === 1 ? '' : 's'} · ${placements} placement${placements === 1 ? '' : 's'}`;
+			: !placements && !ready.incomplete
+				? 'Not in a layout yet'
+				: `${ready.incomplete ? 'Usage partly unavailable · ' : ''}Used in ${locations.length} layout${locations.length === 1 ? '' : 's'} · ${placements} placement${placements === 1 ? '' : 's'}`;
 	return {
 		locations,
 		label,

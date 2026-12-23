@@ -124,32 +124,33 @@
 	background: rgba(var(--ui-accent-rgb), 0.06);
 }
 
+/* The name of a container: shown on an empty one, else only while it is selected or pointed at in
+   the list, so that it never covers a widget. The same size on screen at any zoom. */
 .canvas .cbound .ctag {
+	display: none;
 	position: absolute;
 	top: 0;
 	left: 0;
-	padding: var(--space-1) var(--space-3);
+	transform: scale(calc(1 / var(--zoom, 1)));
+	transform-origin: 0 0;
+	padding: 2px 6px;
 	border: none;
 	font-family: var(--ui-font);
-	font-size: var(--text-sm);
+	font-size: 12px;
 	line-height: 1.4;
 	color: rgba(var(--ui-accent-rgb), 0.85);
 	background: var(--ui-surface);
 	pointer-events: auto;
 	cursor: pointer;
-	transition:
-		color var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		transform var(--motion-fast, 100ms) var(--ease-out, ease-out);
+}
+
+.canvas .cbound:is(.csel, .chl, .cempty) .ctag {
+	display: block;
 }
 
 .canvas .cbound .ctag:hover {
 	color: var(--ui-accent-fg);
 	background: var(--ui-bar-bg);
-}
-
-.canvas .cbound .ctag:active {
-	transform: scale(0.96);
 }
 
 .canvas .cbound .ctag:focus-visible {

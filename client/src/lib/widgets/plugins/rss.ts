@@ -51,7 +51,7 @@ export const registerRssPlugin = (): void =>
 							label: 'accent',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'header / bullet colour (blank = theme accent)'
+							help: 'header / bullet color (blank = theme accent)'
 						}
 					]
 				},

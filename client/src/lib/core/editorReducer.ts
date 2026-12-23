@@ -314,9 +314,12 @@ function reduceDefEdit(state: EditorState, action: DefEditAction): EditorState {
 			// folds the open def (endDefEdit) before starting a new one.
 			if (state.mode.kind !== 'layout') return state;
 			const defId = action.id;
+			const taken = new Set(state.library?.defs.map((d) => d.name));
+			let name = action.name;
+			for (let n = 2; taken.has(name); n++) name = `${action.name} ${n}`;
 			const def: WidgetDef = {
 				id: defId,
-				name: action.name,
+				name,
 				size: { w: 200, h: 120 },
 				child: container(`${defId}__root`, 'col', [], { align: 'stretch' })
 			};

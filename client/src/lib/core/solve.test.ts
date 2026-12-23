@@ -512,8 +512,22 @@ describe('collectContainerRects', () => {
 		const boxes = collectContainerRects(mon, solved);
 		const byId = Object.fromEntries(boxes.map((b) => [b.id, b]));
 		expect(byId['root']).toMatchObject({ kind: 'col', rect: { x: 0, y: 0, w: 200, h: 100 } });
-		expect(byId['row1']?.kind).toBe('row');
+		expect(byId['row1']).toMatchObject({ kind: 'row', name: 'Row', empty: false });
 		expect(boxes).toHaveLength(2);
+	});
+
+	it('numbers the cells of a grid and says which are empty', () => {
+		const cell = container('c', 'col', []);
+		const grid = container('g', 'grid', [leaf(prim('A', 1, 1)), cell]);
+		const rect = { x: 0, y: 0, w: 1, h: 1 };
+		const boxes = collectContainerRects(
+			{ root: grid, floating: [] },
+			new Map([
+				['g', rect],
+				['c', rect]
+			])
+		);
+		expect(boxes[1]).toMatchObject({ id: 'c', name: 'Cell 2', empty: true });
 	});
 
 	it('skips a container whose box is not yet measured, still descending to its children', () => {

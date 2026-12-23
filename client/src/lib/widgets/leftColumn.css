@@ -81,7 +81,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 112px;
+	height: 80px;
 	overflow: hidden;
 	pointer-events: none;
 	user-select: none;
@@ -89,7 +89,7 @@
 .st-tiles {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
-	gap: 8px;
+	gap: 16px 8px;
 	margin-inline: -8px;
 }
 .st-tile {
@@ -113,4 +113,8 @@
 }
 .st-peek .st-specimen {
 	height: 120px;
+}
+/* The box a target name sits in, clear of the list below it. */
+.st-target {
+	margin-bottom: 8px;
 }

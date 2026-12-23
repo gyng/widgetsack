@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMacWebview, MAC_UNSUPPORTED_WIDGETS } from './platform';
+import { isMacWebview, MAC_UNSUPPORTED_WIDGETS, desktopWords } from './platform';
 import { getMeta } from './widget';
 
 describe('isMacWebview', () => {
@@ -19,4 +19,10 @@ describe('MAC_UNSUPPORTED_WIDGETS', () => {
 		const unknown = [...MAC_UNSUPPORTED_WIDGETS].filter((t) => !getMeta(t));
 		expect(unknown).toEqual([]);
 	});
+});
+
+it('names the desktop the way each system does', () => {
+	const mac = desktopWords(true);
+	expect(JSON.stringify(mac)).not.toMatch(/taskbar|tray|Windows/);
+	expect(Object.keys(mac.layers)).toEqual(Object.keys(desktopWords(false).layers));
 });

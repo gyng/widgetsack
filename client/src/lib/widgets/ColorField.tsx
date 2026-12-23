@@ -72,7 +72,7 @@ export default function ColorField({
 				className="st-swatch"
 				value={swatch ?? '#000000'}
 				data-empty={!swatch}
-				aria-label={ariaLabel ? `${ariaLabel} swatch` : 'colour swatch'}
+				aria-label={ariaLabel ? `${ariaLabel} swatch` : 'color swatch'}
 				onChange={(e) => {
 					setText(e.currentTarget.value);
 					onChange(e.currentTarget.value);

@@ -25,7 +25,6 @@ Notable changes per release. Older releases are described by their auto-generate
   templates and sensors, build a whole block in one step, change themes and their options, edit saved
   widgets, switch monitor, take a picture of one widget, undo and save. Studio opens by itself when
   an agent needs it.
-
 - Studio: **Duplicate** (Ctrl+D) copies the selected widgets.
 
 ### Changed
@@ -39,6 +38,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - A widget's settings are shorter. Less common actions are under **More**, a formula opens with **fx**
   beside the setting it replaces, and the sensor shows its current reading. Drag a number's name
   sideways to change it.
+- Studio fits the canvas again when a column opens or the window is resized, and names rows, columns and
+  cells in its menus the way the list does. Settings uses the Mac's own words on a Mac.
 - Studio has a new, simpler look with three columns. The left column lists your widgets, the middle
   shows the canvas or a page, and the right column shows the settings of the selected widget.
 - Studio's sections are now at the top of the left column. **My widgets** replaces **Build**, and

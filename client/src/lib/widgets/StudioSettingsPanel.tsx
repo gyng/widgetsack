@@ -4,6 +4,7 @@
 // launch at login). Lazy-loaded like the other studio panels (Canvas's lazy() block), so the overlay
 // never fetches it.
 import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
+import { desktopWords, isMacWebview } from '../core/platform';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Rect } from '../core/layout';
 import type { ControlOverrides, Trigger } from '../core/controls';
@@ -50,13 +51,7 @@ export const OVERLAY_LAYER_OPTIONS: { value: OverlayLayer; label: string; hint?:
 	{ value: 'wallpaper', label: OVERLAY_LAYER_LABEL.wallpaper }
 ];
 
-// What the chosen layer means, shown under the picker.
-const OVERLAY_LAYER_HELP: Record<OverlayLayer, string> = {
-	bottom: 'Behind apps, above desktop icons. Show Desktop hides the widgets.',
-	desktop: 'Behind apps. Show Desktop keeps the widgets visible and clickable.',
-	top: 'Above every other window.',
-	wallpaper: 'Under the desktop icons. This Windows feature is experimental.'
-};
+const words = desktopWords(isMacWebview(navigator.userAgent));
 
 // About → Updates: the backend's background checker (update.rs) keeps the last result and pushes
 // new ones; `useAppUpdate` mirrors that here so the tab shows "vX available — Open release page"
@@ -161,7 +156,7 @@ function LaunchAtLogin() {
 	};
 	return (
 		<>
-			<Field label="Open at login" help="Starts with widgets only. Open Studio from the tray.">
+			<Field label="Open at login" help={words.login}>
 				<Switch
 					checked={enabled ?? false}
 					disabled={enabled === null}
@@ -337,7 +332,7 @@ export default function StudioSettingsPanel({
 				</Field>
 			</div>
 			<div data-section="overlay">
-				<Field label="Widget layer" help={OVERLAY_LAYER_HELP[overlayPrefs.overlayLayer]}>
+				<Field label="Widget layer" help={words.layers[overlayPrefs.overlayLayer]}>
 					<Select
 						value={overlayPrefs.overlayLayer}
 						options={OVERLAY_LAYER_OPTIONS}
@@ -346,7 +341,7 @@ export default function StudioSettingsPanel({
 					/>
 				</Field>
 				{layerFailed && <Note tone="error">Couldn’t change the layer: {layerStatus}</Note>}
-				<Field label="Keep clear of the taskbar">
+				<Field label={words.workArea}>
 					<Switch
 						checked={overlayPrefs.respectWorkArea}
 						onChange={(e) => setOverlayPrefs({ respectWorkArea: e.currentTarget.checked })}

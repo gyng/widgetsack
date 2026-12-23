@@ -149,8 +149,6 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 }) => {
 	await page.setViewportSize({ width: 1600, height: 1000 });
 	await gotoStudio(page);
-	// The first-run tip hangs below the monitor picker, where the widened column will be.
-	await page.getByRole('button', { name: 'Dismiss monitor tip', exact: true }).click();
 	const pane = await openCatalog(page);
 	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
 	const clock = pane.getByRole('button', { name: /^Clock —/ });

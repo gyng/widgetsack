@@ -102,3 +102,10 @@ it('deduplicates queued placements already present in a saved destination and re
 	await waitFor(() => expect(view.result.current.loading).toBe(false));
 	expect(view.result.current.locations).toEqual([{ key: 'other', count: 2 }]);
 });
+it('says so when no layout has it', async () => {
+	vi.mocked(loadLayoutRaw).mockResolvedValue(null);
+	vi.mocked(listLayouts).mockResolvedValue([]);
+	const empty = emptyMonitorLayout();
+	const view = renderHook(() => useDefinitionUsage('def', 'main', empty, undefined, []));
+	await waitFor(() => expect(view.result.current.label).toBe('Not in a layout yet'));
+});

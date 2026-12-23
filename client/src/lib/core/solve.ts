@@ -1,3 +1,4 @@
+import { placedName } from './nodeName';
 import { applyPresentation, isPresentation } from './widgetPresentation';
 import { gridDimensions } from './gridDimensions';
 // Pure layout UTILITIES that the CSS-rendered editor/overlay leans on (the recursive
@@ -108,7 +109,13 @@ export function collectRenderables(
 }
 
 // One container's solved box, for drawing pane boundaries in the editor.
-export type ContainerBox = { id: string; rect: Rect; kind: Container['kind'] };
+export type ContainerBox = {
+	id: string;
+	rect: Rect;
+	kind: Container['kind'];
+	name: string;
+	empty: boolean;
+};
 
 /**
  * Collect every flow-tree container's solved box (the root and its nested row/col/grid
@@ -118,13 +125,16 @@ export type ContainerBox = { id: string; rect: Rect; kind: Container['kind'] };
  */
 export function collectContainerRects(monitor: MonitorLayout, solved: Solved): ContainerBox[] {
 	const out: ContainerBox[] = [];
-	const walk = (node: LayoutNode): void => {
+	const walk = (node: LayoutNode, parent: Container | null, index: number): void => {
 		if (!isContainer(node)) return;
 		const rect = solved.get(node.id);
-		if (rect) out.push({ id: node.id, rect, kind: node.kind });
-		for (const child of node.children) walk(child);
+		if (rect) {
+			const name = placedName(node, parent, index);
+			out.push({ id: node.id, rect, kind: node.kind, name, empty: node.children.length === 0 });
+		}
+		node.children.forEach((child, i) => walk(child, node, i));
 	};
-	walk(monitor.root);
+	walk(monitor.root, null, 0);
 	return out;
 }
 

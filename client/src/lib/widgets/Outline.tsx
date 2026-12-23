@@ -41,6 +41,8 @@ type Props = {
 	header?: ReactNode;
 	floating?: Leaf[];
 	selectedId?: string | null;
+	/** Every selected id, when there are several. */
+	selected?: ReadonlySet<string>;
 	// Cross-highlight (studio): the id hovered on the stage glows its row here; hovering a row here
 	// reports back via onHover so the Canvas glows the matching widget/container.
 	hoverId?: string | null;
@@ -90,6 +92,7 @@ function Outline({
 	header,
 	floating = [],
 	selectedId = null,
+	selected,
 	hoverId = null,
 	onHover,
 	showIds = false,
@@ -158,6 +161,11 @@ function Outline({
 		if (el) rowEls.current.set(id, el);
 		else rowEls.current.delete(id);
 	};
+	// Selected on the canvas: bring its row into view, and close the actions of the one before.
+	useEffect(() => {
+		setMenuFor((open) => (open === selectedId ? open : null));
+		if (selectedId) rowEls.current.get(selectedId)?.scrollIntoView({ block: 'nearest' });
+	}, [selectedId]);
 	const moveFocus = (id: string) => {
 		setFocusId(id);
 		rowEls.current.get(id)?.focus();
@@ -362,14 +370,15 @@ function Outline({
 				key={id}
 				ref={rowRef(id)}
 				className="st-item"
-				data-on={selectedId === id || hoverId === id}
+				data-on={selectedId === id || !!selected?.has(id)}
+				data-hover={hoverId === id}
 				data-quiet={isRoot}
 				data-drop={dropMark?.id === id ? dropMark.at : undefined}
 				role="treeitem"
 				aria-level={r ? r.depth + 2 : 1}
 				aria-posinset={r && r.index + 1}
 				aria-setsize={r?.siblingCount}
-				aria-selected={selectedId === id}
+				aria-selected={selectedId === id || !!selected?.has(id)}
 				aria-expanded={branch ? !isCollapsed : undefined}
 				tabIndex={tabStop === id ? 0 : -1}
 				onKeyDown={(e) => onRowKeyDown(e, id)}

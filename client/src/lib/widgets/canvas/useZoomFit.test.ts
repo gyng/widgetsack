@@ -65,6 +65,29 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+describe('a resized stage', () => {
+	const render = (over: Partial<Opts> = {}) =>
+		renderHook((o: Opts) => useZoomFit(o), { initialProps: baseOpts(over) });
+
+	it('is fitted again, until the user zooms or pans', () => {
+		const opts = baseOpts();
+		const { result, rerender } = render(opts);
+		rerender({ ...opts, stageW: 400 });
+		expect(result.current.zoom).toBeCloseTo(0.38);
+		const own = { zoom: 2, panX: 5, panY: 5 };
+		act(() => result.current.setPan(own));
+		rerender({ ...opts, stageW: 800 });
+		expect(result.current).toMatchObject(own);
+	});
+
+	it('keeps the world clear of what covers its top', () => {
+		const { result } = render({ stageH: 300, coveredTop: 50 });
+		// 250 px are left for a world 500 px high.
+		expect(result.current.zoom).toBeCloseTo(0.475);
+		expect(result.current.panY).toBeCloseTo(50 + (250 - 237.5) / 2);
+	});
+});
+
 describe('fit() — scale + center math', () => {
 	it('scales to the limiting axis * 0.95 and centers the world in the stage', () => {
 		// limiting axis: 800/1000 = 0.8 vs 600/500 = 1.2 → min 0.8 * 0.95 = 0.76

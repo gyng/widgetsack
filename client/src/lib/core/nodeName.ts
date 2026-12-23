@@ -1,8 +1,13 @@
 // What a layout node is called in the Studio.
-import { isContainer, isGroup, type LayoutNode } from './layoutTree';
+import { isContainer, isGroup, type Container, type LayoutNode } from './layoutTree';
 import { getMeta } from './widget';
 
 export const KIND_NAME = { row: 'Row', col: 'Column', grid: 'Grid' } as const;
+
+/** What a node is called where it sits: a grid's children are its numbered cells. */
+export function placedName(node: LayoutNode, parent: Container | null, index: number): string {
+	return parent?.kind === 'grid' ? `Cell ${index + 1}` : nodeName(node);
+}
 
 /** A container's kind, a group's name, or a widget's own label, else its type's friendly name. */
 export function nodeName(node: LayoutNode): string {

@@ -22,7 +22,7 @@ export default function CatalogEntryButton({
 	spec: PalettePreviewSpec;
 	ariaLabel: string;
 	on?: boolean;
-	/** A live sample shown above the row. */
+	/** A live sample shown under the row. */
 	sample?: ReactNode;
 	action?: ReactNode;
 	more?: ReactNode;
@@ -37,7 +37,6 @@ export default function CatalogEntryButton({
 	const moreId = useId();
 	const row = (
 		<>
-			{sample}
 			<Item
 				ref={buttonRef}
 				name={spec.label}
@@ -78,6 +77,7 @@ export default function CatalogEntryButton({
 					)
 				}
 			/>
+			{sample}
 			{more && open && (
 				<div
 					ref={keepInView}

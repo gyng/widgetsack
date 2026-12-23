@@ -47,8 +47,8 @@ Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. T
 | `value` | expr |  | → number | overrides the sensor, e.g. round(mem.used, 0) or cpu.total / 2 |
 | `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-gauge value (overrides min) |
 | `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-gauge value (overrides max) |
-| `color` | color |  |  | fill colour of the arc (blank = theme accent) |
-| `track` | color |  |  | colour of the unfilled arc |
+| `color` | color |  |  | fill color of the arc (blank = theme accent) |
+| `track` | color |  |  | color of the unfilled arc |
 | `style` | select | "arc" | `arc`, `circle`, `linear`, `pips`, `needle` | arc ring (default), closed circle, linear bar, discrete pips, or analog needle dial |
 | `direction` | select | "arc" | `arc`, `ltr`, `rtl`, `btt`, `ttb` | pips + linear styles only: arc keeps pips on the ring; ltr/rtl/btt/ttb lay the bar or pip row along an axis |
 | `pips` | number | 10 | min 3, max 40, step 1 | pips style only: number of segments |
@@ -72,8 +72,8 @@ Show one numeric sensor as a horizontal or vertical bar.
 | `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-bar value (overrides min) |
 | `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-bar value (overrides max) |
 | `orientation` | select |  | `horizontal`, `vertical` | fill direction |
-| `color` | color |  |  | fill colour (blank = theme accent) |
-| `track` | color |  |  | colour of the unfilled track |
+| `color` | color |  |  | fill color (blank = theme accent) |
+| `track` | color |  |  | color of the unfilled track |
 
 ### Sparkline — `sparkline`
 
@@ -89,7 +89,7 @@ Show sensor history as a line, area chart, or histogram.
 | `smooth` | toggle | false |  | Play buffered recorded samples smoothly. Respects reduced motion; recorded values stay unchanged. |
 | `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
 | `seconds` | number | 60 | min 5, step 5 | seconds of history to show |
-| `color` | color |  |  | line / bar colour (blank = theme accent) |
+| `color` | color |  |  | line / bar color (blank = theme accent) |
 | `fill` | toggle |  |  | fill the area under the line |
 | `histogram` | toggle |  |  | draw bars instead of a line |
 | `axis` | toggle | true |  | show a baseline axis line under the bars (histogram mode) |
@@ -111,7 +111,7 @@ Show a formatted sensor value with an optional label and inline history sparklin
 | `label` | text | "↓" |  | prefix shown before the value |
 | `format` | text | "rate" |  | percent \| rate (binary bytes/s) \| rate-short (one decimal / three significant figures, e.g. 1.2M/s) \| bytes \| duration \| integer; else raw |
 | `value` | expr |  | → text | template: text + {expressions}, e.g. CPU {round(cpu.total)}% · {bytes(mem.used.bytes)} |
-| `color` | color |  |  | text and inline graph colour (blank = theme) |
+| `color` | color |  |  | text and inline graph color (blank = theme) |
 | `showSparkline` | toggle | false |  | Show the bound sensor history beside its current value. |
 | `sparklineSeconds` | number | 60 | min 5, max 600 | History window for the inline graph, in seconds. |
 | `sparklineWidth` | number | 40 | min 24, max 160, step 4 | Inline graph width in pixels. |
@@ -134,7 +134,7 @@ Show the date and time using a configurable format.
 | `format` | text | "HH:mm:ss" |  | moment-style tokens: YYYY MMMM MMM MM M dddd ddd DD D HH H hh h mm m ss s A a; literals in [brackets], e.g. HH:mm:ss or dddd D MMMM |
 | `locale` | select |  | `en`, `ja`, `zh` | month/day names |
 | `label` | text |  |  | caption shown before the time |
-| `color` | color |  |  | text colour (blank = theme) |
+| `color` | color |  |  | text color (blank = theme) |
 
 ### Calendar — `calendar`
 
@@ -150,9 +150,9 @@ Show a month calendar and highlight today. Choose the first weekday and whether 
 | `locale` | select | "en" | `en`, `ja`, `zh` | weekday / month names |
 | `weekdayHeader` | toggle | true |  | show the row of weekday names above the grid |
 | `continuous` | toggle | false |  | spill dimmed days through the end of next month |
-| `highlightToday` | toggle | true |  | mark the current day with the accent colour |
+| `highlightToday` | toggle | true |  | mark the current day with the accent color |
 | `showTitle` | toggle | true |  | show the month + year heading |
-| `color` | color |  |  | today highlight colour (blank = theme accent) |
+| `color` | color |  |  | today highlight color (blank = theme accent) |
 
 ### Analog Clock — `analogclock`
 
@@ -169,7 +169,7 @@ Show the time on an analog clock with hour, minute, and second hands.
 | `showNumbers` | toggle | false |  | show the 12 hour numerals |
 | `showCap` | toggle | false |  | show a small disc where the hands meet |
 | `color` | color |  |  | hour + minute hands, ticks, ring |
-| `accent` | color |  |  | second hand colour |
+| `accent` | color |  |  | second hand color |
 | `face` | color |  |  | face fill (default transparent) |
 | `lineWidth` | number | 0 | min 0, max 6, step 0.25 | ring and hand thickness in pixels; 0 scales with the dial size |
 | `updateMs` | number | 1000 | min 16, step 50 | redraw interval; lower = smoother second hand, higher = lighter |
@@ -206,7 +206,7 @@ Show CPU usage as per-core charts or one combined gauge.
 | `cols` | number | 8 | min 1 | columns in the per-core grid (blank = 8; clamped to the core count) |
 | `histogram` | toggle |  |  | draw bars instead of lines |
 | `lineWidth` | number |  | min 0.5, step 0.5 | per-core stroke thickness |
-| `color` | color |  |  | line / gauge colour (blank = theme accent) |
+| `color` | color |  |  | line / gauge color (blank = theme accent) |
 
 ### Battery — `battery`
 
@@ -233,7 +233,7 @@ Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, me
 | --- | --- | --- | --- | --- |
 | `label` | text |  |  | replace the detected card name |
 | `showName` | toggle | true |  | show the GPU model header |
-| `color` | color |  |  | utilisation colour (blank = theme accent) |
+| `color` | color |  |  | utilisation color (blank = theme accent) |
 
 ### Disks — `disks`
 
@@ -246,7 +246,7 @@ Show used space for each detected drive. Nearly full drives show a warning.
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `showBytes` | toggle | true |  | append used/total bytes after the percent |
-| `color` | color |  |  | usage bar colour (blank = theme accent) |
+| `color` | color |  |  | usage bar color (blank = theme accent) |
 
 ### Top Process — `topproc`
 
@@ -260,7 +260,7 @@ Show the process with the highest CPU, memory, disk activity, or GPU memory usag
 | --- | --- | --- | --- | --- |
 | `by` | select | "cpu" | `cpu`, `mem`, `disk`, `gpu` | CPU %, RAM, disk I/O, or GPU VRAM (GPU needs NVIDIA/NVML) |
 | `label` | text |  |  | header (defaults to "Top CPU" etc.) |
-| `color` | color |  |  | value colour (blank = theme accent) |
+| `color` | color |  |  | value color (blank = theme accent) |
 
 ### Process Watcher — `procwatch`
 
@@ -274,7 +274,7 @@ Show whether a named process is running. Combine CPU and memory usage across its
 | --- | --- | --- | --- | --- |
 | `name` | text | "chrome.exe" |  | executable name, e.g. chrome.exe, obs64.exe, Spotify.exe |
 | `label` | text |  |  | override the shown name (defaults to the process) |
-| `color` | color |  |  | running-state colour (blank = theme accent) |
+| `color` | color |  |  | running-state color (blank = theme accent) |
 
 ### Connections — `netconn`
 
@@ -288,7 +288,7 @@ Show network connections by process. Include established connections, listening 
 | --- | --- | --- | --- | --- |
 | `showListening` | toggle | false |  | include processes that are only LISTENing (accepting inbound), not just active talkers |
 | `maxRows` | number | 8 | min 1, max 20, step 1 | how many processes to list (busiest — most public — first) |
-| `color` | color |  |  | header / count colour (blank = theme accent) |
+| `color` | color |  |  | header / count color (blank = theme accent) |
 
 ### Ping — `ping`
 
@@ -303,7 +303,7 @@ Check whether a host responds to ping and show its round-trip time. The default 
 | --- | --- | --- | --- | --- |
 | `host` | text | "1.1.1.1" |  | IP or hostname to ping, e.g. 1.1.1.1 or cloudflare.com |
 | `label` | text |  |  | override the shown name (defaults to the host) |
-| `color` | color |  |  | up-state colour (blank = theme accent) |
+| `color` | color |  |  | up-state color (blank = theme accent) |
 | `slowMs` | number | 150 | min 1, step 10 | latency at/above this is shown as "slow" (amber) |
 
 ### Wi-Fi — `wifi`
@@ -317,7 +317,7 @@ Show the Wi-Fi network name, signal strength, and connection details. The widget
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `showDetail` | toggle | true |  | show band / channel / generation / RSSI / link rate under the SSID |
-| `color` | color |  |  | signal bars colour (blank = theme accent) |
+| `color` | color |  |  | signal bars color (blank = theme accent) |
 
 ### Spectrum — `spectrum`
 
@@ -382,7 +382,7 @@ Select the default audio output device. The widget lists available devices and m
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `color` | color |  |  | active-device colour (blank = theme accent) |
+| `color` | color |  |  | active-device color (blank = theme accent) |
 
 ### Recycle Bin — `recyclebin`
 
@@ -394,7 +394,7 @@ Show the Recycle Bin item count and size. Set a size threshold for a warning.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `color` | color |  |  | icon colour (blank = theme accent) |
+| `color` | color |  |  | icon color (blank = theme accent) |
 | `warnGb` | number | 0 | min 0, step 1 | highlight when the bin reaches this many GB (0 = never) |
 
 ### Volume — `volume`
@@ -408,7 +408,7 @@ Adjust or mute the default audio output device.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `color` | color |  |  | slider colour (blank = theme accent) |
+| `color` | color |  |  | slider color (blank = theme accent) |
 
 ### Image — `image`
 
@@ -466,7 +466,7 @@ Count down to a date and time, or alternate Pomodoro work and break periods. Use
 | `breakMin` | number | 5 | min 1, step 1 | pomodoro break length |
 | `label` | text | "" |  | caption above the remaining time |
 | `format` | select | "auto" | `auto`, `dhms`, `hms`, `ms` | event display: auto trims units; dhms/hms/ms are fixed |
-| `color` | color |  |  | text colour (blank = theme) |
+| `color` | color |  |  | text color (blank = theme) |
 | `countUp` | toggle | false |  | event mode: once the target passes, count the time elapsed since (instead of stopping at 0) |
 
 ### Timer — `timer`
@@ -485,7 +485,7 @@ Use a countdown timer or stopwatch with start, pause, and reset controls. Drag t
 | `label` | text | "" |  | header text |
 | `style` | select | "digital" | `digital`, `dial` | Dial: drag to set 0–60 minutes; release to start. Countdown only. Use a taller widget (about 220 × 280). |
 | `format` | select | "auto" | `auto`, `mm:ss`, `hh:mm:ss`, `ss` | time display format |
-| `color` | color | "" |  | text colour (blank = theme) |
+| `color` | color | "" |  | text color (blank = theme) |
 | `loop` | toggle | false |  | restart automatically when a countdown reaches zero |
 
 ### Monitor Switch — `monitorswitch`
@@ -505,7 +505,7 @@ Switch monitor inputs and show the current source. Enable DDC/CI in the monitor 
 | `showCurrent` | toggle | true |  | highlight the currently-selected input |
 | `showStats` | toggle | false |  | show the current resolution + refresh rate |
 | `compact` | toggle | false |  | show a compact list instead of large touch buttons |
-| `color` | color |  |  | active-source colour (blank = theme accent) |
+| `color` | color |  |  | active-source color (blank = theme accent) |
 | `volumeTarget` | select | "off" | `off`, `system`, `monitor` | what a source’s paired volume changes when you switch (off = volumes are ignored) — The paired volume is the @NN in sources. system = the Windows master volume, set after the switch; monitor = the monitor’s own speakers over DDC/CI, set just before the switch. |
 | `volumeDevice` | select |  | (runtime list) — from `audioOutputs` | which Windows output’s volume to set (blank = whatever is the default output at the time) |
 
@@ -801,7 +801,7 @@ Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and se
 | `showHiLo` | toggle | true |  | show today’s high / low beside the temperature (location is set in Plugins → Weather) |
 | `showDetail` | toggle | true |  | show the feels-like temperature, humidity and wind line |
 | `forecastDays` | number | 5 | min 0, max 7, step 1 | how many days of forecast to show below (0 = off; up to 7) |
-| `color` | color |  |  | temperature / icon colour (blank = theme accent) |
+| `color` | color |  |  | temperature / icon color (blank = theme accent) |
 
 ### Sun & Moon — `sunmoon`
 
@@ -815,7 +815,7 @@ Show sunrise and sunset for the configured weather location. Show the current mo
 | --- | --- | --- | --- | --- |
 | `showSun` | toggle | true |  | show today’s sunrise + sunset times (location is set in Plugins → Weather) |
 | `showMoon` | toggle | true |  | show the current moon phase + illumination |
-| `color` | color |  |  | sun / moon icon colour (blank = theme accent) |
+| `color` | color |  |  | sun / moon icon color (blank = theme accent) |
 
 ### Air Quality — `airquality`
 
@@ -829,7 +829,7 @@ Show the European Air Quality Index, PM2.5, and UV index for the configured weat
 | --- | --- | --- | --- | --- |
 | `showPm` | toggle | true |  | show the PM2.5 reading (location is set in Plugins → Weather) |
 | `showUv` | toggle | true |  | show the UV index |
-| `color` | color |  |  | AQI band colour override (blank = colour-coded by band) |
+| `color` | color |  |  | AQI band color override (blank = color-coded by band) |
 
 ### RSS — `rss`
 
@@ -843,7 +843,7 @@ Show headlines from the configured RSS or Atom feed.
 | --- | --- | --- | --- | --- |
 | `title` | text | "" |  | optional title above the list |
 | `maxRows` | number | 8 | min 1, max 30, step 1 | how many headlines to show |
-| `color` | color |  |  | header / bullet colour (blank = theme accent) |
+| `color` | color |  |  | header / bullet color (blank = theme accent) |
 
 ### Agenda — `agenda`
 
@@ -858,7 +858,7 @@ Show upcoming events from the configured ICS calendar feed.
 | --- | --- | --- | --- | --- |
 | `title` | text | "" |  | optional title above the list |
 | `maxRows` | number | 6 | min 1, max 20, step 1 | how many upcoming events to show |
-| `color` | color |  |  | time / timeline colour (blank = theme accent) |
+| `color` | color |  |  | time / timeline color (blank = theme accent) |
 
 ### AI Chat — `aichat`
 
@@ -885,7 +885,7 @@ Run a saved prompt with live sensor readings, manually or on an interval or cron
 | `sensors` | text | "auto" |  | comma-separated sensor ids to feed the prompt, or "auto" |
 | `speak` | toggle | false |  | speak each update (TTS) |
 | `label` | text | "AI Prompt" |  | header text |
-| `color` | color | "" |  | text colour (blank = theme) |
+| `color` | color | "" |  | text color (blank = theme) |
 
 ### Transcribe / Translate — `transcribe`
 
@@ -903,4 +903,4 @@ Select the microphone to record speech. Select it again to stop and transcribe. 
 | `model` | text | "" |  | blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe |
 | `speak` | toggle | false |  | speak the result (TTS) |
 | `label` | text | "" |  | header text |
-| `color` | color | "" |  | text colour (blank = theme) |
+| `color` | color | "" |  | text color (blank = theme) |

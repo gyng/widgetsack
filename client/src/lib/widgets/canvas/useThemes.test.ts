@@ -1,5 +1,5 @@
 // useThemes wires the themes/ file I/O AROUND the selected-theme state, but it carries real logic
-// worth pinning: themeLabel (built-in catalog name / '(default)' / filename), the duplicate-name
+// worth pinning: themeLabel (built-in catalog name / 'Default' / filename), the duplicate-name
 // collision loop (-copy / -copyN), the destructive-overwrite confirm guard, the built-in FORK
 // branch in the editor, the delete-active-theme fallback to default, adoptTheme/setTheme CSS swaps,
 // and the per-user-theme swatch effect. We mock only the overlay adapter + window prompts, keep the
@@ -118,7 +118,7 @@ describe('themeLabel', () => {
 	it('maps a built-in selection to its catalog name, blank to (default), and a user name verbatim', () => {
 		const { result } = setup({ studio: false });
 		expect(result.current.themeLabel('builtin:nord')).toBe('Nord');
-		expect(result.current.themeLabel('')).toBe('(default)');
+		expect(result.current.themeLabel('')).toBe('Default');
 		expect(result.current.themeLabel('mytheme.css')).toBe('mytheme.css');
 		// An unknown built-in id falls back to the bare id.
 		expect(result.current.themeLabel('builtin:does-not-exist')).toBe('does-not-exist');

@@ -100,6 +100,7 @@ export const KNOWN_SENSORS = [
 ];
 
 /** Sorted, de-duped union of the curated list and the live sensor ids. */
+const natural = new Intl.Collator('en', { numeric: true }); // cpu.core.2 before cpu.core.10
 export function sensorCatalog(live: string[]): string[] {
-	return Array.from(new Set([...KNOWN_SENSORS, ...live])).sort();
+	return Array.from(new Set([...KNOWN_SENSORS, ...live])).sort(natural.compare);
 }

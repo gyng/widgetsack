@@ -83,7 +83,7 @@ export const registerStocksPlugin = (): void =>
 						},
 						{
 							key: 'invertColors',
-							label: 'invert up/down colours',
+							label: 'invert up/down colors',
 							kind: 'toggle',
 							group: 'Appearance',
 							help: 'red = up, green = down (East-Asian-market convention)'

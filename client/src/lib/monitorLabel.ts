@@ -3,7 +3,7 @@
 // device tag (DISPLAYn), the optional friendly/EDID model name, and the geometry.
 
 /** The studio monitor-switcher option label, in the chosen "device tag + name" form:
- *  `DISPLAY1 — Dell U2720Q (primary) · 2560×1440 @ 0,0`. The friendly name is appended after the device
+ *  `DISPLAY1 — Dell U2720Q (primary) · 2560×1440`. The friendly name is appended after the device
  *  tag with an em-dash; when it's blank (unknown / non-Windows) the tag stands alone. */
 export function monitorOptionLabel(opts: {
 	device: string;
@@ -11,12 +11,10 @@ export function monitorOptionLabel(opts: {
 	isPrimary: boolean;
 	w: number;
 	h: number;
-	x: number;
-	y: number;
 }): string {
-	const { device, friendly, isPrimary, w, h, x, y } = opts;
+	const { device, friendly, isPrimary, w, h } = opts;
 	const named = friendly ? `${device} — ${friendly}` : device;
-	return `${named}${isPrimary ? ' (primary)' : ''} · ${w}×${h} @ ${x},${y}`;
+	return `${named}${isPrimary ? ' (primary)' : ''} · ${w}×${h}`;
 }
 
 // Natural-ordering collator so DISPLAY2 sorts before DISPLAY10 (plain string compare puts 10 first).
@@ -32,4 +30,13 @@ export function compareMonitorOptions(
 	if (a.key === 'default') return b.key === 'default' ? 0 : -1;
 	if (b.key === 'default') return 1;
 	return natural.compare(a.name, b.name);
+}
+
+/** Two displays of one model read the same: those get their place on the desktop as well. Pure. */
+export function tellApart<T extends { label: string; x: number; y: number }>(options: T[]): T[] {
+	return options.map((o) =>
+		options.filter((other) => other.label === o.label).length > 1
+			? { ...o, label: `${o.label} at ${o.x}, ${o.y}` }
+			: o
+	);
 }

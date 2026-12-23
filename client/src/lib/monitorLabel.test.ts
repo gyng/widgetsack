@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareMonitorOptions, monitorOptionLabel } from './monitorLabel';
+import { compareMonitorOptions, monitorOptionLabel, tellApart } from './monitorLabel';
 
 describe('compareMonitorOptions', () => {
 	it('puts the primary first, then natural device order (DISPLAY2 before DISPLAY10)', () => {
@@ -32,11 +32,9 @@ describe('monitorOptionLabel', () => {
 				friendly: 'Dell U2720Q',
 				isPrimary: true,
 				w: 2560,
-				h: 1440,
-				x: 0,
-				y: 0
+				h: 1440
 			})
-		).toBe('DISPLAY1 — Dell U2720Q (primary) · 2560×1440 @ 0,0');
+		).toBe('DISPLAY1 — Dell U2720Q (primary) · 2560×1440');
 	});
 
 	it('falls back to the device tag alone when the friendly name is unknown', () => {
@@ -46,10 +44,17 @@ describe('monitorOptionLabel', () => {
 				friendly: '',
 				isPrimary: false,
 				w: 1920,
-				h: 1080,
-				x: 2560,
-				y: 0
+				h: 1080
 			})
-		).toBe('DISPLAY2 · 1920×1080 @ 2560,0');
+		).toBe('DISPLAY2 · 1920×1080');
 	});
+});
+
+it('names the place of two displays that would read the same', () => {
+	const at = (label: string, x: number) => ({ label, x, y: 0 });
+	expect(tellApart([at('Studio Display', 0), at('Studio Display', 2560), at('LG', 9)])).toEqual([
+		{ label: 'Studio Display at 0, 0', x: 0, y: 0 },
+		{ label: 'Studio Display at 2560, 0', x: 2560, y: 0 },
+		at('LG', 9)
+	]);
 });

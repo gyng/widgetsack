@@ -49,9 +49,11 @@ export function useZoomFit(opts: {
 	stageW: number;
 	stageH: number;
 	canvasRef: React.RefObject<HTMLDivElement | null>;
+	/** Stage px at the top that something covers: fit() centers the world below it. */
+	coveredTop?: number;
 	overrides?: () => ControlOverrides; // live remaps (empty until Phase 4)
 }): ZoomFit {
-	const { studio, myMonitor, monSize, stageW, stageH, canvasRef } = opts;
+	const { studio, myMonitor, monSize, stageW, stageH, canvasRef, coveredTop = 0 } = opts;
 	const [pan, setPan] = useState<Pan>({ panX: 0, panY: 0, zoom: 1 });
 	// Read the latest overrides without re-subscribing the native wheel listener (its effect deps stay
 	// [studio, canvasRef]); a new overrides fn each render just updates the ref (in a commit effect —
@@ -64,21 +66,28 @@ export function useZoomFit(opts: {
 	// fit() reads the latest sizes via a ref so it's a stable callback (used by the Fit button + the
 	// auto-fit effect) without re-subscribing. Mirrored in a commit effect declared BEFORE the auto-fit
 	// effect below, so sizes.current is fresh by the time that effect calls fit().
-	const sizes = useRef({ monSize, stageW, stageH });
+	const sizes = useRef({ monSize, stageW, stageH, coveredTop });
 	useEffect(() => {
-		sizes.current = { monSize, stageW, stageH };
+		sizes.current = { monSize, stageW, stageH, coveredTop };
 	});
 
+	// The view fit() last set. While it is still the one shown, a stage of another size is fitted again.
+	const fitted = useRef<Pan | null>(null);
 	const fit = useCallback(() => {
-		const { monSize: m, stageW, stageH } = sizes.current;
+		const { monSize: m, stageW, stageH, coveredTop: top } = sizes.current;
 		// A section switch can change the canvas inset in the same commit that requests fit().
 		// ResizeObserver updates stageW/H later; measure the committed stage now so the new
 		// widget-designer rail cannot leave the fitted world clipped at its sides.
 		const sw = canvasRef.current?.clientWidth || stageW;
-		const sh = canvasRef.current?.clientHeight || stageH;
-		if (!m.w || !m.h || !sw || !sh) return;
+		const sh = (canvasRef.current?.clientHeight || stageH) - top;
+		if (!m.w || !m.h || !sw || sh <= 0) return;
 		const zoom = Math.min(sw / m.w, sh / m.h) * 0.95;
-		setPan({ zoom, panX: (sw - m.w * zoom) / 2, panY: (sh - m.h * zoom) / 2 });
+		fitted.current = {
+			zoom,
+			panX: (sw - m.w * zoom) / 2,
+			panY: top + (sh - m.h * zoom) / 2
+		};
+		setPan(fitted.current);
 	}, [canvasRef]);
 
 	const fitRect = useCallback(
@@ -98,16 +107,22 @@ export function useZoomFit(opts: {
 		[canvasRef]
 	);
 
-	// Auto-fit on first measure and whenever the edited monitor changes (not on manual zoom).
+	// Auto-fit on first measure, whenever the edited monitor changes, and when the stage is resized
+	// (a column opens, the window grows) unless the user has zoomed or panned.
 	const lastFitKey = useRef('');
+	const lastStage = useRef('');
 	useEffect(() => {
 		if (!(studio && stageW > 0 && stageH > 0 && monSize.w > 0)) return;
 		const key = `${myMonitor}:${monSize.w}x${monSize.h}`;
-		if (key !== lastFitKey.current) {
+		const stage = `${stageW}x${stageH}-${coveredTop}`;
+		const resized = stage !== lastStage.current && pan === fitted.current;
+		lastStage.current = stage;
+		if (key !== lastFitKey.current || resized) {
 			lastFitKey.current = key;
 			fit();
 		}
-	}, [studio, stageW, stageH, monSize.w, monSize.h, myMonitor, fit]);
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- `pan` is only read: a new one must not refit
+	}, [studio, stageW, stageH, coveredTop, monSize.w, monSize.h, myMonitor, fit]);
 
 	// Zoom toward the cursor on wheel (studio only). Mirrors Svelte's onWheel exactly. Attached as a
 	// NATIVE non-passive listener so event.preventDefault() works — React's synthetic onWheel is

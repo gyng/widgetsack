@@ -4,7 +4,7 @@ export const DESIGN_STYLES = [
 	{
 		id: 'transparent',
 		name: 'Transparent',
-		description: 'Unframed readings for a desktop overlay. Keeps the active theme colours.',
+		description: 'Unframed readings for a desktop overlay. Keeps the active theme colors.',
 		tokens: { '--np-widget-bg': 'transparent', '--np-widget-shadow': 'none', '--np-radius': '2px' }
 	},
 	{

@@ -267,11 +267,11 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				target: 'max',
 				help: 'a formula for the full-gauge value (overrides max)'
 			}),
-			color('color', 'colour', {
+			color('color', 'color', {
 				group: LOOK,
-				help: 'fill colour of the arc (blank = theme accent)'
+				help: 'fill color of the arc (blank = theme accent)'
 			}),
-			color('track', 'track', { group: LOOK, help: 'colour of the unfilled arc' }),
+			color('track', 'track', { group: LOOK, help: 'color of the unfilled arc' }),
 			{
 				key: 'style',
 				label: 'style',
@@ -343,8 +343,8 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'fill direction'
 			},
-			color('color', 'colour', { group: LOOK, help: 'fill colour (blank = theme accent)' }),
-			color('track', 'track', { group: LOOK, help: 'colour of the unfilled track' })
+			color('color', 'color', { group: LOOK, help: 'fill color (blank = theme accent)' }),
+			color('track', 'track', { group: LOOK, help: 'color of the unfilled track' })
 		]
 	},
 	{
@@ -377,7 +377,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DATA,
 				help: 'seconds of history to show'
 			}),
-			color('color', 'colour', { group: LOOK, help: 'line / bar colour (blank = theme accent)' }),
+			color('color', 'color', { group: LOOK, help: 'line / bar color (blank = theme accent)' }),
 			{
 				key: 'fill',
 				label: 'fill',
@@ -445,9 +445,9 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DATA,
 				help: 'template: text + {expressions}, e.g. CPU {round(cpu.total)}% · {bytes(mem.used.bytes)}'
 			}),
-			color('color', 'colour', {
+			color('color', 'color', {
 				group: LOOK,
-				help: 'text and inline graph colour (blank = theme)'
+				help: 'text and inline graph color (blank = theme)'
 			}),
 			{
 				key: 'showSparkline',
@@ -523,7 +523,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				help: 'month/day names'
 			},
 			text('label', 'label', { group: DATA, help: 'caption shown before the time' }),
-			color('color', 'colour', { group: LOOK, help: 'text colour (blank = theme)' })
+			color('color', 'color', { group: LOOK, help: 'text color (blank = theme)' })
 		]
 	},
 	{
@@ -581,7 +581,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				label: 'highlight today',
 				kind: 'toggle',
 				group: LOOK,
-				help: 'mark the current day with the accent colour'
+				help: 'mark the current day with the accent color'
 			},
 			{
 				key: 'showTitle',
@@ -592,7 +592,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			},
 			color('color', 'accent', {
 				group: LOOK,
-				help: 'today highlight colour (blank = theme accent)'
+				help: 'today highlight color (blank = theme accent)'
 			})
 		]
 	},
@@ -643,7 +643,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				help: 'show a small disc where the hands meet'
 			},
 			color('color', 'hands/ticks', { group: LOOK, help: 'hour + minute hands, ticks, ring' }),
-			color('accent', 'second hand', { group: LOOK, help: 'second hand colour' }),
+			color('accent', 'second hand', { group: LOOK, help: 'second hand color' }),
 			color('face', 'face', { group: LOOK, help: 'face fill (default transparent)' }),
 			num('lineWidth', 'line thickness (px)', {
 				min: 0,
@@ -742,7 +742,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'per-core stroke thickness'
 			}),
-			color('color', 'colour', { group: LOOK, help: 'line / gauge colour (blank = theme accent)' })
+			color('color', 'color', { group: LOOK, help: 'line / gauge color (blank = theme accent)' })
 		]
 	},
 	{
@@ -766,7 +766,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'show charging / time-remaining under the percent'
 			},
-			color('color', 'fill colour', {
+			color('color', 'fill color', {
 				group: LOOK,
 				help: 'battery icon fill (blank = theme accent)'
 			})
@@ -803,7 +803,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'show the GPU model header'
 			},
-			color('color', 'accent', { group: LOOK, help: 'utilisation colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'utilisation color (blank = theme accent)' })
 		]
 	},
 	{
@@ -826,7 +826,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'append used/total bytes after the percent'
 			},
-			color('color', 'accent', { group: LOOK, help: 'usage bar colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'usage bar color (blank = theme accent)' })
 		]
 	},
 	{
@@ -853,7 +853,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				help: 'CPU %, RAM, disk I/O, or GPU VRAM (GPU needs NVIDIA/NVML)'
 			},
 			text('label', 'label', { group: DATA, help: 'header (defaults to "Top CPU" etc.)' }),
-			color('color', 'accent', { group: LOOK, help: 'value colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'value color (blank = theme accent)' })
 		]
 	},
 	{
@@ -878,7 +878,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DATA,
 				help: 'override the shown name (defaults to the process)'
 			}),
-			color('color', 'accent', { group: LOOK, help: 'running-state colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'running-state color (blank = theme accent)' })
 		]
 	},
 	{
@@ -911,7 +911,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			}),
 			color('color', 'accent', {
 				group: LOOK,
-				help: 'header / count colour (blank = theme accent)'
+				help: 'header / count color (blank = theme accent)'
 			})
 		]
 	},
@@ -938,7 +938,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DATA,
 				help: 'override the shown name (defaults to the host)'
 			}),
-			color('color', 'accent', { group: LOOK, help: 'up-state colour (blank = theme accent)' }),
+			color('color', 'accent', { group: LOOK, help: 'up-state color (blank = theme accent)' }),
 			num('slowMs', 'slow threshold (ms)', {
 				min: 1,
 				step: 10,
@@ -977,7 +977,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'show band / channel / generation / RSSI / link rate under the SSID'
 			},
-			color('color', 'accent', { group: LOOK, help: 'signal bars colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'signal bars color (blank = theme accent)' })
 		]
 	},
 	{
@@ -1041,7 +1041,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'spacing between bars (0..1)'
 			}),
-			color('color', 'colour', { group: LOOK, help: 'bars mode; defaults to the theme accent' })
+			color('color', 'color', { group: LOOK, help: 'bars mode; defaults to the theme accent' })
 		]
 	},
 	{
@@ -1164,7 +1164,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		defaultSize: { w: 200, h: 120 },
 		defaultConfig: {},
 		configFields: [
-			color('color', 'accent', { group: LOOK, help: 'active-device colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'active-device color (blank = theme accent)' })
 		]
 	},
 	{
@@ -1180,7 +1180,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		defaultSize: { w: 150, h: 48 },
 		defaultConfig: { warnGb: 0 },
 		configFields: [
-			color('color', 'accent', { group: LOOK, help: 'icon colour (blank = theme accent)' }),
+			color('color', 'accent', { group: LOOK, help: 'icon color (blank = theme accent)' }),
 			num('warnGb', 'warn at (GB)', {
 				min: 0,
 				step: 1,
@@ -1202,7 +1202,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		defaultSize: { w: 190, h: 36 },
 		defaultConfig: {},
 		configFields: [
-			color('color', 'accent', { group: LOOK, help: 'slider colour (blank = theme accent)' })
+			color('color', 'accent', { group: LOOK, help: 'slider color (blank = theme accent)' })
 		]
 	},
 	{
@@ -1309,7 +1309,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'event display: auto trims units; dhms/hms/ms are fixed'
 			},
-			color('color', 'colour', { group: LOOK, help: 'text colour (blank = theme)' }),
+			color('color', 'color', { group: LOOK, help: 'text color (blank = theme)' }),
 			{
 				key: 'countUp',
 				label: 'count up after',
@@ -1366,7 +1366,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'time display format'
 			},
-			color('color', 'colour', { group: LOOK, help: 'text colour (blank = theme)' }),
+			color('color', 'color', { group: LOOK, help: 'text color (blank = theme)' }),
 			{
 				key: 'loop',
 				label: 'loop',
@@ -1433,7 +1433,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			},
 			color('color', 'accent', {
 				group: LOOK,
-				help: 'active-source colour (blank = theme accent)'
+				help: 'active-source color (blank = theme accent)'
 			}),
 			{
 				key: 'volumeTarget',

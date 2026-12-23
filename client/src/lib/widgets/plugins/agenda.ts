@@ -52,7 +52,7 @@ export const registerAgendaPlugin = (): void =>
 							label: 'accent',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'time / timeline colour (blank = theme accent)'
+							help: 'time / timeline color (blank = theme accent)'
 						}
 					]
 				},

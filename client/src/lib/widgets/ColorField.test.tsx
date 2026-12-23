@@ -11,7 +11,7 @@ describe('ColorField', () => {
 		expect(swatch.value).toBe('#77c4d3');
 	});
 
-	it('falls back to the placeholder colour in the swatch when empty', () => {
+	it('falls back to the placeholder color in the swatch when empty', () => {
 		render(<ColorField value="" placeholder="#3fb950" ariaLabel="success" onChange={vi.fn()} />);
 		expect((screen.getByLabelText('success swatch') as HTMLInputElement).value).toBe('#3fb950');
 	});
@@ -50,7 +50,7 @@ describe('ColorField', () => {
 	it('falls back to a generic swatch label when no ariaLabel is given', () => {
 		render(<ColorField value="#112233" onChange={vi.fn()} />);
 		// Without an ariaLabel prop the swatch names itself "colour swatch" (default a11y label).
-		expect(screen.getByLabelText('colour swatch')).toBeInTheDocument();
+		expect(screen.getByLabelText('color swatch')).toBeInTheDocument();
 	});
 
 	it('resyncs the text field when the external value prop changes (store-previous idiom)', () => {

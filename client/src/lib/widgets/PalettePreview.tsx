@@ -30,7 +30,7 @@ export default function PalettePreview({
 	}, []);
 	return (
 		<span ref={ref} className="st-specimen" aria-hidden="true" inert>
-			{visible && <WidgetPreview type={type} node={node} size={size} w={width} h={100} />}
+			{visible && <WidgetPreview type={type} node={node} size={size} w={width} h={72} />}
 		</span>
 	);
 }

@@ -176,6 +176,19 @@ describe('editor reducer', () => {
 		expect(definitionBaseline(result.current.state.mode)).toBe(result.current.state.monitor);
 	});
 
+	it('newWidget numbers a name that is taken', () => {
+		const { result } = createModel();
+		for (const id of ['def-a', 'def-b', 'def-c']) {
+			act(() => result.current.dispatch({ type: 'newWidget', id, name: 'New widget' }));
+			act(() => result.current.dispatch({ type: 'endDefEdit' }));
+		}
+		expect(result.current.state.library!.defs.map((d) => d.name)).toEqual([
+			'New widget',
+			'New widget 2',
+			'New widget 3'
+		]);
+	});
+
 	it('newWidget appends an empty def, enters def-edit, and stashes the real monitor', () => {
 		const { result } = createModel();
 		const realMonitor = result.current.state.monitor;

@@ -16,3 +16,7 @@
 .st-saved > .st-item {
 	margin-inline: -8px;
 }
+/* Both forms end at the same place, whatever their button says. */
+.st-save > .st-action {
+	min-width: 48px;
+}

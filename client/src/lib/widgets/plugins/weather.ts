@@ -82,7 +82,7 @@ export const registerWeatherPlugin = (): void =>
 							label: 'accent',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'temperature / icon colour (blank = theme accent)'
+							help: 'temperature / icon color (blank = theme accent)'
 						}
 					]
 				},
@@ -120,7 +120,7 @@ export const registerWeatherPlugin = (): void =>
 							label: 'accent',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'sun / moon icon colour (blank = theme accent)'
+							help: 'sun / moon icon color (blank = theme accent)'
 						}
 					]
 				},
@@ -158,7 +158,7 @@ export const registerWeatherPlugin = (): void =>
 							label: 'accent',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'AQI band colour override (blank = colour-coded by band)'
+							help: 'AQI band color override (blank = color-coded by band)'
 						}
 					]
 				},

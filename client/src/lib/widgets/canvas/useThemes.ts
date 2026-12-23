@@ -38,7 +38,7 @@ export type Themes = {
 	themeRef: React.MutableRefObject<string>;
 	/** Re-resolve + apply the CSS for the CURRENT selection (startup / themes_changed / cancel). */
 	applyTheme: () => Promise<void>;
-	/** Display label for a selection string (built-in catalog name / '(default)' / bare filename). */
+	/** Display label for a selection string (built-in catalog name / 'Default' / bare filename). */
 	themeLabel: (name: string) => string;
 	/** Make `name` the live theme WITHOUT dispatching: sync the ref + swap the CSS (load/import). */
 	adoptTheme: (name: string) => Promise<void>;
@@ -110,7 +110,7 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 	const themeLabel = useCallback((name: string): string => {
 		const id = builtinIdOf(name);
 		if (id) return builtinById(id)?.name ?? id;
-		return name || '(default)';
+		return name || 'Default';
 	}, []);
 
 	// Sync the ref + the live CSS to `name` WITHOUT dispatching — for callers whose dispatch/commit

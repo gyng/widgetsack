@@ -9,6 +9,7 @@
 	flex-direction: column;
 	width: 480px;
 	max-width: calc(100vw - 48px);
+	height: 640px;
 	max-height: calc(100vh - var(--bar-h, 56px) - var(--bar-b, 56px) - 24px);
 	padding: 16px 24px;
 	border: 1px solid var(--st-edge);

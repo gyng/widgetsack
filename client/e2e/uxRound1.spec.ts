@@ -115,6 +115,9 @@ test('empty stage shows the "Nothing here yet" card; monitor hint is dismissible
 	await expect(card).toBeVisible();
 	await expect(card).toContainText('Nothing here yet');
 	const strip = page.getByRole('note', { name: 'Monitor tip' });
+	// With one monitor there is nothing to choose.
+	await expect(strip).toHaveCount(0);
+	await page.goto(`${page.url()}&monitors=2`);
 	await expect(strip).toBeVisible();
 	await expect(strip).toContainText('Choose which screen');
 	const picker = await page.getByRole('combobox', { name: 'Monitor', exact: true }).boundingBox();

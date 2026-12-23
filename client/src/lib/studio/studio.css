@@ -53,6 +53,14 @@
 	outline: 2px solid var(--ui-accent-fg);
 	outline-offset: 2px;
 }
+/* A row's ring goes round the whole row, inside it: a scrolling list would cut it off outside. */
+.st .st-item > .st-item-main:focus-visible {
+	outline: none;
+}
+.st .st-item:is(:focus-visible, :has(> .st-item-main:focus-visible)) {
+	outline: 2px solid var(--ui-accent-fg);
+	outline-offset: -2px;
+}
 
 /* --- Frame ------------------------------------------------------------------------------------- */
 .st-top,
@@ -126,7 +134,15 @@
 	margin: 0 -8px 24px;
 }
 /* The list runs off the bottom edge as a fade, not a row cut through its text. */
-.st-left > .st-scroll {
+/* A list that goes on fades out, and what is scrolled to stops above the fade. */
+.st-left .st-item {
+	scroll-margin-bottom: 40px;
+}
+/* The first section starts right under the page's title. */
+.st-page [data-section]:first-child {
+	scroll-margin-top: 64px;
+}
+:is(.st-left, .st-right) .st-scroll {
 	padding-bottom: 32px;
 	mask: linear-gradient(#000 calc(100% - 32px), transparent);
 }
@@ -260,6 +276,9 @@
 	color: var(--st-mute);
 }
 .st-item:hover,
+.st-item[data-hover='true'] {
+	background: color-mix(in srgb, var(--st-fill) 50%, transparent);
+}
 .st-item[data-on='true'] {
 	background: var(--st-fill);
 }
@@ -436,9 +455,9 @@
 }
 .st-options {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 0 40px;
-	max-width: 1080px;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 0 24px;
+	max-width: 600px;
 }
 .st-page .st-options > .st-field:not([data-stack='true']) {
 	grid-template-columns: 96px minmax(0, 1fr);
@@ -604,6 +623,13 @@
 	padding-inline: 8px;
 	transform: none;
 	background: var(--ui-bg);
+}
+/* My widgets shows the layout for reference: nothing there can be edited, so nothing looks held. */
+.canvas.studio.no-right .handle {
+	display: none;
+}
+.canvas.studio.no-right .widget.selected {
+	outline-color: transparent;
 }
 .st-banner {
 	position: fixed;
@@ -784,5 +810,9 @@
 	}
 	.st-monitor {
 		width: 180px;
+	}
+	/* The name and the buttons stay on one line. */
+	.canvas .def-banner .st-mute {
+		display: none;
 	}
 }

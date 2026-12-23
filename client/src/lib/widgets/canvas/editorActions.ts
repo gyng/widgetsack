@@ -47,7 +47,7 @@ export function prepareEditorAction(action: EditorAction): Action {
 			};
 		}
 		case 'newWidget':
-			return { ...action, id: `def-${rand()}`, name: `widget-${rand()}` };
+			return { ...action, id: `def-${rand()}`, name: 'New widget' };
 		case 'cloneDef':
 			return { ...action, id: `def-${rand()}` };
 		case 'newFromTemplate':

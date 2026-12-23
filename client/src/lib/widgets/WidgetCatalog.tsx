@@ -405,7 +405,7 @@ export default function WidgetCatalog({
 				/>
 			</div>
 			{addTargetName ? (
-				<div className="st-spread">
+				<div className="st-spread st-target">
 					<span className="st-mute">Adding into {addTargetName}</span>
 					<Action
 						tone="quiet"

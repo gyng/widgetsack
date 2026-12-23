@@ -293,10 +293,16 @@ describe('Outline hover cross-highlight', () => {
 		expect(onHover).toHaveBeenCalledWith(null);
 	});
 
+	it('marks every widget of a multiple selection', () => {
+		const ids = new Set(['a', 'c']);
+		const view = render(<Outline root={tree()} selectedId="c" selected={ids} />);
+		expect(view.getAllByRole('treeitem', { selected: true })).toHaveLength(2);
+	});
+
 	it('lights the row of the widget hovered on the stage', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} hoverId="b-clock" />);
 		const row = getByText('Clock').closest('.st-item')!;
-		expect(row).toHaveAttribute('data-on', 'true');
+		expect(row).toHaveAttribute('data-hover', 'true');
 		expect(row).toHaveAttribute('aria-selected', 'false');
 	});
 });

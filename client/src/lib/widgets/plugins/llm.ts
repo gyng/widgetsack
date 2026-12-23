@@ -139,10 +139,10 @@ export const registerLlmPlugin = (): void =>
 						{ key: 'label', label: 'label', kind: 'text', group: 'Data', help: 'header text' },
 						{
 							key: 'color',
-							label: 'colour',
+							label: 'color',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'text colour (blank = theme)'
+							help: 'text color (blank = theme)'
 						}
 					]
 				},
@@ -218,10 +218,10 @@ export const registerLlmPlugin = (): void =>
 						{ key: 'label', label: 'label', kind: 'text', group: 'Data', help: 'header text' },
 						{
 							key: 'color',
-							label: 'colour',
+							label: 'color',
 							kind: 'color',
 							group: 'Appearance',
-							help: 'text colour (blank = theme)'
+							help: 'text color (blank = theme)'
 						}
 					]
 				},

@@ -164,6 +164,7 @@ import { innermostContainerAt } from './canvas/containerAt';
 import { readStudioMonitor } from './canvas/studioMonitorPref';
 import PalettePluginSetup from './PalettePluginSetup';
 import { buildDebugInfo } from './canvas/debugInfo';
+import { nodeName } from '../core/nodeName';
 import { commonConfigFields, commonBasisMode } from './canvas/multiSelect';
 import { usePaneSizes } from './canvas/usePaneSizes';
 import { SECTIONS, type SectionId } from './canvas/studioSections';
@@ -332,10 +333,10 @@ export default function Canvas({ studio = false }: Props) {
 		},
 		[dispatch, commitOp]
 	);
-	// Flat theme option list for the Settings picker: (default) + every built-in + the user themes,
+	// Flat theme option list for the Settings picker: Default + every built-in + the user themes,
 	// plus the current selection if it isn't otherwise listed (a removed/unknown name still shows).
 	const themeOptions = useMemo(() => {
-		const opts: { value: string; label: string }[] = [{ value: '', label: '(default)' }];
+		const opts: { value: string; label: string }[] = [{ value: '', label: 'Default' }];
 		for (const t of BUILTIN_THEMES) opts.push({ value: builtinName(t.id), label: t.name });
 		for (const n of themeList) opts.push({ value: n, label: n });
 		if (selectedTheme && !opts.some((o) => o.value === selectedTheme))
@@ -495,6 +496,7 @@ export default function Canvas({ studio = false }: Props) {
 		stageW,
 		stageH,
 		canvasRef,
+		coveredTop: editingDef ? 48 : 0, // the def-banner
 		overrides: () => overridesRef.current
 	});
 
@@ -1862,7 +1864,8 @@ export default function Canvas({ studio = false }: Props) {
 			if (wx < b.x || wx >= b.x + b.w || wy < b.y || wy >= b.y + b.h) continue;
 			if (seen.has(r.selectId)) continue;
 			seen.add(r.selectId);
-			widgets.push({ id: r.selectId, label: r.instance.type });
+			const node = lookup(r.selectId, monitor);
+			widgets.push({ id: r.selectId, label: node ? nodeName(node) : r.instance.type });
 		}
 		const rootId = monitor.root.id;
 		const containers = containerRects
@@ -1875,7 +1878,7 @@ export default function Canvas({ studio = false }: Props) {
 					wy < c.rect.y + c.rect.h
 			)
 			.sort((a, b) => a.rect.w * a.rect.h - b.rect.w * b.rect.h)
-			.map((c) => ({ id: c.id, label: `${c.kind}` }));
+			.map((c) => ({ id: c.id, label: c.name }));
 		return disambiguate([...widgets, ...containers], showIds);
 	}, [menu, studio, renderables, containerRects, monitor, showIds]);
 
@@ -2561,7 +2564,8 @@ export default function Canvas({ studio = false }: Props) {
 											className={[
 												'cbound',
 												c.id === selectedId && 'csel',
-												c.id === hoverId && 'chl'
+												c.id === hoverId && 'chl',
+												c.empty && 'cempty'
 											]
 												.filter(Boolean)
 												.join(' ')}
@@ -2570,12 +2574,12 @@ export default function Canvas({ studio = false }: Props) {
 											<button
 												type="button"
 												className="ctag"
-												title={`Select this ${c.kind}`}
+												title={`Select ${c.name}`}
 												onClick={() => dispatch({ type: 'select', id: c.id })}
 												onMouseEnter={() => setHoverId(c.id)}
 												onMouseLeave={() => setHoverId(null)}
 											>
-												{c.kind}
+												{c.name}
 											</button>
 										</div>
 									) : null
@@ -2813,18 +2817,22 @@ export default function Canvas({ studio = false }: Props) {
 													onChange={switchMonitor}
 													aria-label="Monitor"
 												/>
-												{firstRun && !headerMenuOpen && !designing && navSection === 'layouts' && (
-													<div className="st-tip" role="note" aria-label="Monitor tip">
-														<p>Choose which screen’s widgets you’re editing.</p>
-														<Action
-															tone="quiet"
-															aria-label="Dismiss monitor tip"
-															onClick={dismissMonitorHint}
-														>
-															Got it
-														</Action>
-													</div>
-												)}
+												{firstRun &&
+													monitorOptions.length > 1 &&
+													!headerMenuOpen &&
+													!designing &&
+													navSection === 'layouts' && (
+														<div className="st-tip" role="note" aria-label="Monitor tip">
+															<p>Choose which screen’s widgets you’re editing.</p>
+															<Action
+																tone="quiet"
+																aria-label="Dismiss monitor tip"
+																onClick={dismissMonitorHint}
+															>
+																Got it
+															</Action>
+														</div>
+													)}
 											</div>
 										}
 										dev={devInstance}
@@ -3117,6 +3125,7 @@ export default function Canvas({ studio = false }: Props) {
 															root={monitor.root}
 															floating={monitor.floating}
 															selectedId={selectedId}
+															selected={selectedSet}
 															hoverId={hoverId}
 															onHover={setHoverId}
 															scopeLabel={designing ? editingDefName : undefined}
@@ -3294,6 +3303,7 @@ export default function Canvas({ studio = false }: Props) {
 										root={monitor.root}
 										floating={monitor.floating}
 										selectedId={selectedId}
+										selected={selectedSet}
 										hoverId={hoverId}
 										onHover={setHoverId}
 										onOp={handleOp}
