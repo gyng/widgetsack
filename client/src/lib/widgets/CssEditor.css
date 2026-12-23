@@ -35,4 +35,5 @@
 
 .css-editor.te-css .cm-scroller {
 	max-height: none;
+	min-height: 0;
 }

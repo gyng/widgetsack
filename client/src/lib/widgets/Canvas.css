@@ -1012,7 +1012,11 @@
 	position: fixed;
 	top: calc(var(--bar-h, 36px) + 16px);
 	right: calc(var(--rail-r, 360px) + 16px);
-	width: 320px;
+	width: 480px;
+	max-width: calc(100vw - 32px);
+	/* A long theme scrolls inside the editor; Save and Cancel stay on screen. */
+	max-height: calc(100vh - var(--bar-h, 36px) - 32px);
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-3);
