@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AutoTheme } from '../../widgets/canvas/useAutoTheme';
-import ThemesPage from './ThemesPage';
+import { readEffect, writeEffect } from '../../core/effect';
+import { EFFECT_EXAMPLE } from '../../core/effectDocs';
+import { blockEffect } from '../../widgets/shader/effectState';
+import ThemesPage, { type ThemesPageProps } from './ThemesPage';
+
+vi.mock('../../widgets/shader/EffectLayer', () => ({ default: () => null }));
 
 const auto = (over: Partial<AutoTheme> = {}): AutoTheme => ({
 	canAuto: true,
@@ -11,12 +16,16 @@ const auto = (over: Partial<AutoTheme> = {}): AutoTheme => ({
 	resetStatus: vi.fn(),
 	...over
 });
-const page = (active = '', autoTheme = auto()) => {
+const page = (active = '', autoTheme = auto(), gpu: ThemesPageProps['gpu'] = null) => {
 	const onEditCss = vi.fn();
+	const onGpuLimits = vi.fn();
 	render(
 		<ThemesPage
 			themes={{
-				groups: [{ key: 'dark', label: 'Dark', items: [{ value: 'builtin:nord', label: 'Nord' }] }],
+				groups: [
+					{ key: 'dark', label: 'Dark', items: [{ value: 'builtin:nord', label: 'Nord' }] },
+					{ key: 'gpu', label: 'GPU', items: [{ value: 'builtin:glass', label: 'Glass' }] }
+				],
 				userThemes: [{ value: 'mine', label: 'mine' }],
 				active,
 				onPick: vi.fn(),
@@ -24,14 +33,15 @@ const page = (active = '', autoTheme = auto()) => {
 				onDuplicate: vi.fn(),
 				onDelete: vi.fn()
 			}}
-			shader={null}
+			gpu={gpu}
+			onGpuLimits={onGpuLimits}
 			options={{ overrides: {}, settings: [], onOption: vi.fn(), onSetting: vi.fn() }}
 			onEditCss={onEditCss}
 			autoTheme={autoTheme}
 			tokens={{ values: {}, onSet: vi.fn(), onClear: vi.fn() }}
 		/>
 	);
-	return onEditCss;
+	return { onEditCss, onGpuLimits };
 };
 const openColors = () => fireEvent.click(screen.getByRole('button', { name: 'Custom values' }));
 
@@ -41,10 +51,29 @@ describe('ThemesPage', () => {
 		['builtin:nord', 'New from this theme'],
 		['mine', 'Edit theme CSS']
 	])('with "%s" active, the CSS action reads "%s"', (active, name) => {
-		const onEditCss = page(active);
+		const { onEditCss } = page(active);
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Themes');
 		fireEvent.click(screen.getByRole('button', { name }));
 		expect(onEditCss).toHaveBeenCalledOnce();
+	});
+
+	it('warns about power beside the GPU themes, with a way to the limits', () => {
+		const { onGpuLimits } = page();
+		expect(screen.getByText(/use the graphics card and more battery/)).toBeVisible();
+		fireEvent.click(screen.getByRole('button', { name: 'Limit them in Settings.' }));
+		expect(onGpuLimits).toHaveBeenCalledOnce();
+	});
+
+	it('says when the theme’s own effect is off', () => {
+		const effect = readEffect(writeEffect('', { source: EFFECT_EXAMPLE }))!;
+		blockEffect(effect.hash, 'It is too slow.');
+		page('mine', auto(), {
+			kind: 'custom',
+			effect,
+			picture: null,
+			limits: { fps: 30, scale: 0.75 }
+		});
+		expect(screen.getByRole('alert')).toHaveTextContent('It is too slow.');
 	});
 
 	it('shows the preview, and takes colors from the background once opened', () => {

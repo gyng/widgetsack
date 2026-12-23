@@ -66,6 +66,11 @@ import { assembleStyles } from '../core/style';
 import { extractFontFamilies, tokensToCss } from '../core/tokens';
 import { composeTheme, themeOptionEdit, themeSettings } from '../core/themeOptions';
 import { shaderOf } from '../core/traceScene';
+import { readEffect, type Effect } from '../core/effect';
+import { pictureFor } from '../core/effectScene';
+import { drawSize, effectScale } from '../core/gpuLimits';
+import { useDesktopPicture } from './canvas/useDesktopPicture';
+import GpuLayer, { type GpuView } from './shader/GpuLayer';
 import StageGrid from './canvas/StageGrid';
 import BackgroundLayer from './BackgroundLayer';
 import { findNode, findParent, removeNode } from '../core/layoutEdit';
@@ -163,6 +168,7 @@ import InlineName from '../studio/InlineName';
 import {
 	BUILTIN_THEMES,
 	DEFAULT_THEME_CSS,
+	builtinGroupLabel,
 	builtinGroups,
 	builtinName
 } from '../core/builtinThemes';
@@ -193,7 +199,6 @@ registerBuiltinPlugins();
 // pane-local <Suspense> boundaries below, which keep the desktop widgets and Studio chrome visible
 // while a chunk loads. The studio also warms these on mount (effect below) to reduce loading waits.
 // StyleLayer is NOT lazy — both roles render it on every paint.
-const ShaderLayer = lazy(() => import('./shader/ShaderLayer'));
 const Inspector = lazy(() => import('./Inspector'));
 const ThemesPage = lazy(() => import('../studio/pages/ThemesPage'));
 const SensorsPage = lazy(() => import('../studio/pages/SensorsPage'));
@@ -683,6 +688,10 @@ export default function Canvas({ studio = false }: Props) {
 		() => shaderOf(`${composedTheme}\n${tokenCss}`),
 		[composedTheme, tokenCss]
 	);
+	const effect = useMemo(
+		() => readEffect(`${composedTheme}\n${tokenCss}`),
+		[composedTheme, tokenCss]
+	);
 	const styleCss = useMemo(
 		() =>
 			assembleStyles({
@@ -724,6 +733,36 @@ export default function Canvas({ studio = false }: Props) {
 		applyTokens: (tokens) => handleOp({ op: 'setTokens', tokens })
 	});
 	const showBackground = studio || overlayPrefs.overlayLayer !== 'top';
+
+	// --- GPU themes: the limits from Settings, and what a theme's own effect falls on ---------------
+	const { gpuFps, gpuScale } = overlayPrefs;
+	const [effectDraft, setEffectDraft] = useState<Effect | null>(null);
+	useEffect(() => {
+		if (!themeEditorOpen) setEffectDraft(null);
+	}, [themeEditorOpen]);
+	const drawnEffect = effectDraft ?? effect;
+	const desktop = useDesktopPicture(showBackground && (!!drawnEffect || themeEditorOpen));
+	const picture = useMemo(
+		() => pictureFor(bg, resolveWallpaper, desktop),
+		[bg, resolveWallpaper, desktop]
+	);
+	const gpu = useMemo((): GpuView | null => {
+		const limits = { fps: gpuFps, scale: gpuScale };
+		// Like the background, an effect would cover the user's apps when the widgets are on top.
+		if (drawnEffect)
+			return showBackground ? { kind: 'custom', effect: drawnEffect, limits, picture } : null;
+		return shader && shader !== 'custom' ? { kind: shader, limits } : null;
+	}, [drawnEffect, gpuFps, gpuScale, picture, shader, showBackground]);
+	const tryEffect = async (candidate: Effect) => {
+		const { w, h } = monSize;
+		const module = await import('./shader/tryEffect');
+		return module.tryEffect(
+			candidate,
+			drawSize(w, h, window.devicePixelRatio, effectScale(gpuScale, candidate.still)),
+			w,
+			picture ?? null
+		);
+	};
 
 	// --- selection-derived state ---
 	const selectedNode = useMemo(
@@ -2466,11 +2505,7 @@ export default function Canvas({ studio = false }: Props) {
 						{/* The full-monitor wallpaper layer, behind every widget. Inside .world so it scales/pans
 					    with the monitor view in the studio and fills the screen 1:1 on an overlay. */}
 						<BackgroundLayer spec={showBackground ? bg : undefined} resolveSrc={resolveWallpaper} />
-						{shader && (
-							<Suspense fallback={null}>
-								<ShaderLayer key={shader} kind={shader} />
-							</Suspense>
-						)}
+						{gpu && <GpuLayer {...gpu} solid={studio && !!picture} />}
 						{studio && (
 							<>
 								<StageGrid />
@@ -2870,6 +2905,8 @@ export default function Canvas({ studio = false }: Props) {
 									onCss={setThemeDraft}
 									onSave={saveThemeEditor}
 									onClose={closeThemeEditor}
+									tryEffect={tryEffect}
+									onPreview={setEffectDraft}
 								/>
 							</Suspense>
 						)}
@@ -3142,17 +3179,19 @@ export default function Canvas({ studio = false }: Props) {
 															themes={{
 																groups: builtinGroups().map((g) => ({
 																	key: g.group,
-																	label: g.group[0].toUpperCase() + g.group.slice(1),
+																	label: builtinGroupLabel(g.group),
 																	items: g.themes.map((t) => ({
 																		value: builtinName(t.id),
 																		label: t.name,
-																		swatch: t.swatch
+																		swatch: t.swatch,
+																		note: t.moves ? 'Always moving' : undefined
 																	}))
 																})),
 																userThemes: themeList.map((n) => ({
 																	value: n,
 																	label: n,
-																	swatch: userThemeSwatches[n]
+																	swatch: userThemeSwatches[n],
+																	note: userThemeSwatches[n]?.moves ? 'Always moving' : undefined
 																})),
 																active: selectedTheme,
 																onPick: setTheme,
@@ -3160,7 +3199,11 @@ export default function Canvas({ studio = false }: Props) {
 																onDuplicate: duplicateTheme,
 																onDelete: deleteTheme
 															}}
-															shader={shader}
+															gpu={gpu}
+															onGpuLimits={() => {
+																setSettingsTab('gpu');
+																navToSection('settings');
+															}}
 															options={{
 																overrides: tokenOverrides,
 																settings: themeSettings(composedTheme),

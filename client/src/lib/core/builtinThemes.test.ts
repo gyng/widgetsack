@@ -7,6 +7,7 @@ import {
 	DEFAULT_THEME_SWATCH,
 	builtinById,
 	builtinCss,
+	builtinGroupLabel,
 	builtinGroups,
 	builtinIdOf,
 	builtinName,
@@ -163,5 +164,31 @@ describe('minimal widget styles', () => {
 			const selector = rule.slice('[data-w][data-w]'.length, rule.indexOf(' {'));
 			expect(selector).toMatch(/^( :where\(.*\))+$/);
 		}
+	});
+});
+
+describe('GPU themes', () => {
+	const gpu = builtinGroups().find((g) => g.group === 'gpu')!.themes;
+
+	it('has a group of its own, named as people write it', () => {
+		expect(builtinGroupLabel('gpu')).toBe('GPU');
+		expect(builtinGroupLabel('dark')).toBe('Dark');
+		expect(gpu.map((t) => t.id)).toEqual([
+			'vectorscope-gpu',
+			'overdrive',
+			'static-glass',
+			'frosted-glass',
+			'liquid-glass'
+		]);
+	});
+
+	it('marks the one that never rests', () => {
+		expect(gpu.filter((t) => !t.moves).map((t) => t.id)).toEqual([
+			'vectorscope-gpu',
+			'static-glass',
+			'frosted-glass',
+			'liquid-glass'
+		]);
+		expect(builtinById('hairline')!.moves).toBe(false);
 	});
 });

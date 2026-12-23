@@ -11,7 +11,9 @@
 import { useEffect, useRef } from 'react';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import type { EffectError } from '../core/effect';
 import { cssExtensions } from './cssEditorExt';
+import { glslExtensions, showErrors } from './glslEditorExt';
 import './CssEditor.css';
 
 export type CssEditorProps = {
@@ -21,6 +23,8 @@ export type CssEditorProps = {
 	placeholder?: string;
 	ariaLabel?: string;
 	className?: string;
+	/** Edit an effect instead: GLSL, with the compiler's errors shown at their lines. */
+	glsl?: { errors: EffectError[] };
 };
 
 export default function CssEditorImpl({
@@ -29,7 +33,8 @@ export default function CssEditorImpl({
 	onBlur,
 	placeholder,
 	ariaLabel,
-	className
+	className,
+	glsl
 }: CssEditorProps) {
 	const hostRef = useRef<HTMLDivElement>(null);
 	const viewRef = useRef<EditorView | null>(null);
@@ -51,7 +56,7 @@ export default function CssEditorImpl({
 			state: EditorState.create({
 				doc: value,
 				extensions: [
-					...cssExtensions(placeholder),
+					...(glsl ? glslExtensions(placeholder ?? '') : cssExtensions(placeholder)),
 					EditorView.updateListener.of((u) => {
 						/* v8 ignore else -- CodeMirror does not notify this listener for unchanged documents. */
 						if (u.docChanged) cbRef.current.onChange?.(u.state.doc.toString());
@@ -92,6 +97,11 @@ export default function CssEditorImpl({
 			view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
 		}
 	}, [value]);
+
+	const errors = glsl?.errors;
+	useEffect(() => {
+		if (errors) showErrors(viewRef.current!, errors);
+	}, [errors]);
 
 	return <div ref={hostRef} className={['css-editor', className].filter(Boolean).join(' ')} />;
 }

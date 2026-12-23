@@ -107,7 +107,9 @@ const baseProps = (over: Partial<Parameters<typeof StudioSettingsPanel>[0]> = {}
 				respectWorkArea: true,
 				overlayLayer: 'bottom',
 				debugWindowed: false,
-				developerMode: false
+				developerMode: false,
+				gpuFps: 30,
+				gpuScale: 0.75
 			} as OverlayPrefs,
 			setPrefs: vi.fn(),
 			layerStatus: 'main: bottom — ok (applied)'
@@ -148,7 +150,7 @@ afterEach(async () => {
 });
 
 describe('StudioSettingsPanel — sections', () => {
-	const SECTIONS = SETTINGS_TABS.slice(3);
+	const SECTIONS = SETTINGS_TABS.slice(4);
 
 	it('keeps the everyday settings on the page and the rest in closed sections', async () => {
 		const { getByRole, getByLabelText } = render(<StudioSettingsPanel {...baseProps()} />);
@@ -236,6 +238,20 @@ describe('StudioSettingsPanel — Overlay section', () => {
 		props.overlay.prefs = { ...props.overlay.prefs, ...over };
 		return props;
 	};
+
+	it('limits the GPU themes', () => {
+		const props = overlayProps();
+		const { getByLabelText, getByRole } = render(<StudioSettingsPanel {...props} />);
+		const pick = (name: string, option: string) => {
+			fireEvent.click(getByLabelText(name));
+			fireEvent.click(getByRole('option', { name: option }));
+		};
+		expect(getByLabelText('GPU effects frame rate')).toHaveTextContent('30 fps');
+		pick('GPU effects frame rate', '10 fps');
+		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ gpuFps: 10 });
+		pick('GPU effects resolution', '50%');
+		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ gpuScale: 0.5 });
+	});
 
 	it('toggles keep-clear-of-taskbar, and the layer picker through setPrefs', () => {
 		const props = overlayProps();

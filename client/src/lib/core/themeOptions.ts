@@ -11,14 +11,13 @@ import {
 	type DesignDensity,
 	type DesignStyle
 } from './designPresets';
-import { parseTokens, safeTokenEntry, tokensToCss, type Tokens } from './tokens';
+import { tokensToCss, type Tokens } from './tokens';
 import { HAIRLINE_CSS, PIXEL_CSS, READING_FONT_CSS, TYPE_CSS } from './widgetStyles';
 import { OVERDRIVE_CSS, VECTORSCOPE_GPU_CSS } from './shaderThemes';
 import { VECTORSCOPE_CSS } from './vectorscope';
+import type { Choice } from './themeSettings';
 
-export type Choice = { value: string; label: string };
-/** A setting a theme declares: `value` is what the theme itself uses. */
-export type ThemeSetting = { key: string; label: string; choices: Choice[]; value: string };
+export { themeSettings, type Choice, type ThemeSetting } from './themeSettings';
 
 const FONT = '--np-theme-font';
 const COLORS = '--np-theme-colors';
@@ -158,22 +157,4 @@ export function composeTheme(name: string, css: string, overrides: Tokens): stri
 	const font = fontTokens(overrides[FONT] ?? '');
 	if (font) parts.push(tokensToCss(font), READING_FONT_CSS);
 	return parts.filter(Boolean).join('\n');
-}
-
-const SETTING = /@setting\s+(--[\w-]+)\s+"([^"\n]+)"([^\n*]*)/g;
-
-/**
- * The settings a theme declares, one comment line each:
- * `@setting --scope-glow "Glow" Off=0px | Normal=4px`, with the default in an ordinary declaration
- * of the same token. A choice whose value could not be written back as a token is left out.
- */
-export function themeSettings(css: string): ThemeSetting[] {
-	const tokens = parseTokens(css.replace(/\/\*[\s\S]*?\*\//g, ''));
-	return [...css.matchAll(SETTING)].flatMap(([, key, label, list]) => {
-		const choices = list.split('|').flatMap((item) => {
-			const [name, value] = item.split('=').map((part) => part.trim());
-			return name && value && safeTokenEntry(key, value) ? [{ label: name, value }] : [];
-		});
-		return choices.length ? [{ key, label, choices, value: tokens[key] ?? choices[0].value }] : [];
-	});
 }

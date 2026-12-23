@@ -11,6 +11,11 @@ export function Action({
 	return <button type="button" className="st-action" data-tone={tone} {...rest} />;
 }
 
+/** A link inside a sentence, to another part of Studio. */
+export function Link(props: ComponentProps<'button'>) {
+	return <button type="button" className="st-link" {...props} />;
+}
+
 export function Actions({ children }: { children: ReactNode }) {
 	return <div className="st-actions">{children}</div>;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import ThemePreview from './ThemePreview';
 
-vi.mock('./shader/ShaderLayer', () => ({
+vi.mock('./shader/TraceLayer', () => ({
 	default: ({ kind }: { kind: string }) => <i data-testid="shader">{kind}</i>
 }));
 
@@ -16,7 +16,9 @@ describe('ThemePreview', () => {
 	});
 
 	it('draws a shader theme with its shader', async () => {
-		const { findByTestId } = render(<ThemePreview shader="scope" />);
+		const { findByTestId } = render(
+			<ThemePreview gpu={{ kind: 'scope', limits: { fps: 30, scale: 0.75 } }} />
+		);
 		expect(await findByTestId('shader')).toHaveTextContent('scope');
 	});
 });

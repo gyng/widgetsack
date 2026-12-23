@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { act } from 'react';
+import { forEachDiagnostic } from '@codemirror/lint';
 import { EditorView } from '@codemirror/view';
 import CssEditorImpl from './CssEditorImpl';
 
@@ -35,6 +36,24 @@ describe('CssEditorImpl', () => {
 		const { container } = render(<CssEditorImpl value="" ariaLabel="theme css" />);
 		await waitFor(() => expect(cmContent(container)).toBeTruthy());
 		expect(cmContent(container)?.getAttribute('aria-label')).toBe('theme css');
+	});
+
+	it('edits an effect, and marks the compiler’s errors at their lines', () => {
+		const code = '// note\nfloat a = 1.5; b = .5e-3;';
+		const editor = (errors: { line: number; message: string }[]) => (
+			<CssEditorImpl value={code} glsl={{ errors }} />
+		);
+		const { container, rerender } = render(editor([]));
+		expect(container.querySelector('.cm-lintRange-error')).toBeNull();
+		rerender(
+			editor([
+				{ line: 2, message: 'b?' },
+				{ line: 99, message: 'after the end' }
+			])
+		);
+		const marks: string[] = [];
+		forEachDiagnostic(view(container).state, (d) => marks.push(d.message));
+		expect(marks).toEqual(['b?', 'after the end']);
 	});
 
 	it('fires onChange with the new doc on a document change', async () => {

@@ -22,3 +22,25 @@
 .st-theme-editor > .st-actions {
 	flex: none;
 }
+/* Two editors share the height; the effect gets the larger part. */
+.st-theme-editor > .css-editor {
+	flex: 1 1 160px;
+	min-height: 96px;
+	overflow: auto;
+}
+.st-theme-editor > .te-effect {
+	flex-grow: 2;
+}
+.st-theme-editor > .st-action {
+	flex: none;
+	align-self: start;
+}
+.te-errors {
+	flex: none;
+	max-height: 72px;
+	margin: 4px 0 0;
+	overflow: auto;
+	color: var(--ui-danger-fg);
+	font: 12px/18px var(--ui-font-mono);
+	white-space: pre-wrap;
+}

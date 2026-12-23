@@ -196,6 +196,15 @@
 	color: var(--ui-bg);
 	text-decoration: none;
 }
+.st .st-link {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 4px;
+}
+.st .st-link:hover {
+	color: var(--ui-accent-fg);
+}
 .st-actions {
 	display: flex;
 	flex-wrap: wrap;

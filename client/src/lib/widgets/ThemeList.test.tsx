@@ -35,7 +35,12 @@ describe('<ThemeList>', () => {
 				}
 			]
 		},
-		{ key: 'dark', label: 'Dark', items: [{ value: 'builtin:nord', label: 'Nord' }] }
+		{
+			key: 'dark',
+			label: 'Dark',
+			note: <p>About dark</p>,
+			items: [{ value: 'builtin:nord', label: 'Nord', note: 'Always moving' }]
+		}
 	];
 
 	const setup = (active = '') => {
@@ -56,6 +61,12 @@ describe('<ThemeList>', () => {
 		);
 		return { onPick, onEdit, onDuplicate, onDelete };
 	};
+
+	it('shows a note under a group and on a card', () => {
+		setup();
+		expect(screen.getByText('About dark')).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Nord Always moving' })).toBeVisible();
+	});
 
 	it('renders the default reset, the built-in groups, and the user section', () => {
 		setup();

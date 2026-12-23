@@ -4,16 +4,14 @@
 // injects into the studio document, so editing a token (or switching theme) restyles the preview
 // live, exactly as it will the overlay. Kept dependency-light (no spectrum/now-playing) so it needs
 // no extra context. Co-located test in ThemePreview.test.tsx.
-import { lazy, Suspense, useMemo, useState } from 'react';
-import type { ShaderKind } from '../core/traceScene';
+import { useMemo, useState } from 'react';
 import { createTelemetryHub, type SensorSample, type TelemetryHub } from '../core/telemetry';
 import { createWidget } from '../core/widget';
 import type { WidgetInstance } from '../core/layout';
 import { TelemetryHubContext } from './telemetryContext';
+import GpuLayer, { type GpuView } from './shader/GpuLayer';
 import WidgetHost from './WidgetHost';
 import './ThemePreview.css';
-
-const ShaderLayer = lazy(() => import('./shader/ShaderLayer'));
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -48,7 +46,7 @@ function build(
 	return inst;
 }
 
-export default function ThemePreview({ shader = null }: { shader?: ShaderKind | null }) {
+export default function ThemePreview({ gpu = null }: { gpu?: GpuView | null }) {
 	// new Date()/Date.now() is fine in a live component (only the screenshot gallery freezes the clock);
 	// seeded once at mount via lazy state so the render body stays pure.
 	const [now] = useState(() => Date.now());
@@ -68,12 +66,8 @@ export default function ThemePreview({ shader = null }: { shader?: ShaderKind | 
 
 	return (
 		<div className="st-preview" role="group" aria-label="Theme preview">
-			{shader && (
-				<Suspense fallback={null}>
-					<ShaderLayer key={shader} kind={shader} />
-				</Suspense>
-			)}
 			<TelemetryHubContext.Provider value={hub}>
+				{gpu && <GpuLayer {...gpu} solid />}
 				{items.map((inst) => (
 					<div key={inst.id} className="st-preview-cell" style={{ minHeight: inst.rect.h }}>
 						<WidgetHost hub={hub} instance={inst} />

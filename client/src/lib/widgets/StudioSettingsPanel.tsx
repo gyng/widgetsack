@@ -3,6 +3,7 @@
 // module calls it makes itself are the stateless overlay helpers (devtools / rescue / clipboard /
 // launch at login). Lazy-loaded like the other studio panels (Canvas's lazy() block), so the overlay
 // never fetches it.
+import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Rect } from '../core/layout';
 import type { ControlOverrides, Trigger } from '../core/controls';
@@ -243,6 +244,7 @@ export const SETTINGS_TABS = [
 	{ id: 'display', label: 'Monitor' },
 	{ id: 'overlay', label: 'Overlay' },
 	{ id: 'startup', label: 'Startup' },
+	{ id: 'gpu', label: 'GPU effects' },
 	{ id: 'controls', label: 'Shortcuts' },
 	{ id: 'mcp', label: 'Agent connection (MCP)' },
 	{ id: 'diagnostics', label: 'Diagnostics' },
@@ -354,6 +356,30 @@ export default function StudioSettingsPanel({
 			<div data-section="startup">
 				<LaunchAtLogin />
 				<EditHotkeySetting />
+			</div>
+			<div data-section="gpu">
+				<Field
+					label="GPU effects frame rate"
+					help="The most any GPU theme draws. Lower uses less power."
+				>
+					<Select
+						value={String(overlayPrefs.gpuFps)}
+						options={GPU_FPS.map((fps) => ({ value: String(fps), label: `${fps} fps` }))}
+						onChange={(v) => setOverlayPrefs({ gpuFps: Number(v) })}
+						aria-label="GPU effects frame rate"
+					/>
+				</Field>
+				<Field
+					label="GPU effects resolution"
+					help="A share of the screen’s own. Lower is softer and uses less power. Text stays sharp, and at 75% so do still effects."
+				>
+					<Select
+						value={String(overlayPrefs.gpuScale)}
+						options={GPU_SCALES.map((k) => ({ value: String(k), label: `${k * 100}%` }))}
+						onChange={(v) => setOverlayPrefs({ gpuScale: Number(v) })}
+						aria-label="GPU effects resolution"
+					/>
+				</Field>
 			</div>
 			<Fact
 				label="Monitor"
