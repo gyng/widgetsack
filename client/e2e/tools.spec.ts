@@ -24,13 +24,13 @@ test('CLI template accepts a command without running it on insertion', async ({ 
 	await gotoStudio(page);
 	await page.getByRole('tab', { name: 'Templates', exact: true }).click();
 	await page.getByRole('button', { name: 'Set up CLI Command', exact: true }).click();
-	await page.getByRole('textbox', { name: 'CLI Command — PowerShell command' }).fill('Get-Date');
+	await page.getByRole('textbox', { name: 'CLI Command — Shell command' }).fill('Get-Date');
 	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	const setup = page.getByRole('button', { name: 'Set up CLI Command', exact: true });
 	await expect(setup).toBeFocused();
 	await setup.click();
-	const command = page.getByRole('textbox', { name: 'CLI Command — PowerShell command' });
+	const command = page.getByRole('textbox', { name: 'CLI Command — Shell command' });
 	await expect(command).toHaveValue('Get-Date');
 	await expect(command).toBeFocused();
 	await page.keyboard.press('Shift+Tab');

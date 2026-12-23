@@ -66,7 +66,7 @@ test('arrangement previews preserve the desktop until Apply and save the result 
 	await gotoStudio(page);
 	const first = await addWidget(page, 'Clock');
 	const second = await addWidget(page, 'Bar');
-	await first.click({ modifiers: ['Control'] });
+	await first.click({ modifiers: ['ControlOrMeta'] });
 	await expect(page.locator('.world .widget.selected')).toHaveCount(2);
 	const readBox = (locator: import('@playwright/test').Locator) =>
 		locator.evaluate((node) => ({
