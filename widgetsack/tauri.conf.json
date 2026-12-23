@@ -70,6 +70,8 @@
         "alwaysOnTop": false,
         "alwaysOnBottom": true,
         "skipTaskbar": true,
+        "acceptFirstMouse": true,
+        "focus": false,
         "visible": false,
         "dragDropEnabled": false
       }

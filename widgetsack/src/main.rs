@@ -48,6 +48,8 @@ pub mod listener;
 pub mod llm;
 mod local_url;
 pub mod log;
+#[cfg(target_os = "macos")]
+mod macos;
 pub mod mcp;
 pub mod media;
 pub mod media_model;
@@ -211,12 +213,21 @@ async fn main() -> Result<(), ()> {
     };
     // WebKit reports a dead renderer through this app-wide hook; WebView2 needs a per-webview
     // subscription instead (overlay_recovery::watch).
+    //
+    // Starting up must not take focus from the app in use (launch at login, a crash restart); the
+    // studio takes it itself (macos::webview_ready).
     #[cfg(target_os = "macos")]
-    let builder = builder.on_web_content_process_terminate(overlay_recovery::renderer_exited);
-    builder
+    let builder = builder
+        .on_web_content_process_terminate(overlay_recovery::renderer_exited)
+        .activate_ignoring_other_apps(false);
+    let app = builder
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("overlay-recovery")
-                .on_webview_ready(overlay_recovery::watch)
+                .on_webview_ready(|webview| {
+                    #[cfg(target_os = "macos")]
+                    macos::webview_ready(&webview);
+                    overlay_recovery::watch(webview);
+                })
                 .build(),
         )
         // "Launch at login" support. The Settings toggle enables/disables it via the granted
@@ -268,6 +279,8 @@ async fn main() -> Result<(), ()> {
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 overlay_recovery::closed(window.label());
+                #[cfg(target_os = "macos")]
+                macos::window_destroyed(window.app_handle(), window.label());
                 let active = window.app_handle().state::<sensors::ActiveSensors>();
                 sensors::remove_active_window(&active, window.label());
                 // Its interactive rects die with it, or the cursor watcher never idles again.
@@ -723,7 +736,18 @@ async fn main() -> Result<(), ()> {
             Ok(())
         })
         .build(context)
-        .expect("error while running tauri application")
+        .expect("error while running tauri application");
+
+    // No Dock icon for a desktop overlay; opening the studio brings one up (macos.rs). This has to be
+    // set before the event loop starts: macOS activates an app that finishes launching as a regular one.
+    #[cfg(target_os = "macos")]
+    let app = {
+        let mut app = app;
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        app
+    };
+
+    app
         // Tray app: zero windows is a VALID state and must not end the process. It is reached by
         // design — an empty-primary `main` self-destructs to reclaim its renderer, so a layout
         // whose widgets all sit on one secondary monitor lives on a single overlay window; if that
@@ -732,6 +756,11 @@ async fn main() -> Result<(), ()> {
         // 2026-07-10). Prevent it and let keepalive respawn `main` to retry the reconcile cycle.
         // Tray Quit still works: app.exit(0) arrives as `code: Some(0)` and passes through.
         .run(|app, event| {
+            // Opening the already-running app from Finder, Spotlight or the Dock.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = &event {
+                open_or_focus_studio(app);
+            }
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event
                 && keepalive::should_prevent_exit(*code)
             {

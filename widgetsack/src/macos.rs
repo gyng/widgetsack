@@ -1,0 +1,173 @@
+//! macOS window and display integration (AppKit / CoreGraphics). All `unsafe` for it lives here.
+//!
+//! LAYERS. AppKit orders windows by a numeric level, so unlike Windows (desktop_layer.rs) nothing has
+//! to be watched or re-raised: a level between the desktop icons and normal windows IS the "On
+//! desktop" layer, and the `Stationary` behaviour keeps it in place during Show Desktop and Mission
+//! Control. 'top' and 'bottom' use tao's own levels, set by the frontend.
+//!
+//! DOCK. The app is an accessory (no Dock icon, no menu bar) while only overlays exist, and a regular
+//! app while the studio is open.
+
+use objc2::msg_send;
+use objc2::runtime::NSObjectProtocol;
+use objc2_app_kit::{NSScreen, NSWindow, NSWindowCollectionBehavior};
+use objc2_core_foundation::{CFRetained, CFUUID};
+use objc2_core_graphics::{CGDisplayModelNumber, CGEvent, CGWindowLevelForKey, CGWindowLevelKey};
+use objc2_foundation::{MainThreadMarker, NSNumber, ns_string};
+use tauri::{ActivationPolicy, AppHandle, Manager, Webview, WebviewWindow};
+
+use crate::display::DisplayName;
+use crate::log;
+
+const STUDIO: &str = "studio";
+
+/// The layers that need a level tao doesn't offer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Layer {
+    /// Above the desktop icons, below every application window.
+    Desktop,
+    /// Above the wallpaper, below the desktop icons (Finder's icon window takes the clicks).
+    Wallpaper,
+}
+
+impl Layer {
+    fn level(self) -> i32 {
+        1 + CGWindowLevelForKey(match self {
+            Layer::Desktop => CGWindowLevelKey::DesktopIconWindowLevelKey,
+            Layer::Wallpaper => CGWindowLevelKey::DesktopWindowLevelKey,
+        })
+    }
+}
+
+/// Run `f` on the native window from the main thread, AFTER the window changes already queued there.
+/// The frontend awaits its `setAlwaysOnBottom` call, but that only means "queued"; a command running
+/// on the main thread would otherwise overtake it and have its level overwritten.
+fn with_window(window: &WebviewWindow, f: impl FnOnce(&NSWindow) + Send + 'static) {
+    let window = window.clone();
+    tauri::async_runtime::spawn(async move {
+        let app = window.app_handle().clone();
+        let result = app.run_on_main_thread(move || match window.ns_window() {
+            // SAFETY: on the main thread, and Tauri keeps the NSWindow alive while `window` is.
+            Ok(ptr) if !ptr.is_null() => f(unsafe { &*ptr.cast::<NSWindow>() }),
+            _ => {} // closed in the meantime
+        });
+        if let Err(err) = result {
+            log::warn("overlay", "native window update not dispatched")
+                .field("error", err)
+                .emit();
+        }
+    });
+}
+
+/// Move an overlay to `layer`.
+pub fn place(window: &WebviewWindow, layer: Layer) {
+    with_window(window, move |ns| ns.setLevel(layer.level() as isize));
+}
+
+/// Whether clicking the window may bring the app forward (and take focus from the user's app). AppKit
+/// has no public switch for this on an NSWindow, only on NSPanel, which tao's windows are not. If the
+/// private one ever disappears, clicks still work and merely activate the app.
+pub fn set_activates(window: &WebviewWindow, activates: bool) {
+    with_window(window, move |ns| {
+        if ns.respondsToSelector(objc2::sel!(_setPreventsActivation:)) {
+            // SAFETY: the selector exists (checked) and takes one BOOL.
+            unsafe { msg_send![ns, _setPreventsActivation: !activates] }
+        }
+    });
+}
+
+/// Every new webview: give overlays their Spaces behaviour, or bring up the Dock icon for the studio.
+pub fn webview_ready(webview: &Webview) {
+    let app = webview.app_handle();
+    let window = app.get_webview_window(webview.label());
+    if webview.label() == STUDIO {
+        set_policy(app, ActivationPolicy::Regular);
+        if let Some(window) = window {
+            // Best effort: macOS may refuse while another app is in use.
+            let _ = window.set_focus();
+        }
+        return;
+    }
+    let Some(window) = window else { return };
+    with_window(&window, |ns| {
+        ns.setCollectionBehavior(
+            NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::Stationary
+                | NSWindowCollectionBehavior::IgnoresCycle
+                | NSWindowCollectionBehavior::FullScreenNone,
+        );
+    });
+    set_activates(&window, false);
+}
+
+pub fn window_destroyed(app: &AppHandle, label: &str) {
+    if label == STUDIO {
+        set_policy(app, ActivationPolicy::Accessory);
+    }
+}
+
+pub fn set_policy(app: &AppHandle, policy: ActivationPolicy) {
+    if let Err(err) = app.set_activation_policy(policy) {
+        log::warn("startup", "failed to change the Dock policy")
+            .field("error", err)
+            .emit();
+    }
+}
+
+/// The cursor in global points, origin at the primary display's top-left. Safe on any thread.
+pub fn cursor_position() -> Option<(f64, f64)> {
+    let event = CGEvent::new(None)?;
+    let point = CGEvent::location(Some(&event));
+    Some((point.x, point.y))
+}
+
+#[link(name = "ColorSync", kind = "framework")]
+unsafe extern "C" {
+    fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> Option<std::ptr::NonNull<CFUUID>>;
+}
+
+/// The active displays. `gdi` must equal tao's `Monitor.name` ("Monitor #<model>"), which is what the
+/// frontend joins on. `stable` is the UUID macOS itself keys per-display settings on. It is also what
+/// makes a secondary overlay possible at all: tao's name has characters a window label can't.
+pub fn displays() -> Vec<DisplayName> {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    NSScreen::screens(mtm)
+        .iter()
+        .filter_map(|screen| {
+            let number = screen
+                .deviceDescription()
+                .objectForKey(ns_string!("NSScreenNumber"))?
+                .downcast::<NSNumber>()
+                .ok()?;
+            let id = number.unsignedIntValue();
+            Some(DisplayName {
+                gdi: format!("Monitor #{}", CGDisplayModelNumber(id)),
+                friendly: screen.localizedName().to_string(),
+                stable: display_uuid(id).unwrap_or_default(),
+            })
+        })
+        .collect()
+}
+
+fn display_uuid(id: u32) -> Option<String> {
+    // SAFETY: a "Create" function: it returns a +1 reference (or null) that we take ownership of.
+    let uuid = unsafe { CGDisplayCreateUUIDFromDisplayID(id).map(|p| CFRetained::from_raw(p)) }?;
+    CFUUID::new_string(None, Some(&uuid)).map(|s| s.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layers_sit_between_wallpaper_icons_and_windows() {
+        let icons = CGWindowLevelForKey(CGWindowLevelKey::DesktopIconWindowLevelKey);
+        let normal = CGWindowLevelForKey(CGWindowLevelKey::NormalWindowLevelKey);
+        assert!(Layer::Wallpaper.level() < icons);
+        assert!(icons < Layer::Desktop.level());
+        // tao's 'bottom' layer is normal - 1; 'desktop' must stay under it too.
+        assert!(Layer::Desktop.level() < normal - 1);
+    }
+}

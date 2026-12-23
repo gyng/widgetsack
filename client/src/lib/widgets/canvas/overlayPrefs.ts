@@ -14,10 +14,10 @@ const KEY = 'widgetsack.overlay.prefs';
 //                 the desktop icons; Show Desktop / Win+D hides them). Frontend-only (setAlwaysOnBottom).
 //   'desktop'   — like 'bottom', but Show Desktop / Win+D does NOT hide them: while the desktop is
 //                 shown the backend lifts the overlay above the desktop icons (Rainmeter's "On
-//                 desktop"), so widgets stay visible AND clickable. Windows-only (desktop_layer.rs).
+//                 desktop"), so widgets stay visible AND clickable (desktop_layer.rs; macos.rs on macOS).
 //   'top'       — always-on-top: widgets float above every window.
 //   'wallpaper' — parented to the desktop's WorkerW so widgets render ON the wallpaper, behind the
-//                 icons, surviving Show Desktop. EXPERIMENTAL + Windows-only (a native SetParent).
+//                 icons, surviving Show Desktop. EXPERIMENTAL (a native SetParent; a window level on macOS).
 export type OverlayLayer = 'top' | 'bottom' | 'desktop' | 'wallpaper';
 
 export type OverlayPrefs = {

@@ -23,10 +23,12 @@
 //!
 //! Win32 anti-corruption edge (mirrors displaywatch.rs / windowmgr.rs): the `unsafe` calls live here,
 //! on one named pump thread (WINEVENT_OUTOFCONTEXT + WM_TIMER need a message loop). HWNDs cross
-//! threads as `usize`. The decisions are pure seams, tested below. No-op off Windows.
+//! threads as `usize`. The decisions are pure seams, tested below. On macOS a window level does all of
+//! this (macos.rs).
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+#[cfg(not(target_os = "macos"))]
 use tauri::Manager;
 
 /// Overlay windows in the 'desktop' layer: window label → HWND.
@@ -114,6 +116,21 @@ fn raise_anchors(z: &[ZWindow], host: usize, ours: &[usize]) -> Vec<usize> {
 /// handling on top. Returns a human-readable status for the studio's layer line.
 #[tauri::command]
 pub fn set_overlay_desktop(window: tauri::WebviewWindow, enabled: bool) -> Result<String, String> {
+    set_desktop(window, enabled)
+}
+
+/// Leaving the layer needs nothing here: the frontend sets the next layer's level right after.
+#[cfg(target_os = "macos")]
+fn set_desktop(window: tauri::WebviewWindow, enabled: bool) -> Result<String, String> {
+    if !enabled {
+        return Ok("left the desktop layer".to_string());
+    }
+    crate::macos::place(&window, crate::macos::Layer::Desktop);
+    Ok("above the desktop icons, below windows, kept visible on Show Desktop".to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_desktop(window: tauri::WebviewWindow, enabled: bool) -> Result<String, String> {
     let hwnd = imp::window_hwnd(&window)?;
     let label = window.label().to_string();
     if enabled {

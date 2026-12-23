@@ -309,6 +309,9 @@ export async function recreateMain(): Promise<void> {
 			alwaysOnBottom: layer !== 'top',
 			skipTaskbar: true,
 			focus: false,
+			// macOS swallows the click that lands on an inactive window. Overlays are always inactive,
+			// so without this their widgets would never receive one.
+			acceptFirstMouse: true,
 			visible: false,
 			dragDropEnabled: false
 		});

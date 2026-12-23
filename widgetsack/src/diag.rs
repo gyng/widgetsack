@@ -38,17 +38,29 @@ pub fn log_file_path(app: AppHandle) -> Result<String, String> {
     Ok(resolve_log_file(&app)?.to_string_lossy().into_owned())
 }
 
-/// Open the log folder in Explorer (creating it first, so a fresh install still has somewhere to
+#[cfg(target_os = "windows")]
+const FOLDER_OPENER: &str = "explorer.exe";
+#[cfg(target_os = "macos")]
+const FOLDER_OPENER: &str = "/usr/bin/open";
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+const FOLDER_OPENER: &str = "xdg-open";
+
+/// Show `dir` in the system file manager, creating it first.
+pub fn open_folder(dir: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    std::process::Command::new(FOLDER_OPENER)
+        .arg(dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Open the log folder in the file manager (creating it first, so a fresh install still has somewhere to
 /// land). Best-effort: spawn failure is returned as the error string.
 #[tauri::command(async)]
 pub fn reveal_log_dir(app: AppHandle) -> Result<(), String> {
     let dir = dir_to_reveal(&resolve_log_file(&app)?);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::process::Command::new("explorer.exe")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    open_folder(&dir)
 }
 
 /// Open the `sacks/` folder (the exported `<name>.sack.json` bundles, under the app config root —
@@ -59,12 +71,7 @@ pub fn reveal_log_dir(app: AppHandle) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn reveal_sacks_dir(app: AppHandle) -> Result<(), String> {
     let dir = crate::file_io::config_root(&app)?.join("sacks");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::process::Command::new("explorer.exe")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    open_folder(&dir)
 }
 
 #[cfg(test)]

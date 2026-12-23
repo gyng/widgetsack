@@ -11,7 +11,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
 
-/// A widget's hit rect in physical screen pixels (computed and sent by the frontend).
+/// A widget's hit rect in physical screen pixels (computed and sent by the frontend). Stored in the
+/// cursor's space, which on macOS is points (see `to_cursor_space`).
 /// Also reused for the work-area query (backend → frontend), hence Serialize.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 pub struct ScreenRect {
@@ -22,6 +23,17 @@ pub struct ScreenRect {
 }
 
 impl ScreenRect {
+    /// This rect with every coordinate divided by `scale`.
+    #[cfg(any(test, target_os = "macos"))]
+    fn unscaled(self, scale: f64) -> Self {
+        ScreenRect {
+            x: self.x / scale,
+            y: self.y / scale,
+            w: self.w / scale,
+            h: self.h / scale,
+        }
+    }
+
     fn contains(&self, x: f64, y: f64) -> bool {
         x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
     }
@@ -40,8 +52,26 @@ pub fn set_interactive_rects(
     label: String,
     rects: Vec<ScreenRect>,
 ) {
+    let rects = to_cursor_space(&app, &label, rects);
     let alive = || app.get_webview_window(&label).is_some();
     store_rects(&state, label.clone(), rects, alive);
+}
+
+/// macOS has no shared physical space: each window reports positions multiplied by its OWN display's
+/// scale, so with mixed-DPI displays they don't compare. Points are global, so use those. The frontend
+/// re-sends rects whenever a window moves or changes scale.
+#[cfg(target_os = "macos")]
+fn to_cursor_space(app: &AppHandle, label: &str, rects: Vec<ScreenRect>) -> Vec<ScreenRect> {
+    let scale = app
+        .get_webview_window(label)
+        .and_then(|window| window.scale_factor().ok())
+        .unwrap_or(1.0);
+    rects.into_iter().map(|r| r.unscaled(scale)).collect()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn to_cursor_space(_app: &AppHandle, _label: &str, rects: Vec<ScreenRect>) -> Vec<ScreenRect> {
+    rects
 }
 
 /// Store (or, for an empty list, clear) `label`'s rects — unless `alive()` says the window is gone.
@@ -88,7 +118,12 @@ fn cursor_position<R: Runtime>(_app: &AppHandle<R>) -> Option<(f64, f64)> {
     Some((f64::from(point.x), f64::from(point.y)))
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn cursor_position<R: Runtime>(_app: &AppHandle<R>) -> Option<(f64, f64)> {
+    crate::macos::cursor_position()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn cursor_position<R: Runtime>(app: &AppHandle<R>) -> Option<(f64, f64)> {
     app.cursor_position().ok().map(|pos| (pos.x, pos.y))
 }
@@ -149,7 +184,7 @@ pub fn run_clickthrough_watcher<R: Runtime>(app: AppHandle<R>) {
 
 /// The work area (the monitor minus the taskbar) for the calling window's monitor, in
 /// PHYSICAL screen pixels. The frontend converts to local logical px for the flow root
-/// bounds (Phase 5b — taskbar awareness). Windows-only; errors elsewhere.
+/// bounds (Phase 5b — taskbar awareness). On macOS it excludes the menu bar and the Dock.
 #[tauri::command]
 pub fn current_work_area(window: tauri::WebviewWindow) -> Result<ScreenRect, String> {
     work_area_for(&window)
@@ -191,14 +226,24 @@ fn work_area_for(window: &tauri::WebviewWindow) -> Result<ScreenRect, String> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn work_area_for(_window: &tauri::WebviewWindow) -> Result<ScreenRect, String> {
-    Err("work area is only available on Windows".to_string())
+fn work_area_for(window: &tauri::WebviewWindow) -> Result<ScreenRect, String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "no current monitor".to_string())?;
+    let area = monitor.work_area();
+    Ok(ScreenRect {
+        x: area.position.x.into(),
+        y: area.position.y.into(),
+        w: area.size.width.into(),
+        h: area.size.height.into(),
+    })
 }
 
 /// EXPERIMENTAL "wallpaper layer" for the calling overlay window. When `enabled`, parent it to the
 /// desktop's WorkerW so it renders ON the wallpaper — behind the desktop icons and every app window,
 /// surviving Show Desktop (the Wallpaper-Engine trick). When disabled, re-attach it to the
-/// desktop root so it's a normal top-level overlay again. Windows-only; a no-op error elsewhere.
+/// desktop root so it's a normal top-level overlay again. On macOS this is a window level (macos.rs).
 #[tauri::command]
 pub fn set_overlay_wallpaper(
     window: tauri::WebviewWindow,
@@ -384,7 +429,17 @@ unsafe extern "system" fn enum_find_workerw(
     BOOL(0) // found the icon host → stop enumerating
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn set_wallpaper_parent(window: &tauri::WebviewWindow, enabled: bool) -> Result<String, String> {
+    if !enabled {
+        // The frontend sets the next layer's level right after.
+        return Ok("left the wallpaper layer".to_string());
+    }
+    crate::macos::place(window, crate::macos::Layer::Wallpaper);
+    Ok("on the wallpaper, below the desktop icons".to_string())
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn set_wallpaper_parent(_window: &tauri::WebviewWindow, _enabled: bool) -> Result<String, String> {
     Err("the wallpaper layer is only available on Windows".to_string())
 }
@@ -394,6 +449,21 @@ mod tests {
     use super::{
         InteractiveRects, ScreenRect, ShellProbe, WallpaperHost, store_rects, wallpaper_host,
     };
+
+    #[test]
+    fn unscaled_rects_match_a_cursor_in_points() {
+        // A 2x display to the right of a 1x primary: its window reports (1920, 0) points as 3840 px.
+        let sent = ScreenRect {
+            x: 3840.0 + 200.0,
+            y: 100.0,
+            w: 80.0,
+            h: 40.0,
+        };
+        let rect = sent.unscaled(2.0);
+        assert!(rect.contains(2020.0, 50.0));
+        assert!(rect.contains(2059.0, 69.0));
+        assert!(!rect.contains(2060.0, 50.0));
+    }
 
     #[test]
     fn wallpaper_host_prefers_progmans_child_workerw_on_24h2() {

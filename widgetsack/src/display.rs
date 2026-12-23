@@ -94,11 +94,23 @@ pub(crate) fn wide_to_string(buf: &[u16]) -> String {
 /// gathered so far (or none), never an error — this only enriches a label. `async` so the CCD
 /// queries run on a blocking-pool thread, not the main/UI thread (a sync command would): the studio
 /// calls this on every display-topology change, when those APIs are slowest.
+#[cfg(not(target_os = "macos"))]
 #[tauri::command]
 pub async fn list_display_names() -> Vec<DisplayName> {
     tokio::task::spawn_blocking(enumerate)
         .await
         .unwrap_or_default()
+}
+
+/// AppKit's screen list is main-thread only (and cheap), so hop there.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn list_display_names(app: tauri::AppHandle) -> Vec<DisplayName> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let _ = app.run_on_main_thread(move || {
+        let _ = tx.send(crate::macos::displays());
+    });
+    rx.await.unwrap_or_default()
 }
 
 #[cfg(target_os = "windows")]

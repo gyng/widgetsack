@@ -64,6 +64,12 @@ tauri-plugin-autostart = "2"
 # Credential configs: sealed with AES-GCM (pure Rust) under a key kept in the login Keychain (keychain.rs).
 aes-gcm = "0.11"
 security-framework = "3"
+# Window levels, Spaces behaviour, cursor and display identity (macos.rs). Same versions as Tauri's.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSScreen", "NSWindow"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFUUID"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGDirectDisplay", "CGDisplayConfiguration", "CGEvent", "CGEventTypes", "CGWindowLevel"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSString", "NSValue"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 win-gsmtc = { version = "0.1.0", features = ["serde"] }

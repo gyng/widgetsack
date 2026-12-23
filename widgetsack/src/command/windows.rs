@@ -180,6 +180,9 @@ pub fn set_overlay_focusable(
         return Ok(());
     }
     window.set_focusable(focusable).map_err(|e| e.to_string())?;
+    // tao's flag only stops the window becoming key there; a click would still activate the app.
+    #[cfg(target_os = "macos")]
+    crate::macos::set_activates(&window, focusable);
     if focusable && activate {
         window.set_focus().map_err(|e| e.to_string())?;
     }
@@ -207,6 +210,7 @@ pub fn set_window_interactive(
             // A rescued window must be activatable (its JS may be dead and unable to lift
             // WS_EX_NOACTIVATE itself); a live overlay re-applies its focus policy on its own.
             let _ = win.set_focusable(true);
+            leave_low_level(&win);
             let _ = win.show();
             let _ = win.set_focus();
         } else {
@@ -216,6 +220,14 @@ pub fn set_window_interactive(
         }
     }
     Ok(())
+}
+
+/// macOS never raises a window above its level, so one in a below-windows layer has to leave it before
+/// it can come forward. Elsewhere raising is enough. The overlay re-applies its layer on its own.
+fn leave_low_level<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
+    if cfg!(target_os = "macos") && focus_policy_applies(win.label()) {
+        let _ = win.set_always_on_bottom(false);
+    }
 }
 
 /// Make EVERY app window interactive again and bring it forward — the backend "panic button" for a
@@ -230,6 +242,7 @@ pub fn rescue_all<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         clickthrough::forget_window(&rects, &label);
         let _ = win.set_ignore_cursor_events(false);
         let _ = win.set_focusable(true); // lift the overlay's WS_EX_NOACTIVATE (see set_overlay_focusable)
+        leave_low_level(&win);
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
@@ -267,6 +280,8 @@ pub(crate) fn respawn_main_hidden(app: &tauri::AppHandle, reason: &str) {
         .always_on_top(false)
         .always_on_bottom(true)
         .skip_taskbar(true)
+        .accept_first_mouse(true) // macOS: see reconcileOverlays in overlay.ts
+        .focused(false) // on macOS a focused webview activates the whole app when created
         .visible(false)
         .disable_drag_drop_handler()
         // Same WebView2 args as every other window (shared user-data folder) — see mcp::browser_args.

@@ -325,7 +325,20 @@ fn shell_open(url: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/// `url` passed `url_allowed`, so it is an https URL and can't be read as an option or a file.
+#[cfg(target_os = "macos")]
+fn shell_open(url: &str) -> Result<(), String> {
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg(url)
+        .status()
+        .map_err(|e| e.to_string())?;
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| format!("open failed ({status})"))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn shell_open(_url: &str) -> Result<(), String> {
     Err("opening URLs is only supported on Windows".to_string())
 }

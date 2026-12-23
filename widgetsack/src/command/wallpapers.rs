@@ -75,12 +75,7 @@ pub fn wallpaper_path(app: tauri::AppHandle, name: String) -> Result<String, Str
 #[tauri::command(async)]
 pub fn open_wallpapers_dir(app: tauri::AppHandle) -> Result<(), String> {
     let dir = wallpapers_dir(&app)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::process::Command::new("explorer")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    crate::diag::open_folder(&dir)
 }
 
 #[cfg(test)]
