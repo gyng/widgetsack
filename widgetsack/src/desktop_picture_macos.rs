@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::{NonNull, null, null_mut};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
 use block2::RcBlock;
@@ -164,32 +164,27 @@ fn rgb(colour: &NSColor) -> Option<[u8; 3]> {
 // --- Dynamic pictures ----------------------------------------------------------------------------
 
 /// The images of a file for the light and the dark appearance.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Frames {
     light: usize,
     dark: usize,
 }
 
+type Version = (PathBuf, Option<SystemTime>);
+
 /// Which image of `path` to show. A dynamic picture names a light and a dark one; ones that follow the
 /// sun or the clock do too, and get the same treatment.
 pub fn frame(path: &Path, modified: Option<SystemTime>) -> usize {
     /// Asked on every poll, and reading it opens the file.
-    static KNOWN: Mutex<Option<HashMap<PathBuf, (Option<SystemTime>, Frames)>>> = Mutex::new(None);
+    static KNOWN: LazyLock<Mutex<HashMap<Version, Frames>>> = LazyLock::new(Mutex::default);
+    let version = (path.to_path_buf(), modified);
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    let known = known.get_or_insert_default();
-    let frames = match known.get(path) {
-        Some((at, frames)) if *at == modified => *frames,
-        _ => {
-            let frames = autoreleasepool(|_| {
-                Source::open(path).map_or(Frames { light: 0, dark: 0 }, |s| s.frames())
-            });
-            if known.len() >= 16 {
-                known.clear();
-            }
-            known.insert(path.to_path_buf(), (modified, frames));
-            frames
-        }
-    };
+    if known.len() >= 16 && !known.contains_key(&version) {
+        known.clear();
+    }
+    let frames = *known.entry(version).or_insert_with(|| {
+        autoreleasepool(|_| Source::open(path).map_or(Frames::default(), |s| s.frames()))
+    });
     // Absent means light.
     let style =
         NSUserDefaults::standardUserDefaults().stringForKey(ns_string!("AppleInterfaceStyle"));
