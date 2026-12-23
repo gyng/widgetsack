@@ -119,6 +119,15 @@ function modMatch(required: boolean | undefined, actual: boolean | undefined): b
 	return !!required === !!actual;
 }
 
+// On macOS the shortcuts are Cmd-based. Triggers stay written with `ctrl`: there, a live Cmd counts as
+// it (Ctrl itself keeps working) and hints say Cmd.
+let cmdAsCtrl = false;
+
+/** Turn the macOS shortcut convention on or off (set once at startup, by useKeyboard). */
+export function setCmdAsCtrl(on: boolean): void {
+	cmdAsCtrl = on;
+}
+
 /** Normalize a raw KeyboardEvent-shaped object into a chord (DOM-free so it is trivially testable). */
 export function parseKeyEvent(e: {
 	key: string;
@@ -131,10 +140,10 @@ export function parseKeyEvent(e: {
 	return {
 		key: e.key.toLowerCase(),
 		code: e.code,
-		ctrl: e.ctrlKey,
+		ctrl: e.ctrlKey || (cmdAsCtrl && e.metaKey),
 		shift: e.shiftKey,
 		alt: e.altKey,
-		meta: e.metaKey
+		meta: e.metaKey && !cmdAsCtrl
 	};
 }
 
@@ -297,7 +306,7 @@ function withMods(mods: string[], core: string): string {
 export function formatTrigger(trigger: Trigger): string {
 	if (trigger.type === 'key') {
 		const mods: string[] = [];
-		if (trigger.ctrl) mods.push('Ctrl');
+		if (trigger.ctrl) mods.push(cmdAsCtrl ? 'Cmd' : 'Ctrl');
 		if (trigger.shift) mods.push('Shift');
 		if (trigger.alt) mods.push('Alt');
 		if (trigger.meta) mods.push('Cmd');

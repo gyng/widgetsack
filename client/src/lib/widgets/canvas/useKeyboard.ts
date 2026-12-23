@@ -13,9 +13,13 @@ import {
 	matchKeyChord,
 	mergeOverrides,
 	parseKeyEvent,
+	setCmdAsCtrl,
 	type ControlContext,
 	type ControlOverrides
 } from '../../core/controls';
+import { isMacWebview } from '../../core/platform';
+
+setCmdAsCtrl(isMacWebview(navigator.userAgent));
 
 const GRID = 8;
 const NUDGE: Record<string, [number, number]> = {

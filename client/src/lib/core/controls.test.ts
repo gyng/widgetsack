@@ -14,6 +14,7 @@ import {
 	parseControlOverrides,
 	parseKeyEvent,
 	registerControl,
+	setCmdAsCtrl,
 	type Control,
 	type ControlContext,
 	type Trigger
@@ -52,6 +53,34 @@ describe('parseKeyEvent', () => {
 				metaKey: false
 			})
 		).toEqual({ key: 's', code: 'KeyS', ctrl: true, shift: false, alt: false, meta: false });
+	});
+});
+
+describe('the macOS Cmd convention', () => {
+	afterEach(() => setCmdAsCtrl(false));
+	const press = (mods: { ctrlKey?: boolean; metaKey?: boolean }) =>
+		parseKeyEvent({
+			key: 's',
+			code: 'KeyS',
+			ctrlKey: false,
+			shiftKey: false,
+			altKey: false,
+			metaKey: false,
+			...mods
+		});
+	const save: Trigger = { type: 'key', key: 's', ctrl: true };
+
+	it('accepts Cmd and Ctrl for a ctrl trigger, and names it Cmd', () => {
+		setCmdAsCtrl(true);
+		expect(chordMatches(save, press({ metaKey: true }))).toBe(true);
+		expect(chordMatches(save, press({ ctrlKey: true }))).toBe(true);
+		expect(chordMatches(save, press({}))).toBe(false);
+		expect(formatTrigger(save)).toBe('Cmd+S');
+	});
+
+	it('leaves the Windows key alone elsewhere', () => {
+		expect(chordMatches(save, press({ metaKey: true }))).toBe(false);
+		expect(formatTrigger(save)).toBe('Ctrl+S');
 	});
 });
 

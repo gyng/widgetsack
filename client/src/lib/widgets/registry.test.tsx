@@ -66,6 +66,13 @@ describe('registry', () => {
 		expect(getByTestId('stub').textContent).toBe('42');
 	});
 
+	it('paletteItems leaves out widgets with no macOS backend, on macOS only', () => {
+		const types = (mac: boolean) => paletteItems(mac).map((i) => i.type);
+		expect(types(false)).toContain('volume');
+		expect(types(true)).not.toContain('volume');
+		expect(types(true)).toContain('clock');
+	});
+
 	it('paletteItems falls back to the type as label when meta has none', () => {
 		registerWidget({ type: 'test-nolabel-widget' }, StubMeter);
 		const item = paletteItems().find((i) => i.type === 'test-nolabel-widget')!;

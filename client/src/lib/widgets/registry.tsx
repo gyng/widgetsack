@@ -4,6 +4,7 @@
 // registered by core/widget on load; this attaches their components.
 
 import type { ComponentType } from 'react';
+import { isMacWebview, MAC_UNSUPPORTED_WIDGETS } from '../core/platform';
 import { getMeta, listMetas, registerMeta, type WidgetMeta } from '../core/widget';
 import { asMeter, type MeterComponent, type MeterProps } from './meterProps';
 import Gauge from './meters/Gauge';
@@ -102,10 +103,13 @@ export function registerWidget<P extends MeterProps>(
 }
 
 /** Palette items (registered metas that have a component), in registration order. `category` is
- * the palette group header (builtins declare one; plugin widgets default to the plugin name). */
-export function paletteItems(): { type: string; label: string; category?: string }[] {
+ * the palette group header (builtins declare one; plugin widgets default to the plugin name).
+ * Widgets that can't work on this platform are left out. */
+export function paletteItems(
+	mac: boolean = isMacWebview(navigator.userAgent)
+): { type: string; label: string; category?: string }[] {
 	return listMetas()
-		.filter((m) => components[m.type])
+		.filter((m) => components[m.type] && !(mac && MAC_UNSUPPORTED_WIDGETS.has(m.type)))
 		.map((m) => ({ type: m.type, label: m.label ?? m.type, category: m.category }));
 }
 
