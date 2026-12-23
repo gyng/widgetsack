@@ -2765,16 +2765,19 @@ export default function Canvas({ studio = false }: Props) {
 											Cancel
 										</button>
 									)}
-									<button
-										type="button"
-										aria-label="Studio AI assistant"
-										aria-pressed={assistantOpen}
-										onClick={() => {
-											setAssistantOpen((open) => !open);
-										}}
-									>
-										<Icon name="chat" /> <span className="bar-label">Assistant</span>
-									</button>
+									{/* Layout and Build have an Assistant tab in the right column instead. */}
+									{navSection !== 'layouts' && !designing && (
+										<button
+											type="button"
+											aria-label="Studio AI assistant"
+											aria-pressed={assistantOpen}
+											onClick={() => {
+												setAssistantOpen((open) => !open);
+											}}
+										>
+											<Icon name="chat" /> <span className="bar-label">Assistant</span>
+										</button>
+									)}
 									{/* Dev/extra-instance badge (main.rs is_dev_instance): a --multi or debug build run
 									    alongside the installed release shows this so the two are distinguishable. */}
 									{devInstance && (
@@ -2945,7 +2948,8 @@ export default function Canvas({ studio = false }: Props) {
 										</button>
 									</div>
 								)}
-								{!designing && (
+								{/* In Layout the picker is at the top of the left column. */}
+								{!designing && navSection !== 'layouts' && (
 									<div className="monitor-badge monitor-switcher">
 										<Select
 											menuMinWidth={480}

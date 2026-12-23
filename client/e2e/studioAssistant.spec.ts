@@ -31,7 +31,7 @@ test('assistant stays open across studio sections without replacing their conten
 	const log = watchConsole(page);
 	await page.setViewportSize({ width: 1024, height: 768 });
 	await gotoStudio(page);
-	await page.getByRole('button', { name: 'Studio AI assistant', exact: true }).click();
+	await page.getByRole('tab', { name: 'Assistant', exact: true }).click();
 	await page.getByRole('tab', { name: 'Built-in', exact: true }).click();
 	const sidebar = page.getByRole('complementary', { name: 'Studio AI assistant' });
 	await expect(page.locator('.inspector.docked')).not.toBeVisible();
@@ -108,7 +108,7 @@ test('native agent setup fits a compact studio and refresh discovers an installe
 					})
 				: invoke(command, args);
 	});
-	await page.getByRole('button', { name: 'Studio AI assistant', exact: true }).click();
+	await page.getByRole('tab', { name: 'Assistant', exact: true }).click();
 	await page.getByRole('tab', { name: 'Built-in', exact: true }).click();
 	const sidebar = page.getByRole('complementary', { name: 'Studio AI assistant' });
 	await expect(sidebar.getByText(/No installed agent found/)).toBeVisible();
@@ -216,7 +216,7 @@ test('the docked assistant controls real editor state and each batch can be undo
 			return invoke(command, args);
 		};
 	});
-	await page.getByRole('button', { name: 'Studio AI assistant', exact: true }).click();
+	await page.getByRole('tab', { name: 'Assistant', exact: true }).click();
 	await page.getByRole('tab', { name: 'Built-in', exact: true }).click();
 	const sidebar = page.getByRole('complementary', { name: 'Studio AI assistant' });
 	await expect(sidebar).toBeVisible();

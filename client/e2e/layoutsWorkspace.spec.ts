@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, addWidget } from './helpers';
+import { gotoStudio, addWidget, openSection } from './helpers';
 
 test('Custom templates become named reusable widgets and preserve browsing state', async ({
 	page
@@ -64,7 +64,7 @@ test('compact Layouts keeps canvas tools visible and swaps properties for Assist
 	const tools = page.locator('.studio-subbar');
 	await expect(tools.getByRole('button', { name: 'Fit', exact: true })).toBeVisible();
 	expect(await tools.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-	await page.getByRole('button', { name: 'Studio AI assistant', exact: true }).click();
+	await page.getByRole('tab', { name: 'Assistant', exact: true }).click();
 	await expect(page.locator('.studio-assistant')).toBeVisible();
 	expect((await page.locator('.canvas.studio').boundingBox())!.width).toBeGreaterThanOrEqual(400);
 	await expect(page.locator('.inspector .detail-tabs')).not.toBeVisible();
@@ -191,16 +191,18 @@ test('preview tiles adapt from two to three columns, remember their view and kee
 	);
 });
 
-test('canvas monitor picker mirrors the main picker and keeps its menu in the viewport', async ({
-	page
-}) => {
+test('Layout shows one monitor picker and one way into the Assistant', async ({ page }) => {
 	await page.setViewportSize({ width: 980, height: 680 });
 	await gotoStudio(page);
-	const main = page.getByRole('combobox', { name: 'Monitor', exact: true });
-	const secondary = page.getByRole('combobox', { name: 'Canvas monitor', exact: true });
-	await expect(secondary).toContainText('Mock-1920');
-	expect((await secondary.textContent())!.trim()).toBe((await main.textContent())!.trim());
-	await secondary.click();
+	const picker = page.getByRole('combobox', { name: 'Monitor', exact: true });
+	const onCanvas = page.getByRole('combobox', { name: 'Canvas monitor', exact: true });
+	const barButton = page.getByRole('button', { name: 'Studio AI assistant', exact: true });
+	await expect(picker).toContainText('Mock-1920');
+	await expect(onCanvas).toHaveCount(0);
+	await expect(barButton).toHaveCount(0);
+	await expect(page.getByRole('tab', { name: 'Assistant', exact: true })).toBeVisible();
+
+	await picker.click();
 	const menu = page.locator('.np-select-menu:visible');
 	const bounds = await menu.boundingBox();
 	expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -208,6 +210,10 @@ test('canvas monitor picker mirrors the main picker and keeps its menu in the vi
 	expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 	await expect(menu.getByRole('option').first()).toContainText('1920×1080');
 	await page.keyboard.press('Escape');
+
+	// Sections without those columns still need a way in.
+	await openSection(page, 'themes');
+	await expect(barButton).toBeVisible();
 });
 
 test('Templates and My widgets share the Widgets card spacing in list and preview views', async ({
