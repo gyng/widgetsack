@@ -16,7 +16,7 @@ Studio is one frame with three columns, built from text and space.
 The stylesheet is [studio.css](../../client/src/lib/studio/studio.css) and the components are in
 [kit.tsx](../../client/src/lib/studio/kit.tsx). Build every column and page from the kit.
 
-1. Give each column or page one title, set in Geist Pixel Square. Do not add other heading sizes.
+1. Give each column or page one title. Set every heading in Geist Pixel Square, in the two sizes below only.
 2. Show actions as plain text. Use at most one filled (`primary`) action in a view.
 3. Do not draw boxes around groups. Separate them with space. Use a line only between two different kinds of thing.
 4. Open rare settings in place with `Section`. Do not add tabs, and do not nest sections.
@@ -39,6 +39,7 @@ All sizes below are CSS pixels before the user's display scaling.
 | ------- | ------------------ | -------------------------------- |
 | Caption | 12 / 16            | One-line help under a setting    |
 | Body    | 14 / 20            | Everything else in Studio        |
+| Heading | 16 / 20            | Sections and group labels        |
 | Title   | 22 / 28            | The one title of a column or page |
 
 Do not use size alone to show importance. Combine placement, spacing, and weight. Avoid reducing

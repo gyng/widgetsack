@@ -161,6 +161,7 @@
 }
 .st-label {
 	padding: 16px 0 4px;
+	font: 400 16px/20px var(--ui-font-display);
 	color: var(--st-mute);
 }
 
@@ -488,8 +489,10 @@
 	gap: 12px;
 	width: 100%;
 	min-height: 36px;
+	font: 400 16px/20px var(--ui-font-display);
 }
 .st .st-section > h2 > button::after {
+	font: 14px/20px var(--ui-font);
 	content: '+' / '';
 	color: var(--st-mute);
 }
@@ -497,6 +500,7 @@
 	content: '–' / '';
 }
 .st-section-meta {
+	font: 14px/20px var(--ui-font);
 	margin-left: 8px;
 }
 .st-note + :is(.st-note, .st-field) {
