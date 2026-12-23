@@ -1,0 +1,421 @@
+//! macOS menu bar: live readings beside the tray icon, and a panel of widgets under it.
+//!
+//! PROTOTYPE. Configured by an optional `menubar.json` in the config folder (the defaults below apply
+//! without one), read at startup and each time the panel opens; there is no studio editor yet. The text
+//! is made here rather than in a webview so an idle menu bar costs no renderer. The panel is an ordinary
+//! webview window (client: MenuBarPanel.tsx) created on first use and hidden, not destroyed, after.
+
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use tauri::window::{Effect, EffectState, EffectsBuilder};
+use tauri::{AppHandle, Listener, Manager, PhysicalPosition, Rect, WebviewUrl, WindowEvent};
+
+use crate::{bridge, log, sensors};
+
+pub const PANEL: &str = "menubar";
+pub const TRAY: &str = "main";
+const PANEL_WIDTH: f64 = 320.0;
+/// Must match MenuBarPanel.css.
+const PANEL_PADDING: f64 = 12.0;
+const PANEL_GAP: f64 = 8.0;
+const PANEL_FOOTER: f64 = 36.0;
+/// Clicking the icon while the panel is open first takes its focus (which hides it), then arrives as a
+/// click. Within this long, that click means "close", not "open again".
+const REOPEN_GUARD: Duration = Duration::from_millis(300);
+
+/// Mirrors `MenuBarConfig` in client/src/lib/bridge/menubar.ts.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct Config {
+    enabled: bool,
+    items: Vec<Item>,
+    widgets: Vec<PanelWidget>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+struct Item {
+    sensor: String,
+    #[serde(default)]
+    label: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+struct PanelWidget {
+    r#type: String,
+    height: f64,
+    #[serde(default)]
+    config: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        let item = |sensor: &str, label: &str| Item {
+            sensor: sensor.into(),
+            label: label.into(),
+        };
+        let widget = |r#type: &str, height| PanelWidget {
+            r#type: r#type.into(),
+            height,
+            config: Default::default(),
+        };
+        Config {
+            enabled: true,
+            items: vec![item("cpu.total", "CPU"), item("mem.used", "MEM")],
+            widgets: vec![
+                widget("cpu", 120.0),
+                widget("gpu", 70.0),
+                widget("disks", 80.0),
+                widget("battery", 50.0),
+                widget("wifi", 60.0),
+                widget("volume", 40.0),
+            ],
+        }
+    }
+}
+
+#[derive(Default)]
+struct State {
+    config: Config,
+    values: BTreeMap<String, String>,
+    title: String,
+    hidden_at: Option<Instant>,
+}
+
+#[derive(Default)]
+pub struct MenuBar(Mutex<State>);
+
+impl MenuBar {
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// PURE SEAM: a reading short enough for the menu bar. Units follow the sensor id's naming.
+fn format_value(sensor: &str, value: f64) -> String {
+    let ends = |suffixes: &[&str]| suffixes.iter().any(|suffix| sensor.ends_with(suffix));
+    if ends(&["down", "up", ".read", ".write"]) {
+        return format!("{}/s", bytes(value));
+    }
+    if ends(&[".temp"]) {
+        return format!("{value:.0}°");
+    }
+    if ends(&[".bytes", ".total", ".free", ".available", "vram.used"]) && sensor != "cpu.total"
+        || sensor.starts_with("disk.") && ends(&[".used"])
+    {
+        return bytes(value);
+    }
+    if ends(&[".pct", ".percent", ".util"]) || ["cpu.total", "mem.used"].contains(&sensor) {
+        return format!("{value:.0}%");
+    }
+    if value.fract() == 0.0 {
+        format!("{value:.0}")
+    } else {
+        format!("{value:.1}")
+    }
+}
+
+fn bytes(value: f64) -> String {
+    let mut value = value.max(0.0);
+    for unit in ["B", "K", "M", "G"] {
+        if value < 1000.0 {
+            let decimals = usize::from(value < 10.0 && unit != "B" && unit != "K");
+            return format!("{value:.decimals$}{unit}");
+        }
+        value /= 1024.0;
+    }
+    format!("{value:.1}T")
+}
+
+/// PURE SEAM: the text beside the icon. A sensor without a reading yet shows a dash.
+fn title(items: &[Item], values: &BTreeMap<String, String>) -> String {
+    items
+        .iter()
+        .map(|item| {
+            let value = values.get(&item.sensor).map_or("–", String::as_str);
+            format!("{} {value}", item.label).trim().to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("  ")
+}
+
+/// PURE SEAM: fold a telemetry batch into `values`, keeping only the shown sensors.
+fn absorb(items: &[Item], values: &mut BTreeMap<String, String>, batch: &serde_json::Value) {
+    for sample in batch.as_array().into_iter().flatten() {
+        let Some(sensor) = sample["sensor"].as_str() else {
+            continue;
+        };
+        if !items.iter().any(|item| item.sensor == sensor) {
+            continue;
+        }
+        let value = &sample["value"]["value"];
+        let text = match (value.as_f64(), value.as_str()) {
+            (Some(number), _) => format_value(sensor, number),
+            (_, Some(text)) => text.chars().take(24).collect(),
+            _ => continue,
+        };
+        values.insert(sensor.to_string(), text);
+    }
+}
+
+fn panel_height(widgets: &[PanelWidget]) -> f64 {
+    let content: f64 = widgets
+        .iter()
+        .map(|widget| widget.height.clamp(20.0, 600.0) + PANEL_GAP)
+        .sum();
+    content + 2.0 * PANEL_PADDING + PANEL_FOOTER
+}
+
+/// PURE SEAM: the panel's top-left, centred under the icon and kept on its display.
+fn panel_position(icon: (f64, f64, f64, f64), width: f64, screen: (f64, f64)) -> (f64, f64) {
+    let (x, y, w, h) = icon;
+    let (left, screen_width) = screen;
+    let max = (left + screen_width - width).max(left);
+    ((x + w / 2.0 - width / 2.0).clamp(left, max), y + h)
+}
+
+fn load(app: &AppHandle) -> Config {
+    let Ok(dir) = crate::file_io::config_root(app) else {
+        return Config::default();
+    };
+    match std::fs::read_to_string(dir.join("menubar.json")) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|err| {
+            log::warn("menubar", "menubar.json is not valid; using the defaults")
+                .field("error", err)
+                .emit();
+            Config::default()
+        }),
+        Err(_) => Config::default(),
+    }
+}
+
+/// Adopt `config`: tell the sensor loop what the text needs, and redraw it.
+fn apply(app: &AppHandle, config: Config) {
+    let demand: HashSet<String> = if config.enabled {
+        config
+            .items
+            .iter()
+            .map(|item| item.sensor.clone())
+            .collect()
+    } else {
+        HashSet::new()
+    };
+    sensors::set_internal_demand(
+        &app.state::<sensors::ActiveSensors>(),
+        "menubar-text",
+        demand,
+    );
+    app.state::<MenuBar>().lock().config = config;
+    redraw(app);
+}
+
+fn redraw(app: &AppHandle) {
+    let text = {
+        let menubar = app.state::<MenuBar>();
+        let mut state = menubar.lock();
+        let text = if state.config.enabled {
+            title(&state.config.items, &state.values)
+        } else {
+            String::new()
+        };
+        if text == state.title {
+            return;
+        }
+        state.title.clone_from(&text);
+        text
+    };
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.set_title(Some(text));
+    }
+}
+
+pub fn init(app: &AppHandle) {
+    apply(app, load(app));
+    // Every source (hardware, Home Assistant, MQTT, …) reports on this one event.
+    let handle = app.clone();
+    app.listen_any(bridge::TELEMETRY_EVENT, move |event| {
+        {
+            let menubar = handle.state::<MenuBar>();
+            let mut state = menubar.lock();
+            if !state.config.enabled || state.config.items.is_empty() {
+                return;
+            }
+            let Ok(batch) = serde_json::from_str(event.payload()) else {
+                return;
+            };
+            let State { config, values, .. } = &mut *state;
+            absorb(&config.items, values, &batch);
+        }
+        redraw(&handle);
+    });
+}
+
+/// The icon was pressed. Returns false when the menu bar is switched off, so the caller can fall back
+/// to opening the studio.
+pub fn toggle_panel(app: &AppHandle, icon: Rect) -> bool {
+    let config = load(app);
+    let enabled = config.enabled && !config.widgets.is_empty();
+    let height = panel_height(&config.widgets);
+    apply(app, config);
+    if !enabled {
+        return false;
+    }
+    let just_hidden = app
+        .state::<MenuBar>()
+        .lock()
+        .hidden_at
+        .is_some_and(|at| at.elapsed() < REOPEN_GUARD);
+    let existing = app.get_webview_window(PANEL);
+    if just_hidden {
+        return true;
+    }
+    if let Some(panel) = &existing
+        && panel.is_visible().unwrap_or(false)
+    {
+        let _ = panel.hide();
+        return true;
+    }
+    if let Err(err) = show_panel(app, existing, icon, height) {
+        log::warn("menubar", "could not open the panel")
+            .field("error", err)
+            .emit();
+    }
+    true
+}
+
+fn show_panel(
+    app: &AppHandle,
+    existing: Option<tauri::WebviewWindow>,
+    icon: Rect,
+    height: f64,
+) -> tauri::Result<()> {
+    let panel = match existing {
+        Some(panel) => panel,
+        None => build_panel(app)?,
+    };
+    let (at, size) = (
+        icon.position.to_physical::<f64>(1.0),
+        icon.size.to_physical::<f64>(1.0),
+    );
+    let monitor = app
+        .monitor_from_point(at.x + size.width / 2.0, at.y)?
+        .or(app.primary_monitor()?);
+    let (scale, screen, screen_height) = monitor.map_or((1.0, (0.0, f64::MAX), f64::MAX), |m| {
+        (
+            m.scale_factor(),
+            (f64::from(m.position().x), f64::from(m.size().width)),
+            f64::from(m.size().height) / m.scale_factor(),
+        )
+    });
+    // Leave room for the menu bar and a margin; the panel scrolls past that.
+    let height = height.min(screen_height - 80.0);
+    panel.set_size(tauri::LogicalSize::new(PANEL_WIDTH, height))?;
+    let (x, y) = panel_position(
+        (at.x, at.y, size.width, size.height),
+        PANEL_WIDTH * scale,
+        screen,
+    );
+    panel.set_position(PhysicalPosition::new(x, y + 4.0 * scale))?;
+    panel.show()?;
+    panel.set_focus()
+}
+
+fn build_panel(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+    let panel = tauri::WebviewWindowBuilder::new(app, PANEL, WebviewUrl::App("/".into()))
+        .title("widgetsack menu bar")
+        .inner_size(PANEL_WIDTH, 100.0)
+        .decorations(false)
+        .transparent(true)
+        .effects(
+            EffectsBuilder::new()
+                .effect(Effect::Popover)
+                .state(EffectState::Active)
+                .radius(12.0)
+                .build(),
+        )
+        .resizable(false)
+        .visible(false)
+        .focused(false)
+        .accept_first_mouse(true)
+        .build()?;
+    let app = app.clone();
+    let window = panel.clone();
+    panel.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Focused(false)) && window.is_visible().unwrap_or(false) {
+            let _ = window.hide();
+            app.state::<MenuBar>().lock().hidden_at = Some(Instant::now());
+        }
+    });
+    Ok(panel)
+}
+
+/// The panel's widgets, for its webview.
+#[tauri::command]
+pub fn menubar_config(app: AppHandle) -> Config {
+    load(&app)
+}
+
+/// The panel's "Open studio" button.
+#[tauri::command]
+pub async fn menubar_open_studio(app: AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || crate::open_or_focus_studio(&handle));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_are_compact_and_carry_the_right_unit() {
+        for (sensor, value, text) in [
+            ("cpu.total", 12.4, "12%"),
+            ("mem.used", 63.0, "63%"),
+            ("mem.used.bytes", 9.5 * 1024.0 * 1024.0 * 1024.0, "9.5G"),
+            ("net.down", 1_300_000.0, "1.2M/s"),
+            ("net.up", 0.0, "0B/s"),
+            ("gpu.temp", 61.2, "61°"),
+            ("disk.system.used", 2048.0, "2K"),
+            ("disk.system.used.pct", 57.0, "57%"),
+            ("gpu.util", 33.0, "33%"),
+            ("ha.sensor.room", 21.45, "21.4"),
+        ] {
+            assert_eq!(format_value(sensor, value), text, "{sensor}");
+        }
+    }
+
+    #[test]
+    fn title_shows_each_item_and_a_dash_until_it_reports() {
+        let items = Config::default().items;
+        let mut values = BTreeMap::new();
+        absorb(
+            &items,
+            &mut values,
+            &serde_json::json!([
+                { "sensor": "cpu.total", "ts_ms": 1, "value": { "kind": "scalar", "value": 7.0 } },
+                { "sensor": "unrelated", "ts_ms": 1, "value": { "kind": "scalar", "value": 7.0 } }
+            ]),
+        );
+        assert_eq!(title(&items, &values), "CPU 7%  MEM –");
+        assert_eq!(values.len(), 1);
+    }
+
+    #[test]
+    fn a_partial_file_keeps_the_other_defaults() {
+        let config: Config =
+            serde_json::from_str(r#"{ "items": [{ "sensor": "gpu.util" }] }"#).unwrap();
+        assert!(config.enabled);
+        assert_eq!(config.items.len(), 1);
+        assert_eq!(config.widgets, Config::default().widgets);
+    }
+
+    #[test]
+    fn the_panel_is_centred_and_never_leaves_its_display() {
+        let at = |x| panel_position((x, 0.0, 40.0, 24.0), 300.0, (0.0, 1000.0));
+        assert_eq!(at(500.0), (370.0, 24.0));
+        assert_eq!(at(980.0).0, 700.0);
+        assert_eq!(at(10.0).0, 0.0);
+    }
+}

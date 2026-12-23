@@ -237,6 +237,9 @@ fn leave_low_level<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
 pub fn rescue_all<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let rects = app.state::<clickthrough::InteractiveRects>();
     for (label, win) in app.webview_windows() {
+        if label == "menubar" {
+            continue; // a popup that belongs hidden until its icon is clicked
+        }
         // Forget its per-widget rects first (see set_window_interactive): otherwise the watcher
         // re-enables click-through as soon as the cursor crosses a rect, undoing the rescue.
         clickthrough::forget_window(&rects, &label);

@@ -1,0 +1,51 @@
+/* Paddings, gap and footer height must match the PANEL_* sizes in widgetsack/src/menubar.rs. The
+   window itself draws the system's popover material behind this. */
+.menubar-panel {
+	/* The default widget tokens assume a dark background; this one follows the system. */
+	--np-fg: #1d1d1f;
+	--np-muted: rgb(0 0 0 / 60%);
+	--np-label: rgb(0 0 0 / 70%);
+	--np-track: rgb(0 0 0 / 14%);
+	--np-border: rgb(0 0 0 / 30%);
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	height: 100vh;
+	padding: 12px;
+	overflow-y: auto;
+	color: var(--np-fg);
+	font-family: -apple-system, sans-serif;
+	user-select: none;
+}
+
+.mb-slot {
+	position: relative;
+	flex: none;
+}
+
+.mb-studio {
+	flex: none;
+	height: 28px;
+	margin-top: auto;
+	border: 0;
+	border-radius: 6px;
+	background: rgb(128 128 128 / 20%);
+	color: inherit;
+	font: inherit;
+	font-size: 13px;
+}
+
+.mb-studio:hover {
+	background: rgb(128 128 128 / 32%);
+}
+
+@media (prefers-color-scheme: dark) {
+	.menubar-panel {
+		--np-fg: #f5f5f7;
+		--np-muted: rgb(255 255 255 / 60%);
+		--np-label: rgb(255 255 255 / 75%);
+		--np-track: rgb(255 255 255 / 15%);
+		--np-border: rgb(255 255 255 / 30%);
+	}
+}

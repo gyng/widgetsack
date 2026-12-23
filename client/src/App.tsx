@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import Canvas from './lib/widgets/Canvas';
 import DragSnapLayer from './lib/widgets/DragSnapLayer';
+import MenuBarPanel from './lib/widgets/MenuBarPanel';
+import { isMenuBarWindow } from './lib/bridge/menubar';
 import { isStudioWindow } from './lib/overlay';
 import { SpectrumContext } from './lib/widgets/spectrumContext';
 import { spectrumSource } from './lib/audio/source';
@@ -14,6 +16,7 @@ import { spectrumSource } from './lib/audio/source';
 // by every Spectrum meter. The Spectrum meter reads it from context (self-sourcing, like Cpu).
 export default function App() {
 	const studio = useMemo(() => isStudioWindow(), []);
+	if (isMenuBarWindow()) return <MenuBarPanel />;
 	return (
 		<SpectrumContext.Provider value={spectrumSource}>
 			<div className={studio ? 'app studio' : 'app'}>

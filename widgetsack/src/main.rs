@@ -61,6 +61,8 @@ mod media_macos;
 pub mod media_model;
 #[cfg(windows)]
 mod media_windows;
+#[cfg(target_os = "macos")]
+mod menubar;
 pub mod mqtt;
 pub mod navguard;
 pub mod netconn;
@@ -295,7 +297,7 @@ async fn main() -> Result<(), ()> {
                 // the plugin only re-applies a saved POSITION if it still intersects a CONNECTED
                 // monitor (else it lets the OS place the window), so the studio never reopens
                 // off-screen on a since-disconnected display.
-                .with_denylist(&["main"])
+                .with_denylist(&["main", "menubar"])
                 .build(),
         )
         // A `main` page that starts (re)loading is a fresh main — built by Rust's respawn OR by the
@@ -396,6 +398,10 @@ async fn main() -> Result<(), ()> {
             custom_html::release_custom_html,
             command::ai_usage::read_ai_usage,
             is_dev_instance,
+            #[cfg(target_os = "macos")]
+            menubar::menubar_config,
+            #[cfg(target_os = "macos")]
+            menubar::menubar_open_studio,
             command::layouts::load_layout,
             command::layouts::save_layout,
             command::layouts::backup_layout,
@@ -687,7 +693,7 @@ async fn main() -> Result<(), ()> {
             // Mark a dev / extra instance in the tooltip too (matches the studio "dev" badge), so a
             // --multi / debug instance is identifiable from the tray.
             let dev_suffix = if is_dev_instance() { " (dev)" } else { "" };
-            let _tray = TrayIconBuilder::new()
+            let _tray = TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip(format!(
                     "widgetsack v{}{}: click to open studio",
@@ -739,6 +745,22 @@ async fn main() -> Result<(), ()> {
                 // Left-click (primary button release) opens the designer; right-click still shows
                 // the menu above. Match on the button-up edge so a single click fires once.
                 .on_tray_icon_event(|tray, event| {
+                    // macOS menus open on the press, and the panel decides what the press means.
+                    #[cfg(target_os = "macos")]
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state,
+                        rect,
+                        ..
+                    } = event
+                    {
+                        if button_state == MouseButtonState::Down
+                            && !menubar::toggle_panel(tray.app_handle(), rect)
+                        {
+                            open_or_focus_studio(tray.app_handle());
+                        }
+                        return;
+                    }
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
@@ -749,6 +771,11 @@ async fn main() -> Result<(), ()> {
                     }
                 })
                 .build(app)?;
+            #[cfg(target_os = "macos")]
+            {
+                app.manage(menubar::MenuBar::default());
+                menubar::init(app.handle());
+            }
 
             // Global hotkey: toggle edit mode from anywhere (a passive click-through
             // overlay receives no in-app keys). Flips the backend-owned edit state and broadcasts

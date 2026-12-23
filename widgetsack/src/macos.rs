@@ -89,6 +89,18 @@ pub fn webview_ready(webview: &Webview) {
         return;
     }
     let Some(window) = window else { return };
+    if webview.label() == crate::menubar::PANEL {
+        with_window(&window, |ns| {
+            ns.setCollectionBehavior(
+                NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | NSWindowCollectionBehavior::Transient
+                    | NSWindowCollectionBehavior::IgnoresCycle
+                    | NSWindowCollectionBehavior::FullScreenAuxiliary,
+            );
+            ns.setLevel(CGWindowLevelForKey(CGWindowLevelKey::PopUpMenuWindowLevelKey) as isize);
+        });
+        return;
+    }
     with_window(&window, |ns| {
         ns.setCollectionBehavior(
             NSWindowCollectionBehavior::CanJoinAllSpaces

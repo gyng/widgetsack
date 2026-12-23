@@ -841,6 +841,12 @@ fn record_window_demand(
     Some(added)
 }
 
+/// Demand from the backend itself rather than a window (the macOS menu bar text).
+#[cfg(target_os = "macos")]
+pub(crate) fn set_internal_demand(state: &ActiveSensors, key: &str, ids: HashSet<String>) {
+    record_window_demand(state, key, ids, || true);
+}
+
 /// Discover dynamic identifiers without refreshing disk capacity, I/O, clocks, or GPU values.
 #[tauri::command]
 pub fn get_system_sensor_catalog() -> Vec<String> {
