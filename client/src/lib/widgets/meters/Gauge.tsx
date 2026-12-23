@@ -104,6 +104,7 @@ function LinearGauge({
 	const { vertical } = directionAxis(direction);
 	const pct = `${frac * 100}%`;
 	const filled = pipFilledCount(frac, segments);
+	const length = vertical ? { height: pct, width: '100%' } : { width: pct, height: '100%' };
 	const bar =
 		segments > 0 ? (
 			// preserveAspectRatio="none" stretches the 0..100 box to the strip, so the rect
@@ -124,15 +125,8 @@ function LinearGauge({
 			</svg>
 		) : (
 			<div className="linear-track" data-part="track" style={{ background: trackCss }}>
-				<div
-					className="linear-fill"
-					data-part="fill"
-					style={
-						vertical
-							? { background: fillCss, height: pct, width: '100%' }
-							: { background: fillCss, width: pct, height: '100%' }
-					}
-				/>
+				<div className="ghost" data-part="ghost" style={{ background: fillCss, ...length }} />
+				<div className="linear-fill" data-part="fill" style={{ background: fillCss, ...length }} />
 			</div>
 		);
 	const valueText = (
@@ -229,6 +223,18 @@ export default function Gauge({
 					strokeWidth={STROKE}
 				/>
 				<circle
+					className="arc ghost"
+					data-part="ghost"
+					cx={SIZE / 2}
+					cy={SIZE / 2}
+					r={R}
+					fill="none"
+					style={{ stroke: fillCss }}
+					strokeWidth={STROKE}
+					strokeDasharray={arcDasharray(C, 360, frac)}
+					strokeLinecap="butt"
+				/>
+				<circle
 					className="arc"
 					data-part="fill"
 					cx={SIZE / 2}
@@ -318,6 +324,18 @@ export default function Gauge({
 					style={{ stroke: trackCss }}
 					strokeWidth={STROKE}
 					strokeDasharray={arcDasharray(C, sw)}
+					strokeLinecap="round"
+				/>
+				<circle
+					className="arc ghost"
+					data-part="ghost"
+					cx={SIZE / 2}
+					cy={SIZE / 2}
+					r={R}
+					fill="none"
+					style={{ stroke: fillCss }}
+					strokeWidth={STROKE}
+					strokeDasharray={arcDasharray(C, sw, frac)}
 					strokeLinecap="round"
 				/>
 				<circle

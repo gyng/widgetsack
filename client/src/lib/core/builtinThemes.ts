@@ -9,14 +9,18 @@
 import { readableInk } from './palette';
 import { DEFAULT_TOKENS, swatchFromTokens, tokensToCss, type Swatch, type Tokens } from './tokens';
 import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
+import { OVERDRIVE_CSS, VECTORSCOPE_GPU_CSS } from './shaderThemes';
+import { VECTORSCOPE_CSS } from './vectorscope';
 import { HAIRLINE_CSS, TYPE_CSS, PIXEL_CSS } from './widgetStyles';
 
-export type BuiltinGroup = 'minimal' | 'classic' | 'light' | 'dark' | 'fun';
+export type BuiltinGroup = 'minimal' | 'vectorscope' | 'classic' | 'light' | 'dark' | 'fun';
 export type BuiltinTheme = {
 	id: string;
 	name: string;
 	group: BuiltinGroup;
 	css: string;
+	tokens: Tokens; // the `:root` block of `css`, without the theme's rules
+	colors: Tokens; // the color tokens alone, usable as a palette on another theme
 	swatch: Swatch; // a {bg, accent, fg} preview for the picker
 };
 
@@ -56,6 +60,7 @@ type Spec = {
 	npAccent?: string;
 	npFg?: string;
 	npLabel?: string;
+	npMuted?: string;
 	npTrack?: string;
 	npBg?: string;
 	font?: string;
@@ -94,6 +99,7 @@ function specTokens(s: Spec): Tokens {
 		'--ui-border': s.border,
 		/* v8 ignore next -- every catalog spec supplies borderStrong; fallback protects future specs. */
 		'--ui-border-strong': s.borderStrong ?? s.border,
+		/* v8 ignore next -- same invariant as above. */
 		'--ui-control-line': readableInk(s.borderStrong ?? s.border, s.bg, 3),
 		'--ui-accent-rgb': hexToRgb(ink(s.accent)),
 		'--ui-accent-fg': ink(accentFg),
@@ -106,7 +112,7 @@ function specTokens(s: Spec): Tokens {
 		// --- widgets ---
 		'--np-accent': s.npAccent ?? s.accent,
 		'--np-fg': s.npFg ?? s.fg,
-		'--np-muted': s.light ? 'rgba(0, 0, 0, 0.55)' : 'rgba(255, 255, 255, 0.6)',
+		'--np-muted': s.npMuted ?? (s.light ? 'rgba(0, 0, 0, 0.55)' : 'rgba(255, 255, 255, 0.6)'),
 		'--np-label': s.npLabel ?? accentFg,
 		'--np-track': s.npTrack ?? (s.light ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.15)'),
 		'--np-bg': s.npBg ?? (s.light ? 'rgba(255, 255, 255, 0.7)' : 'rgba(10, 10, 12, 0.6)'),
@@ -196,6 +202,88 @@ const MINIMAL_SPECS: Spec[] = [
 		npFg: '#ffffff',
 		npLabel: 'rgb(218, 237, 226)',
 		rules: HAIRLINE_CSS
+	}
+];
+
+// Pale beams on black glass. Amber is kept for what is selected and red for danger, so a warning is
+// plain bright text. Only the beam differs between the three.
+const SCOPE = {
+	group: 'vectorscope',
+	bg: '#050807',
+	surface: '#050807',
+	raised: '#0b110f',
+	border: '#1c2825',
+	borderStrong: '#6fa89b',
+	fg: '#e9ebe0',
+	fgMuted: '#a9b8b0',
+	fgDim: '#8d9c95',
+	accent: '#ffb347',
+	accentFg: '#ffb347',
+	danger: '#ff5a41',
+	success: '#8df5dc',
+	warn: '#e9ebe0',
+	npLabel: '#a9b8b0',
+	npMuted: '#a9b8b0',
+	npBg: '#050807',
+	font: GEIST,
+	fontDisplay: `'${pixelFont('Square')}', ${GEIST}`,
+	rules: VECTORSCOPE_CSS
+} satisfies Partial<Spec>;
+const SCOPE_SPECS: Spec[] = [
+	{
+		...SCOPE,
+		id: 'vectorscope',
+		name: 'Vectorscope',
+		npAccent: '#8df5dc',
+		npTrack: 'rgba(111, 168, 155, 0.45)'
+	},
+	{
+		...SCOPE,
+		id: 'vectorscope-blue',
+		name: 'Vectorscope Blue',
+		borderStrong: '#6b8fb0',
+		success: '#9fd0ff',
+		npAccent: '#9fd0ff',
+		npTrack: 'rgba(107, 143, 176, 0.45)'
+	},
+	{
+		...SCOPE,
+		id: 'vectorscope-white',
+		name: 'Vectorscope White',
+		borderStrong: '#8b938f',
+		success: '#eef2ee',
+		npAccent: '#eef2ee',
+		npTrack: 'rgba(139, 147, 143, 0.45)'
+	},
+	{
+		...SCOPE,
+		id: 'vectorscope-gpu',
+		name: 'Vectorscope GPU',
+		npAccent: '#8df5dc',
+		npTrack: 'rgba(111, 168, 155, 0.45)',
+		rules: VECTORSCOPE_GPU_CSS
+	},
+	{
+		...SCOPE,
+		id: 'overdrive',
+		name: 'Overdrive GPU',
+		bg: '#07040f',
+		surface: '#07040f',
+		raised: '#120b22',
+		border: '#2a1c48',
+		borderStrong: '#7a5cc0',
+		fg: '#f4efff',
+		fgMuted: '#b9add6',
+		fgDim: '#9d90bd',
+		accent: '#ff6ad5',
+		accentFg: '#ff8ade',
+		success: '#6affc8',
+		npAccent: '#5cf2ff',
+		npLabel: '#cdbff0',
+		npMuted: '#b9add6',
+		npTrack: 'rgba(140, 110, 220, 0.4)',
+		npBg: '#07040f',
+		rules: OVERDRIVE_CSS
 	}
 ];
 
@@ -699,7 +787,8 @@ const SPECS: Spec[] = [
 		successFg: '#0a8c72',
 		warn: '#e1a100'
 	},
-	...MINIMAL_SPECS
+	...MINIMAL_SPECS,
+	...SCOPE_SPECS
 ];
 
 export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
@@ -708,6 +797,8 @@ export const BUILTIN_THEMES: BuiltinTheme[] = SPECS.map((s) => {
 		id: s.id,
 		name: s.name,
 		group: s.group,
+		tokens,
+		colors: Object.fromEntries(Object.entries(tokens).filter(([key]) => !key.includes('font'))),
 		css: s.rules ? `${tokensToCss(tokens)}\n${s.rules}` : tokensToCss(tokens),
 		swatch: swatchFromTokens(tokens)
 	};
@@ -722,7 +813,14 @@ export const DEFAULT_THEME_CSS: string = DEFAULT_THEME.css;
 export const DEFAULT_THEME_SWATCH: Swatch = DEFAULT_THEME.swatch;
 
 /** Order the groups appear in the picker. */
-export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = ['minimal', 'classic', 'light', 'dark', 'fun'];
+export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = [
+	'minimal',
+	'vectorscope',
+	'classic',
+	'light',
+	'dark',
+	'fun'
+];
 
 /** True when a selected-theme string names a built-in preset (starts with `builtin:`). */
 export function isBuiltinName(name: string): boolean {

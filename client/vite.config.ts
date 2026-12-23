@@ -82,6 +82,10 @@ export default defineConfig({
 				'src/lib/widgets/meters/CpuCoresCanvas.tsx',
 				'src/lib/widgets/meters/Sparkline.tsx',
 				'src/lib/widgets/meters/Spectrum.tsx',
+				// WebGL2 and page-geometry glue behind the shader themes: happy-dom has neither. The scene
+				// (paths, light decay, sparks) is unit-tested in core/traceScene.test.ts; running and falling
+				// back are in e2e/themeOptions.spec.ts.
+				'src/lib/widgets/shader/{ShaderLayer.tsx,collect.ts,programs.ts,renderer.ts}',
 				// overlay-runtime + DOM/canvas glue (ResizeObserver / getImageData / listen-emit +
 				// window/monitor manipulation): no domain logic, not drivable under happy-dom. Pure seams
 				// live elsewhere (palette.ts for the sampler; per-role reveal in useStudioInit is covered).

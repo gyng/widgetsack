@@ -9,6 +9,12 @@ Notable changes per release. Older releases are described by their auto-generate
 
 - Ten **Minimal** widget styles in Themes: Hairline and Type Only (each in dark and light), Pixel
   Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
+- Theme options: change any theme's font, colors, style and text size at the top of **Themes**, without
+  CSS. A theme can add options of its own.
+- **Vectorscope** themes in green, blue and white: thin lines of light on black, with **Glow** and
+  **Persistence** options.
+- **Vectorscope GPU** and **Overdrive GPU**, which draw the widgets with shaders. Both show their plain
+  look when the graphics card can't be used.
 
 ### Changed
 

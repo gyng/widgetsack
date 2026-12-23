@@ -26,16 +26,12 @@ export default function Bar({
 	const fillCss = color ?? 'var(--np-accent, rgb(119, 196, 211))';
 	const trackCss = track ?? 'var(--np-track, rgba(255, 255, 255, 0.15))';
 
+	const length = { [orientation === 'horizontal' ? 'width' : 'height']: pct };
+
 	return (
 		<div className={`bar np-bar ${orientation}`} data-part="track" style={{ background: trackCss }}>
-			<div
-				className="fill"
-				data-part="fill"
-				style={{
-					background: fillCss,
-					[orientation === 'horizontal' ? 'width' : 'height']: pct
-				}}
-			/>
+			<div className="ghost" data-part="ghost" style={{ background: fillCss, ...length }} />
+			<div className="fill" data-part="fill" style={{ background: fillCss, ...length }} />
 			{label && (
 				<span className="label" data-part="label">
 					{label}

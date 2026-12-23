@@ -39,7 +39,7 @@ describe('themingReferenceMarkdown', () => {
 
 	it('explains the cascade order and the scoping caveat', () => {
 		expect(md).toMatch(/cascade/i);
-		expect(md).toContain('Global token overrides from **Themes → Edit colors**.');
+		expect(md).toContain('Global token overrides from **Themes → Custom values**.');
 		expect(md).toContain('Token overrides and CSS on individual widgets or groups.');
 		expect(md).toContain('CSS selector specificity');
 		expect(md).toContain('dev/theming.md');

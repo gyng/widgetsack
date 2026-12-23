@@ -9,14 +9,14 @@
 	border-radius: var(--np-radius, 2px);
 }
 
-.np-bar.horizontal .fill {
+.np-bar.horizontal :is(.fill, .ghost) {
 	position: absolute;
 	top: 0;
 	left: 0;
 	height: 100%;
 }
 
-.np-bar.vertical .fill {
+.np-bar.vertical :is(.fill, .ghost) {
 	position: absolute;
 	bottom: 0;
 	left: 0;
@@ -32,4 +32,9 @@
 	font-family: var(--np-font, 'Bahnschrift', 'Arial Narrow', sans-serif);
 	font-size: var(--np-text-caption, 11px);
 	color: var(--np-fg, #fff);
+}
+
+/* The last reading, behind the current one. Themes that show it give it a transition, so it lags. */
+.np-bar .ghost {
+	display: none;
 }

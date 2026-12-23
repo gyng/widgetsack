@@ -145,7 +145,45 @@ The app applies and saves the selection automatically.
 To change one of your own themes, select **Edit** on it under **Your themes**.
 Built-in themes are read-only.
 
-To change single colors and fonts without CSS, open **Edit colors** on the same page.
+To change single colors and fonts without CSS, open **Custom values** on the same page.
+
+## Change a theme without CSS
+
+The options at the top of **Themes** work on any theme:
+
+- **Font** sets the widget font. **Geist Pixel** also has a **Font variant**, and keeps small text in Geist.
+- **Colors** takes the colors of another theme.
+- **Style** changes how bars, dials and buttons are drawn.
+- **Text size** scales widget text.
+
+Choose **From theme** to go back to the theme's own look. **Custom** means you set the value yourself
+under **Custom values**.
+
+Some themes add their own options. Vectorscope has **Glow** and **Persistence**, which is how long a
+reading's last position stays lit. Set it to **Off** for no trail.
+
+## Shader themes
+
+**Vectorscope GPU** and **Overdrive GPU** draw the widgets with the graphics card. Vectorscope GPU draws
+only while a reading or its trail changes. Overdrive GPU draws all the time, so it uses more power: lower
+**Frame rate**, **Atmosphere** or **Sparks** if that matters. If the graphics card can't be used, both
+show their plain look.
+
+## Add options to your own theme
+
+Declare each option in a comment in the theme's CSS, and set its default in \`:root\`:
+
+\`\`\`css
+/*
+@setting --my-gap "Spacing" Tight=2px | Normal=4px | Wide=8px
+*/
+:root {
+  --my-gap: 4px;
+  --np-gap: var(--my-gap);
+}
+\`\`\`
+
+The option appears on the **Themes** page while the theme is selected.
 
 ## Use a different theme on each monitor
 
@@ -180,12 +218,12 @@ For equal selectors and importance, later declarations take priority.
 
 1. Built-in defaults.
 2. The selected theme.
-3. Global token overrides from **Themes → Edit colors**.
+3. Global token overrides from **Themes → Custom values**.
 4. Styles saved with a custom widget.
 5. Token overrides and CSS on individual widgets or groups.
 
 Global token overrides stay active when you change themes.
-To remove them, open **Themes → Edit colors** and select **Clear overrides**.
+To remove them, open **Themes → Custom values** and select **Clear overrides**.
 The label includes the number of overrides.
 Overrides under **Appearance** in the right column apply to the selected widget or group only.
 
@@ -207,7 +245,7 @@ The [developer theming guide](dev/theming.md) explains selectors and style assem
 
 ## Fonts
 
-Enter an installed font in **Themes → Edit colors**, or set \`font-family\` in CSS.
+Enter an installed font in **Themes → Custom values**, or set \`font-family\` in CSS.
 The \`--np-font\` token controls body text. The \`--np-font-display\` token controls larger readings and headings.
 
 ## Sharing themes

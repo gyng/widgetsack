@@ -64,7 +64,7 @@ test('design presets apply to global or widget tokens in one undoable edit', asy
 			getComputedStyle(document.documentElement).getPropertyValue('--np-text-body').trim()
 		);
 	const original = await rootBody();
-	await openPart(studioPage(page), 'Edit colors');
+	await openPart(studioPage(page), 'Custom values');
 	await pick(page, studioPage(page), 'Design style', 'Soft');
 	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
 	await expect.poll(rootBody).toBe('20px');
@@ -95,7 +95,7 @@ test('presentation presets affect one placement or the layout without changing r
 	await page.keyboard.press('Control+z');
 	await expect(group).not.toHaveCSS('--np-presentation-mode', 'minimal');
 	await openSection(page, 'themes');
-	await openPart(studioPage(page), 'Edit colors');
+	await openPart(studioPage(page), 'Custom values');
 	await pick(page, studioPage(page), 'Widget presentation', 'Detailed');
 	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
 	await expect(page.locator(`.world [data-id="${groupId}"][data-group]`)).toHaveCSS(

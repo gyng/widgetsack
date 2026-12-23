@@ -99,6 +99,9 @@ export const TYPE_CSS = `${HAIRLINE_CSS}
 .np-gauge:not(.np-gauge-linear) .value { font-size: 32px; }
 .np-gauge:not(.np-gauge-linear) .unit { baseline-shift: -0.42em; }`;
 
+/** Readings in the display face, for a font whose small text is set in another one. */
+export const READING_FONT_CSS = `${W} :where(${READINGS}, ${FIGURES}, .value, .np-ticker-price) { font-family: var(--np-font-display); }`;
+
 const SEGMENTS = '#000 0 8px, transparent 8px 10px';
 
 /** Segmented bars and larger numerals. The same for every Geist Pixel face: only the font differs. */

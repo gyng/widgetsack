@@ -109,3 +109,9 @@ describe('Studio kit', () => {
 		expect(screen.getByText('in use')).toBeInTheDocument();
 	});
 });
+
+it('titles a row only from plain text, which is what can be cut off', () => {
+	render(<Item name={<b>Bold</b>} meta={<i>note</i>} />);
+	expect(screen.getByText('Bold').parentElement).not.toHaveAttribute('title');
+	expect(screen.getByText('note').parentElement).not.toHaveAttribute('title');
+});

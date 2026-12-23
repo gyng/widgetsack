@@ -65,6 +65,9 @@ import {
 } from '../core/solve';
 import { assembleStyles } from '../core/style';
 import { extractFontFamilies, tokensToCss } from '../core/tokens';
+import { composeTheme, themeOptionEdit, themeSettings } from '../core/themeOptions';
+import { shaderOf } from '../core/traceScene';
+import StageGrid from './canvas/StageGrid';
 import BackgroundLayer from './BackgroundLayer';
 import { findNode, findParent, removeNode } from '../core/layoutEdit';
 import { PANEL_SELECTOR } from './canvas/stageHit';
@@ -186,6 +189,7 @@ registerBuiltinPlugins();
 // pane-local <Suspense> boundaries below, which keep the desktop widgets and Studio chrome visible
 // while a chunk loads. The studio also warms these on mount (effect below) to reduce loading waits.
 // StyleLayer is NOT lazy — both roles render it on every paint.
+const ShaderLayer = lazy(() => import('./shader/ShaderLayer'));
 const Inspector = lazy(() => import('./Inspector'));
 const ThemesPage = lazy(() => import('../studio/pages/ThemesPage'));
 const SensorsPage = lazy(() => import('../studio/pages/SensorsPage'));
@@ -665,6 +669,15 @@ export default function Canvas({ studio = false }: Props) {
 		() => (Object.keys(tokenOverrides).length ? tokensToCss(tokenOverrides) : ''),
 		[tokenOverrides]
 	);
+	// The selected theme with the simple options (font, colors, style) applied.
+	const composedTheme = useMemo(
+		() => composeTheme(selectedTheme, selectedTheme ? themeCss : DEFAULT_THEME_CSS, tokenOverrides),
+		[selectedTheme, themeCss, tokenOverrides]
+	);
+	const shader = useMemo(
+		() => shaderOf(`${composedTheme}\n${tokenCss}`),
+		[composedTheme, tokenCss]
+	);
 	const styleCss = useMemo(
 		() =>
 			assembleStyles({
@@ -672,7 +685,7 @@ export default function Canvas({ studio = false }: Props) {
 				// of truth — meters resolve bare var(--np-*) to a defined value, and the theme + overrides
 				// (appended after) still win via the cascade.
 				// The token overrides go separately so a broken theme (dropped) can't take them with it.
-				themeCss: selectedTheme ? themeCss : DEFAULT_THEME_CSS,
+				themeCss: composedTheme,
 				tokenCss,
 				library,
 				monitor,
@@ -681,7 +694,7 @@ export default function Canvas({ studio = false }: Props) {
 				// assembleStyles; say so, or a sack's CSS silently does nothing.
 				onRejectCss: (sel, reason) => console.warn(`[style] dropped css for ${sel}: ${reason}`)
 			}),
-		[selectedTheme, themeCss, tokenCss, library, monitor]
+		[composedTheme, tokenCss, library, monitor]
 	);
 
 	// Load every font family named ANYWHERE in the assembled stylesheet — the font tokens AND any
@@ -2436,8 +2449,14 @@ export default function Canvas({ studio = false }: Props) {
 						{/* The full-monitor wallpaper layer, behind every widget. Inside .world so it scales/pans
 					    with the monitor view in the studio and fills the screen 1:1 on an overlay. */}
 						<BackgroundLayer spec={showBackground ? bg : undefined} resolveSrc={resolveWallpaper} />
+						{shader && (
+							<Suspense fallback={null}>
+								<ShaderLayer key={shader} kind={shader} />
+							</Suspense>
+						)}
 						{studio && (
 							<>
+								<StageGrid />
 								<div
 									className="monitor-frame"
 									style={{
@@ -3123,6 +3142,17 @@ export default function Canvas({ studio = false }: Props) {
 																onEdit: openThemeEditor,
 																onDuplicate: duplicateTheme,
 																onDelete: deleteTheme
+															}}
+															shader={shader}
+															options={{
+																overrides: tokenOverrides,
+																settings: themeSettings(composedTheme),
+																onOption: (option, value) =>
+																	handleOp({
+																		op: 'setTokens',
+																		tokens: themeOptionEdit(tokenOverrides, option, value)
+																	}),
+																onSetting: (key, value) => handleOp({ op: 'setToken', key, value })
 															}}
 															onEditCss={() => openThemeEditor()}
 															autoTheme={autoTheme}

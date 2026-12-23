@@ -100,7 +100,7 @@ It does not change sensors or plugin settings.
 4. Select **Apply preset**.
 
 **Detail** sets how many labels, charts, and readings show. **Style** sets the surface. **Density** sets the text size, spacing, and control size.
-To apply a preset to the whole layout, open **Themes → Edit colors**.
+To apply a preset to the whole layout, open **Themes → Custom values**.
 
 A preset on a linked copy affects that copy only. It does not change sources, commands, saved credentials, or the shared widget.
 Each widget supports different labels, charts, and readings. Date-only clocks and custom HTML keep their purpose.

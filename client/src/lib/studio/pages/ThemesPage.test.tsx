@@ -24,6 +24,8 @@ const page = (active = '', autoTheme = auto()) => {
 				onDuplicate: vi.fn(),
 				onDelete: vi.fn()
 			}}
+			shader={null}
+			options={{ overrides: {}, settings: [], onOption: vi.fn(), onSetting: vi.fn() }}
 			onEditCss={onEditCss}
 			autoTheme={autoTheme}
 			tokens={{ values: {}, onSet: vi.fn(), onClear: vi.fn() }}
@@ -31,7 +33,7 @@ const page = (active = '', autoTheme = auto()) => {
 	);
 	return onEditCss;
 };
-const openColors = () => fireEvent.click(screen.getByRole('button', { name: 'Edit colors' }));
+const openColors = () => fireEvent.click(screen.getByRole('button', { name: 'Custom values' }));
 
 describe('ThemesPage', () => {
 	it.each([
@@ -45,12 +47,11 @@ describe('ThemesPage', () => {
 		expect(onEditCss).toHaveBeenCalledOnce();
 	});
 
-	it('keeps colors closed, then shows the preview and takes colors from the background', () => {
+	it('shows the preview, and takes colors from the background once opened', () => {
 		const autoTheme = auto();
 		page('', autoTheme);
-		expect(screen.queryByRole('group', { name: 'Theme preview' })).toBeNull();
-		openColors();
 		expect(screen.getByRole('group', { name: 'Theme preview' })).toBeVisible();
+		openColors();
 		fireEvent.click(screen.getByRole('button', { name: 'Use background image colors' }));
 		expect(autoTheme.run).toHaveBeenCalledOnce();
 	});

@@ -406,6 +406,18 @@
 	justify-self: end;
 }
 
+/* Short settings in as many columns as fit, so what follows stays in view. */
+.st-options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 0 40px;
+	max-width: 1080px;
+}
+.st-page .st-options > .st-field:not([data-stack='true']) {
+	grid-template-columns: 96px minmax(0, 1fr);
+	gap: 0 8px;
+}
+
 /* Sliders and color wells use the browser's own control in the theme's colors. */
 .st :where(input[type='range']):not([data-w] *) {
 	appearance: none;

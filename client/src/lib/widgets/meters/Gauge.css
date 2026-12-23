@@ -109,3 +109,18 @@
 	align-items: center;
 	gap: 2px;
 }
+
+/* The last reading, behind the current one. Themes that show it give it a transition, so it lags. */
+.np-gauge .ghost {
+	display: none;
+}
+.np-gauge-linear .linear-track {
+	position: relative;
+}
+.np-gauge-linear .ghost {
+	position: absolute;
+	inset: 0 auto auto 0;
+}
+.np-gauge-linear:is([data-dir='rtl'], [data-dir='btt']) .ghost {
+	inset: auto 0 0 auto;
+}

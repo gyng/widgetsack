@@ -1,0 +1,36 @@
+.stage-grid {
+	--cell: 96px;
+	--arm: calc(10px / var(--zoom, 1));
+	--hair: calc(1px / var(--zoom, 1));
+	display: none;
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+/* A repeating tile can hold one bar, so each layer draws one arm of every cross. The light is the paint
+   and the bars are the mask. */
+.stage-grid::before,
+.stage-grid::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(
+		circle calc(180px / var(--zoom, 1)) at var(--px, -100%) var(--py, -100%),
+		var(--ui-fg),
+		color-mix(in srgb, var(--ui-fg-dim) 35%, transparent)
+	);
+	mask-size: var(--cell) var(--cell);
+	mask-composite: intersect;
+}
+.stage-grid::before {
+	mask-image:
+		linear-gradient(to right, #000 var(--arm), transparent 0),
+		linear-gradient(to bottom, #000 var(--hair), transparent 0);
+	mask-position: calc(var(--arm) / -2) calc(var(--hair) / -2);
+}
+.stage-grid::after {
+	mask-image:
+		linear-gradient(to right, #000 var(--hair), transparent 0),
+		linear-gradient(to bottom, #000 var(--arm), transparent 0);
+	mask-position: calc(var(--hair) / -2) calc(var(--arm) / -2);
+}

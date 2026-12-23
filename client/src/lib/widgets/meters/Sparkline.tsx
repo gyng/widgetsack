@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { sparklineBars, sparklinePoints } from './sparklineMath';
 import { nextScroll, scrollAt, type ScrollClock } from './scrollClock';
+import { publishTrace } from '../shader/traces';
 import './Sparkline.css';
 
 type Props = {
@@ -122,6 +123,16 @@ export default function Sparkline({
 				scroll.current,
 				playback.current ? p.smoothDelay : 0
 			);
+			publishTrace(canvas, {
+				width: w,
+				height: h,
+				points: bars.flatMap(({ x, y, w: bw }): [number, number][] => [
+					[x, h],
+					[x, y],
+					[x + bw, y],
+					[x + bw, h]
+				])
+			});
 			ctx.fillStyle = paint;
 			for (const b of bars) ctx.fillRect(b.x, b.y, b.w, b.h);
 			// Baseline axis: a thin line at the bottom the bars rise from (default on).
@@ -142,6 +153,7 @@ export default function Sparkline({
 			scroll.current,
 			playback.current ? p.smoothDelay : 0
 		);
+		publishTrace(canvas, { points: pts, width: w, height: h });
 		if (pts.length === 0) return;
 		if (p.fill) {
 			ctx.fillStyle = paint;

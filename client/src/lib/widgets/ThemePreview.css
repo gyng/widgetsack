@@ -1,5 +1,6 @@
 /* Representative meters on the theme's own ground, so light and dark themes are both readable. */
 .st-preview {
+	position: relative; /* a shader theme draws over this box */
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);
 	align-items: center;

@@ -100,6 +100,19 @@ describe('builtinGroups', () => {
 	});
 });
 
+describe('vectorscope themes', () => {
+	it('keeps amber for selection and red for danger, whatever the beam color', () => {
+		for (const id of ['vectorscope', 'vectorscope-blue', 'vectorscope-white']) {
+			const { tokens, css } = builtinById(id)!;
+			expect(tokens['--ui-accent-fg']).toBe('#ffb347');
+			expect(tokens['--np-danger']).toBe('#ff5a41');
+			const amber = Object.keys(tokens).filter((key) => tokens[key].includes('ffb347'));
+			expect(amber).toEqual(['--ui-accent-fg']); // no widget token uses it
+			expect(cssBraceImbalance(css)).toBeNull();
+		}
+	});
+});
+
 describe('minimal widget styles', () => {
 	const css = (id: string) => builtinById(id)!.css;
 

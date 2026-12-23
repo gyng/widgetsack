@@ -1,6 +1,6 @@
 # Widget design presets
 
-1. Open **Themes**, then open **Edit colors**.
+1. Open **Themes**, then open **Custom values**.
 2. Under **Preset**, choose the **Detail**: Minimal, Compact, or Detailed.
 3. Choose a **Style** and a **Density**.
 4. Select **Apply preset**.
