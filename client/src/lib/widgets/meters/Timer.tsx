@@ -66,7 +66,7 @@ export function TimerView({
 							title="Reset"
 							aria-label="Reset"
 						>
-							↺
+							<Icon name="refresh" />
 						</button>
 					)}
 				</div>

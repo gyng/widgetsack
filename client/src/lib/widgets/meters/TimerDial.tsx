@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type PointerEvent, type CSSProperties } from 'react';
+import { useRef, useState, type PointerEvent, type CSSProperties } from 'react';
 import { dialMinutes } from '../../core/timerDial';
 import { formatDuration } from '../../core/timer';
 import './TimerDial.css';
@@ -22,7 +22,6 @@ export default function TimerDial({
 	onSet: (seconds: number) => void;
 	onToggle: () => void;
 }) {
-	const id = useId();
 	const drag = useRef<{ id: number; minutes: number } | null>(null);
 	const [preview, setPreview] = useState<number | null>(null);
 	const minutes = preview ?? Math.min(60, seconds / 60);
@@ -106,48 +105,38 @@ export default function TimerDial({
 				}}
 			>
 				<svg viewBox="0 0 200 200" aria-hidden="true">
-					<defs>
-						<radialGradient id={`${id}-face`}>
-							<stop stopColor="#f6f3eb" />
-							<stop offset="1" stopColor="#c8c4bb" />
-						</radialGradient>
-						<linearGradient id={`${id}-knob`} x2="1" y2="1">
-							<stop stopColor="#fffdf7" />
-							<stop offset="0.5" stopColor="#e2ded5" />
-							<stop offset="1" stopColor="#aaa79f" />
-						</linearGradient>
-					</defs>
-					<circle cx="100" cy="100" r="97" className="dial-rim" />
-					<circle cx="100" cy="100" r="91" fill={`url(#${id}-face)`} />
-					{Array.from({ length: 61 }, (_, i) => (
-						<g key={i} transform={`rotate(${i * 5 - 150} 100 100)`}>
-							<line x1="100" y1="15" x2="100" y2={i % 5 === 0 ? 24 : 19} className="dial-tick" />
-						</g>
-					))}
-					{Array.from({ length: 13 }, (_, i) => {
-						const radians = ((i * 25 - 150) * Math.PI) / 180;
-						return (
-							<text
-								key={i}
-								x={100 + Math.sin(radians) * 70}
-								y={100 - Math.cos(radians) * 70}
-								className="dial-mark"
-							>
-								{i * 5}
-							</text>
-						);
-					})}
-					<circle cx="101" cy="104" r="49" className="dial-shadow" />
-					<g data-knob transform={`rotate(${angle} 100 100)`}>
-						<circle cx="100" cy="100" r="47" fill={`url(#${id}-knob)`} className="dial-knob" />
-						<path d="M100 55 L95 67 L105 67 Z" className="dial-pointer" />
-						<rect x="93" y="76" width="14" height="50" rx="7" className="dial-grip" />
+					{/* The ring opens at the bottom: 300° for 60 minutes, starting 150° before the top. */}
+					<g transform="rotate(120 100 100)">
+						<circle cx="100" cy="100" r="92" pathLength="360" className="dial-track" />
+						<circle
+							cx="100"
+							cy="100"
+							r="92"
+							pathLength="360"
+							className="dial-left"
+							strokeDasharray={`${minutes * 5} 360`}
+						/>
 					</g>
+					{Array.from({ length: 61 }, (_, i) => (
+						<line
+							key={i}
+							x1="100"
+							y1="18"
+							x2="100"
+							y2={i % 5 === 0 ? 26 : 21}
+							transform={`rotate(${i * 5 - 150} 100 100)`}
+							className={i % 5 === 0 ? 'dial-tick major' : 'dial-tick'}
+						/>
+					))}
+					<g data-knob transform={`rotate(${angle} 100 100)`}>
+						<circle cx="100" cy="18" r="16" className="dial-hit" />
+						<line x1="100" y1="2" x2="100" y2="34" className="dial-grip" />
+					</g>
+					<text x="100" y="100" className="timer-time" data-part="value">
+						{formatDuration(Math.ceil(minutes * 60), 'mm:ss')}
+					</text>
 				</svg>
 			</div>
-			<span className="timer-time" data-part="value">
-				{formatDuration(Math.ceil(minutes * 60), 'mm:ss')}
-			</span>
 			<span className="dial-hint">
 				{preview !== null
 					? 'Release to start'
