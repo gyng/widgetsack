@@ -115,6 +115,8 @@ widgetsack/                 Rust / Tauri backend (the workspace member)
                             (URL form: local_url.rs) instead of shipping bytes through the JSON bridge
     audio.rs                WASAPI loopback FFT → spectrum widget frames over a Tauri Channel
     windowmgr.rs            Foreign-window enumeration + landing-zone snapping (Win32 edge)
+    macos.rs                macOS edge: window levels, Spaces, activation, cursor, display identity
+    keychain.rs             macOS credential encryption (AES-GCM, key in the login Keychain)
     display.rs              Friendly monitor names via the Windows CCD API
     control.rs              Opt-in localhost agent-control HTTP endpoint (media/HA actuation)
     clickthrough.rs         Per-widget interactive rects + click-through cursor watcher
@@ -190,8 +192,10 @@ Generated / vendored — **do not hand-edit**: `client/node_modules/`, `target/`
 
 > **Build platforms: Windows (shipping) and macOS (in development, unreleased).** The backend
 > builds, tests and runs on both; `win-gsmtc`, WebView2 and Win32 code is `cfg`-gated to Windows, and
-> many features are still stubs on macOS. Don't ship a macOS build yet: `secure_config.rs` stores
-> credentials unencrypted off Windows. Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+> many features are still stubs on macOS. macOS window, Spaces and display code lives in `macos.rs`;
+> credentials are sealed with a login-Keychain key (`keychain.rs`). Widgets with no macOS backend are
+> hidden from the palette (`core/platform.ts`): remove a type there when you implement it. The macOS
+> build is unsigned, so don't distribute it yet. Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 > The React client and its tests run on any OS.
 
 Shell here is **PowerShell** — chain with `;` or `&&` (pwsh 7 supports both). Avoid `cd`

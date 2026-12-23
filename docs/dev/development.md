@@ -1,7 +1,7 @@
 # Development
 
 Widgetsack ships for Windows. A macOS port is in development: the backend builds, tests and runs
-there, but many features are missing and credentials are not encrypted, so do not distribute it.
+there, but many features are missing and the app is not signed, so do not distribute it.
 The React client and its tests can also run on other operating systems.
 Read [AGENTS.md](../../AGENTS.md) before making changes.
 
@@ -124,3 +124,11 @@ of the GitHub release notes too.
 
 The in-app update check sees published releases only.
 Do not publish before the installer is attached.
+
+## macOS notes
+
+- Saved credentials are encrypted with a key kept in the login Keychain. An unsigned development build
+  changes identity on every rebuild, so macOS may ask again whether it can use that key.
+- `cargo test` never touches the Keychain. To test the real one, run
+  `cargo test keychain_key -- --ignored`. It creates one temporary item and removes it.
+- WebKit keeps `localStorage` outside the config folder, so `--multi` does not isolate it.
