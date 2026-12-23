@@ -1,55 +1,95 @@
-import WidgetIcon from './WidgetIcon';
-import type { Ref } from 'react';
+import { useId, useState, type DragEventHandler, type ReactNode, type Ref } from 'react';
+import { Action, Item } from '../studio/kit';
+import { keepInView } from './keepInView';
 import type { PalettePreviewSpec } from './usePalettePreview';
-import './CatalogEntry.css';
+import './leftColumn.css';
 
-/** Shared primary row action; trailing edit/insert controls remain separate buttons. */
+/** One catalog row: click to use it, hover or focus to see a sample, `more` opens under it. */
 export default function CatalogEntryButton({
 	spec,
 	ariaLabel,
-	className = '',
+	on,
+	sample,
+	action,
+	more,
 	buttonRef,
 	hasPopup,
 	onActivate,
+	onDragStart,
 	showPreview,
 	hidePreview
 }: {
 	spec: PalettePreviewSpec;
 	ariaLabel: string;
-	className?: string;
+	on?: boolean;
+	/** A live sample shown above the row. */
+	sample?: ReactNode;
+	action?: ReactNode;
+	more?: ReactNode;
 	buttonRef?: Ref<HTMLButtonElement>;
 	hasPopup?: 'dialog';
 	onActivate: () => void;
+	onDragStart?: DragEventHandler<HTMLButtonElement>;
 	showPreview: (spec: PalettePreviewSpec, el: HTMLElement) => void;
 	hidePreview: () => void;
 }) {
-	return (
-		<button
-			ref={buttonRef}
-			type="button"
-			aria-haspopup={hasPopup}
-			className={`catalog-entry-label ${className}`}
-			aria-label={ariaLabel}
-			aria-description={[spec.desc, spec.hint].filter(Boolean).join(' — ')}
-			onClick={() => {
-				hidePreview();
-				onActivate();
-			}}
-			onMouseEnter={(e) => showPreview(spec, e.currentTarget.parentElement!)}
-			onMouseLeave={hidePreview}
-			onFocus={(e) => showPreview(spec, e.currentTarget.parentElement!)}
-			onBlur={hidePreview}
-			onKeyDown={(e) => {
-				if (e.key === 'Escape') {
-					e.preventDefault();
+	const [open, setOpen] = useState(false);
+	const moreId = useId();
+	const row = (
+		<>
+			{sample}
+			<Item
+				ref={buttonRef}
+				name={spec.label}
+				on={on}
+				aria-current={on || undefined}
+				aria-haspopup={hasPopup}
+				aria-label={ariaLabel}
+				aria-description={[spec.desc, spec.hint].filter(Boolean).join(' — ')}
+				draggable={onDragStart ? true : undefined}
+				onDragStart={onDragStart}
+				onClick={() => {
 					hidePreview();
+					onActivate();
+				}}
+				onMouseEnter={(e) => showPreview(spec, e.currentTarget.parentElement!)}
+				onMouseLeave={hidePreview}
+				onFocus={(e) => showPreview(spec, e.currentTarget.parentElement!)}
+				onBlur={hidePreview}
+				onKeyDown={(e) => {
+					if (e.key === 'Escape') {
+						e.preventDefault();
+						hidePreview();
+					}
+				}}
+				actions={
+					more ? (
+						<Action
+							tone="quiet"
+							aria-label={`More actions for ${spec.label}`}
+							aria-expanded={open}
+							aria-controls={open ? moreId : undefined}
+							onClick={() => setOpen(!open)}
+						>
+							More
+						</Action>
+					) : (
+						action
+					)
 				}
-			}}
-		>
-			<span className="catalog-item-name">
-				<WidgetIcon type="group" />
-				<span>{spec.label}</span>
-			</span>
-		</button>
+			/>
+			{more && open && (
+				<div
+					ref={keepInView}
+					id={moreId}
+					className="st-more"
+					role="group"
+					aria-label={`${spec.label} actions`}
+				>
+					{more}
+				</div>
+			)}
+		</>
 	);
+	return sample ? <div className="st-tile">{row}</div> : row;
 }

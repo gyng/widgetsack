@@ -1,0 +1,74 @@
+// The theme CSS editor: a non-blocking dialog beside the canvas, so a change can be compared with the
+// widgets behind it. Focus starts on the name, Tab stays inside, Escape closes (the caller asks before
+// it discards edits and returns focus to the control that opened it).
+import { useEffect, useRef } from 'react';
+import { useFocusTrap } from '../../widgets/canvas/useFocusTrap';
+import CssEditor from '../../widgets/CssEditor';
+import { Action, Actions, Field, Head, Input } from '../kit';
+import './ThemeEditorDialog.css';
+
+export type ThemeEditorDialogProps = {
+	name: string;
+	css: string;
+	onName: (name: string) => void;
+	onCss: (css: string) => void;
+	onSave: () => void;
+	onClose: () => void;
+};
+
+export default function ThemeEditorDialog({
+	name,
+	css,
+	onName,
+	onCss,
+	onSave,
+	onClose
+}: ThemeEditorDialogProps) {
+	const dialog = useRef<HTMLDivElement>(null);
+	const nameField = useRef<HTMLInputElement>(null);
+	const { onKeyDown } = useFocusTrap(dialog, true);
+	// Mounted only while open, so this runs once per opening.
+	useEffect(() => nameField.current!.focus(), []);
+	return (
+		<div
+			ref={dialog}
+			className="st st-theme-editor"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Theme editor"
+			onKeyDown={(e) => {
+				if (e.key === 'Escape') {
+					e.preventDefault();
+					onClose();
+					return;
+				}
+				onKeyDown(e);
+			}}
+		>
+			<Head title="Edit theme" />
+			<Field label="Name">
+				<Input
+					ref={nameField}
+					value={name}
+					placeholder="my-theme"
+					onChange={(e) => onName(e.currentTarget.value)}
+				/>
+			</Field>
+			<CssEditor
+				className="te-css"
+				value={css}
+				onChange={onCss}
+				placeholder={':root {\n\t--np-accent: #77c4d3;\n\t--np-fg: #ffffff;\n}'}
+				ariaLabel="theme css"
+			/>
+			<Actions>
+				<Action tone="primary" onClick={onSave}>
+					Save and apply
+				</Action>
+				<Action tone="quiet" onClick={onClose}>
+					Cancel
+				</Action>
+			</Actions>
+		</div>
+	);
+}

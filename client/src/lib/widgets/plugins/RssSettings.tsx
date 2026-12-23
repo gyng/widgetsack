@@ -1,25 +1,23 @@
-import { useSettingsOperations } from './useSettingsOperations';
 // The RSS plugin's settings pane (studio → Plugins → RSS). A container (AGENTS.md §6): owns the form
 // state, drives the Tauri commands via rss-commands.ts. Public feeds, nothing secret. The live badge
-// reads the `rss.status` telemetry sample through the hub, the same path meters use. Reuses the shared
-// `has-*` settings styling.
+// reads the `rss.status` telemetry sample through the hub, the same path meters use.
 import { useEffect, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
-import { haStatusBadge } from '../../core/haStatus';
 import { rssConfigStatus, saveRssConfig, rssConnect, rssReconnect } from './rss-commands';
+import { Actions, Field, Input, Note } from '../../studio/kit';
+import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useSettingsOperations } from './useSettingsOperations';
 
 export default function RssSettings() {
 	const hub = useTelemetryHub();
 	const status = useSensor(hub, 'rss.status');
 	const statusText = status.value?.kind === 'text' ? status.value.value : null;
-	const badge = haStatusBadge(statusText);
 
 	const [url, setUrl] = useState('');
 	const [title, setTitle] = useState('');
 	const [count, setCount] = useState(8);
 	const [poll, setPoll] = useState(15); // minutes (the backend stores seconds)
-	const [configured, setConfigured] = useState(false);
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
 	useEffect(() => {
@@ -33,7 +31,6 @@ export default function RssSettings() {
 				setTitle(s.title || '');
 				setCount(s.count || 8);
 				setPoll(Math.round((s.pollSeconds || 900) / 60));
-				setConfigured(s.configured);
 			})
 			.catch(() => undefined);
 		return () => {
@@ -47,38 +44,21 @@ export default function RssSettings() {
 	const onSave = async () => {
 		/* v8 ignore next -- the only Save control is disabled for invalid or in-flight submissions. */
 		if (!valid || saving) return;
-		await save(
-			async () => {
-				await saveRssConfig({
-					url: url.trim(),
-					count: Math.max(1, Math.min(30, count)),
-					title,
-					pollSeconds: Math.max(5, poll) * 60
-				});
-				await rssReconnect();
-			},
-			() => setConfigured(true)
-		);
+		await save(async () => {
+			await saveRssConfig({
+				url: url.trim(),
+				count: Math.max(1, Math.min(30, count)),
+				title,
+				pollSeconds: Math.max(5, poll) * 60
+			});
+			await rssReconnect();
+		});
 	};
 	return (
-		<div className="has">
-			{saveError && <div className="has-test err">Couldn’t save: {saveError}</div>}
-			<div className="has-statusline">
-				<span className={`has-badge ${badge.tone}`} aria-live="polite">
-					● {badge.label}
-				</span>
-				<span className="has-state-dim">{configured ? 'configured' : 'not configured'}</span>
-			</div>
-
-			<div className="rp-hd">Feed</div>
-			<div className="has-help">
-				Paste the address of a public RSS or Atom feed. Add an RSS widget to show its headlines.
-			</div>
-
-			<label className="has-field">
-				Feed URL
-				<input
-					type="text"
+		<>
+			<ConnectionStatus raw={statusText} />
+			<Field label="Feed address">
+				<Input
 					inputMode="url"
 					placeholder="https://example.com/feed.xml"
 					value={url}
@@ -88,14 +68,10 @@ export default function RssSettings() {
 						dirtied();
 					}}
 				/>
-				{url !== '' && !valid && (
-					<small className="has-field-err">Enter a full http(s):// feed URL.</small>
-				)}
-			</label>
-			<label className="has-field">
-				Title (optional)
-				<input
-					type="text"
+			</Field>
+			{url !== '' && !valid && <Note tone="error">Enter a full http(s):// address.</Note>}
+			<Field label="Title">
+				<Input
 					placeholder="Headlines"
 					value={title}
 					onChange={(e) => {
@@ -103,10 +79,9 @@ export default function RssSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-			<label className="has-field">
-				Headlines
-				<input
+			</Field>
+			<Field label="Headlines">
+				<Input
 					type="number"
 					min={1}
 					max={30}
@@ -116,10 +91,9 @@ export default function RssSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-			<label className="has-field">
-				Refresh (minutes)
-				<input
+			</Field>
+			<Field label="Refresh, minutes">
+				<Input
 					type="number"
 					min={5}
 					max={360}
@@ -129,24 +103,11 @@ export default function RssSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-
-			<div className="has-actions">
-				<button
-					type="button"
-					className="has-primary"
-					onClick={onSave}
-					disabled={!valid || saving}
-					aria-busy={saving}
-				>
-					{saving ? 'Saving…' : 'Save & fetch'}
-				</button>
-				{saved && <span className="has-ok">Saved ✓</span>}
-			</div>
-
-			<div className="has-help">
-				Add an <strong>RSS</strong> widget from the widget list to show headlines.
-			</div>
-		</div>
+			</Field>
+			<Actions>
+				<SaveAction saving={saving} disabled={!valid || saving} onClick={onSave} />
+			</Actions>
+			<Feedback saved={saved} error={saveError} />
+		</>
 	);
 }

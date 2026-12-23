@@ -6,8 +6,6 @@ import { measureContent } from './canvas/measureContent';
 import { useDefinitionUsage } from './canvas/useDefinitionUsage';
 import { selectionBreadcrumb } from '../core/widgetContext';
 import { DESIGN_STYLES, DESIGN_DENSITIES } from '../core/designPresets';
-import Icon from './Icon';
-import StudioStageToolbar from './StudioStageToolbar';
 import { useCanvasDrag } from './canvas/useCanvasDrag';
 import {
 	editingDefinitionId,
@@ -72,7 +70,6 @@ import { findNode, findParent, removeNode } from '../core/layoutEdit';
 import { PANEL_SELECTOR } from './canvas/stageHit';
 import ErrorBoundary from './ErrorBoundary';
 import { dismissFirstRun, isFirstRun } from './canvas/firstRun';
-import { useFocusTrap } from './canvas/useFocusTrap';
 import { useMenuFocus } from './canvas/useMenuFocus';
 import WidgetHost from './WidgetHost';
 import FlowNode, { type RenderLeaf } from './FlowNode';
@@ -96,12 +93,12 @@ import { SYSTEM_GROUP } from '../core/sensorList';
 import StyleLayer from './StyleLayer';
 import { startDiagResponder, startMemoryTrail } from '../diag';
 import { paletteItems } from './registry';
-import { applyStudioOps, STUDIO_AGENT_INSTRUCTIONS, type StudioOp } from '../core/studioAssistant';
+import { applyStudioOps, STUDIO_AGENT_INSTRUCTIONS, type StudioOp } from '../core/studioOps';
 import { verifyStudioLayout, type StudioMeasurement } from '../core/studioVerification';
 import { screenRectToLayout } from '../core/measureMath';
 import { createMcpStudioController } from '../llm/mcpStudioController';
 import { listenMcpStudio, mcpStudioPorts } from '../bridge/mcp';
-import type { StudioSnapshot } from '../llm/studioAgentSession';
+import type { StudioSnapshot } from '../llm/verifyStudioSnapshot';
 import { verifyStudioSnapshot } from '../llm/verifyStudioSnapshot';
 import { currentWindowLabel } from '../bridge/studioWindow';
 import { toggleOverlayEdit } from '../bridge/editMode';
@@ -110,7 +107,6 @@ import type { LayoutOp } from './ops';
 import { sensorCatalog } from '../core/sensors';
 import { getMeta } from '../core/widget';
 import { normalizeMacro, runMacro, type MacroAction } from '../core/macro';
-import CssEditor from './CssEditor';
 import {
 	copyToClipboard,
 	ensureFont,
@@ -150,20 +146,21 @@ import { buildMenuPreview } from './canvas/menuPreview';
 import { innermostContainerAt } from './canvas/containerAt';
 import { readStudioMonitor } from './canvas/studioMonitorPref';
 import PalettePluginSetup from './PalettePluginSetup';
-import { studioHints } from './canvas/studioHints';
 import { buildDebugInfo } from './canvas/debugInfo';
 import { commonConfigFields, commonBasisMode } from './canvas/multiSelect';
 import { usePaneSizes } from './canvas/usePaneSizes';
-import { RAIL_ORDER, type SectionId } from './canvas/studioSections';
+import { SECTIONS, type SectionId } from './canvas/studioSections';
+import { Banner, BottomBar, StudioNav, TopBar } from '../studio/Frame';
+import { Action, Head, Note } from '../studio/kit';
+import InlineName from '../studio/InlineName';
 import {
 	BUILTIN_THEMES,
 	DEFAULT_THEME_CSS,
-	DEFAULT_THEME_SWATCH,
 	builtinGroups,
 	builtinName
 } from '../core/builtinThemes';
 import { useThemes } from './canvas/useThemes';
-import { sackSummary, useSacks } from './canvas/useSacks';
+import { useSacks } from './canvas/useSacks';
 import { useSavedLayouts } from './canvas/useSavedLayouts';
 import { useBackground } from './canvas/useBackground';
 import { useAutoTheme } from './canvas/useAutoTheme';
@@ -174,7 +171,6 @@ import { recordWidgetRender } from './canvas/widgetProfile';
 import type { Extra, MonitorOption } from './canvas/types';
 import Select from './Select';
 import type { SettingsTab } from './StudioSettingsPanel';
-import mascotUrl from '../../assets/mascot.png';
 import './Canvas.css';
 
 // Register the built-in plugins (HA, Now Playing, MQTT, Stocks, AI Provider) before the first
@@ -191,19 +187,17 @@ registerBuiltinPlugins();
 // while a chunk loads. The studio also warms these on mount (effect below) to reduce loading waits.
 // StyleLayer is NOT lazy — both roles render it on every paint.
 const Inspector = lazy(() => import('./Inspector'));
-const ThemePreview = lazy(() => import('./ThemePreview'));
-const TokenFields = lazy(() => import('./TokenFields'));
+const ThemesPage = lazy(() => import('../studio/pages/ThemesPage'));
+const SensorsPage = lazy(() => import('../studio/pages/SensorsPage'));
+const SavedSharedPage = lazy(() => import('../studio/pages/SavedSharedPage'));
+const ThemeEditorDialog = lazy(() => import('../studio/pages/ThemeEditorDialog'));
 const Outline = lazy(() => import('./Outline'));
-const NavRail = lazy(() => import('./NavRail'));
-const SensorList = lazy(() => import('./SensorList'));
-const ThemeList = lazy(() => import('./ThemeList'));
+const WidgetCatalog = lazy(() => import('./WidgetCatalog'));
 const StudioSettingsPanel = lazy(() => import('./StudioSettingsPanel'));
 const BackgroundPanel = lazy(() => import('./BackgroundPanel'));
 const PluginsPanel = lazy(() => import('./PluginsPanel'));
 const DesignerListPanel = lazy(() => import('./DesignerListPanel'));
-const SavedLayoutsPanel = lazy(() => import('./SavedLayoutsPanel'));
 const MultiInspector = lazy(() => import('./MultiInspector'));
-const StudioAssistantSidebar = lazy(() => import('./StudioAssistantSidebar'));
 
 type Props = { studio?: boolean };
 
@@ -297,7 +291,6 @@ export default function Canvas({ studio = false }: Props) {
 		setThemeDraft,
 		themeDraftName,
 		setThemeDraftName,
-		themeNameRef,
 		themeEditorDirty,
 		openThemeEditor,
 		saveThemeEditor,
@@ -309,9 +302,6 @@ export default function Canvas({ studio = false }: Props) {
 		if (themeEditorDirty && !window.confirm('Discard theme edits?')) return;
 		setThemeEditorOpen(false);
 	}, [themeEditorDirty, setThemeEditorOpen]);
-	// Tab / Shift+Tab stay inside the dialog while it is open (a modal over the rails).
-	const themeEditorRef = useRef<HTMLDivElement | null>(null);
-	const { onKeyDown: onThemeEditorTrapKey } = useFocusTrap(themeEditorRef, themeEditorOpen);
 
 	// Theme lock (studio Settings): true = one theme across all monitors (default), false = per-monitor.
 	// Theme-only change → commit (a history no-op that triggers the disk write), mirroring setTheme.
@@ -351,13 +341,8 @@ export default function Canvas({ studio = false }: Props) {
 	);
 	const [arrangementOpen, setArrangementOpen] = useState(false);
 	const [navSection, setNavSection] = useState<SectionId>('layouts');
-	const [assistantOpen, setAssistantOpen] = useState(false);
-	const [assistantMounted, setAssistantMounted] = useState(false);
-	const [rightPane, setRightPane] = useState<'add' | 'configure'>('add');
-	useEffect(() => {
-		if (assistantOpen) setAssistantMounted(true);
-	}, [assistantOpen]);
-	const [addRequest, setAddRequest] = useState(0);
+	// The left column shows what is on the monitor, or (while adding) the widget catalog.
+	const [adding, setAdding] = useState(false);
 	// The top-bar overflow (≡) menu: quick global access to the otherwise section-buried actions.
 	const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
 	// id → plugin name for the Sensors browser's "from X" badges. Built only while that section is
@@ -493,13 +478,16 @@ export default function Canvas({ studio = false }: Props) {
 		overrides: () => overridesRef.current
 	});
 
-	const worldStyle: React.CSSProperties = studio
-		? {
-				width: `${stageSize.w}px`,
-				height: `${stageSize.h}px`,
-				transform: `translate(${panX}px,${panY}px) scale(${zoom})`
-			}
-		: {};
+	const worldStyle = (
+		studio
+			? {
+					'--zoom': zoom,
+					width: `${stageSize.w}px`,
+					height: `${stageSize.h}px`,
+					transform: `translate(${panX}px,${panY}px) scale(${zoom})`
+				}
+			: {}
+	) as React.CSSProperties;
 
 	// Studio lays out into the stage box — the monitor work area normally, the def's size while
 	// designing a widget (so its flow tree solves at the widget's own dimensions). Done during render
@@ -557,6 +545,10 @@ export default function Canvas({ studio = false }: Props) {
 		setArrangementNatural(measureContent(monitor, ids, combinedSolved));
 		setArrangementOpen(true);
 	}, [monitor, selectedIds, selectedId, combinedSolved]);
+	// Selecting something always lands on the canvas with its properties beside it.
+	const showProperties = useCallback(() => {
+		if (!designing) setNavSection('layouts');
+	}, [designing]);
 	const handleOp = useCallback(
 		(op: LayoutOp) => {
 			if (op.op === 'editDef' && studio) {
@@ -564,18 +556,17 @@ export default function Canvas({ studio = false }: Props) {
 				return;
 			}
 			if (op.op === 'select' && studio) {
-				setRightPane('configure');
-				setAssistantOpen(false);
+				showProperties();
 			}
 			dispatchOp(op, {
 				solved: combinedSolved,
 				bounds: workArea.w > 0 && workArea.h > 0 ? workArea : { x: 0, y: 0, w: 1920, h: 1080 }
 			});
 		},
-		[dispatchOp, combinedSolved, workArea, studio]
+		[dispatchOp, combinedSolved, workArea, studio, showProperties]
 	);
 	// The sticky add target (the container the last palette add went into): its node, for the chip in
-	// the stage subbar ("Adding into ▦ row · ✕") and for the Inspector's palette heading.
+	// the stage subbar ("Adding into row · ✕") and for the Inspector's palette heading.
 	const addTargetNode = useMemo(
 		() => (addTarget ? findNode(monitor.root, addTarget) : null),
 		[addTarget, monitor.root]
@@ -870,7 +861,7 @@ export default function Canvas({ studio = false }: Props) {
 				multiNodes.map((n) => ({
 					id: n.id,
 					label: isContainer(n)
-						? `▦ ${n.kind}`
+						? `${n.kind}`
 						: isGroup(n.unit)
 							? `group ${n.unit.name ?? ''}`.trim()
 							: (n.unit as WidgetInstance).type
@@ -1232,23 +1223,21 @@ export default function Canvas({ studio = false }: Props) {
 	}, [studio]);
 
 	// Warm studio panels opportunistically. Each pane also owns its loading boundary: a cold or slow
-	// chunk must never hide the title bar, navigation, sibling panes or the Assistant conversation.
+	// chunk must never hide the title bar, navigation, or sibling panes.
 	// The passive overlay stays lean and loads editor panels only when edit mode is entered.
 	useEffect(() => {
 		if (!studio) return;
 		void Promise.all([
 			import('./Inspector'),
 			import('./Outline'),
-			import('./NavRail'),
-			import('./ThemePreview'),
-			import('./TokenFields'),
-			import('./SensorList'),
-			import('./ThemeList'),
+			import('./WidgetCatalog'),
+			import('../studio/pages/ThemesPage'),
+			import('../studio/pages/SensorsPage'),
+			import('../studio/pages/SavedSharedPage'),
 			import('./StudioSettingsPanel'),
 			import('./BackgroundPanel'),
 			import('./PluginsPanel'),
 			import('./DesignerListPanel'),
-			import('./SavedLayoutsPanel'),
 			import('./MultiInspector')
 		]).catch(() => undefined);
 	}, [studio]);
@@ -1523,6 +1512,10 @@ export default function Canvas({ studio = false }: Props) {
 		renameWidget,
 		deleteWidget
 	} = useDefEditor({ editingDefId, previewing, stateRef, dispatch, handleOp, myMonitor });
+	// Leaving edit mode on the desktop must bring the desktop back, not leave one widget's parts on it.
+	useEffect(() => {
+		if (!studio && !editMode && editingDefId) foldOpenDef();
+	}, [studio, editMode, editingDefId, foldOpenDef]);
 	const finishWidgetEditing = useCallback(
 		(backToLayout = false) => {
 			const origin = definitionOrigin.current;
@@ -1547,6 +1540,7 @@ export default function Canvas({ studio = false }: Props) {
 				if (action === 'stay') return;
 				foldOpenDef();
 			}
+			setAdding(false);
 			setNavSection(id);
 		},
 		[designing, previewing, defDirty, editingDefName, foldOpenDef]
@@ -1617,12 +1611,11 @@ export default function Canvas({ studio = false }: Props) {
 	const onSelect = useCallback(
 		(e: { id: string; additive?: boolean }) => {
 			if (studio) {
-				setRightPane('configure');
-				setAssistantOpen(false);
+				showProperties();
 			}
 			dispatch({ type: 'selectClick', ...e });
 		},
-		[dispatch, studio]
+		[dispatch, studio, showProperties]
 	);
 
 	// A widget asked to actuate (HA light toggle, now-playing transport, or a button's macro).
@@ -1798,7 +1791,7 @@ export default function Canvas({ studio = false }: Props) {
 					wy < c.rect.y + c.rect.h
 			)
 			.sort((a, b) => a.rect.w * a.rect.h - b.rect.w * b.rect.h)
-			.map((c) => ({ id: c.id, label: `▦ ${c.kind}` }));
+			.map((c) => ({ id: c.id, label: `${c.kind}` }));
 		return disambiguate([...widgets, ...containers], showIds);
 	}, [menu, studio, renderables, containerRects, monitor, showIds]);
 
@@ -1933,7 +1926,7 @@ export default function Canvas({ studio = false }: Props) {
 	}, [menuGroup, menuAct]);
 	// Copy the right-clicked node's JSON to the clipboard (debug). For a widget leaf this is the full
 	// `{ id, unit, basis }` — its type/sensor/config/css/formulas — so it can be pasted into a bug
-	// report or the assistant. Falls back to a console log if the clipboard is unavailable.
+	// report or an agent's chat. Falls back to a console log if the clipboard is unavailable.
 	const mCopyDebug = useCallback(async () => {
 		if (!menuNode) return;
 		const json = JSON.stringify(menuNode, null, 2);
@@ -1980,14 +1973,17 @@ export default function Canvas({ studio = false }: Props) {
 		if (designingRef.current) return;
 		// Index the SAME grouped sequence the NavRail renders (main group, then foot), so Ctrl+1..8
 		// lands on the i-th visible rail button even if the section groups are reordered independently.
-		const s = RAIL_ORDER[index];
-		if (s) setNavSection(s.id);
+		const s = SECTIONS[index];
+		if (!s) return;
+		setAdding(false);
+		setNavSection(s.id);
 	}, []);
 	const cycleSection = useCallback((delta: number) => {
 		if (designingRef.current) return;
-		const ids = RAIL_ORDER.map((s) => s.id);
+		const ids = SECTIONS.map((s) => s.id);
 		const i = ids.indexOf(navSectionRef.current);
 		const next = ids[(i + delta + ids.length) % ids.length];
+		setAdding(false);
 		setNavSection(next);
 	}, []);
 
@@ -2020,7 +2016,9 @@ export default function Canvas({ studio = false }: Props) {
 			// field: deselecting would unmount the Inspector field mid-edit (and CodeMirror uses
 			// Escape itself, e.g. to dismiss autocomplete).
 			'studio.closeMenu': () => {
-				if (menuRef.current !== null) closeMenu();
+				const popover = document.querySelector<HTMLElement>(':popover-open');
+				if (popover) popover.hidePopover();
+				else if (menuRef.current !== null) closeMenu();
 				else if (!focusInTextField()) clearSelection();
 			},
 			// The backend flips the shared overlay edit state and broadcasts it to every monitor's overlay.
@@ -2197,15 +2195,6 @@ export default function Canvas({ studio = false }: Props) {
 	// Resizable studio panes: column widths as CSS vars on the canvas root, persisted to localStorage.
 	const { vars: paneVars, startResize } = usePaneSizes(studio);
 
-	// Contextual action hints for the studio's bottom powerline bar (item 2).
-	const hasSelection = selectedIds.length > 0 || selectedId !== null;
-	const selectionCount = selectedIds.length || (selectedId !== null ? 1 : 0);
-	const hints = useMemo(
-		() =>
-			studioHints({ hasSelection, spaceDown, panning, dirty, canUndo, selectionCount }, overrides),
-		[hasSelection, spaceDown, panning, dirty, canUndo, selectionCount, overrides]
-	);
-
 	// Copy a debug snapshot (tree + solved boxes + workArea/zoom, with collapsed/out-of-bounds panes
 	// auto-flagged) to the clipboard, for pasting into a bug report. Also logged to the console.
 	const copyDebug = useCallback(async () => {
@@ -2259,38 +2248,60 @@ export default function Canvas({ studio = false }: Props) {
 	// The Layouts stage with nothing on this monitor: a centred "what now" card instead of a blank.
 	const stageEmpty =
 		studio && navSection === 'layouts' && !designing && !monitorHasWidgets(monitor);
-	// Open (expand) the Inspector's Add palette and put focus on its filter box — the context menu's
-	// "Add widget…" and the empty-state card both route here. The palette is a <details>; expanding it
-	// + focusing the filter is a DOM nudge, not state, so it stays independent of the Inspector's own
-	// open/closed bookkeeping.
+	// Open the widget catalog and put focus on its search field: the left column in the studio, the
+	// floating panel on an overlay (where several selected widgets would otherwise fill it).
+	const [addRequest, setAddRequest] = useState(0);
 	const focusAddPalette = useCallback(() => {
 		if (studio) {
-			setAddRequest((request) => request + 1);
-			setRightPane('add');
-			setAssistantOpen(false);
+			setAdding(true);
+			if (!designing) setNavSection('layouts');
+		} else {
+			if (selectedIdsRef.current.length > 1) clearSelection();
+			setAddRequest((n) => n + 1);
 		}
-		// The Inspector is lazy-loaded: a click before it arrives waits for the palette (≈3 s max)
-		// instead of doing nothing.
+		// The catalog is lazy-loaded: a click before it arrives waits for the search field (3 s max).
 		let frames = 0;
 		const open = (): void => {
-			const panel = document.querySelector<HTMLDetailsElement>('.inspector .add-panel');
-			if (!panel) {
-				if (frames++ < 180) requestAnimationFrame(open);
-				return;
-			}
-			panel.open = true;
-			document.querySelector<HTMLInputElement>('.inspector .palette-filter')?.focus();
+			const search = document.querySelector<HTMLInputElement>('[data-catalog-search]');
+			if (search) search.focus();
+			else if (frames++ < 180) requestAnimationFrame(open);
 		};
 		open();
-	}, [studio]);
+	}, [studio, designing, clearSelection]);
 
 	// =========================================================================================
 	// Render.
 	// =========================================================================================
-	// The contextual subbar (canvas controls: undo/redo, zoom, drop, debug) shows only where there's a
-	// stage to act on — the Layouts section or while designing a def — and not in read-only preview.
-	// `has-subbar` grows --bar-h by one row (Canvas.css) so the whole studio shifts down to make room.
-	const showSubbar = studio && (navSection === 'layouts' || designing) && !previewing;
+	// The canvas shows in Layout and My widgets; every other section is a full page.
+	const onStage = navSection === 'layouts' || navSection === 'widget-designer' || designing;
+	const showProps = onStage && !previewing && (navSection === 'layouts' || designing);
+	const rightOpen = showProps;
+
+	// Where a widget from the catalog lands: the selected container, the pinned target, or free.
+	const addTargetName = addTargetContainer ? (addTargetLabel ?? addTargetContainer.id) : null;
+	const addInto = selectedContainer
+		? `this ${{ row: 'row', col: 'column', grid: 'grid' }[selectedContainer.kind]}`
+		: addTargetName;
+	const paletteSetup = studio
+		? Object.fromEntries(
+				pluginList
+					.filter((plugin) => ['home-assistant', 'ai-provider'].includes(plugin.id))
+					.map((plugin) => [
+						plugin.name,
+						<PalettePluginSetup
+							key={plugin.id}
+							hub={hub}
+							id={plugin.id}
+							name={plugin.name}
+							sensor={plugin.statusSensor ?? ''}
+							onConfigure={(id) => {
+								setSelectedPluginId(id);
+								navToSection('plugins');
+							}}
+						/>
+					])
+			)
+		: undefined;
 
 	const canvasCls = ['canvas'];
 	if (editMode) canvasCls.push('edit');
@@ -2298,8 +2309,7 @@ export default function Canvas({ studio = false }: Props) {
 	if (panning) canvasCls.push('panning');
 	if (spaceDown) canvasCls.push('panmode');
 	if (designing) canvasCls.push('designing');
-	if (showSubbar) canvasCls.push('has-subbar');
-	if (studio && assistantOpen) canvasCls.push('assistant-open');
+	if (studio && !rightOpen) canvasCls.push('no-right');
 
 	// One WidgetHost per renderable — shared by the studio (absolute, solver-positioned) and the
 	// overlay's floating layer. `flow` slot-mode hosts come from renderFlowLeaf via FlowNode instead.
@@ -2649,20 +2659,12 @@ export default function Canvas({ studio = false }: Props) {
 				{/* Empty stage (Layouts, nothing on this monitor): a centred "what now" card. Outside the
 				    scaled world so it stays readable at any zoom; pointer-events only on its button. */}
 				{stageEmpty && (
-					<div className="stage-empty" role="note">
-						<div className="se-title">Nothing on this monitor yet</div>
-						<ol className="se-steps">
-							<li>
-								Pick a widget from <b>Add</b> (right)
-							</li>
-							<li>Drag it into place</li>
-							<li>
-								<b>Save</b>
-							</li>
-						</ol>
-						<button type="button" onClick={focusAddPalette}>
-							＋ Add a widget
-						</button>
+					<div className="st stage-empty" role="note">
+						<h2 className="st-title">Nothing here yet</h2>
+						<p className="st-mute">Add a widget, drag it into place, then save.</p>
+						<Action tone="primary" onClick={focusAddPalette}>
+							Add a widget
+						</Action>
 					</div>
 				)}
 
@@ -2677,467 +2679,212 @@ export default function Canvas({ studio = false }: Props) {
 					<>
 						{studio && (
 							<>
-								{/* Primary bar (always): identity, current monitor, persistence. The canvas-only
-								    controls live in the contextual subbar below, shown only on a stage. */}
-								{/* The studio's custom title bar (the window is borderless — decorations:false). The
-								    empty areas carry data-tauri-drag-region to move the window; double-clicking them
-								    toggles maximize. Window controls sit at the far right. Themed via --ui-* tokens, so
-								    it follows the active theme. */}
-								<div className="studio-bar" data-tauri-drag-region>
-									{/* Persistent polite live region: announces the "✓ saved" confirmation to screen
-									    readers in ANY section (the visible flash lives in the section-gated powerbar,
-									    so it can't carry the announcement on its own). */}
-									<span className="sr-only" role="status" aria-live="polite">
-										{savedFlash ? 'Layout saved' : ''}
-									</span>
-									<img
-										className="sb-mascot"
-										src={mascotUrl}
-										alt=""
-										aria-hidden="true"
-										data-tauri-drag-region
-									/>
-									<button
-										type="button"
-										className="hmenu"
-										aria-label="Menu"
-										aria-haspopup="menu"
-										aria-expanded={headerMenuOpen}
-										aria-controls="studio-header-menu"
-										onClick={() => setHeaderMenuOpen((o) => !o)}
-									>
-										<Icon name="menu" />
-									</button>
-									<Suspense fallback={null}>
-										<NavRail active={navSection} onSelect={navToSection} />
-									</Suspense>
-									<div className="bar-space" data-tauri-drag-region />
-									{/* Layout and Build have an Assistant tab in the right column instead. */}
-									{navSection !== 'layouts' && !designing && (
-										<button
-											type="button"
-											aria-label="Studio AI assistant"
-											aria-pressed={assistantOpen}
-											onClick={() => {
-												setAssistantOpen((open) => !open);
-											}}
-										>
-											<Icon name="chat" /> <span className="bar-label">Assistant</span>
-										</button>
-									)}
-									{/* Quick theme switch, mirroring the Themes section's picker — global, so it stays
-										    enabled while designing a widget; the full editor lives in the Themes section. */}
-									<span className="lbl theme-label" data-tauri-drag-region>
-										Theme
-									</span>
-									<Select
-										className="sb-select"
-										value={selectedTheme}
-										options={[
-											{ value: '', label: '(default)', swatch: DEFAULT_THEME_SWATCH },
-											...BUILTIN_THEMES.map((t) => ({
-												value: builtinName(t.id),
-												label: t.name,
-												swatch: t.swatch
-											})),
-											...themeList.map((n) => ({
-												value: n,
-												label: n,
-												swatch: userThemeSwatches[n]
-											}))
-										]}
-										title="Switch the active theme (edit themes in the Themes section)"
-										onChange={setTheme}
-										aria-label="Theme"
-									/>
-									{/* The studio previews every edit straight through to the desktop overlays, so
-									    "Save" is the KEEP decision (baseline + the queued cross-monitor moves) and
-									    Cancel is the way back — the cue says so instead of implying an unsaved
-									    layout isn't on the overlays yet. */}
-									<button
-										type="button"
-										className={['save', dirty ? 'hot' : 'saved'].join(' ')}
-										title={
-											dirty
-												? 'Changes are live on your desktop — Save keeps them; Cancel reverts them (Ctrl+S)'
-												: 'Saved — your desktop shows this layout'
+								<div className="st">
+									<TopBar
+										menu={{
+											open: headerMenuOpen,
+											onOpenChange: setHeaderMenuOpen,
+											ref: headerMenuRef,
+											onKeyDown: onHeaderMenuKeyDown,
+											items: [
+												{ label: 'Export or import a sack', onSelect: () => navToSection('sacks') },
+												{
+													label: 'Keyboard shortcuts',
+													onSelect: () => {
+														setSettingsTab('controls');
+														navToSection('settings');
+													}
+												},
+												...(developerMode
+													? [{ label: 'Open DevTools', onSelect: () => openDevtools() }]
+													: [])
+											]
+										}}
+										onMcp={() => {
+											setSettingsTab('mcp');
+											navToSection('settings');
+										}}
+										monitor={
+											<div className="st-monitor">
+												<Select
+													menuMinWidth={320}
+													wrapOptions
+													value={myMonitor}
+													placeholder="Current monitor"
+													options={monitorOptions.map((o) => ({ value: o.key, label: o.label }))}
+													disabled={designing}
+													title={
+														designing
+															? 'Finish the widget to switch monitor'
+															: monSel?.label || 'Choose which monitor you are editing'
+													}
+													onChange={switchMonitor}
+													aria-label="Monitor"
+												/>
+												{firstRun && !headerMenuOpen && !designing && navSection === 'layouts' && (
+													<div className="st-tip" role="note" aria-label="Monitor tip">
+														<p>Choose which screen’s widgets you’re editing.</p>
+														<Action
+															tone="quiet"
+															aria-label="Dismiss monitor tip"
+															onClick={dismissMonitorHint}
+														>
+															Got it
+														</Action>
+													</div>
+												)}
+											</div>
 										}
-										disabled={!dirty}
-										onClick={commitSave}
-									>
-										{dirty ? '● Save' : '✓ Saved'}
-									</button>
-									{/* Only rendered while there's something to discard — a permanently visible
-									    disabled Cancel is title-bar noise that reads as a broken control. */}
-									{dirty && (
-										<button
-											type="button"
-											title="Revert your desktop and the editor to the last saved layout"
-											onClick={cancelEdits}
+										dev={devInstance}
+										window={{
+											minimize: minimizeWindow,
+											toggleMaximize: toggleMaximizeWindow,
+											close: closeWindow
+										}}
+									/>
+									<BottomBar
+										stage={
+											onStage && !previewing
+												? {
+														canUndo,
+														canRedo,
+														undo,
+														redo,
+														zoom,
+														fit,
+														zoomToContent,
+														dropIntoFlow,
+														dropIntoCells,
+														onDropIntoFlow: setDropIntoFlow,
+														onDropIntoCells: setDropIntoCells,
+														copyDebug: developerMode ? () => void copyDebug() : undefined
+													}
+												: undefined
+										}
+										dirty={dirty}
+										justSaved={savedFlash}
+										onSave={commitSave}
+										onRevert={cancelEdits}
+									/>
+									{/* widgets.json changed elsewhere while this editor holds unsaved work: let the
+									    person choose instead of silently overwriting either side. */}
+									{externalChange && (
+										<Banner
+											className="layout-banner"
+											actions={
+												<>
+													<Action
+														title="Drop the changes made here and load the layout from disk"
+														onClick={reloadExternal}
+													>
+														Reload
+													</Action>
+													<Action
+														tone="quiet"
+														title="Keep editing; the next change here replaces the one on disk"
+														onClick={keepMine}
+													>
+														Keep mine
+													</Action>
+												</>
+											}
 										>
-											Cancel
-										</button>
+											Layout changed on disk
+										</Banner>
 									)}
-									{/* Dev/extra-instance badge (main.rs is_dev_instance): a --multi or debug build run
-									    alongside the installed release shows this so the two are distinguishable. */}
-									{devInstance && (
-										<span
-											className="dev-badge"
-											title="Dev / extra instance (--multi or debug build) — separate, isolated config"
+									{/* widgets.json could not be read, so an empty layout loaded in its place. Say so,
+									    or the blank canvas looks like lost work. */}
+									{layoutBackup && (
+										<Banner
+											urgent
+											className="layout-banner"
+											actions={
+												<Action tone="quiet" onClick={dismissLayoutBackup}>
+													Dismiss
+												</Action>
+											}
 										>
-											dev
-										</span>
-									)}
-									{/* Window controls (the borderless window's min / maximize-restore / close). Pushed to
-									    the far right (margin-left:auto); the gap before them is a drag region. */}
-									<div className="win-controls">
-										<button
-											type="button"
-											className="winbtn"
-											title="Minimize"
-											aria-label="Minimize"
-											onClick={minimizeWindow}
-										>
-											<span aria-hidden="true">—</span>
-										</button>
-										<button
-											type="button"
-											className="winbtn"
-											title="Maximize / Restore"
-											aria-label="Maximize or restore"
-											onClick={toggleMaximizeWindow}
-										>
-											<span aria-hidden="true">▢</span>
-										</button>
-										<button
-											type="button"
-											className="winbtn winbtn-close"
-											title="Close"
-											aria-label="Close"
-											onClick={closeWindow}
-										>
-											<span aria-hidden="true">✕</span>
-										</button>
-									</div>
-								</div>
-								{/* Overflow (≡) menu: quick access to actions otherwise buried in nav sections. A
-								    full-screen backdrop catches the outside click to dismiss it. */}
-								{headerMenuOpen && (
-									<>
-										<div
-											className="studio-menu-backdrop"
-											onClick={() => setHeaderMenuOpen(false)}
-										/>
-										{/* Focus moves into the menu on open (Arrow/Home/End rove, Escape closes) and
-										    returns to the ≡ button on close — useMenuFocus, same as the stage menu. */}
-										<div
-											id="studio-header-menu"
-											ref={headerMenuRef}
-											className="studio-menu"
-											role="menu"
-											aria-label="Studio menu"
-											tabIndex={-1}
-											onKeyDown={onHeaderMenuKeyDown}
-										>
-											<button
-												type="button"
-												role="menuitem"
-												onClick={() => {
-													setHeaderMenuOpen(false);
-													navToSection('sacks');
-												}}
-											>
-												Export sack…
-											</button>
-											<button
-												type="button"
-												role="menuitem"
-												onClick={() => {
-													setHeaderMenuOpen(false);
-													navToSection('sacks');
-												}}
-											>
-												Import sack…
-											</button>
-											<button
-												type="button"
-												role="menuitem"
-												onClick={() => {
-													setHeaderMenuOpen(false);
-													setSettingsTab('controls');
-													navToSection('settings');
-												}}
-											>
-												Keyboard shortcuts
-											</button>
-											{developerMode && (
-												<button
-													type="button"
-													role="menuitem"
-													onClick={() => {
-														setHeaderMenuOpen(false);
-														openDevtools();
-													}}
-												>
-													Open DevTools
-												</button>
-											)}
-										</div>
-									</>
-								)}
-								{/* widgets.json was changed by another writer while this editor holds unsaved work
-								    (or is mid preview-write): let the user choose instead of silently clobbering
-								    either side (onForeignLayoutChange). */}
-								{externalChange && (
-									<div className="layout-banner" role="status">
-										<span>Layout changed on disk</span>
-										<button
-											type="button"
-											title="Discard this editor's unsaved changes and load the layout from disk"
-											onClick={reloadExternal}
-										>
-											Reload
-										</button>
-										<button
-											type="button"
-											title="Keep editing; the next preview write overwrites the change on disk"
-											onClick={keepMine}
-										>
-											Keep mine
-										</button>
-									</div>
-								)}
-								{/* widgets.json couldn't be parsed: it was copied aside (path from the backend) and an
-								    EMPTY layout loaded in its place — say so, or the blank stage reads as data loss. */}
-								{layoutBackup && (
-									<div className="layout-banner" role="alert">
-										<span>
 											Couldn’t read widgets.json —{' '}
 											{layoutBackup.failed
 												? 'the backup failed (see the log); loaded an empty layout. Edits will not save until widgets.json is fixed or removed'
 												: `${layoutBackup.path ? `backed up to ${layoutBackup.path}` : 'nothing to back up'}; loaded an empty layout. Rebuild here — saving writes a fresh file`}
-										</span>
-										<button type="button" onClick={dismissLayoutBackup}>
-											Dismiss
-										</button>
-									</div>
-								)}
-								{/* First-boot strip (dismissed once, persisted): the three steps in the order they
-								    happen. Sits above the stage, under the bars; never covers the rails. */}
-								{/* Contextual subbar: canvas/stage controls (undo·redo, zoom, drop, debug). Only on
-								    the Layouts / Widget-designer stage — irrelevant on Themes / Sensors / Settings. */}
-								{showSubbar && (
-									<div className="studio-bar studio-subbar">
-										<StudioStageToolbar
-											canUndo={canUndo}
-											canRedo={canRedo}
-											undo={undo}
-											redo={redo}
-											fit={fit}
-											focus={zoomToContent}
-											zoom={zoom}
-											dropIntoFlow={dropIntoFlow}
-											dropIntoCells={dropIntoCells}
-											onDropIntoFlow={setDropIntoFlow}
-											onDropIntoCells={setDropIntoCells}
-											developer={developerMode}
-											copyDebug={copyDebug}
-										/>
-										<button type="button" aria-label="Add widget" onClick={focusAddPalette}>
-											<Icon name="plus" /> Add widget
-										</button>
-									</div>
-								)}
-								{/* In Layout the picker is at the top of the left column. */}
-								{!designing && navSection !== 'layouts' && (
-									<div className="monitor-badge monitor-switcher">
-										<Select
-											menuMinWidth={480}
-											wrapOptions
-											value={myMonitor}
-											options={monitorOptions.map((o) => ({ value: o.key, label: o.label }))}
-											onChange={switchMonitor}
-											aria-label="Canvas monitor"
-											title={monSel?.label || 'Switch the monitor shown on this canvas'}
-										/>
-									</div>
-								)}
-								<div
-									className="powerbar"
-									aria-label={showSubbar ? 'Keyboard and pointer shortcuts' : 'Studio status'}
-								>
-									{/* Every edit is already on the desktop: while dirty, say so and name the way back. */}
-									{dirty && (
-										<span className="save-hint" role="status">
-											Changes are live on your desktop · Save to keep · Cancel to revert
-										</span>
+										</Banner>
 									)}
-									{savedFlash && (
-										<span className="seg flash" key="saved-flash">
-											<span className="lbl">✓ saved</span>
-										</span>
-									)}
-									{showSubbar ? (
-										hints.map((h, i) => (
-											<span className="seg" key={i}>
-												<kbd>{h.key}</kbd>
-												<span className="lbl">{h.label}</span>
-											</span>
-										))
-									) : (
-										<span className="seg">
-											<span className="lbl">
-												{RAIL_ORDER.find((section) => section.id === navSection)!.label}
-											</span>
-										</span>
-									)}
-								</div>
-
-								{/* Draggable pane dividers (widths persist to localStorage). Each only renders where its
-								    panel actually exists — the full-width section panels (sensors/plugins/themes/…)
-								    have nothing to resize, so no handle floats over them. */}
-								{(navSection === 'layouts' || navSection === 'widget-designer') && (
 									<div
 										className="pane-resize left"
-										title="Drag to resize the left panel"
+										title="Drag to resize"
 										onPointerDown={(e) => startResize('left', e)}
 									/>
-								)}
-								{designing && !previewing && (
-									<div
-										className="pane-resize tree"
-										title="Drag to resize the structure tree"
-										onPointerDown={(e) => startResize('tree', e)}
-									/>
-								)}
-								{(navSection === 'layouts' || designing) && !previewing && (
-									<div
-										className="pane-resize right"
-										title="Drag to resize the details panel"
-										onPointerDown={(e) => startResize('right', e)}
-									/>
-								)}
+									{rightOpen && (
+										<div
+											className="pane-resize right"
+											title="Drag to resize"
+											onPointerDown={(e) => startResize('right', e)}
+										/>
+									)}
+								</div>
 							</>
 						)}
 						{themeEditorOpen && (
-							<div
-								ref={themeEditorRef}
-								className="theme-editor"
-								role="dialog"
-								aria-modal="true"
-								aria-labelledby="theme-editor-title"
-								onKeyDown={(e) => {
-									if (e.key === 'Escape') {
-										e.preventDefault();
-										closeThemeEditor();
-										return;
-									}
-									onThemeEditorTrapKey(e); // Tab / Shift+Tab stay inside the dialog
-								}}
-							>
-								<div className="te-hd">
-									<span id="theme-editor-title">Theme editor</span>
-									<button
-										type="button"
-										className="te-close"
-										aria-label="Close theme editor"
-										onClick={closeThemeEditor}
-									>
-										✕
-									</button>
-								</div>
-								<label className="te-name">
-									name
-									<input
-										ref={themeNameRef}
-										value={themeDraftName}
-										placeholder="my-theme"
-										onChange={(e) => setThemeDraftName(e.currentTarget.value)}
-									/>
-								</label>
-								<CssEditor
-									className="te-css"
-									value={themeDraft}
-									onChange={setThemeDraft}
-									placeholder={':root {\n\t--np-accent: #77c4d3;\n\t--np-fg: #ffffff;\n}'}
-									ariaLabel="theme css"
+							<Suspense fallback={null}>
+								<ThemeEditorDialog
+									name={themeDraftName}
+									css={themeDraft}
+									onName={setThemeDraftName}
+									onCss={setThemeDraft}
+									onSave={saveThemeEditor}
+									onClose={closeThemeEditor}
 								/>
-								<div className="te-actions">
-									<button type="button" className="te-cancel" onClick={closeThemeEditor}>
-										Cancel
-									</button>
-									<button type="button" onClick={saveThemeEditor}>
-										Save &amp; apply
-									</button>
-								</div>
-							</div>
+							</Suspense>
 						)}
 						{dragHint && (
 							<div className="drag-hint" style={{ left: dragHint.x, top: dragHint.y }}>
 								{dragHint.text}
 							</div>
 						)}
-						{editingDefId &&
-							(previewing ? (
-								<div className="def-banner preview">
-									{monName || myMonitor} › Previewing: {editingDefName} (read-only) · {stageSize.w}×
-									{stageSize.h}
-									<button type="button" onClick={clonePreview}>
-										Clone to edit
-									</button>
-									<button type="button" onClick={closePreview}>
-										Close
-									</button>
-								</div>
-							) : (
-								<div className="def-banner">
-									<button type="button" onClick={() => finishWidgetEditing(true)}>
-										Back to layout
-									</button>
-									<span>
-										<span className="scope-breadcrumb">
-											{monName || myMonitor} › Editing: {editingDefName}
-										</span>
-										<small className="scope-usage">
-											{usage.label} · Changes update linked copies
-										</small>{' '}
+						{editingDefId && (
+							<div className="st def-banner" data-preview={previewing || undefined}>
+								<span>
+									{previewing ? 'Previewing' : 'Editing'} {editingDefName}
+									<span className="st-mute">
+										{' '}
 										· {stageSize.w}×{stageSize.h}
+										{!previewing && ` · ${usage.label}`}
 									</span>
-									<button type="button" onClick={() => finishWidgetEditing()}>
-										Done
-									</button>
-								</div>
-							))}
+								</span>
+								{previewing ? (
+									<>
+										<Action onClick={clonePreview}>Clone to edit</Action>
+										<Action tone="quiet" onClick={closePreview}>
+											Close
+										</Action>
+									</>
+								) : (
+									<>
+										<Action tone="quiet" onClick={() => finishWidgetEditing(true)}>
+											Back to layout
+										</Action>
+										<Action onClick={() => finishWidgetEditing()}>Done</Action>
+									</>
+								)}
+							</div>
+						)}
 						{!studio && (
 							<>
 								{/* Overlay edit mode parity with the studio: which monitor this is, the three keys
 								    that matter, and a way back to the last saved layout. */}
-								<div className="monitor-badge">▦ {monName || myMonitor}</div>
-								<div className="edit-badge">EDIT — {editExitKeys} to exit</div>
-								<div className="powerbar overlay-powerbar" aria-label="Edit mode shortcuts">
-									<span className="seg">
-										<kbd>Ctrl+Z</kbd>
-										<span className="lbl">undo</span>
-									</span>
-									<span className="seg">
-										<kbd>Del</kbd>
-										<span className="lbl">remove</span>
-									</span>
-									<span className="seg">
-										<kbd>{editExitKeys}</kbd>
-										<span className="lbl">exit</span>
-									</span>
+								<div className="st overlay-powerbar" aria-label="Edit mode shortcuts">
+									<span>Editing {monName || myMonitor}</span>
+									<span className="st-mute">Ctrl+Z undo</span>
+									<span className="st-mute">Del remove</span>
+									<span className="st-mute">{editExitKeys} exit</span>
 									{overlayDirty && (
-										<span className="seg">
-											<button
-												type="button"
-												className="revert"
-												title="Restore the layout as it was when you entered edit mode (discards the edits made since)"
-												onClick={revertOverlayEdits}
-											>
-												Revert
-											</button>
-										</span>
+										<Action
+											title="Go back to how this looked when you started editing"
+											onClick={revertOverlayEdits}
+										>
+											Revert
+										</Action>
 									)}
 								</div>
 							</>
@@ -3192,563 +2939,339 @@ export default function Canvas({ studio = false }: Props) {
 										/>
 									)}
 								</Suspense>
-								<Suspense
-									fallback={
-										<div className="studio-panel-loading" data-pane={navSection} role="status">
-											Loading {RAIL_ORDER.find((section) => section.id === navSection)!.label}…
-										</div>
-									}
-								>
-									{(navSection === 'layouts' || designing) && !previewing && (
-										<ErrorBoundary
-											label="Layout tree"
-											resetKey={navSection}
-											onCopy={copyToClipboard}
-										>
-											<Outline
-												showIds={showIds}
-												header={
-													!designing && (
-														<div className="layout-monitor-picker">
-															<span className="lbl">Monitor</span>
-															<div className="monitor-picker">
-																<Select
-																	className="sb-select"
-																	menuMinWidth={480}
-																	wrapOptions
-																	value={myMonitor}
-																	placeholder="Current monitor"
-																	options={monitorOptions.map((o) => ({
-																		value: o.key,
-																		label: o.label
-																	}))}
-																	disabled={designing}
-																	title={
-																		designing
-																			? 'Finish the widget (Done) to switch monitor'
-																			: undefined
-																	}
-																	onChange={switchMonitor}
-																	aria-label="Monitor"
-																/>
-																{firstRun &&
-																	!designing &&
-																	navSection === 'layouts' &&
-																	!assistantOpen && (
-																		<div
-																			className="monitor-onboarding"
-																			role="note"
-																			aria-label="Monitor tip"
-																		>
-																			<span>
-																				<strong>Switch monitor</strong>
-																				<br />
-																				Choose which screen’s widgets you’re editing.
-																			</span>
-																			<button
-																				type="button"
-																				aria-label="Dismiss monitor tip"
-																				title="Got it"
-																				onClick={dismissMonitorHint}
-																			>
-																				✕
-																			</button>
+								<div className="st">
+									<aside className="st-left" aria-label="Widgets">
+										<StudioNav active={navSection} onSelect={navToSection} />
+										{/* A full page has the column to itself: the widget list belongs to the canvas. */}
+										{onStage && (
+											<ErrorBoundary
+												label="Left column"
+												resetKey={navSection}
+												onCopy={copyToClipboard}
+											>
+												<Suspense
+													fallback={
+														<p className="st-mute" role="status">
+															Loading…
+														</p>
+													}
+												>
+													{navSection === 'widget-designer' && !(designing && !previewing) ? (
+														<DesignerListPanel
+															onNewFromWidget={newFromWidget}
+															library={library}
+															editingDefId={editingDefId}
+															previewName={previewDef?.name ?? null}
+															actions={{
+																startNewWidget,
+																openExistingDef: setSharedEditRequest,
+																renameWidget,
+																cloneDefToEdit,
+																deleteWidget,
+																previewTemplate,
+																newFromTemplate
+															}}
+														/>
+													) : previewing ? (
+														<>
+															<Head title="Preview" />
+															<Note>Read-only. Clone it to make changes.</Note>
+														</>
+													) : adding ? (
+														<>
+															<Head title="Add">
+																<Action tone="quiet" onClick={() => setAdding(false)}>
+																	Done
+																</Action>
+															</Head>
+															<WidgetCatalog
+																widgetTypes={widgetTypes}
+																defs={library?.defs ?? []}
+																editingDefId={editingDefId}
+																paletteSetup={paletteSetup}
+																addInto={addInto}
+																addTargetName={addTargetName}
+																addDest={addInto ? `into ${addInto}` : 'floating'}
+																onClearAddTarget={clearAddTarget}
+																onOp={handleOp}
+																onDeleteDef={deleteWidget}
+																onPreviewTemplate={previewTemplate}
+															/>
+														</>
+													) : (
+														<Outline
+															showIds={showIds}
+															header={
+																<>
+																	<Head
+																		title={
+																			editingDefId
+																				? 'Edit widget'
+																				: designing
+																					? editingDefName
+																					: 'Widgets'
+																		}
+																	>
+																		<Action aria-label="Add widget" onClick={focusAddPalette}>
+																			Add
+																		</Action>
+																	</Head>
+																	{editingDefId && (
+																		<div className="st-search">
+																			<InlineName
+																				key={`${editingDefId}:${editingDefName}`}
+																				name={editingDefName}
+																				ariaLabel="Custom widget name"
+																				onCommit={(name) => renameWidget(editingDefId, name)}
+																			/>
 																		</div>
 																	)}
-															</div>
-														</div>
-													)
-												}
-												root={monitor.root}
-												floating={monitor.floating}
-												selectedId={selectedId}
-												hoverId={hoverId}
-												onHover={setHoverId}
-												docked
-												scopeLabel={designing ? editingDefName : undefined}
-												onOp={handleOp}
-												onNodeContextMenu={previewing ? undefined : onOutlineContextMenu}
-											/>
-										</ErrorBoundary>
-									)}
-									{navSection === 'widget-designer' && (
-										<ErrorBoundary
-											label="Widget builder"
-											resetKey={navSection}
-											onCopy={copyToClipboard}
-										>
-											<DesignerListPanel
-												onNewFromWidget={newFromWidget}
-												library={library}
-												editingDefId={editingDefId}
-												previewName={previewDef?.name ?? null}
-												designing={designing}
-												actions={{
-													startNewWidget,
-													openExistingDef: setSharedEditRequest,
-													renameWidget,
-													cloneDefToEdit,
-													deleteWidget,
-													previewTemplate,
-													newFromTemplate
-												}}
-											/>
-										</ErrorBoundary>
-									)}
-									{navSection === 'sensors' && !designing && (
-										<ErrorBoundary label="Sensors" resetKey={navSection} onCopy={copyToClipboard}>
-											<div className="rail-panel">
-												<h2 className="rp-hd">Sensors &amp; live values</h2>
-												<SensorList
-													hub={hub}
-													ids={sensorCatalog([...hub.sensorIds(), ...sourceCatalogIds()])}
-													filter
-													groupFor={(id) => pluginSensorNameMap.get(id) ?? SYSTEM_GROUP}
-													activityFor={sensorActivityFor}
-												/>
-											</div>
-										</ErrorBoundary>
-									)}
-									{navSection === 'plugins' && !designing && (
-										<ErrorBoundary label="Plugins" resetKey={navSection} onCopy={copyToClipboard}>
-											<PluginsPanel
-												hub={hub}
-												plugins={pluginList}
-												selectedId={selectedPluginId}
-												onSelect={setSelectedPluginId}
-											/>
-										</ErrorBoundary>
-									)}
-									{navSection === 'themes' && !designing && (
-										<ErrorBoundary label="Themes" resetKey={navSection} onCopy={copyToClipboard}>
-											<div className="rail-panel">
-												<h2 className="rp-hd">Themes</h2>
-												{/* Built-in presets (grouped Minimal / Classic / Light / Dark / Fun) are immutable — they offer
-										    "duplicate to edit" (⎘) only. Your own themes get raw-CSS edit (✎), duplicate (⎘),
-										    and delete (✕); "(default)" stays a plain reset. */}
-												<ThemeList
-													groups={builtinGroups().map((g) => ({
-														key: g.group,
-														label: g.group[0].toUpperCase() + g.group.slice(1),
-														items: g.themes.map((t) => ({
-															value: builtinName(t.id),
-															label: t.name,
-															swatch: t.swatch
-														}))
-													}))}
-													userThemes={themeList.map((n) => ({
-														value: n,
-														label: n,
-														swatch: userThemeSwatches[n]
-													}))}
-													active={selectedTheme}
-													onPick={setTheme}
-													onEdit={openThemeEditor}
-													onDuplicate={duplicateTheme}
-													onDelete={deleteTheme}
-												/>
-												<button type="button" onClick={() => openThemeEditor()}>
-													{selectedTheme
-														? `Edit theme CSS (${themeLabel(selectedTheme)})…`
-														: '＋ New theme CSS…'}
-												</button>
-												{/* Live preview: representative meters under the same global token CSS the overlay
-										    gets, so the theme + the overrides below restyle them as you edit. */}
-												<div className="rp-hd">Preview</div>
-												<ThemePreview />
-												{/* The friendly token overrides, colocated with the theme picker (they also appear in
-										    the Inspector for per-widget tweaks). These override on top of the selected theme,
-										    persist across theme switches, and win until cleared. */}
-												<div className="rp-hd">Tokens (override this theme)</div>
-												{/* Auto theme from the wallpaper (issue #15): fills these overrides with a readable
-										    palette derived from the current image wallpaper. Same action as the Background
-										    panel's button; shown here because it WRITES these token overrides. */}
-												{autoTheme.canAuto ? (
-													<div className="theme-auto">
-														<button
-															type="button"
-															onClick={() => void autoTheme.run()}
-															disabled={autoTheme.busy}
-															aria-busy={autoTheme.busy}
-															title="Derive a readable accent + text colours from your wallpaper"
-														>
-															{autoTheme.busy ? (
-																'Reading…'
-															) : (
-																<>
-																	<Icon name="palette" /> From wallpaper
 																</>
-															)}
-														</button>
-														{autoTheme.status === 'done' && (
-															<span className="rp-id">applied ✓</span>
-														)}
-														{autoTheme.status === 'fail' && (
-															<span className="rp-id">couldn’t read the image</span>
-														)}
-													</div>
-												) : (
-													<div className="rp-stub">
-														Tip: set an <strong>image</strong> Background to auto-derive colours
-														from your wallpaper.
-													</div>
-												)}
-												<TokenFields
-													onApplyPresentation={(presentation, tokens) =>
-														handleOp({ op: 'applyWidgetDesign', ids: null, presentation, tokens })
-													}
-													values={tokenOverrides}
-													onApply={(tokens) => handleOp({ op: 'setTokens', tokens })}
-													onSet={(key, value) => handleOp({ op: 'setToken', key, value })}
-													onClear={() => handleOp({ op: 'clearTokens' })}
-													clearTitle="Remove every token override and fall back to the selected theme"
-												/>
-											</div>
-										</ErrorBoundary>
+															}
+															root={monitor.root}
+															floating={monitor.floating}
+															selectedId={selectedId}
+															hoverId={hoverId}
+															onHover={setHoverId}
+															scopeLabel={designing ? editingDefName : undefined}
+															onOp={handleOp}
+															onNodeContextMenu={onOutlineContextMenu}
+														/>
+													)}
+												</Suspense>
+											</ErrorBoundary>
+										)}
+									</aside>
+									{!onStage && (
+										<main className="st-page" data-page={navSection}>
+											<ErrorBoundary label="Page" resetKey={navSection} onCopy={copyToClipboard}>
+												<Suspense fallback={<p className="st-mute">Loading…</p>}>
+													{navSection === 'plugins' && (
+														<PluginsPanel
+															hub={hub}
+															plugins={pluginList}
+															selectedId={selectedPluginId}
+															onSelect={setSelectedPluginId}
+														/>
+													)}
+													{navSection === 'background' && (
+														<BackgroundPanel
+															bg={bg}
+															wallpaperFiles={wallpaperFiles}
+															refreshWallpapers={refreshWallpapers}
+															patchBg={patchBg}
+															setBgKind={setBgKind}
+															clearBg={clearBg}
+															autoTheme={autoTheme}
+															onClearTokens={() => handleOp({ op: 'clearTokens' })}
+														/>
+													)}
+													{navSection === 'settings' && (
+														<StudioSettingsPanel
+															tab={settingsTab}
+															onTab={setSettingsTab}
+															display={{
+																monName,
+																monSize,
+																workArea,
+																multiMonitor: monitorOptions.length > 1,
+																zoom,
+																fit
+															}}
+															theme={{
+																options: themeOptions,
+																selected: selectedTheme,
+																setTheme,
+																lock: themeLock,
+																setLock: setThemeLock
+															}}
+															overlay={{
+																prefs: overlayPrefs,
+																setPrefs: setOverlayPrefs,
+																layerStatus
+															}}
+															controls={{
+																overrides,
+																onRebind: (id, trigger) =>
+																	controls.setOverride(id, { triggers: [trigger] }),
+																onReset: controls.resetOverride,
+																onResetAll: controls.resetAll
+															}}
+															appVersion={appVersion}
+															clearMonitor={clearMonitor}
+														/>
+													)}
+													{navSection === 'themes' && (
+														<ThemesPage
+															themes={{
+																groups: builtinGroups().map((g) => ({
+																	key: g.group,
+																	label: g.group[0].toUpperCase() + g.group.slice(1),
+																	items: g.themes.map((t) => ({
+																		value: builtinName(t.id),
+																		label: t.name,
+																		swatch: t.swatch
+																	}))
+																})),
+																userThemes: themeList.map((n) => ({
+																	value: n,
+																	label: n,
+																	swatch: userThemeSwatches[n]
+																})),
+																active: selectedTheme,
+																onPick: setTheme,
+																onEdit: openThemeEditor,
+																onDuplicate: duplicateTheme,
+																onDelete: deleteTheme
+															}}
+															onEditCss={() => openThemeEditor()}
+															autoTheme={autoTheme}
+															tokens={{
+																onApplyPresentation: (presentation, tokens) =>
+																	handleOp({
+																		op: 'applyWidgetDesign',
+																		ids: null,
+																		presentation,
+																		tokens
+																	}),
+																values: tokenOverrides,
+																onApply: (tokens) => handleOp({ op: 'setTokens', tokens }),
+																onSet: (key, value) => handleOp({ op: 'setToken', key, value }),
+																onClear: () => handleOp({ op: 'clearTokens' }),
+																clearTitle:
+																	'Remove every token override and fall back to the selected theme'
+															}}
+														/>
+													)}
+													{navSection === 'sensors' && (
+														<SensorsPage
+															hub={hub}
+															ids={sensorCatalog([...hub.sensorIds(), ...sourceCatalogIds()])}
+															groupFor={(id) => pluginSensorNameMap.get(id) ?? SYSTEM_GROUP}
+															activityFor={sensorActivityFor}
+														/>
+													)}
+													{navSection === 'sacks' && (
+														<SavedSharedPage
+															layouts={{
+																layoutNames: layoutNames ?? [],
+																status: presetStatus,
+																onSave: (n) => void saveCurrentLayout(n),
+																onLoad: (n) => void loadSavedLayout(n),
+																onDelete: (n) => void deleteSavedLayout(n)
+															}}
+															sacks={{
+																infos: sackInfos,
+																exportName,
+																onExportName: setExportName,
+																exportNameError,
+																notice: sackNotice,
+																onExport: () => void exportSack(),
+																onImport: (name) => void importSack(name),
+																onOpenFolder: () => void revealSacksDir()
+															}}
+														/>
+													)}
+												</Suspense>
+											</ErrorBoundary>
+										</main>
 									)}
-									{navSection === 'background' && !designing && (
-										<ErrorBoundary
-											label="Background"
-											resetKey={navSection}
-											onCopy={copyToClipboard}
-										>
-											<BackgroundPanel
-												bg={bg}
-												wallpaperFiles={wallpaperFiles}
-												refreshWallpapers={refreshWallpapers}
-												patchBg={patchBg}
-												setBgKind={setBgKind}
-												clearBg={clearBg}
-												autoTheme={autoTheme}
-												onClearTokens={() => handleOp({ op: 'clearTokens' })}
-											/>
-										</ErrorBoundary>
-									)}
-									{navSection === 'sacks' && !designing && (
-										<ErrorBoundary label="Sacks" resetKey={navSection} onCopy={copyToClipboard}>
-											<div className="rail-panel share-panel">
-												<h2 className="rp-hd">Share</h2>
-												<div className="rp-stub">
-													Export your widgets, theme and colours as a sack to share your setup.
-													Importing adds its contents to your library and keeps your existing
-													widgets.
-												</div>
-												{/* Inline name + Export (no prompt()): validated live against the backend's
-										    filename rule; the outcome line (path / failure) renders right under it. */}
-												<form
-													className="sack-export"
-													onSubmit={(e) => {
-														e.preventDefault();
-														void exportSack();
-													}}
-												>
-													<input
-														type="text"
-														value={exportName}
-														placeholder="Sack name"
-														aria-label="Sack name"
-														aria-invalid={exportNameError !== null}
-														spellCheck={false}
-														onChange={(e) => setExportName(e.currentTarget.value)}
-													/>
-													<button type="submit" disabled={exportNameError !== null}>
-														<Icon name="share" /> Export
-													</button>
-												</form>
-												{exportNameError && exportName.trim() !== '' && (
-													<div className="rp-stub sack-status sack-status--err" role="alert">
-														{exportNameError}
-													</div>
-												)}
-												{sackNotice && (
-													<div
-														className={
-															sackNotice.tone === 'error'
-																? 'rp-stub sack-status sack-status--err'
-																: 'rp-stub sack-status'
-														}
-														role={sackNotice.tone === 'error' ? 'alert' : 'status'}
-													>
-														{sackNotice.text}
-														{sackNotice.path && (
-															<>
-																{' · '}
-																<code>{sackNotice.path}</code>{' '}
-																<button type="button" onClick={() => void revealSacksDir()}>
-																	Open sacks folder
-																</button>
-															</>
-														)}
-													</div>
-												)}
-												<div className="rp-hd">Import</div>
-												{sackInfos.length ? (
-													<div className="rp-list">
-														{sackInfos.map((s) => (
-															<button
-																key={s.name}
-																type="button"
-																className="sack-item"
-																title="Merge this sack's widgets + theme into the studio"
-																onClick={() => importSack(s.name)}
-															>
-																<span className="sack-name">{s.name}</span>
-																<span className="sack-sub">{sackSummary(s)}</span>
-															</button>
-														))}
-													</div>
-												) : (
-													<div className="rp-stub">No sacks yet — export one above.</div>
-												)}
-											</div>
-										</ErrorBoundary>
-									)}
-									{navSection === 'saved-layouts' && !designing && (
-										<ErrorBoundary label="Presets" resetKey={navSection} onCopy={copyToClipboard}>
-											<SavedLayoutsPanel
-												layoutNames={layoutNames ?? []}
-												status={presetStatus}
-												onSave={(n) => void saveCurrentLayout(n)}
-												onLoad={(n) => void loadSavedLayout(n)}
-												onDelete={(n) => void deleteSavedLayout(n)}
-											/>
-										</ErrorBoundary>
-									)}
-									{navSection === 'settings' && !designing && (
-										<ErrorBoundary label="Settings" resetKey={navSection} onCopy={copyToClipboard}>
-											<StudioSettingsPanel
-												tab={settingsTab}
-												onTab={setSettingsTab}
-												display={{
-													monName,
-													monSize,
-													workArea,
-													multiMonitor: monitorOptions.length > 1,
-													zoom,
-													fit
-												}}
-												theme={{
-													options: themeOptions,
-													selected: selectedTheme,
-													setTheme,
-													lock: themeLock,
-													setLock: setThemeLock
-												}}
-												overlay={{ prefs: overlayPrefs, setPrefs: setOverlayPrefs, layerStatus }}
-												controls={{
-													overrides,
-													onRebind: (id, trigger) =>
-														controls.setOverride(id, { triggers: [trigger] }),
-													onReset: controls.resetOverride,
-													onResetAll: controls.resetAll
-												}}
-												appVersion={appVersion}
-												clearMonitor={clearMonitor}
-											/>
-										</ErrorBoundary>
-									)}
-								</Suspense>
+								</div>
 							</>
 						) : (
 							<Suspense fallback={null}>
-								<Outline
-									showIds={showIds}
-									root={monitor.root}
-									floating={monitor.floating}
-									selectedId={selectedId}
-									hoverId={hoverId}
-									onHover={setHoverId}
-									onOp={handleOp}
-									onNodeContextMenu={previewing ? undefined : onOutlineContextMenu}
-								/>
+								<div className="st st-float st-float-left">
+									<Outline
+										showIds={showIds}
+										root={monitor.root}
+										floating={monitor.floating}
+										selectedId={selectedId}
+										hoverId={hoverId}
+										onHover={setHoverId}
+										onOp={handleOp}
+										onNodeContextMenu={previewing ? undefined : onOutlineContextMenu}
+									/>
+								</div>
 							</Suspense>
 						)}
-						{studio && (navSection === 'layouts' || designing || assistantOpen) && !previewing && (
-							<div
-								className="right-pane-tabs"
-								role="tablist"
-								aria-label="Workspace pane"
-								onKeyDown={(event) => {
-									if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-									const tabs = Array.from(
-										event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')
-									);
-									const current = tabs.findIndex(
-										(tab) => tab.getAttribute('aria-selected') === 'true'
-									);
-									const next =
-										event.key === 'Home'
-											? 0
-											: event.key === 'End'
-												? 2
-												: (current + (event.key === 'ArrowRight' ? 1 : 2)) % 3;
-									event.preventDefault();
-									event.stopPropagation();
-									tabs[next].click();
-									tabs[next].focus();
-								}}
+						{(!studio || showProps) && (
+							<aside
+								className={studio ? 'st st-right' : 'st st-float st-float-right'}
+								aria-label="Properties"
 							>
-								{(['add', 'configure', 'assistant'] as const).map((tab) => (
-									<button
-										type="button"
-										role="tab"
-										key={tab}
-										id={`workspace-tab-${tab}`}
-										aria-controls={
-											tab === 'assistant'
-												? 'workspace-panel-assistant'
-												: 'workspace-panel-inspector'
-										}
-										tabIndex={tab === (assistantOpen ? 'assistant' : rightPane) ? 0 : -1}
-										aria-selected={tab === (assistantOpen ? 'assistant' : rightPane)}
-										onClick={() => {
-											if (tab === 'assistant') {
-												setAssistantOpen(true);
-												return;
-											}
-											if (!designing) navToSection('layouts');
-											setAssistantOpen(false);
-											setRightPane(tab);
-											if (tab === 'add') setAddRequest((request) => request + 1);
-										}}
-									>
-										{tab === 'add' ? 'Add' : tab === 'configure' ? 'Configure' : 'Assistant'}
-									</button>
-								))}
-							</div>
-						)}
-						{studio && (assistantOpen || assistantMounted) && (
-							<ErrorBoundary label="Studio assistant" onCopy={copyToClipboard}>
-								<div
-									role="tabpanel"
-									id="workspace-panel-assistant"
-									aria-labelledby="workspace-tab-assistant"
-									hidden={!assistantOpen}
-								>
-									<Suspense
-										fallback={
-											<aside className="assistant-loading" aria-label="Studio AI assistant">
-												<p role="status">Loading assistant…</p>
-											</aside>
-										}
-									>
-										<StudioAssistantSidebar
-											hidden={!assistantOpen}
-											read={readAgentStudio}
-											verify={verifyAgentStudio}
-											apply={applyAgentStudio}
-										/>
+								<ErrorBoundary label="Properties" resetKey={selectedId} onCopy={copyToClipboard}>
+									<Suspense fallback={<p role="status">Loading…</p>}>
+										{multiSelected ? (
+											<MultiInspector
+												canSaveSelection={canSaveSelectionWidget(monitor, selectedIds)}
+												onArrange={openArrangement}
+												items={multiItems}
+												fields={multiFields}
+												basis={multiBasis}
+												onFocus={focusOne}
+												onPatchConfig={patchSelectedConfig}
+												onSetBasis={setSelectedBasisAll}
+												onDelete={deleteSelected}
+												docked={studio}
+												floatingIds={floatingSelectedIds}
+												onOp={handleOp}
+											/>
+										) : (
+											<Inspector
+												onEditDefinition={setSharedEditRequest}
+												onArrange={openArrangement}
+												pane={studio ? 'configure' : undefined}
+												workspace={studio}
+												definitionUsageLabel={usage.label}
+												definitionLocations={usage.locations}
+												onRefreshUsage={usage.refresh}
+												contextLabels={[
+													{ id: '', label: monName || myMonitor },
+													...(designing ? [{ id: '', label: editingDefName }] : []),
+													...selectionBreadcrumb(monitor, selectedId)
+												]}
+												widget={selectedWidget}
+												container={selectedContainer}
+												groupUnit={selectedGroup}
+												def={selectedDef}
+												defs={library?.defs ?? []}
+												editingDefId={editingDefId}
+												baseWidget={baseWidget}
+												baseContainer={baseContainer}
+												baseGroup={baseGroup}
+												nodeIsNew={nodeIsNew}
+												isGridCell={isGridCell}
+												containerBox={selectedContainerBox}
+												placement={placement}
+												widgetBasis={selectedLeafBasis}
+												widgetHalign={selectedLeafHalign}
+												widgetValign={selectedLeafValign}
+												widgetTypes={widgetTypes}
+												configFields={configFields}
+												sensors={sensors}
+												sensorMeta={sensorMeta}
+												audioOutputs={audioOutputs}
+												microphones={microphones}
+												displayNames={displayNames}
+												docked={studio}
+												onOp={handleOp}
+												onDeleteDef={studio ? deleteWidget : undefined}
+												onPreviewTemplate={studio ? previewTemplate : undefined}
+												node={selectedNode}
+												onCopy={(t) => copyToClipboard(t)}
+												addTarget={addTargetContainer?.id ?? null}
+												addTargetLabel={addTargetLabel}
+												onSetAddTarget={(id) => {
+													setAddTarget(id);
+													focusAddPalette();
+												}}
+												addRequest={addRequest}
+												onClearAddTarget={clearAddTarget}
+											/>
+										)}
 									</Suspense>
-								</div>
-							</ErrorBoundary>
-						)}
-						{(!studio || navSection === 'layouts' || designing) && !previewing && (
-							<ErrorBoundary label="Details" resetKey={selectedId} onCopy={copyToClipboard}>
-								<Suspense
-									fallback={
-										<aside
-											className="studio-panel-loading"
-											data-pane="details"
-											hidden={assistantOpen}
-											role="status"
-										>
-											Loading details…
-										</aside>
-									}
-								>
-									{multiSelected && rightPane === 'configure' && !assistantOpen ? (
-										<MultiInspector
-											canSaveSelection={canSaveSelectionWidget(monitor, selectedIds)}
-											onArrange={openArrangement}
-											items={multiItems}
-											fields={multiFields}
-											basis={multiBasis}
-											onFocus={focusOne}
-											onPatchConfig={patchSelectedConfig}
-											onSetBasis={setSelectedBasisAll}
-											onDelete={deleteSelected}
-											docked={studio}
-											floatingIds={floatingSelectedIds}
-											onOp={handleOp}
-										/>
-									) : (
-										<Inspector
-											onEditDefinition={setSharedEditRequest}
-											onArrange={openArrangement}
-											pane={studio ? (assistantOpen ? 'hidden' : rightPane) : undefined}
-											workspace={studio}
-											definitionUsageLabel={usage.label}
-											definitionLocations={usage.locations}
-											onRefreshUsage={usage.refresh}
-											contextLabels={[
-												{ id: '', label: monName || myMonitor },
-												...(designing ? [{ id: '', label: editingDefName }] : []),
-												...selectionBreadcrumb(monitor, selectedId)
-											]}
-											addRequest={addRequest}
-											widget={selectedWidget}
-											container={selectedContainer}
-											groupUnit={selectedGroup}
-											def={selectedDef}
-											defs={library?.defs ?? []}
-											editingDefId={editingDefId}
-											tokens={tokenOverrides}
-											baseWidget={baseWidget}
-											baseContainer={baseContainer}
-											baseGroup={baseGroup}
-											baseTokens={savedBaseline?.tokens ?? null}
-											nodeIsNew={nodeIsNew}
-											isGridCell={isGridCell}
-											containerBox={selectedContainerBox}
-											placement={placement}
-											widgetBasis={selectedLeafBasis}
-											widgetHalign={selectedLeafHalign}
-											widgetValign={selectedLeafValign}
-											widgetTypes={widgetTypes}
-											paletteSetup={
-												studio
-													? Object.fromEntries(
-															pluginList
-																.filter((plugin) =>
-																	['home-assistant', 'ai-provider'].includes(plugin.id)
-																)
-																.map((plugin) => [
-																	plugin.name,
-																	<PalettePluginSetup
-																		key={plugin.id}
-																		hub={hub}
-																		id={plugin.id}
-																		name={plugin.name}
-																		sensor={plugin.statusSensor ?? ''}
-																		onConfigure={(id) => {
-																			setSelectedPluginId(id);
-																			navToSection('plugins');
-																		}}
-																	/>
-																])
-														)
-													: undefined
-											}
-											configFields={configFields}
-											sensors={sensors}
-											sensorMeta={sensorMeta}
-											audioOutputs={audioOutputs}
-											microphones={microphones}
-											displayNames={displayNames}
-											docked={studio}
-											onOp={handleOp}
-											onDeleteDef={studio ? deleteWidget : undefined}
-											onPreviewTemplate={studio ? previewTemplate : undefined}
-											node={selectedNode}
-											onCopy={(t) => copyToClipboard(t)}
-											addTarget={addTargetContainer?.id ?? null}
-											addTargetLabel={addTargetLabel}
-											onSetAddTarget={setAddTarget}
-											onClearAddTarget={clearAddTarget}
-										/>
-									)}
-								</Suspense>
-							</ErrorBoundary>
+								</ErrorBoundary>
+							</aside>
 						)}
 						{menu && menuNode && (
 							<>
@@ -3760,7 +3283,7 @@ export default function Canvas({ studio = false }: Props) {
 								/>
 								<div
 									ref={ctxRefCb}
-									className="ctx"
+									className="ctx st-menu"
 									role="menu"
 									aria-label="Widget actions"
 									tabIndex={-1}
@@ -3792,7 +3315,7 @@ export default function Canvas({ studio = false }: Props) {
 													focusAddPalette();
 												}}
 											>
-												＋ Add widget…
+												Add widget…
 											</button>
 											<div className="ctx-sep" />
 										</>
@@ -3825,7 +3348,7 @@ export default function Canvas({ studio = false }: Props) {
 												title="Keep this widget as a reusable custom widget in My widgets"
 												onClick={() => menu && menuAct({ op: 'makeWidget', id: menu.id })}
 											>
-												Save as custom widget
+												Save to My widgets
 											</button>
 											{menuFloating ? (
 												<button
@@ -3859,11 +3382,11 @@ export default function Canvas({ studio = false }: Props) {
 													mSelectNode(menuId === '__canvas__' ? monitor.root.id : menuId)
 												}
 											>
-												◉ Select
+												Select
 											</button>
 											{menuParentId && (
 												<button type="button" onClick={() => mSelectNode(menuParentId)}>
-													◉ Select parent
+													Select parent
 												</button>
 											)}
 											<div className="ctx-sep" />
@@ -3877,7 +3400,7 @@ export default function Canvas({ studio = false }: Props) {
 													cellIndex: menu.cellIndex
 												})}
 											>
-												⬍ Into rows
+												Into rows
 											</button>
 											<button
 												type="button"
@@ -3888,7 +3411,7 @@ export default function Canvas({ studio = false }: Props) {
 													cellIndex: menu.cellIndex
 												})}
 											>
-												⬌ Into columns
+												Into columns
 											</button>
 											<button
 												type="button"
@@ -3899,7 +3422,7 @@ export default function Canvas({ studio = false }: Props) {
 													cellIndex: menu.cellIndex
 												})}
 											>
-												▦ Into 2×2 grid
+												Into 2×2 grid
 											</button>
 											{menuConvertKind && (
 												<button
@@ -3913,7 +3436,7 @@ export default function Canvas({ studio = false }: Props) {
 														})
 													}
 												>
-													{menuConvertKind === 'col' ? '⬍ Convert to column' : '⬌ Convert to row'}
+													{menuConvertKind === 'col' ? 'Convert to column' : 'Convert to row'}
 												</button>
 											)}
 											<div className="ctx-sep" />
@@ -3930,10 +3453,10 @@ export default function Canvas({ studio = false }: Props) {
 													})}
 												>
 													{kind === 'row'
-														? '＋ Row inside'
+														? 'Row inside'
 														: kind === 'col'
-															? '＋ Column inside'
-															: '＋ Grid inside'}
+															? 'Column inside'
+															: 'Grid inside'}
 												</button>
 											))}
 											{menuCanCollapse && (
@@ -3947,7 +3470,7 @@ export default function Canvas({ studio = false }: Props) {
 														})
 													}
 												>
-													⊟ Collapse cells
+													Collapse cells
 												</button>
 											)}
 											{menuCanDistribute && (
@@ -3961,7 +3484,7 @@ export default function Canvas({ studio = false }: Props) {
 														})
 													}
 												>
-													⇿ Distribute evenly
+													Distribute evenly
 												</button>
 											)}
 											{menuParentId && (
@@ -3975,10 +3498,10 @@ export default function Canvas({ studio = false }: Props) {
 															{...previewItemProps({ op: 'addBeside', kind, id: menu.id })}
 														>
 															{kind === 'row'
-																? '＋ Row beside'
+																? 'Row beside'
 																: kind === 'col'
-																	? '＋ Column beside'
-																	: '＋ Grid beside'}
+																	? 'Column beside'
+																	: 'Grid beside'}
 														</button>
 													))}
 												</>
@@ -4071,7 +3594,7 @@ export default function Canvas({ studio = false }: Props) {
 													setMenu(null);
 												}}
 											>
-												⌗ Inspect (devtools)
+												Inspect (devtools)
 											</button>
 										</>
 									)}

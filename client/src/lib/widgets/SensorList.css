@@ -1,0 +1,33 @@
+/* Layout only: the sensor table. One or two columns, whichever fits. */
+.st-sensors {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+	gap: 0 48px;
+}
+.st-sensor {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	min-width: 0;
+	min-height: var(--st-row);
+}
+.st-sensor > :first-child {
+	flex: 1;
+}
+.st-sensor > .st-mute {
+	flex: none;
+}
+.st-sensor > .st-sensor-value {
+	flex: 0 1 auto;
+	max-width: 50%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.st-page .st-sensor-groups .st-section {
+	max-width: none;
+}
+.st-sensor-filter {
+	max-width: 360px;
+	margin-bottom: 8px;
+}

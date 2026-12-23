@@ -3,35 +3,43 @@
 Use consistent typography, spacing, and alignment in Studio.
 Preserve configurable widget fonts, colors, and themes.
 
-## References and direction
+## Studio at a glance
 
-Studio is monochrome and built from columns: text, alignment, and hairlines carry the structure.
-Use [Fluent 2 typography](https://fluent2.microsoft.design/typography) and
-[spacing](https://fluent2.microsoft.design/layout) as the structural reference.
+Studio is one frame with three columns, built from text and space.
 
-- Studio uses locally bundled [Geist](https://github.com/vercel/geist-font), with system sans-serif fallbacks.
-- Panel titles use Geist Pixel Square through `--ui-font-display`.
-- Code, expressions, and identifiers use a separate monospace token.
-- Widget readings retain Bahnschrift and the existing `--np-font` / `--np-font-display` overrides.
-- The default accent is the text color. Show a selected tab with a straight 1px
-  underline and a selected row with a flat, square fill. Do not add a leading bar or a rounded accent.
-- Reserve color for state. A selected theme can still give Studio its own accent.
-- Prefer spacing to boxes. Separate columns and sections with a 1px `--ui-border` line.
-- Navigation is a row of text labels in the title bar. Do not add icons to it.
+- The top line holds the wordmark menu, the monitor picker and MCP.
+- The left column shows the layout, the widget catalog or your own widgets, under the navigation. A full page (Themes, Settings…) leaves only the navigation there.
+- The middle is the canvas, or a full page such as Themes or Settings.
+- The right column shows the selected widget's properties.
+- The bottom line holds the canvas controls and the save state.
+
+The stylesheet is [studio.css](../../client/src/lib/studio/studio.css) and the components are in
+[kit.tsx](../../client/src/lib/studio/kit.tsx). Build every column and page from the kit.
+
+1. Give each column or page one title, set in Geist Pixel Square. Do not add other heading sizes.
+2. Show actions as plain text. Use at most one filled (`primary`) action in a view.
+3. Do not draw boxes around groups. Separate them with space. Use a line only between two different kinds of thing.
+4. Open rare settings in place with `Section`. Do not add tabs, and do not nest sections.
+5. Use a flat fill for the selected row. Do not add a leading bar, a curve or an icon.
+6. Give anything that opens a list an outline and a chevron. A select must not look like a label.
+7. Use color for state only: selected, dirty, error. A theme can still give Studio its own accent.
+8. Prefix every Studio class with `st-`. Studio rules must never reach a widget.
+
+If a panel needs a new look, add it to the kit. Panel stylesheets may only set layout.
+
+Studio uses locally bundled [Geist](https://github.com/vercel/geist-font), with system sans-serif fallbacks.
+Code and identifiers use `--ui-font-mono`. Widgets keep their own `--np-font` and theme fonts.
 
 ## Typography
 
-Define font size and line height together. Use weight 400 for Studio content and controls, and
-600 for section headings. Geist Pixel has one weight, so use it at 400.
+Define font size and line height together. Use weight 400 everywhere in Studio.
 All sizes below are CSS pixels before the user's display scaling.
 
-| Role    | Size / line height | Use                                                 |
-| ------- | ------------------ | --------------------------------------------------- |
-| Caption | 12 / 16            | Helper text, units, timestamps, secondary metadata  |
-| Body    | 14 / 20            | Controls, navigation, inspector fields, event names |
-| Heading | 16 / 22            | Section and widget headings                         |
-| Title   | 20 / 26            | Panel titles and prominent values                   |
-| Reading | 24 / 32            | Larger readings where the widget has room           |
+| Role    | Size / line height | Use                              |
+| ------- | ------------------ | -------------------------------- |
+| Caption | 12 / 16            | One-line help under a setting    |
+| Body    | 14 / 20            | Everything else in Studio        |
+| Title   | 22 / 28            | The one title of a column or page |
 
 Do not use size alone to show importance. Combine placement, spacing, and weight. Avoid reducing
 normal content to 10–11px to fit a fixed box. Allow controls to wrap or panels to scroll instead.
@@ -56,39 +64,16 @@ check text alignment separately.
 | 24px | Major sections                                     |
 | 32px | Large structural separation                        |
 
-Studio's buttons, fields, checkboxes, tabs and list rows are styled once, in
-[controls.css](../../client/src/controls.css). Panel stylesheets position controls and never restyle
-them; `controls.test.ts` fails if one does, or if a stylesheet uses a token nobody defines.
+| Studio measure | Value                                               |
+| -------------- | --------------------------------------------------- |
+| Outer margin   | 24px                                                |
+| Row and field  | 32px high in columns, 44px on pages                 |
+| Corners        | 5px for controls, 8px for menus                     |
+| Columns        | 264px left, 336px right; both can be dragged        |
+| Page forms     | 600px at most; browsing grids can use the full page |
 
-| Token              | Use                                            |
-| ------------------ | ---------------------------------------------- |
-| `--control-h`      | 32px: buttons, fields, selects and tabs        |
-| `--control-h-sm`   | 24px: icon buttons and row actions             |
-| `--ui-field`       | Field fill                                     |
-| `--ui-hover`       | Hovered button or row                          |
-| `--ui-selected`    | Selected row, or a toggle that is on           |
-| `--ui-control-line`| Outline that must be seen: selects, checkboxes |
-
-Buttons are outlined by default. Toolbar, menu and row buttons are quiet: no outline. A view has at
-most one filled, primary action; danger is a text color. Checkbox and
-radio glyphs keep their own size; their surrounding label is the click target. Preserve the
-existing 44px widget touch-target option.
-
-Selects, native or shared, always show a `--ui-control-line` outline and a chevron. Actions can be plain text;
-a control that opens a list must not look like a label.
-
-Use 4px control corners and 6px panel/menu corners. Avoid enclosing every row in a card. Keep the current theme colors and visible keyboard focus.
-
-Studio shell actions use the shared stroke icons, control corners and selected-state colours.
-Panel titles use sentence case at 20/26; section headings use 16/22.
-Settings uses a compact navigation column. Integration navigation can grow with its pane.
-Forms and shortcut rows must wrap inside the available detail column, including beside Assistant.
-Keep simple Background, Share and Saved layouts forms within 640px; browsing grids can use the full pane.
-Shared setup flows, such as MCP, keep the same tabs, controls and cards wherever they appear.
-Layout and Custom catalogs share their List/Previews toggle, primary row buttons and delayed sample-preview tooltip.
-Tooltips declare Studio typography and colours explicitly, including outside the Inspector.
-Keep full navigation labels readable and reserve the footer row across sections. Replace canvas
-hints with section status when the canvas is hidden; navigation must not jump vertically.
+Forms must wrap inside the space they have. Navigation must not move
+between sections. Preserve the existing 44px widget touch-target option. Keep keyboard focus visible.
 
 ## Alignment and widget sizing
 
@@ -141,7 +126,7 @@ The Minimal widget styles (Hairline, Type Only, Pixel, Teal Hairline) are built-
 
 ## Validation
 
-Review Layout, Inspector, Sensors, Plugins, Themes, Share, Settings, menus, and the assistant at
+Review Layout, Add, Properties, My widgets, every page, and menus at
 normal and narrow window widths. Check long labels, light and dark themes, keyboard focus, and
 browser zoom. Widget previews must keep their own theme fonts.
 

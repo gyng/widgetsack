@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 // Stub the Tauri-backed media source; resolve a known MediaCaps for an active source so the
 // capabilities grid renders, and null for no source (mirrors the off-Windows / no-session case).
@@ -63,6 +63,9 @@ const session = (source: string, title: string): SessionRecord => ({
 	last_model_update: { Model: { playback: null, timeline: null, media: null, source: '' } }
 });
 
+// Opens one of the form's nested sections.
+const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	// Most tests do not exercise capabilities. Keep that effect pending so it cannot update after a
@@ -89,28 +92,31 @@ describe('NowPlayingSettings', () => {
 			repeat: false,
 			seek: true
 		});
-		const { container, getByText, findByText } = render(<NowPlayingSettings />);
-		expect(container.querySelectorAll('textarea').length).toBe(2); // priority + ignore
+		const { getByText, findByText } = render(<NowPlayingSettings />);
+		expect(getByText('Showing spotify.exe')).toBeVisible();
+		open(/^Sensors/);
 		// np.* live values reflect the active (non-ignored) session.
 		expect(getByText('np.title')).toBeTruthy();
 		expect(getByText('Track')).toBeTruthy();
 		expect(getByText('np.progress')).toBeTruthy();
-		// Capabilities grid appears once the (mocked) query resolves.
-		const seekCap = await findByText(/seek/);
-		expect(seekCap.textContent).toContain('✓');
-		expect(getByText(/stop/).textContent).toContain('✗');
+		// The supported controls appear once the (mocked) query resolves.
+		expect(
+			await findByText('This app supports: play, pause, playpause, next, previous, seek.')
+		).toBeVisible();
+		expect(getByText('Not supported: stop, shuffle, repeat.')).toBeVisible();
 	});
 
 	it('normalizes list input to lowercase on blur (not per keystroke)', () => {
-		const { container } = render(<NowPlayingSettings />);
-		const ignore = container.querySelectorAll('textarea')[1];
+		render(<NowPlayingSettings />);
+		open(/^Edit as text/);
+		const ignore = screen.getByLabelText('Ignore list, one id per line');
 		fireEvent.change(ignore, { target: { value: 'FooBar2000' } });
 		expect(mediaStore.getSnapshot().ignoreList).toBe('FooBar2000'); // raw until blur
 		fireEvent.blur(ignore);
 		expect(mediaStore.getSnapshot().ignoreList).toBe('foobar2000');
 	});
 
-	it('disables the ＋ignore button for an already-ignored source', () => {
+	it('disables the Ignore button for an already-ignored source', () => {
 		const { getByLabelText } = render(<NowPlayingSettings />);
 		expect(
 			(getByLabelText('Add blocked.exe to the ignore list') as HTMLButtonElement).disabled
@@ -122,31 +128,72 @@ describe('NowPlayingSettings', () => {
 
 	it('requires two clicks to reset (guards against an accidental wipe)', () => {
 		mediaStore.set({ ...mediaStore.getSnapshot(), sourcePriority: 'zzz' });
-		const { container } = render(<NowPlayingSettings />);
-		const reset = container.querySelector('.rp-danger') as HTMLButtonElement;
+		render(<NowPlayingSettings />);
+		const reset = screen.getByRole('button', { name: 'Reset both lists' });
 		fireEvent.click(reset);
 		expect(mediaStore.getSnapshot().sourcePriority).toBe('zzz'); // armed, not yet reset
 		fireEvent.click(reset);
 		expect(mediaStore.getSnapshot().sourcePriority).toBe(defaultState.sourcePriority);
 	});
 
-	it('removes an ignore entry via its row ✕ button', () => {
+	it('removes an ignore entry via its Remove action', () => {
 		const { getByLabelText } = render(<NowPlayingSettings />); // beforeEach: ignoreList = 'blocked'
 		fireEvent.click(getByLabelText('Remove blocked from the ignore list'));
 		expect(mediaStore.getSnapshot().ignoreList).toBe('');
 	});
 
-	it('reorders the priority list with the ↑ button', () => {
+	it('reorders the priority list with the Up action', () => {
 		mediaStore.set({ ...mediaStore.getSnapshot(), sourcePriority: 'a\nb\nc' });
 		const { getByLabelText } = render(<NowPlayingSettings />);
 		fireEvent.click(getByLabelText('Move b up'));
 		expect(mediaStore.getSnapshot().sourcePriority).toBe('b\na\nc');
 	});
 
-	it('retains a collapsed raw-text fallback per list (for an app that is not running)', () => {
-		const { container } = render(<NowPlayingSettings />);
-		expect(container.querySelectorAll('details.nps-raw').length).toBe(2);
+	it('says which list entries are running, and that empty lists hold nothing', () => {
+		mediaStore.set({ ...mediaStore.getSnapshot(), sourcePriority: 'spotify\ngone' });
+		const { getByText, rerender } = render(<NowPlayingSettings />);
+		expect(getByText('spotify').closest('li')).toHaveTextContent('Running');
+		expect(getByText('gone').closest('li')).not.toHaveTextContent('Running');
+		expect(getByText('blocked').closest('li')).toHaveTextContent('Running');
+		act(() =>
+			mediaStore.set({
+				...mediaStore.getSnapshot(),
+				sourcePriority: '',
+				ignoreList: 'gone'
+			})
+		);
+		rerender(<NowPlayingSettings />);
+		expect(getByText('None. The most recently active app shows.')).toBeVisible();
+		expect(getByText('gone').closest('li')).not.toHaveTextContent('Running');
+		act(() => mediaStore.set({ ...mediaStore.getSnapshot(), ignoreList: '' }));
+		expect(getByText('None.')).toBeVisible();
 	});
+
+	it.each([true, false])(
+		'names the controls when all are supported or none are: %s',
+		async (on) => {
+			vi.mocked(getMediaCapabilities).mockResolvedValue({
+				play: on,
+				pause: on,
+				playpause: on,
+				stop: on,
+				next: on,
+				previous: on,
+				shuffle: on,
+				repeat: on,
+				seek: on
+			});
+			render(<NowPlayingSettings />);
+			open(/^Sensors/);
+			expect(screen.getByText('This app’s controls are unknown.')).toBeVisible();
+			const all = 'play, pause, playpause, stop, next, previous, shuffle, repeat, seek';
+			expect(
+				await screen.findByText(`This app supports: ${on ? all : 'no controls'}.`)
+			).toBeVisible();
+			if (on) expect(screen.queryByText(/Not supported/)).toBeNull();
+			else expect(screen.getByText(`Not supported: ${all}.`)).toBeVisible();
+		}
+	);
 
 	it('ignores a capabilities result that resolves after unmount', async () => {
 		let resolveCaps!: (value: Awaited<ReturnType<typeof getMediaCapabilities>>) => void;
@@ -165,12 +212,11 @@ describe('NowPlayingSettings', () => {
 		const model = s.last_model_update!.Model;
 		model.timeline = { start: 0, end: 3, position: 1, last_updated_at_ms: 0 };
 		mediaStore.set({ ...defaultState, sourcePriority: '', ignoreList: '', sessions: { 1: s } });
-		const { container } = render(<NowPlayingSettings />);
-		const rows = Array.from(container.querySelectorAll('.nps-sensor'));
-		const progress = rows.find(
-			(r) => r.querySelector('.nps-sensor-id')?.textContent === 'np.progress'
+		render(<NowPlayingSettings />);
+		open(/^Sensors/);
+		expect(screen.getByRole('button', { name: 'Copy sensor id np.progress' })).toHaveTextContent(
+			'33.3'
 		);
-		expect(progress?.querySelector('.nps-sensor-val')?.textContent).toBe('33.3');
 	});
 
 	it('reorders the priority list by drag-and-drop', () => {
@@ -214,8 +260,9 @@ describe('NowPlayingSettings', () => {
 
 	it('edits the priority list as text and normalizes on blur', () => {
 		mediaStore.set({ ...mediaStore.getSnapshot(), sourcePriority: 'a' });
-		const { container } = render(<NowPlayingSettings />);
-		const priority = container.querySelectorAll('textarea')[0];
+		render(<NowPlayingSettings />);
+		open(/^Edit as text/);
+		const priority = screen.getByLabelText('Source priority list, one id per line');
 		fireEvent.change(priority, { target: { value: 'X\nY' } });
 		expect(mediaStore.getSnapshot().sourcePriority).toBe('X\nY'); // raw until blur
 		fireEvent.blur(priority);
@@ -231,14 +278,16 @@ describe('NowPlayingSettings', () => {
 		expect(mediaStore.getSnapshot().ignoreList).toContain('spotify.exe');
 	});
 
-	it('flags the now-showing source with a NOW badge', () => {
-		const { container } = render(<NowPlayingSettings />); // spotify.exe is the active session
-		const now = container.querySelector('.nps-badge-now');
-		expect(now?.textContent).toBe('NOW');
+	it('says which detected app is showing and which is ignored', () => {
+		const { getByLabelText } = render(<NowPlayingSettings />); // spotify.exe is the active session
+		const rows = getByLabelText('Detected media sources').querySelectorAll('li');
+		expect(rows[0]).toHaveTextContent(/spotify\.exe.*Showing/);
+		expect(rows[1]).toHaveTextContent(/blocked\.exe.*Ignored/);
 	});
 
 	it('copies a live sensor id to the clipboard', () => {
 		const { getByLabelText } = render(<NowPlayingSettings />);
+		open(/^Sensors/);
 		fireEvent.click(getByLabelText('Copy sensor id np.title'));
 		expect(copyToClipboard).toHaveBeenCalledWith('np.title');
 	});
@@ -246,28 +295,21 @@ describe('NowPlayingSettings', () => {
 	it('shows the empty-state hint when no media source is detected', () => {
 		mediaStore.set({ ...defaultState, sourcePriority: '', ignoreList: '', sessions: {} });
 		const { getByText } = render(<NowPlayingSettings />);
-		expect(getByText(/No media sources detected yet/)).toBeTruthy();
-	});
-
-	it('shows "No active session." when nothing is playing (caps unresolved)', () => {
-		mediaStore.set({ ...defaultState, sourcePriority: '', ignoreList: '', sessions: {} });
-		const { getByText } = render(<NowPlayingSettings />);
-		// No session → getMediaCapabilities is still pending/empty in the no-session branch.
-		expect(getByText('No active session.')).toBeTruthy();
+		expect(getByText(/Nothing is playing/)).toBeTruthy();
 	});
 
 	it('auto-disarms the two-step reset after 3s (an abandoned first click does not linger)', () => {
 		vi.useFakeTimers();
 		try {
 			mediaStore.set({ ...mediaStore.getSnapshot(), sourcePriority: 'zzz' });
-			const { container } = render(<NowPlayingSettings />);
-			const reset = container.querySelector('.rp-danger') as HTMLButtonElement;
+			render(<NowPlayingSettings />);
+			const reset = screen.getByRole('button', { name: 'Reset both lists' });
 			fireEvent.click(reset);
-			expect(reset.textContent).toContain('Click again to confirm');
+			expect(reset.textContent).toContain('Click again to reset');
 			act(() => {
 				vi.advanceTimersByTime(3000); // the arm window lapses
 			});
-			expect(reset.textContent).toContain('Reset settings');
+			expect(reset.textContent).toContain('Reset both lists');
 			// A click after the lapse only re-arms — it must NOT reset.
 			fireEvent.click(reset);
 			expect(mediaStore.getSnapshot().sourcePriority).toBe('zzz');
@@ -289,6 +331,6 @@ describe('NowPlayingSettings', () => {
 		});
 		const { getByText } = render(<NowPlayingSettings />);
 		// Nothing detected (the record has no source) → the empty-state hint renders.
-		expect(getByText(/No media sources detected yet/)).toBeTruthy();
+		expect(getByText(/Nothing is playing/)).toBeTruthy();
 	});
 });

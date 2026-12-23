@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { verifyStudioSnapshot } from './verifyStudioSnapshot';
 import { emptyMonitorLayout } from '../core/layoutTree';
-import type { StudioSnapshot } from './studioAgentSession';
+import type { StudioSnapshot } from './verifyStudioSnapshot';
 import type { StudioVerification } from '../core/studioVerification';
 
 const report: StudioVerification = {

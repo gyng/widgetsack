@@ -4,7 +4,7 @@
 // are plain text with native <datalist> autocomplete of common values; an entity picker (also a
 // datalist, fed the HA catalog) writes `data.entity_id` for the common case, while `data` stays an
 // editable JSON escape hatch for everything else (committed on blur so partial JSON never clobbers
-// the field). Styled by Inspector.css (it only ever renders inside the inspector).
+// the field).
 import { useState } from 'react';
 import {
 	addAction,
@@ -15,6 +15,7 @@ import {
 	type Macro,
 	type MacroAction
 } from '../core/macro';
+import { Action, Actions, Input, Note, Pair } from '../studio/kit';
 
 type Props = {
 	value: Macro;
@@ -77,7 +78,7 @@ const dataToText = (data: Record<string, unknown> | undefined): string =>
 export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 	const actions = value ?? [];
 	return (
-		<div className="macro-editor">
+		<div>
 			{/* Shared datalists referenced by every row's inputs (one per document; only one MacroEditor
 			    renders at a time — for the selected widget). */}
 			<datalist id="macro-domains">
@@ -97,7 +98,7 @@ export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 			</datalist>
 
 			{actions.length === 0 ? (
-				<div className="macro-empty">No actions — the button is inert until you add one.</div>
+				<Note>No actions yet. The button does nothing until you add one.</Note>
 			) : null}
 			{actions.map((a, i) => (
 				<MacroRow
@@ -113,9 +114,7 @@ export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 					onRemove={() => onChange(removeAction(actions, i))}
 				/>
 			))}
-			<button type="button" className="macro-add" onClick={() => onChange(addAction(actions))}>
-				+ action
-			</button>
+			<Action onClick={() => onChange(addAction(actions))}>Add action</Action>
 		</div>
 	);
 }
@@ -170,59 +169,55 @@ function MacroRow({
 	const commitEntity = () => onPatch({ data: withEntityId(action.data, entityText) });
 
 	return (
-		<div className="macro-row">
-			<div className="macro-row-main">
-				<input
-					className="macro-domain"
+		<div className="st-macro">
+			<Pair>
+				<Input
 					placeholder="domain"
+					aria-label="Domain"
 					list="macro-domains"
-					title="domain — e.g. light, switch, scene, script, or media"
+					title="For example light, switch, scene, script or media"
 					value={action.domain}
 					onChange={(e) => onPatch({ domain: e.currentTarget.value })}
 				/>
-				<input
-					className="macro-service"
+				<Input
 					placeholder="service"
+					aria-label="Service"
 					list="macro-services"
-					title="service — e.g. toggle, turn_on; for media: playpause, next, previous"
+					title="For example toggle or turn_on. For media: playpause, next, previous"
 					value={action.service}
 					onChange={(e) => onPatch({ service: e.currentTarget.value })}
 				/>
-				<div className="macro-row-ops">
-					<button type="button" title="Move up" disabled={first} onClick={onUp}>
-						↑
-					</button>
-					<button type="button" title="Move down" disabled={last} onClick={onDown}>
-						↓
-					</button>
-					<button
-						type="button"
-						className="x"
-						title="Remove action"
-						aria-label="Remove action"
-						onClick={onRemove}
-					>
-						✕
-					</button>
-				</div>
-			</div>
-			<input
-				className="macro-entity"
-				placeholder="entity (optional), e.g. light.kitchen"
+			</Pair>
+			<Input
+				placeholder="Entity, e.g. light.kitchen"
+				aria-label="Entity"
 				list="macro-entities"
-				title="target entity — picks from your HA entities; sets data.entity_id"
+				title="Optional Home Assistant entity"
 				value={entityText}
 				onChange={(e) => setEntityText(e.currentTarget.value)}
 				onBlur={commitEntity}
 			/>
-			<input
-				className={dataError ? 'macro-data error' : 'macro-data'}
-				placeholder='extra data (JSON), e.g. {"brightness_pct":60}'
-				title="optional JSON args merged with the entity above (brightness, temperature, …)"
+			<Input
+				code
+				placeholder='{"brightness_pct":60}'
+				aria-label="Extra data (JSON)"
+				aria-invalid={dataError}
+				title="Optional JSON, added to the entity above"
 				value={dataText}
 				onChange={(e) => setDataText(e.currentTarget.value)}
 				onBlur={commitData}
 			/>
+			<Actions>
+				<Action tone="quiet" title="Move up" disabled={first} onClick={onUp}>
+					Up
+				</Action>
+				<Action tone="quiet" title="Move down" disabled={last} onClick={onDown}>
+					Down
+				</Action>
+				<Action tone="quiet" aria-label="Remove action" onClick={onRemove}>
+					Remove
+				</Action>
+			</Actions>
 		</div>
 	);
 }

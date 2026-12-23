@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { Rect } from '../core/layout';
 import type { OverlayPrefs } from './canvas/overlayPrefs';
 
@@ -141,51 +141,55 @@ beforeEach(() => {
 	appUpdateStore.set(null);
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+	// Settle the login and shortcut reads every mount starts, before the tree unmounts.
+	await flush();
+	vi.restoreAllMocks();
+});
 
-describe('StudioSettingsPanel — tab list', () => {
-	// Tab labels collide with the section titles ("Monitor", "Overlay", …), so scope queries to the
-	// side list (.pl-list) to hit the buttons specifically.
-	const tabBtn = (container: HTMLElement, label: string): HTMLButtonElement => {
-		const list = within(container.querySelector('.pl-list') as HTMLElement);
-		return list.getByText(label) as HTMLButtonElement;
-	};
+describe('StudioSettingsPanel — sections', () => {
+	const SECTIONS = SETTINGS_TABS.slice(3);
 
-	it('renders every settings tab and marks the danger tab apart', () => {
-		const { container } = render(<StudioSettingsPanel {...baseProps()} />);
-		for (const t of SETTINGS_TABS) expect(() => tabBtn(container, t.label)).not.toThrow();
-		expect(tabBtn(container, 'Danger zone').className).toContain('set-danger');
-		// The remap tab is called "Shortcuts" (shared vocabulary) but keeps its stable 'controls' id.
-		expect(SETTINGS_TABS.find((t) => t.id === 'controls')?.label).toBe('Shortcuts');
+	it('keeps the everyday settings on the page and the rest in closed sections', async () => {
+		const { getByRole, getByLabelText } = render(<StudioSettingsPanel {...baseProps()} />);
+		expect(getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+		for (const name of ['Theme for all monitors', 'Widget layer', 'Keep clear of the taskbar'])
+			expect(getByLabelText(name)).toBeVisible();
+		for (const { label } of SECTIONS)
+			expect(getByRole('button', { name: label })).toHaveAttribute('aria-expanded', 'false');
+		expect(SECTIONS.at(-1)!.id).toBe('danger');
+		await flush();
 	});
 
-	it('marks the active tab and calls onTab when a tab is clicked', () => {
+	it('opens the section of the current tab, and reports opening and closing one', async () => {
 		const onTab = vi.fn();
-		const { container } = render(<StudioSettingsPanel {...baseProps({ onTab, tab: 'overlay' })} />);
-		expect(tabBtn(container, 'Overlay').className).toContain('cur');
-		fireEvent.click(tabBtn(container, 'Startup'));
-		expect(onTab).toHaveBeenCalledWith('startup');
+		const { getByRole } = render(<StudioSettingsPanel {...baseProps({ onTab, tab: 'about' })} />);
+		expect(getByRole('button', { name: 'About' })).toHaveAttribute('aria-expanded', 'true');
+		fireEvent.click(getByRole('button', { name: 'Shortcuts' }));
+		expect(onTab).toHaveBeenLastCalledWith('controls');
+		fireEvent.click(getByRole('button', { name: 'About' }));
+		expect(onTab).toHaveBeenLastCalledWith('display');
+		await flush();
 	});
 });
 
 describe('StudioSettingsPanel — Monitor section', () => {
-	it('shows the monitor name/size + rounded work area, and a single-monitor view has no move hint', () => {
-		const { getByText, queryByText, container } = render(<StudioSettingsPanel {...baseProps()} />);
-		expect(() => getByText('DELL U2720Q · 3840×2160')).not.toThrow();
-		// workArea rounded for display.
-		expect(container.textContent).toContain('1920×1040');
-		expect(queryByText(/Move a widget to another monitor/)).toBeNull();
-		// Fit button shows the zoom percentage.
+	it('shows the monitor name, size and rounded work area, with no move hint for one monitor', () => {
+		const props = baseProps();
+		props.display.workArea = { x: 0, y: 0, w: 1919.6, h: 1040.2 };
+		const { getByText, queryByText } = render(<StudioSettingsPanel {...props} />);
+		expect(getByText('DELL U2720Q, 3840×2160')).toHaveAttribute('title', 'Work area 1920×1040');
+		expect(queryByText(/To move a widget to another monitor/)).toBeNull();
 		expect(() => getByText('Fit to window (50%)')).not.toThrow();
 	});
 
-	it('falls back to an em-dash for an unnamed monitor and shows the multi-monitor move hint', () => {
+	it('names an unnamed monitor and shows the move hint when there are several', () => {
 		const props = baseProps();
 		props.display.monName = '';
 		props.display.multiMonitor = true;
 		const { getByText, queryByText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText('— · 3840×2160')).not.toThrow();
-		expect(queryByText(/Move a widget to another monitor/)).not.toBeNull();
+		expect(() => getByText('Unnamed, 3840×2160')).not.toThrow();
+		expect(queryByText(/To move a widget to another monitor/)).not.toBeNull();
 	});
 
 	it('Fit to screen calls the supplied fit handler', () => {
@@ -195,16 +199,12 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		expect(props.display.fit).toHaveBeenCalledOnce();
 	});
 
-	it('locked theme: shows the all-monitors copy + the global picker, toggling lock + theme', () => {
+	it('locked theme: shows the global picker, toggling lock + theme', () => {
 		const props = baseProps();
 		const { getByText, getByLabelText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText(/One theme styles every monitor/)).not.toThrow();
-		// Lock checkbox is on; unchecking it reports false. The <label> wraps the span + checkbox, so
-		// reach the checkbox via the label that carries the copy.
-		const lockLabel = getByText('Apply theme to all monitors').closest('label') as HTMLElement;
-		const lockBox = lockLabel.querySelector('input[type="checkbox"]') as HTMLInputElement;
-		expect(lockBox.checked).toBe(true);
-		fireEvent.click(lockBox);
+		const lock = getByLabelText('One theme for all monitors');
+		expect(lock).toBeChecked();
+		fireEvent.click(lock);
 		expect(props.theme.setLock).toHaveBeenCalledWith(false);
 		// The picker is the shared <Select> (a Downshift listbox), labelled for all monitors when locked:
 		// open it, pick.
@@ -213,12 +213,11 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		expect(props.theme.setTheme).toHaveBeenCalledWith('neon');
 	});
 
-	it('unlocked theme: shows the per-monitor copy + a per-monitor-labelled picker', () => {
+	it('unlocked theme: names this monitor beside a per-monitor picker', () => {
 		const props = baseProps();
 		props.theme.lock = false;
 		const { getByText, getByLabelText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText(/Each monitor keeps its own theme/)).not.toThrow();
-		expect(() => getByText('Theme · DELL U2720Q')).not.toThrow();
+		expect(() => getByText('Theme for DELL U2720Q')).not.toThrow();
 		expect(getByLabelText('Theme for this monitor')).toBeTruthy();
 	});
 
@@ -227,7 +226,7 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		props.theme.lock = false;
 		props.display.monName = '';
 		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText('Theme · this monitor')).not.toThrow();
+		expect(() => getByText('Theme for this monitor')).not.toThrow();
 	});
 });
 
@@ -238,58 +237,51 @@ describe('StudioSettingsPanel — Overlay section', () => {
 		return props;
 	};
 
-	it('toggles keep-clear-of-taskbar, the layer picker, and windowed mode through setPrefs', () => {
+	it('toggles keep-clear-of-taskbar, and the layer picker through setPrefs', () => {
 		const props = overlayProps();
 		const { getByLabelText, getByText } = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(getByLabelText(/keep clear of the taskbar/));
+		fireEvent.click(getByLabelText('Keep clear of the taskbar'));
 		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ respectWorkArea: false });
 
 		// The layer picker is the shared <Select>, in the shared vocabulary (never "WorkerW").
-		fireEvent.click(getByLabelText('Window layer'));
+		fireEvent.click(getByLabelText('Widget layer'));
 		fireEvent.click(getByText('Behind desktop icons (experimental)'));
 		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ overlayLayer: 'wallpaper' });
-
-		fireEvent.click(getByLabelText(/windowed mode/));
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ debugWindowed: true });
 	});
 
-	it('states the current layer from the pref, with the overlay’s last apply result as a dim tail', () => {
-		const props = overlayProps({ overlayLayer: 'top' });
-		const { container } = render(<StudioSettingsPanel {...props} />);
-		const status = container.querySelector('.set-status') as HTMLElement;
-		expect(status.textContent).toContain('Current layer: Always on top');
-		expect(status.textContent).toContain('· main: bottom — ok (applied)');
-		expect(status.querySelector('.set-error')).toBeNull();
+	it.each([
+		['bottom', /Show Desktop hides the widgets/],
+		['desktop', /Show Desktop keeps the widgets visible/],
+		['top', /Above every other window/],
+		['wallpaper', /This Windows feature is experimental/]
+	] as const)('says what the %s layer means', (overlayLayer, help) => {
+		const { getByText } = render(<StudioSettingsPanel {...overlayProps({ overlayLayer })} />);
+		expect(getByText(help)).toBeVisible();
 	});
 
 	it('offers On desktop and reports it as the selected layer', () => {
 		const props = overlayProps();
 		const view = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(view.getByLabelText('Window layer'));
+		fireEvent.click(view.getByLabelText('Widget layer'));
 		fireEvent.click(view.getByRole('option', { name: 'On desktop' }));
 		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ overlayLayer: 'desktop' });
 		props.overlay.prefs.overlayLayer = 'desktop';
 		view.rerender(<StudioSettingsPanel {...props} />);
-		expect(view.container.querySelector('.set-status')).toHaveTextContent(
-			'Current layer: On desktop'
-		);
+		expect(view.getByLabelText('Widget layer')).toHaveTextContent('On desktop');
 	});
 
-	it('shows just the current layer while no overlay has reported yet, and flags a FAILED apply', () => {
+	it('flags a FAILED apply beside the picker, and nothing otherwise', () => {
 		const props = overlayProps();
-		props.overlay.layerStatus = '';
-		const { container, rerender } = render(<StudioSettingsPanel {...props} />);
-		const status = container.querySelector('.set-status') as HTMLElement;
-		expect(status.textContent).toBe('Current layer: Below windows');
-		expect(status.textContent).not.toMatch(/waiting/);
+		const { queryByRole, getByRole, rerender } = render(<StudioSettingsPanel {...props} />);
+		expect(queryByRole('alert')).toBeNull();
 		props.overlay.layerStatus = 'main: wallpaper — FAILED (no desktop host window)';
 		rerender(<StudioSettingsPanel {...props} />);
-		expect(status.querySelector('.set-error')?.textContent).toContain('FAILED');
+		expect(getByRole('alert')).toHaveTextContent('FAILED (no desktop host window)');
 	});
 
 	it('never says WorkerW / wallpaper layer in the layer picker', () => {
 		const { getByLabelText, container } = render(<StudioSettingsPanel {...overlayProps()} />);
-		fireEvent.click(getByLabelText('Window layer'));
+		fireEvent.click(getByLabelText('Widget layer'));
 		expect(document.body.textContent).not.toMatch(/WorkerW|Wallpaper layer/);
 		expect(container.textContent).toContain('Below windows');
 	});
@@ -299,7 +291,7 @@ describe('StudioSettingsPanel — Startup section', () => {
 	it('reads the launch-at-login state on mount and writes through the toggle', async () => {
 		isAutostartEnabled.mockResolvedValue({ enabled: true, error: null });
 		const { getByLabelText } = render(<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />);
-		const box = getByLabelText(/launch at login/) as HTMLInputElement;
+		const box = getByLabelText(/Open at login/) as HTMLInputElement;
 		await waitFor(() => expect(box.disabled).toBe(false));
 		expect(box.checked).toBe(true);
 		fireEvent.click(box);
@@ -312,12 +304,12 @@ describe('StudioSettingsPanel — Startup section', () => {
 		const { getByLabelText, findByRole } = render(
 			<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />
 		);
-		const box = getByLabelText(/launch at login/) as HTMLInputElement;
+		const box = getByLabelText(/Open at login/) as HTMLInputElement;
 		await waitFor(() => expect(box.disabled).toBe(false));
 		fireEvent.click(box); // optimistic tick…
 		const alert = await findByRole('alert');
 		expect(alert.textContent).toBe(
-			'Couldn’t change launch at login: Access is denied (HKCU Run key)'
+			'Couldn’t change Open at login: Access is denied (HKCU Run key)'
 		);
 		expect(box.checked).toBe(false); // …reverted to what the OS actually says
 	});
@@ -334,12 +326,14 @@ describe('StudioSettingsPanel — Startup section', () => {
 		expect((await findByRole('alert')).textContent).toContain('plugin unavailable');
 	});
 
-	it('explains the desktop edit and rescue chords, and the AltGr clash', async () => {
-		const { container } = render(<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />);
-		expect(container.textContent).toContain('Ctrl+Alt+Shift+E');
-		expect(container.textContent).toContain('Bring all widget windows forward');
-		expect(container.textContent).toMatch(/AltGr is the same as Ctrl\+Alt/);
-		await flush();
+	it('warns about the AltGr clash only for the shortcut that has it', async () => {
+		const { findByText, queryByText, unmount } = render(<StudioSettingsPanel {...baseProps()} />);
+		expect(await findByText(/AltGr/)).toBeVisible();
+		unmount();
+		getEditHotkey.mockResolvedValueOnce({ hotkey: 'Win+Alt+E', active: true, error: null });
+		const other = render(<StudioSettingsPanel {...baseProps()} />);
+		await other.findByLabelText('Edit mode shortcut');
+		expect(queryByText(/AltGr/)).toBeNull();
 	});
 
 	describe('edit mode shortcut', () => {
@@ -418,7 +412,7 @@ describe('StudioSettingsPanel — Startup section', () => {
 
 			getEditHotkey.mockResolvedValueOnce(null);
 			const { findByText, queryByLabelText } = renderStartup();
-			expect(await findByText('unavailable')).toBeTruthy();
+			expect(await findByText('Unavailable')).toBeTruthy();
 			expect(queryByLabelText('Edit mode shortcut')).toBeNull();
 		});
 	});
@@ -443,16 +437,21 @@ describe('StudioSettingsPanel — Diagnostics section', () => {
 		fireEvent.click(getByText(/Rescue all windows/));
 		expect(rescueWindows).toHaveBeenCalledOnce();
 		// Developer mode is off by default → no devtools item; the toggle writes the pref.
-		expect(queryByText(/Inspect this window/)).toBeNull();
+		expect(queryByText('Open developer tools')).toBeNull();
 		fireEvent.click(getByLabelText(/Developer mode/));
 		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ developerMode: true });
+		fireEvent.click(getByLabelText(/Windowed mode/));
+		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ debugWindowed: true });
+		// The last layer result is here for a bug report; the page itself only shows a failure.
+		expect(getByText('main: bottom — ok (applied)')).toBeVisible();
+		expect(getByText('Ctrl+Alt+Shift+E')).toBeVisible();
 	});
 
 	it('shows the devtools item in developer mode', () => {
 		const props = baseProps({ tab: 'diagnostics' });
 		props.overlay.prefs = { ...props.overlay.prefs, developerMode: true };
 		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(getByText(/Inspect this window/));
+		fireEvent.click(getByText('Open developer tools'));
 		expect(openDevtools).toHaveBeenCalledOnce();
 	});
 });
@@ -460,22 +459,19 @@ describe('StudioSettingsPanel — Diagnostics section', () => {
 describe('StudioSettingsPanel — About section', () => {
 	it('shows the version + license and copies the repo link', async () => {
 		const props = baseProps({ tab: 'about' });
-		const { getByText, container } = render(<StudioSettingsPanel {...props} />);
-		expect(container.textContent).toContain('1.2.3');
+		const { getByText, getByRole } = render(<StudioSettingsPanel {...props} />);
+		expect(getByText('1.2.3')).toBeVisible();
 		expect(() => getByText('MIT OR Apache-2.0')).not.toThrow();
-		const repoRow = getByText('github.com/gyng/widgetsack').closest('.set-row') as HTMLElement;
-		fireEvent.click(within(repoRow).getByText('copy'));
+		expect(getByText('github.com/gyng/widgetsack')).toBeVisible();
+		fireEvent.click(getByRole('button', { name: 'Copy the source link' }));
 		expect(copyToClipboard).toHaveBeenCalledWith('https://github.com/gyng/widgetsack');
 		await flush();
 	});
 
 	it('shows an ellipsis placeholder when the app version is null', async () => {
 		const props = baseProps({ tab: 'about', appVersion: null });
-		const { container } = render(<StudioSettingsPanel {...props} />);
-		const versionRow = [...container.querySelectorAll('.set-row')].find((r) =>
-			r.textContent?.startsWith('version')
-		) as HTMLElement;
-		expect(versionRow.querySelector('.dim')?.textContent).toBe('…');
+		const { getByText } = render(<StudioSettingsPanel {...props} />);
+		expect(getByText('Version').parentElement).toHaveTextContent('Version…');
 		await flush();
 	});
 
@@ -483,7 +479,7 @@ describe('StudioSettingsPanel — About section', () => {
 		it('the automatic check is OFF by default and the toggle writes through', async () => {
 			const props = baseProps({ tab: 'about' });
 			const { getByLabelText } = render(<StudioSettingsPanel {...props} />);
-			const box = getByLabelText(/check for updates automatically/) as HTMLInputElement;
+			const box = getByLabelText(/Check for updates automatically/) as HTMLInputElement;
 			await waitFor(() => expect(box.disabled).toBe(false)); // prefs loaded
 			expect(box.checked).toBe(false);
 			fireEvent.click(box);
@@ -495,7 +491,7 @@ describe('StudioSettingsPanel — About section', () => {
 			setUpdateCheck.mockRejectedValueOnce(new Error('disk full'));
 			const props = baseProps({ tab: 'about' });
 			const { getByLabelText, findByText } = render(<StudioSettingsPanel {...props} />);
-			const box = getByLabelText(/check for updates automatically/) as HTMLInputElement;
+			const box = getByLabelText(/Check for updates automatically/) as HTMLInputElement;
 			await waitFor(() => expect(box.disabled).toBe(false));
 			fireEvent.click(box);
 			expect(await findByText(/Update check failed: disk full/)).toBeTruthy();
@@ -512,7 +508,7 @@ describe('StudioSettingsPanel — About section', () => {
 
 			setUpdateCheck.mockRejectedValueOnce('nope');
 			const { getByLabelText, findByText } = render(<StudioSettingsPanel {...props} />);
-			const box = getByLabelText(/check for updates automatically/) as HTMLInputElement;
+			const box = getByLabelText(/Check for updates automatically/) as HTMLInputElement;
 			await waitFor(() => expect(box.disabled).toBe(false));
 			fireEvent.click(box);
 			expect(await findByText(/Update check failed: nope/)).toBeTruthy();
@@ -526,9 +522,11 @@ describe('StudioSettingsPanel — About section', () => {
 				url: 'https://x'
 			});
 			const props = baseProps({ tab: 'about' });
-			const { getByText, findByText, queryByText } = render(<StudioSettingsPanel {...props} />);
+			const { getByText, findByText, queryByText, getByRole } = render(
+				<StudioSettingsPanel {...props} />
+			);
 			expect(() => getByText('No update check has run yet.')).not.toThrow();
-			fireEvent.click(getByText(/Check for updates/));
+			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
 			// The button flips to a busy label while the check is in flight.
 			expect(() => getByText('Checking…')).not.toThrow();
 			expect(await findByText(/You’re up to date \(v1\.2\.3\)/)).toBeTruthy();
@@ -550,7 +548,7 @@ describe('StudioSettingsPanel — About section', () => {
 			expect(openReleasePage).toHaveBeenCalledWith(
 				'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
 			);
-			fireEvent.click(getByText('copy link'));
+			fireEvent.click(getByText('Copy link', { selector: 'button:not([aria-label])' }));
 			await waitFor(() =>
 				expect(copyToClipboard).toHaveBeenCalledWith(
 					'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
@@ -566,8 +564,8 @@ describe('StudioSettingsPanel — About section', () => {
 				url: 'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
 			});
 			const props = baseProps({ tab: 'about' });
-			const { getByText, findByText } = render(<StudioSettingsPanel {...props} />);
-			fireEvent.click(getByText(/Check for updates/));
+			const { findByText, getByRole } = render(<StudioSettingsPanel {...props} />);
+			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
 			expect(await findByText(/Open release page/)).toBeTruthy();
 			expect(appUpdateStore.getSnapshot()?.latest).toBe('1.3.0');
 		});
@@ -575,17 +573,16 @@ describe('StudioSettingsPanel — About section', () => {
 		it('surfaces an Error message inline when the check throws', async () => {
 			checkAppUpdate.mockRejectedValue(new Error('offline'));
 			const props = baseProps({ tab: 'about' });
-			const { getByText, findByText } = render(<StudioSettingsPanel {...props} />);
-			fireEvent.click(getByText(/Check for updates/));
-			const msg = await findByText(/Update check failed: offline/);
-			expect(msg.getAttribute('title')).toBe('offline');
+			const { findByText, getByRole } = render(<StudioSettingsPanel {...props} />);
+			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
+			expect(await findByText(/Update check failed: offline/)).toBeTruthy();
 		});
 
 		it('stringifies a non-Error rejection in the failure message', async () => {
 			checkAppUpdate.mockRejectedValue('nope');
 			const props = baseProps({ tab: 'about' });
-			const { getByText, findByText } = render(<StudioSettingsPanel {...props} />);
-			fireEvent.click(getByText(/Check for updates/));
+			const { findByText, getByRole } = render(<StudioSettingsPanel {...props} />);
+			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
 			expect(await findByText(/Update check failed: nope/)).toBeTruthy();
 		});
 	});
@@ -600,7 +597,7 @@ describe('StudioSettingsPanel — Danger section', () => {
 		// Matches the clearMonitor confirm: history survives switching sections; it is reset only by a
 		// def edit (widget designer) or a layout reload / revert.
 		expect(container.textContent).toContain(
-			'Press Ctrl+Z to undo it before you open the widget builder or reload the layout'
+			'Ctrl+Z brings them back, until you open the widget builder or reload the layout'
 		);
 		expect(container.textContent).not.toContain('There is no undo');
 	});

@@ -64,10 +64,10 @@ export default function ThemePreview() {
 	}, [now]);
 
 	return (
-		<div className="theme-preview" aria-label="theme preview">
+		<div className="st-preview" role="group" aria-label="Theme preview">
 			<TelemetryHubContext.Provider value={hub}>
 				{items.map((inst) => (
-					<div key={inst.id} className="tp-cell" style={{ minHeight: inst.rect.h }}>
+					<div key={inst.id} className="st-preview-cell" style={{ minHeight: inst.rect.h }}>
 						<WidgetHost hub={hub} instance={inst} />
 					</div>
 				))}

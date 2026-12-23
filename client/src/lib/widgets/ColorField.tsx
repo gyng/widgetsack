@@ -1,19 +1,20 @@
-// A colour token input (atom, presentational): a native swatch for quick picking PLUS a text field
+// A colour token input (atom, presentational): a native swatch for quick picking plus a text field
 // that holds the exact value — so rgba() alpha and named colours (which the swatch can't represent)
 // still round-trip. Editing the swatch writes `#rrggbb`; editing the text writes its raw value
 // (committed on blur, so we don't churn an undo/save per keystroke). The swatch mirrors the current
-// value (or the inherited placeholder when empty) via toHexColor. A ✕ clears the override.
+// value (or the inherited placeholder when empty) via toHexColor. × clears the override.
 import { useState } from 'react';
 import { toHexColor } from './colorHex';
 import { isValidColor } from './themeTokens';
-import './ColorField.css';
+import { Action, Input } from '../studio/kit';
+import '../studio/properties/properties.css';
 
 type Props = {
 	value: string; // the override ('' = none / inherit)
 	placeholder?: string; // the inherited/default value, shown faint + reflected in the swatch
 	ariaLabel?: string;
 	id?: string; // the text input's id, so an external <label htmlFor> can name it
-	clearTitle?: string; // tooltip on the ✕ (default: the token-override wording)
+	clearTitle?: string; // tooltip on × (default: the token-override wording)
 	onChange: (value: string) => void; // commit a new value ('' clears)
 };
 
@@ -36,39 +37,26 @@ export default function ColorField({
 		setText(value);
 	}
 
-	const swatch = toHexColor(text || placeholder || '') ?? '#000000';
+	const swatch = toHexColor(text || placeholder || '');
 	const invalid = !isValidColor(text);
 
 	return (
-		<span className="color-field">
-			<input
-				type="color"
-				className="cf-swatch"
-				value={swatch}
-				aria-label={ariaLabel ? `${ariaLabel} swatch` : 'colour swatch'}
-				onChange={(e) => {
-					setText(e.currentTarget.value);
-					onChange(e.currentTarget.value);
-				}}
-			/>
-			<input
-				type="text"
+		<span className="st-color">
+			<Input
 				id={id}
-				className="cf-text"
 				value={text}
 				placeholder={placeholder}
+				title={text || placeholder}
 				aria-label={ariaLabel}
 				aria-invalid={invalid}
-				spellCheck={false}
 				onChange={(e) => setText(e.currentTarget.value)}
 				onBlur={() => {
 					if (text !== value) onChange(text);
 				}}
 			/>
-			{text ? (
-				<button
-					type="button"
-					className="cf-clear"
+			{text && (
+				<Action
+					tone="quiet"
 					title={clearTitle}
 					aria-label="clear"
 					onClick={() => {
@@ -77,8 +65,19 @@ export default function ColorField({
 					}}
 				>
 					×
-				</button>
-			) : null}
+				</Action>
+			)}
+			<input
+				type="color"
+				className="st-swatch"
+				value={swatch ?? '#000000'}
+				data-empty={!swatch}
+				aria-label={ariaLabel ? `${ariaLabel} swatch` : 'colour swatch'}
+				onChange={(e) => {
+					setText(e.currentTarget.value);
+					onChange(e.currentTarget.value);
+				}}
+			/>
 		</span>
 	);
 }

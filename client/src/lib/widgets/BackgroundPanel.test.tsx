@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 // The only module call the panel makes itself is the stateless open-folder helper — mock the Tauri
 // adapter so a click is observable without a backend.
@@ -50,33 +50,41 @@ function renderPanel(
 	return { ...utils, h };
 }
 
+const box = (name: string) => screen.getByRole('combobox', { name });
+const pick = (name: string, option: string) => {
+	fireEvent.click(box(name));
+	fireEvent.click(screen.getByRole('option', { name: option }));
+};
+
 beforeEach(() => {
 	vi.clearAllMocks();
 });
 
 describe('BackgroundPanel — type picker', () => {
-	it('renders the Type select defaulting to "none" with no background', () => {
-		const { container } = renderPanel(undefined);
-		const select = container.querySelector('.bg-field select') as HTMLSelectElement;
-		expect(select.value).toBe('none');
-		// All kinds (+ None) are offered as options.
-		const opts = [...select.options].map((o) => o.value);
-		expect(opts).toEqual(['none', 'color', 'image', 'video', 'web']);
+	it('offers every kind and shows None with no background', () => {
+		renderPanel(undefined);
+		expect(box('Type')).toHaveTextContent('None');
+		fireEvent.click(box('Type'));
+		expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+			'None',
+			'Color',
+			'Image',
+			'Video',
+			'Web page'
+		]);
 	});
 
 	it('picking a kind emits setBgKind, not clearBg', () => {
-		const { container, h } = renderPanel(undefined);
-		const select = container.querySelector('.bg-field select') as HTMLSelectElement;
-		fireEvent.change(select, { target: { value: 'color' } });
+		const { h } = renderPanel(undefined);
+		pick('Type', 'Color');
 		expect(h.setBgKind).toHaveBeenCalledWith('color');
 		expect(h.clearBg).not.toHaveBeenCalled();
 	});
 
-	it('picking "none" emits clearBg', () => {
-		const { container, h } = renderPanel({ kind: 'color', src: '#102030' });
-		const select = container.querySelector('.bg-field select') as HTMLSelectElement;
-		expect(select.value).toBe('color');
-		fireEvent.change(select, { target: { value: 'none' } });
+	it('picking "None" emits clearBg', () => {
+		const { h } = renderPanel({ kind: 'color', src: '#102030' });
+		expect(box('Type')).toHaveTextContent('Color');
+		pick('Type', 'None');
 		expect(h.clearBg).toHaveBeenCalledTimes(1);
 		expect(h.setBgKind).not.toHaveBeenCalled();
 	});
@@ -122,57 +130,48 @@ describe('BackgroundPanel — web kind', () => {
 });
 
 describe('BackgroundPanel — media kinds (image/video)', () => {
-	it('lists the background images (under the "Background" wording) and selecting one emits patchBg({src})', () => {
-		const { getByText, getByTitle, h } = renderPanel(
+	it('chooses a file from the folder', () => {
+		const { h } = renderPanel(
 			{ kind: 'image', src: 'a.png' },
 			{ wallpaperFiles: ['a.png', 'b.jpg'] }
 		);
-		// The folder on disk stays `wallpapers/`, but the UI calls the feature Background.
-		expect(() => getByText('Background images (wallpapers folder)')).not.toThrow();
-		expect(() => getByText('b.jpg')).not.toThrow();
-		fireEvent.click(getByText('b.jpg'));
+		expect(box('File')).toHaveTextContent('a.png');
+		pick('File', 'b.jpg');
 		expect(h.patchBg).toHaveBeenCalledWith({ src: 'b.jpg' });
-		// The currently-selected file carries the .cur class.
-		const cur = getByTitle('a.png');
-		expect(cur.className).toContain('cur');
 	});
 
-	it('refresh button calls refreshWallpapers; Folder button opens the wallpapers dir', () => {
-		const { getByTitle, h } = renderPanel(
-			{ kind: 'image', src: 'a.png' },
-			{ wallpaperFiles: ['a.png'] }
-		);
-		fireEvent.click(getByTitle('Refresh the list'));
+	it('keeps showing a chosen file that has left the folder', () => {
+		renderPanel({ kind: 'image', src: 'gone.png' }, { wallpaperFiles: ['a.png'] });
+		expect(box('File')).toHaveTextContent('gone.png');
+	});
+
+	it('refreshes the files and opens their folder', () => {
+		const { h } = renderPanel({ kind: 'image' }, { wallpaperFiles: ['a.png'] });
+		expect(box('File')).toHaveTextContent('Choose a file');
+		fireEvent.click(screen.getByRole('button', { name: 'Refresh files' }));
 		expect(h.refreshWallpapers).toHaveBeenCalledTimes(1);
-		fireEvent.click(getByTitle(/Open the wallpapers folder/));
+		fireEvent.click(screen.getByRole('button', { name: 'Open folder' }));
 		expect(openWallpapersDir).toHaveBeenCalledTimes(1);
 	});
 
-	it('shows an empty-state hint when there are no wallpaper files', () => {
-		const { getByText } = renderPanel({ kind: 'image', src: 'a.png' }, { wallpaperFiles: [] });
-		expect(() => getByText(/No files yet/)).not.toThrow();
+	it('explains an empty folder', () => {
+		renderPanel({ kind: 'image' });
+		expect(screen.getByText(/No files yet/)).toBeVisible();
+		expect(screen.queryByRole('combobox', { name: 'File' })).toBeNull();
 	});
 
-	it('Fit select emits patchBg({fit})', () => {
-		const { container, h } = renderPanel(
-			{ kind: 'video', src: 'clip.mp4' },
-			{ wallpaperFiles: ['clip.mp4'] }
-		);
-		// The Fit select is the only <select> inside a .bg-field besides Type — find it by its option set.
-		const selects = [...container.querySelectorAll('.bg-field select')] as HTMLSelectElement[];
-		const fit = selects.find((s) =>
-			[...s.options].some((o) => o.value === 'cover')
-		) as HTMLSelectElement;
-		fireEvent.change(fit, { target: { value: 'contain' } });
+	it('changes the fit', () => {
+		const { h } = renderPanel({ kind: 'video', src: 'clip.mp4' });
+		pick('Fit', 'Contain');
 		expect(h.patchBg).toHaveBeenCalledWith({ fit: 'contain' });
 	});
 });
 
-describe('BackgroundPanel — video checkboxes', () => {
+describe('BackgroundPanel — video switches', () => {
 	it('muted/loop default to checked and toggling emits the patch', () => {
-		const { getByText, h } = renderPanel({ kind: 'video', src: 'clip.mp4' });
-		const muted = getByText('muted').querySelector('input') as HTMLInputElement;
-		const loop = getByText('loop').querySelector('input') as HTMLInputElement;
+		const { getByLabelText, h } = renderPanel({ kind: 'video', src: 'clip.mp4' });
+		const muted = getByLabelText('Muted') as HTMLInputElement;
+		const loop = getByLabelText('Loop') as HTMLInputElement;
 		expect(muted.checked).toBe(true);
 		expect(loop.checked).toBe(true);
 		fireEvent.click(muted);
@@ -184,15 +183,15 @@ describe('BackgroundPanel — video checkboxes', () => {
 
 describe('BackgroundPanel — opacity/dim/remove (any background)', () => {
 	it('labels show the rounded percentages and the sliders emit numeric patches', () => {
-		const { getByText, container, h } = renderPanel({
+		const { container, h } = renderPanel({
 			kind: 'color',
 			src: '#102030',
 			opacity: 0.6,
 			dim: 0.25
 		});
-		expect(() => getByText('Opacity 60%')).not.toThrow();
-		expect(() => getByText('Dim 25%')).not.toThrow();
 		const ranges = [...container.querySelectorAll('input[type="range"]')] as HTMLInputElement[];
+		expect(ranges[0].closest('label')).toHaveTextContent('Opacity60%');
+		expect(ranges[1].closest('label')).toHaveTextContent('Dim25%');
 		fireEvent.change(ranges[0], { target: { value: '0.5' } });
 		expect(h.patchBg).toHaveBeenCalledWith({ opacity: 0.5 });
 		fireEvent.change(ranges[1], { target: { value: '0.4' } });
@@ -222,13 +221,16 @@ describe('BackgroundPanel — auto theme (image only)', () => {
 		...over
 	});
 
+	const open = () => fireEvent.click(screen.getByRole('button', { name: 'Match widget colors' }));
+
 	it('runs the wallpaper sampler on click', () => {
 		const at = autoTheme();
 		const { getByText } = renderPanel(
 			{ kind: 'image', src: 'a.png' },
 			{ wallpaperFiles: ['a.png'], autoTheme: at }
 		);
-		fireEvent.click(getByText('From background'));
+		open();
+		fireEvent.click(getByText('Use image colors'));
 		expect(at.run).toHaveBeenCalledTimes(1);
 	});
 
@@ -238,19 +240,21 @@ describe('BackgroundPanel — auto theme (image only)', () => {
 			{ kind: 'image', src: 'a.png' },
 			{ wallpaperFiles: ['a.png'], autoTheme: at }
 		);
+		open();
 		const btn = getByText('Reading…') as HTMLButtonElement;
 		expect(btn.disabled).toBe(true);
 		expect(btn.getAttribute('aria-busy')).toBe('true');
 	});
 
-	it('Reset colours clears tokens and the status', () => {
+	it('Reset colors clears tokens and the status', () => {
 		const at = autoTheme();
 		const onClearTokens = vi.fn();
 		const { getByText } = renderPanel(
 			{ kind: 'image', src: 'a.png' },
 			{ wallpaperFiles: ['a.png'], autoTheme: at, onClearTokens }
 		);
-		fireEvent.click(getByText('Reset colours'));
+		open();
+		fireEvent.click(getByText('Reset colors'));
 		expect(onClearTokens).toHaveBeenCalledTimes(1);
 		expect(at.resetStatus).toHaveBeenCalledTimes(1);
 	});
@@ -260,6 +264,7 @@ describe('BackgroundPanel — auto theme (image only)', () => {
 			{ kind: 'image', src: 'a.png' },
 			{ wallpaperFiles: ['a.png'], autoTheme: autoTheme({ status: 'done' }) }
 		);
+		open();
 		expect(() => done.getByText(/Applied/)).not.toThrow();
 		done.unmount();
 
@@ -267,7 +272,8 @@ describe('BackgroundPanel — auto theme (image only)', () => {
 			{ kind: 'image', src: 'a.png' },
 			{ wallpaperFiles: ['a.png'], autoTheme: autoTheme({ status: 'fail' }) }
 		);
-		expect(() => fail.getByText(/Couldn’t read the image’s colours/)).not.toThrow();
+		open();
+		expect(() => fail.getByText(/Couldn’t read the image’s colors/)).not.toThrow();
 	});
 
 	it('hides the auto-theme block for a non-image background', () => {
@@ -275,6 +281,6 @@ describe('BackgroundPanel — auto theme (image only)', () => {
 			{ kind: 'video', src: 'clip.mp4' },
 			{ wallpaperFiles: ['clip.mp4'], autoTheme: autoTheme() }
 		);
-		expect(queryByText('From background')).toBeNull();
+		expect(queryByText('Match widget colors')).toBeNull();
 	});
 });

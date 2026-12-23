@@ -1,47 +1,61 @@
-import { test, expect } from '@playwright/test';
-import { gotoStudio, navItem, openSection, previewTemplate } from './helpers';
+import { test, expect, type Locator } from '@playwright/test';
+import {
+	gotoStudio,
+	leftColumn,
+	navItem,
+	openPart,
+	openSection,
+	previewTemplate,
+	properties,
+	studioPage
+} from './helpers';
 
-// Studio shell: NavRail section switching, leaving a read-only preview via the rail, and two panels
+// Studio shell: section switching in the left column, leaving a read-only preview that way, and two panels
 // that work without a backend (Settings autostart, Themes editor). Real-browser state transitions the
 // unit tests skip.
 
-test('NavRail switches sections and marks the active one', async ({ page }) => {
+test('navigation switches sections and marks the active one', async ({ page }) => {
 	await gotoStudio(page);
+	const title = (scope: Locator) => scope.getByRole('heading', { level: 1 });
+	const outline = page.getByRole('tree', { name: 'Layout outline' });
 
-	// Layouts is the default section: the Inspector + Outline dock.
-	await expect(navItem(page, 'layouts')).toHaveClass(/active/);
-	await expect(page.locator('.inspector')).toBeVisible();
-	await expect(page.locator('.outline')).toBeVisible();
+	// Layout is the default section: the outline on the left, the properties on the right.
+	await expect(navItem(page, 'layouts')).toHaveAttribute('aria-current', 'page');
+	await expect(outline).toBeVisible();
+	await expect(properties(page)).toBeVisible();
 
-	// The widget designer → the template/widget designer list.
+	// My widgets takes over the left column.
 	await openSection(page, 'widget-designer');
-	await expect(navItem(page, 'widget-designer')).toHaveClass(/active/);
-	await expect(page.locator('.designer-list')).toBeVisible();
+	await expect(navItem(page, 'widget-designer')).toHaveAttribute('aria-current', 'page');
+	await expect(title(leftColumn(page))).toHaveText('My widgets');
+	await expect(outline).toHaveCount(0);
 
-	// Sensors → a rail panel; the Inspector is gone.
+	// Sensors is a full page; the properties are gone.
 	await openSection(page, 'sensors');
-	await expect(navItem(page, 'sensors')).toHaveClass(/active/);
-	await expect(page.locator('.rail-panel')).toBeVisible();
-	await expect(page.locator('.inspector')).toHaveCount(0);
+	await expect(navItem(page, 'sensors')).toHaveAttribute('aria-current', 'page');
+	await expect(title(studioPage(page))).toHaveText('Sensors');
+	await expect(properties(page)).toHaveCount(0);
 
-	// Settings → the Monitor/Startup/… panel.
+	// Settings, with the monitor's facts. Only one section is ever marked.
 	await openSection(page, 'settings');
-	await expect(navItem(page, 'settings')).toHaveClass(/active/);
-	await expect(page.locator('.rail-panel')).toContainText('Monitor');
+	await expect(navItem(page, 'settings')).toHaveAttribute('aria-current', 'page');
+	await expect(title(studioPage(page))).toHaveText('Settings');
+	await expect(studioPage(page)).toContainText('Monitor');
+	await expect(page.locator('.st-nav [aria-current="page"]')).toHaveCount(1);
 });
 
-test('a NavRail click leaves a read-only template preview (no dead modal)', async ({ page }) => {
+test('a navigation click leaves a read-only template preview (no dead modal)', async ({ page }) => {
 	await gotoStudio(page);
 	await previewTemplate(page, 'Network');
 
 	// The read-only preview banner shows; the designer section is the active one.
 	await expect(page.locator('.def-banner')).toContainText('Previewing');
-	await expect(navItem(page, 'widget-designer')).toHaveClass(/active/);
+	await expect(navItem(page, 'widget-designer')).toHaveAttribute('aria-current', 'page');
 
-	// The rail is no longer a dead modal: clicking a section leaves the preview (nothing to save) and
+	// The navigation is no longer a dead modal: clicking a section leaves the preview (nothing to save) and
 	// switches there — instead of the old confusing no-op.
 	await openSection(page, 'sensors');
-	await expect(navItem(page, 'sensors')).toHaveClass(/active/);
+	await expect(navItem(page, 'sensors')).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('.def-banner')).toHaveCount(0);
 
 	// And the def-banner's own Close still works as the explicit exit.
@@ -56,11 +70,8 @@ test('Settings: launch-at-login starts off and reverts after toggle (mock report
 }) => {
 	await gotoStudio(page);
 	await openSection(page, 'settings');
-	// Settings is tabbed (default = Display); launch-at-login lives under the Startup tab.
-	await page.locator('.settings-panel .pl-item', { hasText: 'Startup' }).click();
-	const cb = page
-		.locator('label.rp-row', { hasText: 'launch at login' })
-		.locator('input[type=checkbox]');
+	const cb = studioPage(page).getByRole('checkbox', { name: /^Open at login/ });
+	await expect(cb).toBeEnabled();
 	await expect(cb).not.toBeChecked();
 	// Toggling flips optimistically, then reconciles with the OS state (mock is_enabled=false) → reverts.
 	await cb.click();
@@ -70,8 +81,8 @@ test('Settings: launch-at-login starts off and reverts after toggle (mock report
 test('Settings: About shows the widgetsack mascot (asset actually loads)', async ({ page }) => {
 	await gotoStudio(page);
 	await openSection(page, 'settings');
-	await page.locator('.settings-panel .pl-item', { hasText: 'About' }).click();
-	const mascot = page.locator('.settings-panel .about-mascot');
+	await openPart(studioPage(page), 'About');
+	const mascot = studioPage(page).getByRole('img', { name: /mascot/ });
 	await expect(mascot).toBeVisible();
 	// Not just an <img> in the DOM — the bundled PNG decoded (naturalWidth > 0), so the import resolved.
 	await expect
@@ -79,20 +90,19 @@ test('Settings: About shows the widgetsack mascot (asset actually loads)', async
 		.toBeGreaterThan(0);
 });
 
-test('Themes: Edit theme CSS opens the editor (seeded default) and closes', async ({ page }) => {
+test('Themes: New theme opens the CSS editor (seeded default) and closes', async ({ page }) => {
 	await gotoStudio(page);
 	await openSection(page, 'themes');
-	// No theme is selected under the mock, so the open-editor button reads "＋ New theme CSS…"; with a
-	// theme selected it reads "Edit theme CSS (<name>)…". Match the stable "theme CSS" substring.
-	await page.locator('.rail-panel button', { hasText: 'theme CSS' }).click();
-	const ed = page.locator('.theme-editor');
+	// No theme is selected under the mock, so the action offers a new one.
+	await studioPage(page).getByRole('button', { name: 'New theme', exact: true }).click();
+	const ed = page.getByRole('dialog', { name: 'Theme editor' });
 	await expect(ed).toBeVisible();
 	// The CSS editor (lazy CodeMirror, class te-css) mounts, seeded with the default :root tokens since
 	// load_theme → null under the mock. CodeMirror renders the doc text into the DOM.
 	await expect(ed.locator('.te-css')).toBeVisible();
 	await expect(ed).toContainText('--np-accent');
-	await ed.locator('button.te-close').click();
-	await expect(ed).toBeHidden();
+	await ed.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(ed).toHaveCount(0);
 });
 
 test('Background: picking a colour renders the wallpaper layer behind the widgets', async ({
@@ -100,17 +110,19 @@ test('Background: picking a colour renders the wallpaper layer behind the widget
 }) => {
 	await gotoStudio(page);
 	await openSection(page, 'background');
-	const panel = page.locator('.rail-panel.bg-panel');
-	await expect(panel).toBeVisible();
+	const panel = studioPage(page);
+	await expect(panel.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
 	// No background yet → no layer painted.
 	await expect(page.locator('.canvas .bg-layer')).toHaveCount(0);
 	// Choose the colour kind, then set a colour → the background layer paints a fill behind .world's
 	// widgets (the layer lives inside .world, before any widget).
-	await panel.locator('.bg-field select').first().selectOption('color');
-	await panel.locator('input[type=color]').fill('#123456');
+	await panel.getByRole('combobox', { name: 'Type', exact: true }).click();
+	await page.getByRole('option', { name: 'Color', exact: true }).click();
+	await panel.getByLabel('Color', { exact: true }).fill('#123456');
 	const fill = page.locator('.canvas .world .bg-layer .bg-fill');
 	await expect(fill).toBeVisible();
+	await expect(fill).toHaveCSS('background-color', 'rgb(18, 52, 86)');
 	// Remove it again → the layer is gone.
-	await panel.locator('button.bg-clear').click();
+	await panel.getByRole('button', { name: 'Remove background', exact: true }).click();
 	await expect(page.locator('.canvas .bg-layer')).toHaveCount(0);
 });

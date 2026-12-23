@@ -1,0 +1,24 @@
+/* Floats over the canvas, clear of the right column. A long theme scrolls inside the editor, so the
+   actions stay on screen. */
+.st-theme-editor {
+	position: fixed;
+	top: calc(var(--bar-h, 56px) + 8px);
+	right: 24px;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	width: 480px;
+	max-width: calc(100vw - 48px);
+	max-height: calc(100vh - var(--bar-h, 56px) - var(--bar-b, 56px) - 24px);
+	padding: 16px 24px;
+	border: 1px solid var(--st-edge);
+	border-radius: var(--st-radius);
+	background: var(--ui-bg);
+}
+.st-theme-editor > .st-field {
+	margin-bottom: 8px;
+}
+.st-theme-editor > .st-head,
+.st-theme-editor > .st-actions {
+	flex: none;
+}

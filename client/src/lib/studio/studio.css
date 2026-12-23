@@ -1,0 +1,750 @@
+/* The Studio design system. One frame, three columns, one type size and one title size.
+   Rules: 24px outer margins, a 4px grid, 32px rows. Actions are plain text; color and fill mean state.
+   A line separates only two different kinds of thing. Everything here is prefixed `st-` and reads only
+   theme tokens, so user themes restyle it and it can never reach a widget. */
+
+.st {
+	--st-pad: 24px;
+	--st-row: 32px;
+	--st-radius: 5px;
+	--st-fg: var(--ui-fg);
+	--st-mute: var(--ui-fg-muted);
+	--st-line: var(--ui-border);
+	--st-edge: var(--ui-border-strong);
+	--st-fill: rgba(var(--ui-accent-rgb), 0.09);
+	color: var(--st-fg);
+	font: var(--ui-font-weight) 14px/20px var(--ui-font);
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+	pointer-events: auto;
+}
+/* `.st` sits on the element itself for standalone columns, so it needs the box model too. */
+.st,
+.st :where(*, *::before, *::after) {
+	box-sizing: border-box;
+}
+/* A display rule below would otherwise win over the attribute and leave an empty box on the page. */
+.st [hidden] {
+	display: none !important;
+}
+.st :where(h1, h2, h3, p, ul, ol, fieldset) {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font: inherit;
+	list-style: none;
+}
+.st :where(button):not([data-w] *) {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--st-radius);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+.st :where(button):not([data-w] *):disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.st :where(button, a, input, select, textarea, summary, [tabindex]):not([data-w] *):focus-visible {
+	outline: 2px solid var(--ui-accent-fg);
+	outline-offset: 2px;
+}
+
+/* --- Frame ------------------------------------------------------------------------------------- */
+.st-top,
+.st-bottom {
+	position: fixed;
+	inset-inline: 0;
+	z-index: 9;
+	display: flex;
+	align-items: center;
+	gap: var(--st-pad);
+	height: var(--bar-h);
+	padding: 0 var(--st-pad);
+	background: var(--ui-bg);
+	white-space: nowrap;
+}
+.st-top {
+	top: 0;
+}
+.st-bottom {
+	bottom: 0;
+	height: var(--bar-b);
+}
+.st-gap {
+	flex: 1;
+	align-self: stretch;
+	min-width: 0;
+}
+.st-left,
+.st-right,
+.st-page {
+	position: fixed;
+	top: var(--bar-h);
+	bottom: var(--bar-b);
+	z-index: 7;
+	background: var(--ui-bg);
+}
+.st-left,
+.st-right {
+	display: flex;
+	flex-direction: column;
+	padding: 8px var(--st-pad) 0;
+}
+.st-left {
+	left: 0;
+	width: var(--rail-l);
+}
+.st-right {
+	right: 0;
+	width: var(--rail-r);
+}
+.st-page {
+	left: var(--rail-l);
+	right: 0;
+	padding: 8px var(--st-pad) var(--st-pad) 16px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+/* The one scrolling region of a column. The negative margin lets row fills overhang the text edge. */
+.st-scroll {
+	flex: 1;
+	min-height: 0;
+	margin-inline: -8px;
+	padding: 0 8px 16px;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--st-edge) transparent;
+}
+.st-nav {
+	flex: none;
+	margin: 0 -8px 24px;
+}
+/* The list runs off the bottom edge as a fade, not a row cut through its text. */
+.st-left > .st-scroll {
+	padding-bottom: 32px;
+	mask: linear-gradient(#000 calc(100% - 32px), transparent);
+}
+
+/* --- Type -------------------------------------------------------------------------------------- */
+.st-title {
+	min-width: 0;
+	font: 400 22px/28px var(--ui-font-display);
+	overflow-wrap: anywhere;
+}
+.st-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	min-height: var(--st-row);
+	margin-bottom: 8px;
+}
+.st-mute {
+	color: var(--st-mute);
+}
+.st-note {
+	max-width: 64ch;
+	color: var(--st-mute);
+}
+.st-note[data-tone='error'] {
+	color: var(--ui-danger-fg);
+}
+.st-note[data-tone='ok'] {
+	color: var(--ui-success-fg);
+}
+.st-label {
+	padding: 16px 0 4px;
+	color: var(--st-mute);
+}
+
+/* --- Actions ----------------------------------------------------------------------------------- */
+.st .st-action {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-height: var(--st-row);
+	white-space: nowrap;
+}
+.st .st-action[data-tone='quiet'] {
+	color: var(--st-mute);
+}
+.st .st-action:hover:not(:disabled),
+.st .st-action[aria-pressed='true'],
+.st .st-action[aria-expanded='true'] {
+	color: var(--ui-accent-fg);
+}
+.st .st-action:hover:not(:disabled) {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 4px;
+}
+.st .st-action[data-tone='danger'] {
+	color: var(--ui-danger-fg);
+}
+/* The only filled button. One per view. */
+.st .st-action[data-tone='primary'] {
+	padding: 0 14px;
+	background: rgb(var(--ui-accent-rgb));
+	color: var(--ui-bg);
+	text-decoration: none;
+}
+.st-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 20px;
+	margin-top: 16px;
+}
+
+/* --- List rows --------------------------------------------------------------------------------- */
+.st-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	margin-inline: 0;
+	border-radius: var(--st-radius);
+}
+.st-nav > .st-item,
+.st-scroll .st-item {
+	margin-inline: 0;
+}
+.st-scroll > .st-item,
+.st-scroll > ul > .st-item,
+.st-scroll > * > .st-item {
+	margin-inline: -8px;
+}
+.st .st-item-main {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-width: 0;
+	min-height: var(--st-row);
+	padding: 0 8px;
+}
+.st-item[data-indent='1'] .st-item-main {
+	padding-left: 24px;
+}
+.st-item[data-indent='2'] .st-item-main {
+	padding-left: 40px;
+}
+.st-item[data-indent='3'] .st-item-main {
+	padding-left: 56px;
+}
+.st-item-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.st-item-meta {
+	flex: none;
+	color: var(--st-mute);
+}
+.st-item:hover,
+.st-item[data-on='true'] {
+	background: var(--st-fill);
+}
+.st-item[data-quiet='true'] {
+	color: var(--st-mute);
+}
+.st-item[data-quiet='true']:is(:hover, [data-on='true']) {
+	background: none;
+	color: var(--st-fg);
+}
+/* Row actions wait for the row, and stay in the tab order. */
+.st-item-actions {
+	display: flex;
+	flex: none;
+	gap: 12px;
+	padding-right: 8px;
+	color: var(--st-mute);
+	opacity: 0;
+}
+.st-item:is(:hover, :focus-within, [data-on='true']) > .st-item-actions {
+	opacity: 1;
+}
+
+/* At rest a row's hidden actions give their space to its name. */
+.st-item:not(:hover, :focus-within, [data-on='true']) > .st-item-actions {
+	position: absolute;
+	right: 0;
+}
+
+/* --- Fields ------------------------------------------------------------------------------------ */
+.st-field {
+	display: grid;
+	grid-template-columns: 104px minmax(0, 1fr);
+	align-items: center;
+	gap: 0 8px;
+	min-height: 40px;
+	color: var(--st-mute);
+}
+.st-field[data-stack='true'] {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+	padding: 4px 0;
+}
+.st-page .st-field:not([data-stack='true']) {
+	grid-template-columns: minmax(0, 1fr) 260px;
+	gap: 0 24px;
+	max-width: 600px;
+	min-height: 44px;
+	color: var(--st-fg);
+}
+.st-field > .st-help {
+	grid-column: 1 / -1;
+	padding: 2px 0 8px;
+	color: var(--st-mute);
+	font-size: 12px;
+	line-height: 16px;
+}
+/* Changed since the last save. */
+.st-field[data-dirty='true'] > :first-child::after {
+	content: ' •' / '';
+	color: var(--ui-accent-fg);
+}
+.st .st-input {
+	width: 100%;
+	min-width: 0;
+	height: var(--st-row);
+	margin: 0;
+	padding: 0 8px;
+	border: 1px solid var(--st-edge);
+	border-radius: var(--st-radius);
+	background: transparent;
+	color: var(--st-fg);
+	font: inherit;
+}
+.st textarea.st-input {
+	height: auto;
+	min-height: 96px;
+	padding: 6px 8px;
+	resize: vertical;
+}
+.st .st-input[data-code='true'] {
+	font: 12px/18px var(--ui-font-mono, ui-monospace, monospace);
+}
+.st .st-input::-webkit-search-cancel-button {
+	appearance: none;
+}
+.st .st-input:hover {
+	border-color: var(--st-mute);
+}
+.st .st-input:focus {
+	outline: none;
+	border-color: var(--ui-accent-fg);
+}
+.st .st-input[aria-invalid='true'] {
+	border-color: var(--ui-danger-fg);
+}
+.st .st-input::placeholder {
+	color: var(--ui-fg-dim);
+	opacity: 1;
+}
+/* Two short fields side by side, each with its name inside: x/y/w/h. */
+.st-pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+.st-inset {
+	position: relative;
+	color: var(--st-mute);
+}
+.st-inset > span {
+	position: absolute;
+	top: 6px;
+	left: 9px;
+	pointer-events: none;
+}
+.st .st-inset > .st-input {
+	padding-left: 28px;
+}
+.st .st-switch {
+	appearance: none;
+	position: relative;
+	flex: none;
+	width: 32px;
+	height: 18px;
+	margin: 0;
+	border-radius: 9px;
+	background: var(--st-edge);
+	cursor: pointer;
+}
+.st .st-switch::after {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--ui-bg);
+	transition: left var(--motion-fast) var(--ease-out);
+}
+.st .st-switch:checked {
+	background: rgb(var(--ui-accent-rgb));
+}
+.st .st-switch:checked::after {
+	left: 16px;
+}
+.st .st-switch:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.st-page .st-field:not([data-stack='true']) > .st-switch {
+	justify-self: end;
+}
+
+/* Sliders and color wells use the browser's own control in the theme's colors. */
+.st :where(input[type='range']):not([data-w] *) {
+	appearance: none;
+	flex: 1;
+	width: 100%;
+	min-width: 0;
+	height: var(--st-row);
+	margin: 0;
+	background: linear-gradient(var(--st-edge), var(--st-edge)) center / 100% 1px no-repeat;
+	cursor: pointer;
+}
+.st :where(input[type='range']):not([data-w] *)::-webkit-slider-thumb {
+	appearance: none;
+	width: 12px;
+	height: 12px;
+	border: 0;
+	border-radius: 50%;
+	background: rgb(var(--ui-accent-rgb));
+}
+.st-range {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.st-range > output {
+	flex: none;
+	min-width: 4ch;
+	color: var(--st-mute);
+	text-align: right;
+}
+.st :where(input[type='color']):not([data-w] *) {
+	appearance: none;
+	flex: none;
+	width: 48px;
+	height: var(--st-row);
+	margin: 0;
+	padding: 3px;
+	border: 1px solid var(--st-edge);
+	border-radius: var(--st-radius);
+	background: transparent;
+	cursor: pointer;
+}
+.st :where(input[type='color'])::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+.st :where(input[type='color'])::-webkit-color-swatch {
+	border: 0;
+	border-radius: 2px;
+}
+.st-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* --- Sections (open and close in place, instead of tabs) ----------------------------------------- */
+.st-section {
+	margin-top: 12px;
+}
+.st .st-section > h2 > button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	width: 100%;
+	min-height: 36px;
+}
+.st .st-section > h2 > button::after {
+	content: '+' / '';
+	color: var(--st-mute);
+}
+.st .st-section > h2 > button[aria-expanded='true']::after {
+	content: '–' / '';
+}
+.st-section-meta {
+	margin-left: 8px;
+}
+.st-note + :is(.st-note, .st-field) {
+	margin-top: 8px;
+}
+.st-section-body {
+	padding: 4px 0 8px;
+}
+.st-page .st-section {
+	max-width: 600px;
+	margin-top: 0;
+}
+.st-page .st-section > h2 > button {
+	min-height: 44px;
+}
+
+/* --- Frame details -------------------------------------------------------------------------------- */
+.st .st-wordmark {
+	min-height: var(--st-row);
+	font: 400 18px/28px var(--ui-font-display);
+}
+.st-monitor {
+	position: relative;
+	width: 280px;
+}
+.st-window {
+	display: flex;
+	gap: 4px;
+	margin-right: -8px;
+	color: var(--st-mute);
+}
+.st .st-window > button {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+}
+.st .st-window > button:hover {
+	background: var(--st-fill);
+	color: var(--st-fg);
+}
+.st-window svg {
+	width: 10px;
+	height: 10px;
+	fill: none;
+	stroke: currentColor;
+}
+.st-status {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.st-banner,
+.canvas .def-banner {
+	position: absolute;
+	top: 8px;
+	left: 50%;
+	z-index: 6;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 20px;
+	width: max-content;
+	max-width: calc(100% - 32px);
+	padding: 2px 12px;
+	border-radius: var(--st-radius);
+	background: var(--ui-raised);
+	transform: translateX(-50%);
+}
+.canvas .def-banner {
+	left: 16px;
+	right: 16px;
+	z-index: 4;
+	width: auto;
+	max-width: none;
+	padding-inline: 8px;
+	transform: none;
+	background: var(--ui-bg);
+}
+.st-banner {
+	position: fixed;
+	top: calc(var(--bar-h) + 8px);
+	z-index: 9;
+}
+:is(.st-banner, .def-banner) > span {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.canvas .stage-empty {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 12px;
+	padding: 24px;
+	text-align: center;
+	pointer-events: none;
+}
+.canvas .stage-empty > button {
+	pointer-events: auto;
+}
+
+/* --- Menus ----------------------------------------------------------------------------------------- */
+.st-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 9;
+}
+.st-menu {
+	position: fixed;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	min-width: 200px;
+	max-height: calc(100vh - 8px);
+	padding: 8px;
+	overflow-y: auto;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-raised);
+	color: var(--ui-fg);
+	font: var(--ui-font-weight) 14px/20px var(--ui-font);
+	pointer-events: auto;
+}
+.st-menu[popover]:not(:popover-open) {
+	display: none;
+}
+.st-menu > :is(button, label) {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 24px;
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.st-menu > :is(button, label):is(:hover, :focus-visible) {
+	background: rgba(var(--ui-accent-rgb), 0.09);
+}
+.st-menu > .rm {
+	color: var(--ui-danger-fg);
+}
+.st-menu > .cur {
+	background: rgba(var(--ui-accent-rgb), 0.09);
+}
+.st-menu > .ctx-hd {
+	padding: 4px 8px;
+	color: var(--ui-fg-muted);
+}
+.st-menu > .ctx-sep {
+	flex: none;
+	height: 1px;
+	margin: 8px;
+	background: var(--ui-border);
+}
+.ctx-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 9;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: default;
+	pointer-events: auto;
+}
+.st-menu-main {
+	top: calc(var(--bar-h) - 8px);
+	left: 16px;
+}
+.st-menu-drop {
+	inset: auto auto calc(var(--bar-b) - 4px) 240px;
+	margin: 0;
+}
+.st-tip {
+	position: absolute;
+	top: 50%;
+	left: calc(100% + 16px);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	translate: 0 -50%;
+}
+
+/* --- Dialogs ------------------------------------------------------------------------------------- */
+.st-dialog-back {
+	position: fixed;
+	inset: 0;
+	z-index: 45;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	background: var(--ui-scrim);
+}
+.st-dialog {
+	width: min(400px, 100%);
+	max-height: 100%;
+	padding: 24px;
+	overflow: hidden auto;
+	border-radius: 8px;
+	background: var(--ui-raised);
+}
+
+/* --- On the desktop itself (overlay edit mode) ------------------------------------------------------ */
+.st-float {
+	position: absolute;
+	top: 16px;
+	z-index: 7;
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100% - 96px);
+	padding: 16px 24px;
+	border-radius: 8px;
+	background: var(--ui-bg);
+}
+.st-float-left {
+	left: 16px;
+	width: 264px;
+}
+.st-float-right {
+	right: 16px;
+	width: 336px;
+}
+.canvas .overlay-powerbar {
+	position: absolute;
+	bottom: 16px;
+	left: 50%;
+	z-index: 7;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	min-height: 40px;
+	padding: 4px 24px;
+	border-radius: 8px;
+	background: var(--ui-bg);
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+
+/* --- Small windows ---------------------------------------------------------------------------------- */
+@media (max-width: 1080px) {
+	.canvas.studio {
+		--rail-l: 220px !important;
+	}
+	/* Still announced: this is the only place saving is reported. */
+	.st-status {
+		position: absolute;
+		clip-path: inset(50%);
+	}
+	.st-monitor {
+		width: 180px;
+	}
+}

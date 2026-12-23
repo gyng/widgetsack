@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LayoutNode } from '../core/layoutTree';
+import { Note } from '../studio/kit';
 import WidgetPreview from './WidgetPreview';
-import './PaletteHoverPreview.css';
+import './leftColumn.css';
 
 export type PalettePreviewSpec = {
 	label: string;
@@ -12,8 +13,8 @@ export type PalettePreviewSpec = {
 	size?: { w: number; h: number };
 };
 
-/** One delayed sample-preview treatment for both the Layout catalog and Custom library. */
-export function usePalettePreview(side: 'left' | 'right' = 'left') {
+/** A sample beside the row under the pointer, after a short wait, on whichever side has room. */
+export function usePalettePreview() {
 	const [preview, setPreview] = useState<
 		(PalettePreviewSpec & { top: number; left: number }) | null
 	>(null);
@@ -23,7 +24,7 @@ export function usePalettePreview(side: 'left' | 'right' = 'left') {
 		if (timer.current !== null) window.clearTimeout(timer.current);
 		timer.current = window.setTimeout(() => {
 			const r = el.getBoundingClientRect();
-			const x = side === 'left' ? r.left - 260 : r.right + 12;
+			const x = r.left > window.innerWidth / 2 ? r.left - 260 : r.right + 12;
 			setPreview({
 				...spec,
 				top: Math.max(8, r.top - 8),
@@ -59,19 +60,18 @@ export function usePalettePreview(side: 'left' | 'right' = 'left') {
 		palettePreview: preview ? (
 			<div
 				ref={ref}
-				className="palette-preview"
+				className="st st-peek"
 				role="tooltip"
 				style={{ top: preview.top, left: preview.left }}
 			>
-				<div className="pp-stage" inert>
+				<div className="st-specimen" inert>
 					<WidgetPreview type={preview.type} node={preview.node} size={preview.size} />
 				</div>
-				<div className="pp-meta">
-					<span className="pp-name">{preview.label}</span>
-					<span className="pp-sample-note">Sample preview</span>
-					{preview.desc ? <span className="pp-desc">{preview.desc}</span> : null}
-					<span className="pp-hint">{preview.hint}</span>
+				<div>
+					<div>{preview.label}</div>
+					{preview.desc ? <Note>{preview.desc}</Note> : null}
 				</div>
+				<Note>{preview.hint}</Note>
 			</div>
 		) : null
 	};

@@ -9,7 +9,9 @@ import {
 } from '../core/aiUsage';
 import { readAiUsage } from './plugins/ai-usage-commands';
 import { approveUsageCommand, requestUsageRefresh } from './plugins/ai-usage-source';
-import './UsageProvidersEditor.css';
+import { Action, Actions, Field, Input, Item, Section, Switch, TextArea } from '../studio/kit';
+import { sentence } from '../studio/properties/text';
+import Select from './Select';
 import UsageItemSettingsEditor from './UsageItemSettingsEditor';
 import { providerIcons, type ProviderIconChoice } from '../core/providerIcons';
 import {
@@ -18,6 +20,28 @@ import {
 	type UsageSettings
 } from '../core/aiUsageSettings';
 
+type Reading = (typeof usageItems)[number];
+
+const SOURCES: { value: UsageSource; label: string }[] = [
+	{ value: 'codex', label: 'Codex' },
+	{ value: 'claude', label: 'Claude' },
+	{ value: 'openrouter', label: 'OpenRouter' },
+	{ value: 'omp', label: 'OMP' },
+	{ value: 'command', label: 'Command' }
+];
+const READINGS: Record<Reading, string> = {
+	session: 'Session',
+	week: 'Week',
+	other: 'Other windows',
+	tokens: 'Tokens',
+	credits: 'Credits',
+	banked: 'Banked resets',
+	graph: 'Graph',
+	eta: 'Rate / ETA',
+	resets: 'Resets in'
+};
+
+/** The accounts an AI Usage widget reads: one section each, with its readings in display order. */
 export default function UsageProvidersEditor({
 	value,
 	defaults,
@@ -30,11 +54,9 @@ export default function UsageProvidersEditor({
 	const providers = usageProviders(value);
 	const legacy = readUsageSettings(defaults);
 	const [expanded, setExpanded] = useState('');
-	const editSettings = (
-		index: number,
-		key: (typeof usageItems)[number] | 'eta',
-		changes: Partial<UsageSettings>
-	) => {
+	const [added, setAdded] = useState('');
+	const [rawOpen, setRawOpen] = useState(false);
+	const editSettings = (index: number, key: Reading, changes: Partial<UsageSettings>) => {
 		const p = providers[index];
 		edit(index, { settings: { ...p.settings, [key]: { ...p.settings[key], ...changes } } });
 	};
@@ -52,7 +74,7 @@ export default function UsageProvidersEditor({
 		[next[index], next[index + direction]] = [next[index + direction], next[index]];
 		onChange(next);
 	};
-	const moveItem = (index: number, key: (typeof usageItems)[number], direction: number) => {
+	const moveItem = (index: number, key: Reading, direction: number) => {
 		const p = providers[index];
 		const selected = p.order.filter((item) => p[item]);
 		const position = selected.indexOf(key);
@@ -80,265 +102,235 @@ export default function UsageProvidersEditor({
 			setTest({ key, text: String(err), busy: false });
 		}
 	};
-	return (
-		<div className="usage-providers-editor">
-			{providers.map((p, i) => (
-				<fieldset key={p.id}>
-					<legend>{p.label || p.source}</legend>
-					<div className="usage-editor-actions">
-						<label>
-							<input
-								type="checkbox"
-								checked={p.enabled}
-								onChange={(e) => edit(i, { enabled: e.target.checked })}
-							/>
-							Enabled
-						</label>
-						<button
-							type="button"
-							aria-label={`Move ${p.label} up`}
-							disabled={i === 0}
-							onClick={() => move(i, -1)}
-						>
-							↑
-						</button>
-						<button
-							type="button"
-							aria-label={`Move ${p.label} down`}
-							disabled={i === providers.length - 1}
-							onClick={() => move(i, 1)}
-						>
-							↓
-						</button>
-						<button
-							type="button"
-							aria-label={`Remove ${p.label}`}
-							onClick={() => onChange(providers.filter((_, index) => index !== i))}
-						>
-							Remove
-						</button>
-					</div>
-					<details
-						className="usage-connection"
-						open={p.source === 'command' || p.source === 'openrouter' || p.source === 'omp'}
+	const add = () => {
+		const id = crypto.randomUUID();
+		const label = source === 'command' ? 'Custom provider' : source;
+		setAdded(id);
+		onChange([...providers, ...usageProviders([{ id, source, label }])]);
+	};
+
+	const reading = (p: UsageProvider, i: number, key: Reading) => {
+		const selected = p.order.filter((item) => p[item]);
+		const position = selected.indexOf(key);
+		const open = expanded === `${p.id}:${key}`;
+		return (
+			<li key={key}>
+				<div className="st-reading">
+					<Field label={READINGS[key]}>
+						<Switch
+							aria-label={READINGS[key]}
+							checked={p[key]}
+							onChange={(e) => edit(i, { [key]: e.currentTarget.checked })}
+						/>
+					</Field>
+					<Action
+						tone="quiet"
+						aria-label={`Settings for ${p.label} ${key}`}
+						aria-expanded={open}
+						onClick={() => setExpanded(open ? '' : `${p.id}:${key}`)}
 					>
-						<summary>Connection &amp; identity</summary>
-						<label>
-							Label
-							<input value={p.label} onChange={(e) => edit(i, { label: e.target.value })} />
-						</label>
-						<label>
-							Icon
-							<select
-								aria-label="Icon"
-								value={p.icon}
-								onChange={(e) => edit(i, { icon: e.target.value as ProviderIconChoice })}
-							>
-								<option value="auto">Automatic</option>
-								<option value="none">No icon</option>
-								{Object.entries(providerIcons).map(([id, label]) => (
-									<option key={id} value={id}>
-										{label}
-									</option>
-								))}
-							</select>
-						</label>
-						<label>
-							Source
-							<select
-								value={p.source}
-								onChange={(e) => edit(i, { source: e.target.value as UsageSource })}
-							>
-								{['codex', 'claude', 'openrouter', 'omp', 'command'].map((s) => (
-									<option key={s}>{s}</option>
-								))}
-							</select>
-						</label>
-						<label>
-							Layout
-							<select
-								value={p.compact}
-								onChange={(e) => edit(i, { compact: e.target.value as UsageProvider['compact'] })}
-							>
-								{['inherit', 'compact', 'detailed'].map((s) => (
-									<option key={s}>{s}</option>
-								))}
-							</select>
-						</label>
-						{p.source === 'openrouter' && (
-							<label>
-								API key environment variable
-								<input value={p.env} onChange={(e) => edit(i, { env: e.target.value })} />
-							</label>
-						)}
-						{p.source === 'claude' && (
-							<label>
-								Claude profile (blank = ~/.claude, n = ~/.claude-n)
-								<input
-									value={p.account}
-									placeholder="default"
-									onChange={(e) => edit(i, { account: e.target.value })}
-								/>
-							</label>
-						)}
-						{p.source === 'omp' && (
-							<label>
-								OMP provider id (blank = all)
-								<input value={p.account} onChange={(e) => edit(i, { account: e.target.value })} />
-							</label>
-						)}
-						<label>
-							PowerShell command override
-							<textarea
-								aria-label={`${p.label} usage command`}
-								value={p.command}
-								placeholder={
-									p.source === 'command'
-										? 'Print version 1 usage JSON to stdout'
-										: 'Blank uses the built-in reader'
-								}
-								onChange={(e) => edit(i, { command: e.target.value })}
+						Edit
+					</Action>
+				</div>
+				{open && (
+					<div className="st-sub" role="group" aria-label={`${p.label} ${key} settings`}>
+						<Field label="Name">
+							<Input
+								aria-label={`${p.label} ${key} label override`}
+								placeholder="Default"
+								value={p.labels[key] ?? ''}
+								onChange={(e) => edit(i, { labels: { ...p.labels, [key]: e.currentTarget.value } })}
 							/>
-						</label>
-						<small>
-							Commands run only after Test / activate on this computer. Use environment variables
-							for secrets.
-						</small>{' '}
-					</details>
+						</Field>
+						{key !== 'banked' && (
+							<UsageItemSettingsEditor
+								item={key}
+								value={resolveUsageSettings(p.settings[key], legacy)}
+								onChange={(next) => editSettings(i, key, next)}
+							/>
+						)}
+						<Actions>
+							<Action
+								tone="quiet"
+								aria-label={`Move ${p.label} ${key} earlier`}
+								disabled={!p[key] || position === 0}
+								onClick={() => moveItem(i, key, -1)}
+							>
+								Move up
+							</Action>
+							<Action
+								tone="quiet"
+								aria-label={`Move ${p.label} ${key} later`}
+								disabled={!p[key] || position === selected.length - 1}
+								onClick={() => moveItem(i, key, 1)}
+							>
+								Move down
+							</Action>
+						</Actions>
+					</div>
+				)}
+			</li>
+		);
+	};
 
-					<ol className="usage-reading-order" aria-label={`${p.label} reading order`}>
-						{p.order.map((key) => {
-							const selected = p.order.filter((item) => p[item]);
-							const position = selected.indexOf(key);
-							return (
-								<li key={key}>
-									<label>
-										<input
-											type="checkbox"
-											checked={p[key]}
-											onChange={(e) => edit(i, { [key]: e.target.checked })}
-										/>
-										{
-											{
-												session: 'Session',
-												week: 'Week',
-												other: 'Other windows',
-												tokens: 'Tokens',
-												credits: 'Credits',
-												banked: 'Banked resets',
-												graph: 'Graph',
-												eta: 'Rate / ETA',
-												resets: 'Resets in'
-											}[key]
-										}
-									</label>
-									<input
-										className="usage-item-label"
-										aria-label={`${p.label} ${key} label override`}
-										placeholder="Default label"
-										value={p.labels[key] ?? ''}
-										onChange={(e) => edit(i, { labels: { ...p.labels, [key]: e.target.value } })}
-									/>
-									<button
-										type="button"
-										aria-label={`Move ${p.label} ${key} earlier`}
-										disabled={!p[key] || position === 0}
-										onClick={() => moveItem(i, key, -1)}
-									>
-										↑
-									</button>
-									<button
-										type="button"
-										aria-label={`Move ${p.label} ${key} later`}
-										disabled={!p[key] || position === selected.length - 1}
-										onClick={() => moveItem(i, key, 1)}
-									>
-										↓
-									</button>
-									{key !== 'banked' ? (
-										<button
-											type="button"
-											className="usage-options-button"
-											aria-label={`Settings for ${p.label} ${key}`}
-											aria-expanded={expanded === `${p.id}:${key}`}
-											onClick={() =>
-												setExpanded(expanded === `${p.id}:${key}` ? '' : `${p.id}:${key}`)
-											}
-										>
-											⚙
-										</button>
-									) : (
-										<span />
-									)}
-									{expanded === `${p.id}:${key}` && (
-										<div
-											className="usage-row-options"
-											role="group"
-											aria-label={`${p.label} ${key} settings`}
-										>
-											<UsageItemSettingsEditor
-												item={key}
-												value={resolveUsageSettings(p.settings[key], legacy)}
-												onChange={(next) => editSettings(i, key, next)}
-											/>
-										</div>
-									)}
-								</li>
-							);
-						})}
-					</ol>
-
-					<button
-						type="button"
+	const provider = (p: UsageProvider, i: number) => {
+		const text = (label: string, key: 'label' | 'env' | 'account', help?: string) => (
+			<Field label={label} help={help}>
+				<Input
+					aria-label={label}
+					value={p[key]}
+					onChange={(e) => edit(i, { [key]: e.currentTarget.value })}
+				/>
+			</Field>
+		);
+		const tested = test?.key === usageSourceKey(p) ? test : null;
+		return (
+			<>
+				<Field label="Enabled">
+					<Switch
+						aria-label="Enabled"
+						checked={p.enabled}
+						onChange={(e) => edit(i, { enabled: e.currentTarget.checked })}
+					/>
+				</Field>
+				{text('Label', 'label')}
+				<Field label="Icon">
+					<Select
+						aria-label="Icon"
+						value={p.icon!}
+						options={[
+							{ value: 'auto', label: 'Automatic' },
+							{ value: 'none', label: 'No icon' },
+							...Object.entries(providerIcons).map(([id, name]) => ({ value: id, label: name }))
+						]}
+						onChange={(icon) => edit(i, { icon: icon as ProviderIconChoice })}
+					/>
+				</Field>
+				<Field label="Source">
+					<Select
+						aria-label="Source"
+						value={p.source}
+						options={SOURCES}
+						onChange={(next) => edit(i, { source: next as UsageSource })}
+					/>
+				</Field>
+				<Field label="Layout">
+					<Select
+						aria-label="Layout"
+						value={p.compact}
+						options={['inherit', 'compact', 'detailed'].map((o) => ({
+							value: o,
+							label: sentence(o)
+						}))}
+						onChange={(next) => edit(i, { compact: next as UsageProvider['compact'] })}
+					/>
+				</Field>
+				{p.source === 'openrouter' &&
+					text('API key', 'env', 'The name of the environment variable that holds it.')}
+				{p.source === 'claude' &&
+					text('Profile', 'account', 'Blank reads ~/.claude, n reads ~/.claude-n.')}
+				{p.source === 'omp' && text('Provider id', 'account', 'Blank reads all of them.')}
+				<Field
+					label="PowerShell command"
+					stack
+					help="Runs only after Test / activate on this computer. Keep secrets in environment variables."
+				>
+					<TextArea
+						code
+						rows={2}
+						aria-label={`${p.label} usage command`}
+						value={p.command}
+						placeholder={
+							p.source === 'command'
+								? 'Print version 1 usage JSON to stdout'
+								: 'Blank uses the built-in reader'
+						}
+						onChange={(e) => edit(i, { command: e.currentTarget.value })}
+					/>
+				</Field>
+				<ol aria-label={`${p.label} reading order`}>{p.order.map((key) => reading(p, i, key))}</ol>
+				<Actions>
+					<Action
 						disabled={test?.busy || (p.source === 'command' && !p.command.trim())}
 						onClick={() => {
 							void runTest(p);
 						}}
 					>
 						Test / activate
-					</button>
-					{test?.key === usageSourceKey(p) && (
-						<output aria-live="polite">{test.busy ? 'Testing…' : test.text}</output>
-					)}
-					{test?.key === usageSourceKey(p) && test.snapshot && (
-						<details>
-							<summary>Parsed readings</summary>
-							<pre>{JSON.stringify(test.snapshot, null, 2)}</pre>
-						</details>
-					)}
-				</fieldset>
+					</Action>
+					<Action
+						tone="quiet"
+						aria-label={`Move ${p.label} up`}
+						disabled={i === 0}
+						onClick={() => move(i, -1)}
+					>
+						Move up
+					</Action>
+					<Action
+						tone="quiet"
+						aria-label={`Move ${p.label} down`}
+						disabled={i === providers.length - 1}
+						onClick={() => move(i, 1)}
+					>
+						Move down
+					</Action>
+					<Action
+						tone="danger"
+						aria-label={`Remove ${p.label}`}
+						onClick={() => onChange(providers.filter((_, index) => index !== i))}
+					>
+						Remove
+					</Action>
+				</Actions>
+				{tested && (
+					<output className="st-note" aria-live="polite">
+						{tested.busy ? 'Testing…' : tested.text}
+					</output>
+				)}
+				{tested?.snapshot && (
+					<>
+						<Item
+							quiet
+							name="Parsed readings"
+							aria-expanded={rawOpen}
+							onClick={() => setRawOpen(!rawOpen)}
+						/>
+						{rawOpen && <pre className="st-raw">{JSON.stringify(tested.snapshot, null, 2)}</pre>}
+					</>
+				)}
+			</>
+		);
+	};
+
+	return (
+		<>
+			{providers.map((p, i) => (
+				<div key={p.id} role="group" aria-label={p.label || p.source}>
+					<Section
+						title={sentence(p.label || p.source)}
+						meta={p.enabled ? undefined : 'off'}
+						defaultOpen={p.id === added}
+					>
+						{provider(p, i)}
+					</Section>
+				</div>
 			))}
-			<div className="usage-editor-actions">
-				<select
-					aria-label="New usage provider"
-					value={source}
-					onChange={(e) => setSource(e.target.value as UsageSource)}
-				>
-					{['codex', 'claude', 'openrouter', 'omp', 'command'].map((s) => (
-						<option key={s}>{s}</option>
-					))}
-				</select>
-				<button
-					type="button"
-					onClick={() =>
-						onChange([
-							...providers,
-							...usageProviders([
-								{
-									id: crypto.randomUUID(),
-									source,
-									label: source === 'command' ? 'Custom provider' : source
-								}
-							])
-						])
-					}
-				>
-					Add provider
-				</button>
-				<button type="button" onClick={requestUsageRefresh}>
-					Refresh now
-				</button>
+			<div className="st-gap-above">
+				<Field label="Add">
+					<Select
+						aria-label="New usage provider"
+						value={source}
+						options={SOURCES}
+						onChange={(next) => setSource(next as UsageSource)}
+					/>
+				</Field>
 			</div>
-		</div>
+			<Actions>
+				<Action onClick={add}>Add provider</Action>
+				<Action tone="quiet" onClick={requestUsageRefresh}>
+					Refresh now
+				</Action>
+			</Actions>
+		</>
 	);
 }

@@ -1,74 +1,61 @@
-import { test, expect } from '@playwright/test';
-import { addWidget, gotoStudio, previewTemplate, watchConsole } from './helpers';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import {
+	addWidget,
+	gotoStudio,
+	openPart,
+	previewTemplate,
+	properties,
+	watchConsole
+} from './helpers';
+
+/** Choose `option` in the shared Select called `name`. */
+async function pick(page: Page, scope: Locator, name: string, option: string): Promise<void> {
+	await scope.getByRole('combobox', { name, exact: true }).click();
+	await page.getByRole('option', { name: option, exact: true }).click();
+}
+
 test('AI Usage defaults to Codex and Claude and exposes provider options', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	const widget = await addWidget(page, 'AI Usage');
 	const meter = widget.locator('.np-ai-usage');
-	const editor = page.locator('.usage-providers-editor');
+	const panel = properties(page);
+	const codex = panel.getByRole('group', { name: 'Codex', exact: true });
 	await expect(meter.getByRole('region', { name: 'Codex usage' })).toBeVisible();
 	await expect(meter).toContainText('58%');
 	await expect(meter.locator('[data-provider-icon="claude"]')).toBeVisible();
 	await expect(meter.locator('[data-provider-icon="codex"]')).toBeVisible();
-	await editor
-		.getByRole('group', { name: 'Codex', exact: true })
-		.locator('.usage-connection > summary')
-		.click();
-	const icon = editor
-		.getByRole('group', { name: 'Codex', exact: true })
-		.getByLabel('Icon', { exact: true });
-	await icon.selectOption('deepseek');
+	await openPart(codex, 'Codex');
+	await pick(page, codex, 'Icon', 'DeepSeek');
 	await expect(meter.locator('[data-provider-icon="deepseek"]')).toBeVisible();
-	await icon.selectOption('auto');
+	await pick(page, codex, 'Icon', 'Automatic');
 	await expect(meter.locator('[data-provider-icon="codex"]')).toHaveCSS(
 		'background-color',
 		'rgb(237, 237, 237)'
 	);
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
-	await page.getByLabel('provider icons', { exact: true }).uncheck();
+	await openPart(panel, 'Appearance');
+	await panel.getByRole('checkbox', { name: 'provider icons', exact: true }).uncheck();
 	await expect(meter.getByRole('region', { name: 'Codex usage' })).toContainText('Codex');
-	await page.getByLabel('provider icons', { exact: true }).check();
+	await panel.getByRole('checkbox', { name: 'provider icons', exact: true }).check();
 	await expect(meter.locator('header')).toHaveCount(0);
 	await expect(meter).toHaveCSS('font-size', '14px');
 	await expect(meter.locator('.usage-value-mode')).toHaveCount(0);
-	await page.locator('.inspector').getByRole('tab', { name: 'Content', exact: true }).click();
-	await editor
-		.getByRole('group', { name: 'Codex', exact: true })
-		.getByLabel('Rate / ETA', { exact: true })
-		.check();
+	await codex.getByRole('checkbox', { name: 'Rate / ETA', exact: true }).check();
 	await expect(meter.locator('.usage-inline-rate').first()).toHaveCSS('font-size', '12px');
 	expect((await meter.locator('.usage-inline-rate').first().boundingBox())!.width).toBeLessThan(85);
 	await expect(meter.locator('.usage-inline-rate .usage-item-caption')).toHaveCount(0);
-	await editor
-		.getByRole('group', { name: 'Codex', exact: true })
-		.getByRole('button', { name: 'Settings for Codex week' })
-		.click();
-	await page
-		.getByRole('group', { name: 'Codex week settings' })
-		.getByRole('combobox', { name: 'Display', exact: true })
-		.selectOption('used');
+	await codex.getByRole('button', { name: 'Settings for Codex week' }).click();
+	const week = codex.getByRole('group', { name: 'Codex week settings' });
+	await pick(page, week, 'Display', 'Used');
 	await expect(meter).toContainText('42%');
-	await page
-		.getByRole('group', { name: 'Codex week settings' })
-		.getByRole('combobox', { name: 'Display', exact: true })
-		.selectOption('left');
+	await pick(page, week, 'Display', 'Left');
 	await expect(meter).toContainText('58%');
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
-	await page.getByLabel('layout', { exact: true }).click();
-	await page
-		.locator('.np-select-menu')
-		.getByRole('option', { name: 'detailed', exact: true })
-		.click();
-	await page.locator('.inspector').getByRole('tab', { name: 'Content', exact: true }).click();
-	await expect(editor.getByRole('group', { name: 'Codex', exact: true })).toBeVisible();
-	await editor
-		.getByRole('group', { name: 'Codex', exact: true })
-		.getByLabel('Label', { exact: true })
-		.fill('Work Codex');
+	await pick(page, panel, 'layout', 'Detailed');
+	await codex.getByRole('textbox', { name: 'Label', exact: true }).fill('Work Codex');
 	await expect(meter).toContainText('Work Codex');
-	await editor
+	await panel
 		.getByRole('group', { name: 'Work Codex', exact: true })
-		.getByLabel('Graph', { exact: true })
+		.getByRole('checkbox', { name: 'Graph', exact: true })
 		.check();
 	await expect(meter).toContainText('No tokens readings available');
 	await expect(meter).toHaveCSS('scrollbar-width', 'thin');
@@ -179,34 +166,48 @@ test('selected readings reorder independently and reset countdowns can be toggle
 	await gotoStudio(page);
 	const widget = await addWidget(page, 'AI Usage');
 	const meter = widget.locator('.np-ai-usage');
-	const codex = page
-		.locator('.usage-providers-editor')
-		.getByRole('group', { name: 'Codex', exact: true });
+	const codex = properties(page).getByRole('group', { name: 'Codex', exact: true });
+	await openPart(codex, 'Codex');
+	// Every reading keeps its switch and its Edit action in the same two columns.
 	const positions = await codex
-		.locator('.usage-reading-order li')
+		.getByRole('list', { name: 'Codex reading order' })
+		.getByRole('listitem')
 		.evaluateAll((rows) =>
-			rows.map((row) => [...row.children].map((child) => child.getBoundingClientRect().x))
+			rows.map((row) =>
+				[...row.querySelectorAll('input, button')].map((el) => el.getBoundingClientRect().x)
+			)
 		);
-	for (const row of positions)
-		for (let column = 0; column < 4; column++)
+	expect(positions.length).toBeGreaterThan(1);
+	for (const row of positions) {
+		expect(row).toHaveLength(2);
+		for (let column = 0; column < 2; column++)
 			expect(Math.abs(row[column] - positions[0][column])).toBeLessThan(1);
-	await codex.getByLabel('Codex week label override', { exact: true }).fill('Wk');
+	}
+	const settings = (reading: string) =>
+		codex.getByRole('button', { name: `Settings for Codex ${reading}`, exact: true });
+	const earlier = (reading: string) =>
+		codex.getByRole('button', { name: `Move Codex ${reading} earlier`, exact: true });
+	await settings('week').click();
+	await codex.getByRole('textbox', { name: 'Codex week label override', exact: true }).fill('Wk');
 	await expect(meter.getByRole('region', { name: 'Codex usage' })).toContainText('Wk');
-	await codex.getByLabel('Tokens', { exact: true }).check();
-	await codex.getByRole('button', { name: 'Move Codex tokens earlier', exact: true }).click();
-	await codex.getByRole('button', { name: 'Move Codex tokens earlier', exact: true }).click();
+	await codex.getByRole('checkbox', { name: 'Tokens', exact: true }).check();
+	await settings('tokens').click();
+	await earlier('tokens').click();
+	await earlier('tokens').click();
 	const region = meter.getByRole('region', { name: 'Codex usage' });
 	await expect(region.locator('.usage-inline-metric').first()).toContainText('Tok');
 	await expect(region).toContainText('1.25M');
 	await expect(region).not.toContainText('1.25M tokens');
-	await codex.getByRole('button', { name: 'Move Codex banked earlier', exact: true }).click();
-	await codex.getByRole('button', { name: 'Move Codex banked earlier', exact: true }).click();
-	await codex.getByRole('button', { name: 'Move Codex banked earlier', exact: true }).click();
+	await settings('banked').click();
+	await earlier('banked').click();
+	await earlier('banked').click();
+	await earlier('banked').click();
 	const bank = await region.getByTitle('Banked resets', { exact: true }).boundingBox();
 	const tokens = await region.locator('[data-kind="tokens"]').boundingBox();
 	expect(bank!.x).toBeLessThan(tokens!.x);
-	await codex.getByLabel('Resets in', { exact: true }).check();
+	const resets = codex.getByRole('checkbox', { name: 'Resets in', exact: true });
+	await resets.check();
 	await expect(region.locator('.usage-reset-short')).toHaveText(/\d+[hdw]/);
-	await codex.getByLabel('Resets in', { exact: true }).uncheck();
+	await resets.uncheck();
 	await expect(region.locator('.usage-reset-short')).toHaveCount(0);
 });

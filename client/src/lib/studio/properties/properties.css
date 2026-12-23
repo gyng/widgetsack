@@ -1,0 +1,234 @@
+/* Layout of the properties column. Looks come from the kit; the few that do not are marked. */
+.st-props {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+.st-props[hidden],
+.st-props-add[hidden] {
+	display: none;
+}
+.st-props-add {
+	display: contents;
+}
+.st-props-path {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: 0 16px;
+}
+
+/* The title of a group is its name, edited in place. */
+.st .st-name {
+	display: block;
+	width: 100%;
+	min-height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	field-sizing: content;
+	overflow: hidden;
+	resize: none;
+}
+.st .st-name::placeholder {
+	color: inherit;
+	opacity: 1;
+}
+.st .st-name:is(:hover, :focus) {
+	outline: none;
+	box-shadow: 0 1px 0 var(--st-edge);
+}
+.st .st-name:focus {
+	box-shadow: 0 1px 0 var(--ui-accent-fg);
+}
+.st-head:has(> .st-title > .st-name) > .st-title {
+	flex: 1;
+}
+.st-title:has(> .st-name[data-dirty='true'])::after,
+.st-inset:has(> [data-dirty='true']) > span::after {
+	content: '•' / '';
+	color: var(--ui-accent-fg);
+}
+.st-title:has(> .st-name[data-dirty='true']) {
+	display: flex;
+	gap: 8px;
+}
+
+/* A setting that is not at its default offers "Reset" beside its name while the row is in use. */
+.st-prop {
+	position: relative;
+}
+.st-prop:has(> [role='group']) {
+	padding-bottom: 8px;
+}
+.st-prop > .st-prop-reset {
+	position: absolute;
+	top: 4px;
+	left: 0;
+	display: flex;
+	justify-content: flex-end;
+	width: 104px;
+	opacity: 0;
+	pointer-events: none;
+}
+.st-prop:is(:hover, :focus-within) > .st-prop-reset {
+	opacity: 1;
+}
+.st-prop-reset > .st-action {
+	padding-left: 8px;
+	background: var(--ui-bg);
+	pointer-events: auto;
+}
+.st-prop:has(> [data-stack='true'], > [role='group']) > .st-prop-reset {
+	top: 0;
+	right: 0;
+	left: auto;
+}
+.st-prop:has(> [role='group']) > .st-prop-reset {
+	top: 10px;
+}
+.st-prop-help {
+	padding: 4px 0 8px;
+	color: var(--st-mute);
+	font-size: 12px;
+	line-height: 16px;
+}
+[data-refs] [data-unknown] {
+	color: var(--ui-warn-fg);
+}
+
+.st-code-bar {
+	display: flex;
+	gap: 0 16px;
+}
+.st-code-bar > :last-child {
+	margin-left: auto;
+}
+
+/* Text, clear, swatch: the text comes first so a click on the label lands in it. */
+.st-color,
+.st-box {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.st .st-swatch {
+	appearance: none;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 1px solid var(--st-edge);
+	border-radius: 50%;
+	background: none;
+	cursor: pointer;
+}
+.st .st-swatch::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+.st .st-swatch::-webkit-color-swatch {
+	border: 0;
+	border-radius: 50%;
+}
+/* No color to show, or none the browser can put in a swatch: a hollow ring. */
+.st .st-swatch[data-empty='true']::-webkit-color-swatch {
+	visibility: hidden;
+}
+.st-box {
+	justify-content: flex-end;
+}
+
+.st-sample {
+	overflow: hidden;
+	margin: 8px 0;
+	white-space: nowrap;
+}
+
+/* Two diagrams side by side need a wider dialog. */
+.st-dialog:has(.st-compare) {
+	width: min(720px, 100%);
+}
+.st-compare {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--st-pad);
+	margin-top: 16px;
+}
+.st-compare figure {
+	min-width: 0;
+	margin: 0;
+}
+.st-compare figcaption {
+	color: var(--st-mute);
+}
+.st-compare svg {
+	display: block;
+	width: 100%;
+	height: 180px;
+	overflow: visible;
+}
+.st-compare rect {
+	fill: var(--st-fill);
+	stroke: var(--st-mute);
+	vector-effect: non-scaling-stroke;
+}
+.st-compare text {
+	fill: currentColor;
+}
+
+.st-tabs {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: 0 16px;
+}
+.st-macro {
+	margin-bottom: 16px;
+}
+.st-macro > .st-input {
+	margin-bottom: 4px;
+}
+.st-macro > .st-actions {
+	margin-top: 0;
+}
+.st-sub {
+	padding-left: 16px;
+}
+.st-align {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	justify-items: start;
+}
+/* Rows inside a section line up with its title, and their fill hangs over both edges. */
+.st-section-body > .st-item {
+	margin-inline: -8px;
+}
+.st-reading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+.st-reading > .st-field {
+	flex: 1;
+	grid-template-columns: 32px minmax(0, 1fr);
+}
+.st-reading > .st-field > :first-child {
+	order: 1;
+}
+.st-raw {
+	max-height: 240px;
+	margin: 8px 0;
+	overflow: auto;
+	font: 12px/18px var(--ui-font-mono, ui-monospace, monospace);
+}
+.st-gap-above {
+	margin-top: 16px;
+}
+.st-color > .st-input {
+	text-overflow: ellipsis;
+}

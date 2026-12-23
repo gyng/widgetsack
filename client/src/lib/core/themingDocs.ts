@@ -13,11 +13,12 @@ const CHROME_TOKENS: { name: string; purpose: string }[] = [
 		name: '--ui-font',
 		purpose: 'Studio font family.'
 	},
+	{ name: '--ui-font-display', purpose: 'Studio titles and the wordmark.' },
 	{ name: '--ui-font-mono', purpose: 'Code, expressions, and identifiers.' },
 	{ name: '--ui-font-weight', purpose: 'Studio body and control weight (400 by default).' },
 	{ name: '--ui-bg', purpose: 'Window and panel background.' },
-	{ name: '--ui-surface', purpose: 'Sidebar and docked panel backgrounds.' },
-	{ name: '--ui-bar-bg', purpose: 'Toolbar, title bar, and status bar backgrounds.' },
+	{ name: '--ui-surface', purpose: 'Docked panel backgrounds.' },
+	{ name: '--ui-bar-bg', purpose: 'Background of bars over the canvas.' },
 	{ name: '--ui-raised', purpose: 'Inputs, buttons, raised rows.' },
 	{ name: '--ui-scrim', purpose: 'Menu and dialog backgrounds.' },
 	{ name: '--ui-fg', purpose: 'Primary Studio text.' },
@@ -27,6 +28,7 @@ const CHROME_TOKENS: { name: string; purpose: string }[] = [
 	{ name: '--ui-border-strong', purpose: 'Stronger control borders.' },
 	{ name: '--ui-accent-rgb', purpose: 'Studio accent as three RGB channels.' },
 	{ name: '--ui-accent-fg', purpose: 'Selected text, icons, and labels.' },
+	{ name: '--ui-selected', purpose: 'Fill of the selected row.' },
 	{ name: '--ui-danger-rgb', purpose: 'Destructive accent channels.' },
 	{ name: '--ui-danger-fg', purpose: 'Destructive text.' },
 	{ name: '--ui-success-rgb', purpose: 'Success accent channels.' },
@@ -136,15 +138,21 @@ The app applies and saves the selection automatically.
 ## Edit theme CSS
 
 1. Open **Themes** in Studio.
-2. Select **Duplicate** on a built-in theme to create an editable copy.
-3. Edit the CSS in the dialog.
-4. Select **Save & apply**.
+2. Select **Duplicate** on a built-in theme to create an editable copy. The theme editor opens.
+3. Edit the CSS.
+4. Select **Save and apply**.
 
-For an existing custom theme, select its **Edit CSS** button to open the dialog.
+To change one of your own themes, select **Edit** on it under **Your themes**.
 Built-in themes are read-only.
 
-To set a different theme for each monitor, clear **Apply theme to all monitors** in **Settings → Monitor**.
-Select a monitor in **Layout**, then choose its theme.
+To change single colors and fonts without CSS, open **Edit colors** on the same page.
+
+## Use a different theme on each monitor
+
+1. Open **Settings** in Studio.
+2. Turn off **One theme for all monitors**.
+3. Select a monitor in the top line.
+4. Select its theme in **Themes**.
 
 A theme is a CSS file. It can change widget styles and the Studio interface.
 Use widget tokens for widgets. Use Studio tokens for the editor.
@@ -172,18 +180,18 @@ For equal selectors and importance, later declarations take priority.
 
 1. Built-in defaults.
 2. The selected theme.
-3. Global token overrides from Themes.
+3. Global token overrides from **Themes → Edit colors**.
 4. Styles saved with a custom widget.
 5. Token overrides and CSS on individual widgets or groups.
 
 Global token overrides stay active when you change themes.
-Use the **Clear overrides** control in Themes to remove them.
-The control label includes the number of overrides.
-Inspector overrides apply to the selected widget or group only.
+To remove them, open **Themes → Edit colors** and select **Clear overrides**.
+The label includes the number of overrides.
+Overrides under **Appearance** in the right column apply to the selected widget or group only.
 
 ## Widget CSS
 
-Select a widget to edit its CSS in the Inspector.
+Select a widget, then open **Appearance** in the right column to edit its CSS.
 Use \`&\` to target the widget itself. Rules apply only to the selected widget.
 For example:
 
@@ -199,7 +207,7 @@ The [developer theming guide](dev/theming.md) explains selectors and style assem
 
 ## Fonts
 
-Select an installed font in the theme settings, or set \`font-family\` in CSS.
+Enter an installed font in **Themes → Edit colors**, or set \`font-family\` in CSS.
 The \`--np-font\` token controls body text. The \`--np-font-display\` token controls larger readings and headings.
 
 ## Sharing themes

@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { addWidget, gotoStudio, openSection, watchConsole } from './helpers';
+import { addWidget, gotoStudio, openPart, studioPage, watchConsole } from './helpers';
 
-test('MCP reads, edits and verifies the actual editor with the assistant sidebar closed', async ({
-	page
-}) => {
+test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	await page.evaluate(() => {
@@ -49,7 +47,6 @@ test('MCP reads, edits and verifies the actual editor with the assistant sidebar
 			id
 		);
 	};
-	await expect(page.getByRole('complementary', { name: 'Studio AI assistant' })).toHaveCount(0);
 	const read = (await request('read', 'studio_read', {})) as {
 		revision: string;
 		editorTarget: string;
@@ -92,53 +89,14 @@ test('MCP reads, edits and verifies the actual editor with the assistant sidebar
 	expect(stale.applied).toBe(0);
 	expect(stale.errors.join(' ')).toContain('layout changed');
 	await expect(widget).toBeVisible();
-	await openSection(page, 'settings');
-	await page.getByRole('button', { name: 'MCP', exact: true }).click();
+	await page.getByRole('button', { name: 'MCP settings', exact: true }).click();
 	await expect(page.getByLabel('Enable MCP')).not.toBeChecked();
 	await page.getByLabel('Enable MCP').check();
-	await expect(page.getByText('Listening: http://127.0.0.1:12345/mcp')).toBeVisible();
+	await expect(page.getByText('Listening at http://127.0.0.1:12345/mcp')).toBeVisible();
+	await openPart(studioPage(page), 'Browser access');
 	await page.getByLabel('Allow browser tools').check();
-	await expect(
-		page.getByText(/Restart Widgetsack to apply changes to browser access/)
-	).toBeVisible();
+	await expect(page.getByText('Restart Widgetsack to apply the change.')).toBeVisible();
 	await page.screenshot({ path: 'test-results/studio-mcp-page.png' });
 	expect(log.errors).toEqual([]);
 	expect(log.mockWarns).toEqual([]);
-});
-
-test('assistant model typeahead filters suggestions and accepts a custom model', async ({
-	page
-}) => {
-	await gotoStudio(page);
-	await page.evaluate(() => {
-		const ipc = (
-			window as unknown as {
-				__TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> };
-			}
-		).__TAURI_INTERNALS__;
-		const invoke = ipc.invoke.bind(ipc);
-		ipc.invoke = (command, args) =>
-			command === 'studio_agent_status'
-				? Promise.resolve({
-						defaultBackend: 'pi',
-						backends: [{ id: 'pi', label: 'Pi', available: true }],
-						models: { pi: ['openai/sample-fast', 'anthropic/sample-large'] }
-					})
-				: invoke(command, args);
-	});
-	await page.getByRole('tab', { name: 'Assistant', exact: true }).click();
-	await page.getByRole('tab', { name: 'Built-in', exact: true }).click();
-	const model = page.getByRole('combobox', { name: 'Agent model', exact: true });
-	await expect(model).toBeEnabled();
-	await model.fill('sample-fast');
-	await expect(page.getByRole('option', { name: 'openai/sample-fast', exact: true })).toBeVisible();
-	await expect(
-		page.getByRole('option', { name: 'anthropic/sample-large', exact: true })
-	).toHaveCount(0);
-	await page.getByRole('option', { name: 'openai/sample-fast', exact: true }).click();
-	await expect(model).toHaveValue('openai/sample-fast');
-	await model.fill('my-local-model');
-	await model.press('Tab');
-	await expect(model).toHaveValue('my-local-model');
-	await page.screenshot({ path: 'test-results/studio-model-typeahead.png' });
 });

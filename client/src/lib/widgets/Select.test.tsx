@@ -104,7 +104,7 @@ describe('Select (combobox variant: typeahead)', () => {
 	});
 });
 
-describe('Select (listbox: controlled value changes, keyboard, positioning, swatches)', () => {
+describe('Select (listbox: controlled value changes, keyboard, positioning)', () => {
 	afterEach(() => vi.restoreAllMocks());
 
 	it('reflects an external value change and empties the trigger when nothing matches', () => {
@@ -148,25 +148,17 @@ describe('Select (listbox: controlled value changes, keyboard, positioning, swat
 		expect(menu.style.top).toBe('');
 	});
 
-	it('renders swatches in the trigger and swatch + hint in the open menu rows', () => {
+	it('shows an option’s hint in the open menu', () => {
 		const themed: SelectOption[] = [
-			{
-				value: 'day',
-				label: 'Day',
-				hint: 'light',
-				swatch: { bg: '#fff', accent: '#09f', fg: '#111' }
-			},
-			{ value: 'night', label: 'Night', swatch: { bg: '#000', accent: '#f90', fg: '#eee' } },
+			{ value: 'day', label: 'Day', hint: 'light' },
 			{ value: 'mono', label: 'Mono' }
 		];
 		render(<Select value="day" options={themed} onChange={vi.fn()} />);
 		const trigger = screen.getByRole('combobox');
-		expect(trigger.querySelector('.np-swatch')).not.toBeNull();
 		fireEvent.click(trigger);
 		const rows = document.querySelectorAll('.np-select-menu .np-select-option');
-		expect(rows[0].querySelector('.np-swatch')).not.toBeNull();
 		expect(rows[0].querySelector('.np-select-opt-hint')?.textContent).toBe('light');
-		expect(rows[2].querySelector('.np-swatch')).toBeNull(); // no swatch on Mono
+		expect(rows[1].querySelector('.np-select-opt-hint')).toBeNull();
 	});
 });
 
@@ -206,21 +198,6 @@ describe('Select (combobox: external value + selection behaviours)', () => {
 		render(<Select value="s.3" options={SENSORS} onChange={vi.fn()} allowCustom />);
 		fireEvent.click(screen.getByRole('combobox'));
 		expect(document.querySelectorAll('.np-select-option').length).toBe(SENSORS.length);
-	});
-
-	it('shows the selected option swatch in the trigger and per-row swatches in the menu', () => {
-		const themed: SelectOption[] = [
-			{ value: 't1', label: 'Theme One', swatch: { bg: '#123', accent: '#456', fg: '#789' } },
-			{ value: 't2', label: 'Theme Two', swatch: { bg: '#abc', accent: '#def', fg: '#012' } }
-		];
-		render(<Select value="t1" options={themed} onChange={vi.fn()} searchable />);
-		expect(document.querySelector('.np-select-trigger .np-swatch')).not.toBeNull();
-		fireEvent.click(screen.getByLabelText('Toggle options'));
-		const rows = document.querySelectorAll('.np-select-menu .np-select-option');
-		expect(rows.length).toBe(2);
-		expect(rows[0].querySelector('.np-swatch')).not.toBeNull();
-		// these options carry no hint — the hint span is simply absent
-		expect(rows[0].querySelector('.np-select-opt-hint')).toBeNull();
 	});
 });
 

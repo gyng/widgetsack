@@ -22,8 +22,12 @@
 }
 
 .widget.editable {
-	outline: 1px dashed rgba(var(--ui-accent-rgb), 0.7);
+	outline: 1px dashed rgba(var(--ui-accent-rgb), 0.25);
 	outline-offset: 2px;
+}
+
+.widget.editable:hover {
+	outline-color: rgba(var(--ui-accent-rgb), 0.7);
 }
 
 .widget.active {
@@ -108,6 +112,13 @@
 	border: 1px solid rgba(var(--ui-accent-rgb), 0.9);
 	background: var(--ui-bg);
 	z-index: 1;
+	opacity: 0;
+}
+
+/* Only the widget in hand shows its handles; on every widget at once they bury the layout. */
+.widget:is(.selected, .active, :hover) > .handle,
+.handle:focus-visible {
+	opacity: 1;
 }
 
 .handle.n {

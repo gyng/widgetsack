@@ -1,7 +1,10 @@
 # AI widgets
 
-Configure your provider in **Plugins → AI Provider**, then choose either widget in
-**Layout → Add widget**. The Templates tab also offers both starting layouts.
+1. Open **Plugins → AI Provider** and configure your provider.
+2. Open **Layout** and select **Add** in the left column.
+3. Select **AI Prompt** or **AI Chat**.
+
+**Templates** in the same list also has a starting layout for each widget.
 
 | Widget        | Use it for                                                             | Controls                                                                               |
 | ------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -11,7 +14,7 @@ Configure your provider in **Plugins → AI Provider**, then choose either widge
 AI Prompt was previously called AI Briefing. AI Chat was previously called AI Assistant.
 Their saved type IDs (`assistant` and `aichat`) remain unchanged, and existing custom titles
 are preserved. AI Chat conversations are shared by chat widgets within the same window.
-The separate Studio assistant edits layouts and configures integrations.
+To have an agent edit layouts and configure integrations, [connect it through MCP](mcp.md).
 
 ## Prompt schedules
 

@@ -1,51 +1,71 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import PaletteSection from './PaletteSection';
-import AddPaletteFrame from './AddPaletteFrame';
-import InspectorViewTabs from './InspectorViewTabs';
 
 afterEach(() => {
 	localStorage.clear();
 	vi.restoreAllMocks();
 });
 const section = (searching = false) => (
-	<PaletteSection id="meters" label="Meters" count={3} searching={searching} setup="Setup">
+	<PaletteSection id="meters" label="Meters" searching={searching} setup="Setup">
 		Items
 	</PaletteSection>
 );
-const toggle = (element: HTMLDetailsElement, open: boolean) => {
-	act(() => {
-		element.open = open;
-		fireEvent(element, new Event('toggle'));
-	});
-};
-it('remembers collapsed sections across remounts without persisting search expansion', () => {
+const saved = () => JSON.parse(localStorage.getItem('widgetsack.palette.collapsed')!);
+it('remembers folded sections across remounts, and opens them all while searching', () => {
 	localStorage.setItem('widgetsack.palette.collapsed', JSON.stringify(['other']));
 	let view = render(section());
-	const details = screen.getByText('Meters').closest('details')!;
-	expect(screen.getByText('(3)')).toBeVisible();
-	expect(details.open).toBe(true);
-	toggle(details, false);
+	expect(screen.getByText(/Items/)).toBeVisible();
+	fireEvent.click(screen.getByRole('button', { name: 'Meters section' }));
+	expect(screen.queryByText(/Items/)).toBeNull();
+	expect(saved()).toEqual(['other', 'meters']);
 	view.unmount();
 	view = render(section());
-	expect(screen.getByText('Meters').closest('details')!.open).toBe(false);
+	expect(screen.getByRole('button', { name: 'Meters section' })).toHaveAttribute(
+		'aria-expanded',
+		'false'
+	);
 	view.rerender(section(true));
-	const expanded = screen.getByText('Meters').closest('details')!;
-	expect(expanded.open).toBe(true);
-	fireEvent(expanded, new Event('toggle'));
+	expect(screen.getByRole('heading', { name: 'Meters' })).toBeVisible();
+	expect(screen.getByText(/Items/)).toBeVisible();
 	view.rerender(section());
-	expect(expanded.open).toBe(false);
-	toggle(expanded, true);
-	expect(JSON.parse(localStorage.getItem('widgetsack.palette.collapsed')!)).toEqual(['other']);
+	expect(screen.queryByText(/Items/)).toBeNull();
+	fireEvent.click(screen.getByRole('button', { name: 'Meters section' }));
+	expect(saved()).toEqual(['other']);
+});
+it('remembers a section that starts folded once it is opened', () => {
+	const folded = () =>
+		render(
+			<PaletteSection id="t" label="Templates" folded>
+				Items
+			</PaletteSection>
+		);
+	const view = folded();
+	expect(screen.queryByText('Items')).toBeNull();
+	fireEvent.click(screen.getByRole('button', { name: 'Templates section' }));
+	view.unmount();
+	folded();
+	expect(screen.getByText('Items')).toBeVisible();
+});
+it('opens, takes focus and reports back when asked to reveal itself', () => {
+	const onReveal = vi.fn();
+	render(
+		<PaletteSection id="t" label="Templates" folded onReveal={onReveal}>
+			Items
+		</PaletteSection>
+	);
+	expect(screen.getByText('Items')).toBeVisible();
+	expect(screen.getByRole('button', { name: 'Templates section' })).toHaveFocus();
+	expect(onReveal).toHaveBeenCalledOnce();
 });
 it.each(['broken', '{}', '[1,"other"]'])('ignores malformed preference data: %s', (value) => {
 	localStorage.setItem('widgetsack.palette.collapsed', value);
-	const view = render(
-		<PaletteSection id="x" label="Other" count={1} tiles>
+	render(
+		<PaletteSection id="x" label="Other" tiles>
 			Item
 		</PaletteSection>
 	);
-	expect(view.container.querySelector('details')!.open).toBe(true);
+	expect(screen.getByText('Item')).toBeVisible();
 });
 it('keeps the catalog usable when preference storage is unavailable', () => {
 	vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
@@ -54,51 +74,7 @@ it('keeps the catalog usable when preference storage is unavailable', () => {
 	vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 		throw new Error('Unavailable');
 	});
-	const view = render(section());
-	const details = view.container.querySelector('details')!;
-	toggle(details, false);
-	expect(details.open).toBe(false);
-});
-it('keeps Add widget docked and reports toggles', () => {
-	const changed = vi.fn();
-	const view = render(
-		<AddPaletteFrame open destination="floating" onToggle={changed}>
-			Catalog
-		</AddPaletteFrame>
-	);
-	toggle(view.container.querySelector('details')!, false);
-	expect(changed).toHaveBeenCalledWith(false);
-});
-it('supports roving inspector tabs and separates catalog accessibility', () => {
-	const onSelect = vi.fn();
-	const view = render(
-		<InspectorViewTabs
-			values={['Content', 'Layout', 'JSON']}
-			active="Content"
-			onSelect={onSelect}
-		/>
-	);
-	const tabs = screen.getByRole('tablist');
-	for (const [key, value] of [
-		['ArrowRight', 'Layout'],
-		['ArrowLeft', 'JSON'],
-		['Home', 'Content'],
-		['End', 'JSON']
-	]) {
-		fireEvent.keyDown(tabs, { key });
-		expect(onSelect).toHaveBeenLastCalledWith(value);
-	}
-	fireEvent.keyDown(tabs, { key: 'Escape' });
-	fireEvent.click(screen.getByRole('tab', { name: 'Layout' }));
-	expect(onSelect).toHaveBeenLastCalledWith('Layout');
-	view.rerender(
-		<InspectorViewTabs
-			palette
-			values={['Widgets', 'Templates']}
-			active="Widgets"
-			onSelect={onSelect}
-		/>
-	);
-	expect(screen.getByRole('tablist', { name: 'Catalog view' })).toBeVisible();
-	expect(screen.getByRole('tab', { name: 'Widgets' })).not.toHaveAttribute('aria-controls');
+	render(section());
+	fireEvent.click(screen.getByRole('button', { name: 'Meters section' }));
+	expect(screen.queryByText(/Items/)).toBeNull();
 });

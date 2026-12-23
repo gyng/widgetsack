@@ -144,7 +144,12 @@ test('dense lists scroll complete rows and local typography overrides keep prece
 	await air.evaluate((el) =>
 		(el as HTMLElement).style.setProperty('--aq-fair', 'rgb(120, 180, 140)')
 	);
-	await expect(air.locator('.aq-band')).toHaveCSS('color', 'rgb(120, 180, 140)');
+	// The band's own colour marks the dot before its name; the text keeps the widget's colour.
+	await expect
+		.poll(() =>
+			air.locator('.aq-band').evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
+		)
+		.toBe('rgb(120, 180, 140)');
 	await air.evaluate((el) =>
 		(el as HTMLElement).style.setProperty('--aq-accent', 'rgb(100, 150, 210)')
 	);

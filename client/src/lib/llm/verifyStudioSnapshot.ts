@@ -1,5 +1,14 @@
-import type { StudioSnapshot } from './studioAgentSession';
+import type { MonitorLayout } from '../core/layoutTree';
 import type { StudioVerification } from '../core/studioVerification';
+
+/** What an agent sees of the open editor, and what its edits are checked against. */
+export type StudioSnapshot = {
+	monitorKey: string;
+	monitor: MonitorLayout;
+	editorTarget?: string;
+	editable?: boolean;
+	[key: string]: unknown;
+};
 
 export async function verifyStudioSnapshot(
 	expected: StudioSnapshot,

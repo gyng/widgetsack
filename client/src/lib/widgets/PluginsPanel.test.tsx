@@ -84,7 +84,7 @@ afterEach(() => {
 describe('PluginsPanel plugin list', () => {
 	it('shows the empty stub when no plugins are registered', () => {
 		const { getByText } = renderPanel();
-		expect(getByText('No plugins registered.')).toBeTruthy();
+		expect(getByText('No plugins.')).toBeTruthy();
 	});
 
 	it('lists each plugin and fires onSelect with its id on click', () => {
@@ -92,42 +92,41 @@ describe('PluginsPanel plugin list', () => {
 			{ id: 'home-assistant', name: 'Home Assistant' },
 			{ id: 'now-playing', name: 'Now Playing' }
 		];
-		const { getByText, props } = renderPanel({ plugins });
-		expect(getByText('Home Assistant')).toBeTruthy();
+		const { getByText, props } = renderPanel({ plugins, selectedId: 'home-assistant' });
 		fireEvent.click(getByText('Now Playing'));
 		expect(props.onSelect).toHaveBeenCalledWith('now-playing');
+		// The open one closes on a second click.
+		fireEvent.click(getByText('Home Assistant'));
+		expect(props.onSelect).toHaveBeenLastCalledWith('');
 	});
 
-	it('renders a plugin status dot that reflects the live status-sensor value', () => {
+	it('renders a plugin status that reflects the live status-sensor value', () => {
 		const plugins: Plugin[] = [
 			{ id: 'home-assistant', name: 'Home Assistant', statusSensor: 'ha.status' }
 		];
-		const { container } = renderPanel({ plugins });
-		// Absent sample → "Not connected" (statusDotFrom default → 'off').
-		expect(container.querySelector('.pl-dot--off')).toBeTruthy();
+		const { getByRole } = renderPanel({ plugins });
+		expect(getByRole('button', { name: 'Home Assistant Not connected' })).toBeTruthy();
 		act(() => {
 			hub.ingest({ sensor: 'ha.status', ts_ms: 0, value: { kind: 'text', value: 'connected' } });
 		});
-		const dot = container.querySelector('.pl-dot') as HTMLElement;
-		expect(dot.classList.contains('pl-dot--ok')).toBe(true);
-		expect(dot.getAttribute('title')).toBe('Connected');
+		expect(getByRole('button', { name: 'Home Assistant Connected' })).toBeTruthy();
 	});
 
-	it('lists plugins whose registration threw as inert "failed to load" rows', () => {
+	it('lists plugins whose registration threw as inert rows with the reason', () => {
 		vi.mocked(pluginLoadErrors).mockReturnValue([
 			{ id: 'mqtt', name: 'MQTT', error: 'boom while registering' }
 		]);
-		const { getByText, getByTitle } = renderPanel();
+		const { getByText } = renderPanel();
 		expect(getByText('MQTT')).toBeTruthy();
-		expect(getByText('failed to load')).toBeTruthy();
-		expect(getByTitle('boom while registering')).toBeTruthy();
+		expect(getByText('Could not load')).toBeTruthy();
+		expect(getByText('boom while registering')).toBeTruthy();
 	});
 });
 
 describe('PluginsPanel detail pane', () => {
-	it('prompts to select a plugin when none is selected', () => {
-		const { getByText } = renderPanel({ plugins: [{ id: 'a', name: 'A' }] });
-		expect(getByText('Select a plugin to view its settings.')).toBeTruthy();
+	it('keeps every plugin closed when none is selected', () => {
+		const { getByRole } = renderPanel({ plugins: [{ id: 'a', name: 'A' }] });
+		expect(getByRole('button', { name: 'A' })).toHaveAttribute('aria-expanded', 'false');
 	});
 
 	it('renders the selected plugin name + description and its custom settings panel', () => {
@@ -136,8 +135,7 @@ describe('PluginsPanel detail pane', () => {
 			{ id: 'a', name: 'Alpha', description: 'the alpha plugin', settings: Settings }
 		];
 		const { getByText, getByTestId } = renderPanel({ plugins, selectedId: 'a' });
-		// "Alpha" appears in both the list button and the detail title — scope to the detail title.
-		expect(getByText('Alpha', { selector: '.pl-title' })).toBeTruthy();
+		expect(getByText('Alpha')).toBeTruthy();
 		expect(getByText('the alpha plugin')).toBeTruthy();
 		expect(getByTestId('custom-settings').textContent).toBe('my settings UI');
 	});
@@ -173,18 +171,17 @@ describe('PluginsPanel detail pane', () => {
 			}
 		];
 		const { getByText } = renderPanel({ plugins, selectedId: 'sys' });
-		expect(getByText('Sources')).toBeTruthy();
 		expect(getByText('system')).toBeTruthy();
-		expect(getByText('1 sensors')).toBeTruthy(); // the source's catalog count
+		expect(getByText('1 sensor')).toBeTruthy(); // the source's catalog count
 		expect(getByText('cpu.total')).toBeTruthy(); // SensorList row
-		expect(getByText('Widget types')).toBeTruthy();
+		expect(getByText('Widgets')).toBeTruthy();
 		expect(getByText('Gauge')).toBeTruthy();
 	});
 
 	it('shows the "no configurable settings" stub for a plugin with no settings, sources, or widgets', () => {
 		const plugins: Plugin[] = [{ id: 'bare', name: 'Bare' }];
 		const { getByText } = renderPanel({ plugins, selectedId: 'bare' });
-		expect(getByText('This plugin has no configurable settings.')).toBeTruthy();
+		expect(getByText('This plugin has no settings.')).toBeTruthy();
 	});
 
 	it('renders only the Widget types section (no Sources, no stub) for a widgets-only plugin', () => {
@@ -202,10 +199,10 @@ describe('PluginsPanel detail pane', () => {
 			}
 		];
 		const { getByText, queryByText } = renderPanel({ plugins, selectedId: 'w' });
-		expect(getByText('Widget types')).toBeTruthy();
-		expect(queryByText('Sources')).toBeNull();
+		expect(getByText('Widgets')).toBeTruthy();
+		expect(queryByText(/sensors?$/)).toBeNull();
 		// Has widgets → the "no configurable settings" stub must NOT appear.
-		expect(queryByText('This plugin has no configurable settings.')).toBeNull();
+		expect(queryByText('This plugin has no settings.')).toBeNull();
 	});
 
 	it('renders only the Sources section (no Widget types, no stub) for a sources-only plugin', () => {
@@ -219,10 +216,10 @@ describe('PluginsPanel detail pane', () => {
 			}
 		];
 		const { getByText, queryByText } = renderPanel({ plugins, selectedId: 'src' });
-		expect(getByText('Sources')).toBeTruthy();
-		expect(queryByText('Widget types')).toBeNull();
+		expect(getByText('cpu.total')).toBeTruthy();
+		expect(queryByText('Widgets')).toBeNull();
 		// Has sources → the "no configurable settings" stub must NOT appear.
-		expect(queryByText('This plugin has no configurable settings.')).toBeNull();
+		expect(queryByText('This plugin has no settings.')).toBeNull();
 	});
 
 	it('renders "0 sensors" (no SensorList) for a source without a catalog, and a widget by type when it has no label', () => {
@@ -242,15 +239,11 @@ describe('PluginsPanel detail pane', () => {
 				]
 			}
 		];
-		const { getByText, container } = renderPanel({ plugins, selectedId: 'p' });
+		const { getByText, queryByText } = renderPanel({ plugins, selectedId: 'p' });
 		expect(getByText('0 sensors')).toBeTruthy();
-		expect(container.querySelector('.rp-sensors')).toBeNull(); // SensorList suppressed at 0 ids
-		// Label-less meta → the widget row uses the bare type for BOTH the name span and the dim type
-		// span, so the type string appears twice under Widget types.
-		const spectrumSpans = [...container.querySelectorAll('.rp-list .rp-row span')].filter(
-			(s) => s.textContent === 'spectrum'
-		);
-		expect(spectrumSpans.length).toBe(2);
+		expect(queryByText('No sensors yet.')).toBeNull(); // SensorList suppressed at 0 ids
+		// The bare type is the name, and is not repeated beside it.
+		expect(getByText('spectrum')).toBeTruthy();
 	});
 });
 
@@ -261,7 +254,7 @@ describe('PluginsPanel packages list', () => {
 		expect((getByLabelText('Package source') as HTMLInputElement).placeholder).toBe(
 			'owner/repo or manifest URL'
 		);
-		expect(getByText(/No packages installed/)).toBeTruthy();
+		expect(getByText(/None installed/)).toBeTruthy();
 	});
 
 	it('renders a package row with its name, version, and a singular contents subtext', () => {
@@ -269,47 +262,43 @@ describe('PluginsPanel packages list', () => {
 		act(() => packagesStore.set([pkgRow({ templates: 1, themeName: 'Midnight', sensors: 1 })]));
 		const { getByText } = renderPanel();
 		expect(getByText('Demo Pack')).toBeTruthy();
-		expect(getByText('v1.2.0')).toBeTruthy();
-		// packageSubtext joins the contents with " · ".
-		expect(getByText('1 template · theme “Midnight” · 1 sensor')).toBeTruthy();
+		expect(getByText('1.2.0')).toBeTruthy();
+		// packageSubtext joins the contents with commas.
+		expect(getByText('1 template, theme Midnight, 1 sensor')).toBeTruthy();
 	});
 
 	it('pluralizes the template and sensor counts when there is more than one', () => {
 		act(() => packagesStore.set([pkgRow({ templates: 3, sensors: 2 })]));
 		const { getByText } = renderPanel();
-		expect(getByText('3 templates · 2 sensors')).toBeTruthy();
+		expect(getByText('3 templates, 2 sensors')).toBeTruthy();
 	});
 
 	it('renders an "empty" subtext for a package that ships no templates, theme, or sensors', () => {
 		act(() => packagesStore.set([pkgRow()]));
 		const { getByText } = renderPanel();
-		expect(getByText('empty')).toBeTruthy();
+		expect(getByText('Empty')).toBeTruthy();
 	});
 
 	it('tells the user which capabilities await re-approval after an update', () => {
 		act(() => packagesStore.set([pkgRow({ pendingConsent: ['templates', 'network'] })]));
 		act(() => enabledPackages.set(['demo']));
-		const { getByRole } = renderPanel();
-		expect(getByRole('status').textContent).toBe(
-			'Needs re-approval: templates, network — toggle off and on to review'
-		);
+		const { getByText } = renderPanel();
+		const note = getByText('Turn off and on again to approve what changed: templates, network');
+		expect(note.closest('[role="status"]')).not.toBeNull();
 	});
 
-	it('shows a warning dot (no error) for a package that parsed with drop warnings', () => {
+	it('says what was skipped in a package that parsed with warnings, and keeps it switchable', () => {
 		act(() => packagesStore.set([pkgRow({ warnings: ['dropped an unsupported template'] })]));
-		const { container, getByLabelText } = renderPanel();
-		// A warn dot with the joined warnings as its tooltip — but the toggle stays enabled.
-		expect(getByLabelText('Package warning')).toBeTruthy();
+		const { getByText, getByLabelText } = renderPanel();
+		expect(getByText('Skipped: dropped an unsupported template')).toBeTruthy();
 		expect((getByLabelText('Enable Demo Pack') as HTMLInputElement).disabled).toBe(false);
-		expect(container.querySelector('[title="dropped an unsupported template"]')).toBeTruthy();
 	});
 
-	it('shows a failed-to-load subtext + untoggleable disabled checkbox for a parse failure', () => {
-		act(() => packagesStore.set([pkgRow({ error: 'bad manifest' })]));
-		const { getByText, getByLabelText } = renderPanel();
-		expect(getByText('failed to load')).toBeTruthy();
-		const box = getByLabelText('Enable Demo Pack') as HTMLInputElement;
-		expect(box.disabled).toBe(true);
+	it('shows why a package could not load, and disables its switch', () => {
+		act(() => packagesStore.set([pkgRow({ error: 'bad manifest', version: '' })]));
+		const { getByRole, getByLabelText } = renderPanel();
+		expect(getByRole('alert')).toHaveTextContent('Could not load: bad manifest');
+		expect((getByLabelText('Enable Demo Pack') as HTMLInputElement).disabled).toBe(true);
 	});
 
 	it('reflects the enabled allowlist in the toggle and emits togglePackage on change', () => {
@@ -336,10 +325,10 @@ describe('PluginsPanel packages list', () => {
 		expect(confirmSpy).toHaveBeenCalledWith('Enable Demo Pack and allow network?');
 	});
 
-	it('shows the declared network hosts as a dim line', () => {
+	it('shows the declared network hosts with the contents', () => {
 		act(() => packagesStore.set([pkgRow({ hosts: ['api.example.com', 'cdn.example.com'] })]));
 		const { getByText } = renderPanel();
-		expect(getByText('network: api.example.com, cdn.example.com')).toBeTruthy();
+		expect(getByText('Empty, uses api.example.com, cdn.example.com')).toBeTruthy();
 	});
 
 	it('removes a package after the confirm dialog is accepted', async () => {
@@ -377,7 +366,7 @@ describe('PluginsPanel packages list', () => {
 			packagesStore.set([pkgRow({ id: 'fresh', name: 'Fresh Pack' })]);
 			return { ok: true };
 		});
-		const { getByText, getByLabelText, findByRole } = renderPanel();
+		const { getByText, getByLabelText, findByText } = renderPanel();
 		const field = getByLabelText('Package source') as HTMLInputElement;
 		const install = getByText('Install') as HTMLButtonElement;
 		expect(install.disabled).toBe(true); // nothing typed yet
@@ -385,17 +374,16 @@ describe('PluginsPanel packages list', () => {
 		expect(install.disabled).toBe(false);
 		fireEvent.click(install);
 		await waitFor(() => expect(installPackage).toHaveBeenCalledWith('owner/repo'));
-		const status = await findByRole('status');
-		expect(status.textContent).toContain('Installed “Fresh Pack”');
+		expect(await findByText(/^Installed Fresh Pack\./)).toBeTruthy();
 		expect(field.value).toBe(''); // cleared for the next one
 	});
 
 	it('falls back to the typed source in the success line when no new row appeared (re-install)', async () => {
 		act(() => packagesStore.set([pkgRow({ id: 'demo' })]));
-		const { getByText, getByLabelText, findByRole } = renderPanel();
+		const { getByText, getByLabelText, findByText } = renderPanel();
 		fireEvent.change(getByLabelText('Package source'), { target: { value: 'owner/demo' } });
 		fireEvent.click(getByText('Install'));
-		expect((await findByRole('status')).textContent).toContain('Installed “owner/demo”');
+		expect(await findByText(/^Installed owner\/demo\./)).toBeTruthy();
 	});
 
 	it('shows the reason inline (no alert) when the install fails, and a default when it has none', async () => {
@@ -419,7 +407,7 @@ describe('PluginsPanel packages list', () => {
 
 	it('does not install when the form is submitted with an empty source (Enter in the field)', async () => {
 		const { container } = renderPanel();
-		fireEvent.submit(container.querySelector('form.pkg-install')!);
+		fireEvent.submit(container.querySelector('form')!);
 		await act(async () => undefined);
 		expect(installPackage).not.toHaveBeenCalled();
 	});
@@ -427,25 +415,25 @@ describe('PluginsPanel packages list', () => {
 	it('offers a manual update check for a URL-installed row and surfaces an available update', async () => {
 		act(() => packagesStore.set([pkgRow({ installedFrom: 'owner/repo' })]));
 		const { getByText, findByText } = renderPanel();
-		expect(getByText('from owner/repo')).toBeTruthy();
-		fireEvent.click(getByText('Check updates'));
+		expect(getByText('Empty, from owner/repo')).toBeTruthy();
+		fireEvent.click(getByText('Check for updates'));
 		expect(checkPackageUpdate).toHaveBeenCalledWith('demo');
 		// The available-update state surfaces an Update button + a version line.
-		expect(await findByText('Update')).toBeTruthy();
+		expect(await findByText('Version 2.0.0 is available. You have 1.0.0.')).toBeTruthy();
 		fireEvent.click(getByText('Update'));
 		await waitFor(() => expect(updatePackage).toHaveBeenCalledWith('demo'));
 	});
 
-	it('falls back to "update failed" when the update returns an error-less failure', async () => {
+	it('falls back to "Update failed" when the update returns an error-less failure', async () => {
 		act(() => packagesStore.set([pkgRow({ installedFrom: 'owner/repo' })]));
 		vi.mocked(updatePackage).mockResolvedValue({ ok: false }); // no `error` → default message
 		const { getByText, findByText } = renderPanel();
-		fireEvent.click(getByText('Check updates'));
+		fireEvent.click(getByText('Check for updates'));
 		fireEvent.click(await findByText('Update'));
-		expect(await findByText('update failed')).toBeTruthy();
+		expect(await findByText('Update failed')).toBeTruthy();
 	});
 
-	it('reports "up to date" when the manual check finds no newer version', async () => {
+	it('reports "Up to date" when the manual check finds no newer version', async () => {
 		act(() => packagesStore.set([pkgRow({ installedFrom: 'owner/repo' })]));
 		vi.mocked(checkPackageUpdate).mockResolvedValue({
 			ok: true,
@@ -454,15 +442,15 @@ describe('PluginsPanel packages list', () => {
 			updateAvailable: false
 		});
 		const { getByText, findByText } = renderPanel();
-		fireEvent.click(getByText('Check updates'));
-		expect(await findByText('up to date')).toBeTruthy();
+		fireEvent.click(getByText('Check for updates'));
+		expect(await findByText('Up to date')).toBeTruthy();
 	});
 
 	it('surfaces the manual update-check error message when the check fails', async () => {
 		act(() => packagesStore.set([pkgRow({ installedFrom: 'owner/repo' })]));
 		vi.mocked(checkPackageUpdate).mockResolvedValue({ ok: false, error: 'network unreachable' });
 		const { getByText, findByText } = renderPanel();
-		fireEvent.click(getByText('Check updates'));
+		fireEvent.click(getByText('Check for updates'));
 		expect(await findByText('network unreachable')).toBeTruthy();
 	});
 });

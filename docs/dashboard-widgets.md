@@ -1,7 +1,7 @@
 # Dashboard widgets
 
-Open **Layout** in Studio. Select **Add** to insert a widget.
-Select the widget on the canvas to change its settings in the Inspector.
+Open **Layout** in Studio. Select **Add** in the left column, then select a widget.
+Select the widget on the canvas to change its settings in the right column.
 See the [widget reference](widgets.md) for all settings.
 
 ## Status / Alerts
@@ -22,11 +22,11 @@ Select **Snooze** to hide an alert for the configured duration.
 Snoozes end when the window session ends.
 
 A configured Agenda feed can also provide meeting reminders.
-Set **meeting reminder** to zero to disable them.
+Set **Meeting reminder (minutes)** to zero to disable them.
 All-day and past events do not trigger reminders.
 Calendar parse warnings remain visible so a missing reminder does not appear as “All clear”.
 The overlay shows nothing when there are no alerts or calendar warnings.
-The designer preview shows “All clear”.
+Studio shows “All clear”.
 
 ## Service Health
 
@@ -77,9 +77,11 @@ The app disables animation when reduced motion is enabled.
 
 ## Dashboard presets
 
-Open **Share** to import a built-in preset.
-The imported dashboard appears in **My widgets**.
-Insert it into the layout, then select **Save**.
+1. Open **Saved and shared**.
+2. Under **Sacks**, select a built-in preset to import it.
+3. Open **Layout** and select **Add**.
+4. Select the dashboard under **My widgets**.
+5. Select **Save**.
 
 | Preset  | Contents                                          |
 | ------- | ------------------------------------------------- |

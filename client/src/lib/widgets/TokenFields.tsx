@@ -1,13 +1,18 @@
-import type { Presentation } from '../core/widgetPresentation';
 // The friendly theme-token editor (molecule): renders the common TOKEN_FIELDS by `kind` — a colour
 // swatch+text (ColorField), a font picker (text + datalist), or a plain text field (radius/gap) — and
 // a "Clear N overrides" reset. ONE component, two call sites: the Themes section edits the GLOBAL
 // overrides; the Inspector edits the SELECTED widget's own overrides. `onSet(key,'')` clears one key;
 // `onClear` drops them all. `baseValues` (the last-saved values) drives the per-field dirty flag.
 import { useId } from 'react';
+import type { Presentation } from '../core/widgetPresentation';
 import { TOKEN_FIELDS } from './themeTokens';
+import { Action, Actions, Field, Input, Label } from '../studio/kit';
+import { sentence } from '../studio/properties/text';
 import ColorField from './ColorField';
 import DesignPresets from './DesignPresets';
+import { useThemeValues } from './useThemeValues';
+
+const TOKEN_KEYS = TOKEN_FIELDS.map((t) => t.key);
 
 // Suggestions for the font fields (the value is still free text — any installed family works, and
 // the studio @font-faces whatever it finds in the assembled CSS, see core/tokens.extractFontFamilies).
@@ -35,7 +40,6 @@ type Props = {
 	onSet: (key: string, value: string) => void;
 	onClear: () => void;
 	onApply?: (tokens: Record<string, string>) => void;
-	labelClassName?: string; // 'tk-field' (Themes panel) | 'full' (Inspector)
 	clearTitle?: string;
 };
 
@@ -46,10 +50,10 @@ export default function TokenFields({
 	onSet,
 	onClear,
 	onApply,
-	labelClassName = 'tk-field',
 	clearTitle
 }: Props) {
 	const fontListId = useId();
+	const themed = useThemeValues(TOKEN_KEYS);
 	const count = Object.keys(values).length;
 	// Commit a text/font field on blur only when it actually changed (no redundant undo/save entries).
 	const commit = (key: string, next: string, cur: string) => {
@@ -65,33 +69,33 @@ export default function TokenFields({
 					onApplyPresentation={onApplyPresentation}
 				/>
 			)}
+			<Label>Theme overrides</Label>
 			{TOKEN_FIELDS.map((t) => {
 				const v = values[t.key] ?? '';
-				const dirty = baseValues ? (baseValues[t.key] ?? '') !== v : false;
-				const cls = [labelClassName, dirty && 'dirty'].filter(Boolean).join(' ');
 				return (
-					<label key={t.key} className={cls}>
-						{t.label}
+					<Field
+						key={t.key}
+						label={sentence(t.label)}
+						dirty={!!baseValues && (baseValues[t.key] ?? '') !== v}
+					>
 						{t.kind === 'color' ? (
 							<ColorField
 								value={v}
-								placeholder={t.ph}
+								placeholder={themed[t.key] || t.ph}
 								ariaLabel={t.label}
 								onChange={(nv) => onSet(t.key, nv)}
 							/>
 						) : (
-							<input
-								type="text"
+							<Input
 								key={`${t.key}:${v}`}
 								defaultValue={v}
-								placeholder={t.ph}
+								placeholder={themed[t.key] || t.ph}
 								aria-label={t.label}
-								spellCheck={false}
 								list={t.kind === 'font' ? fontListId : undefined}
 								onBlur={(e) => commit(t.key, e.currentTarget.value, v)}
 							/>
 						)}
-					</label>
+					</Field>
 				);
 			})}
 			<datalist id={fontListId}>
@@ -100,9 +104,11 @@ export default function TokenFields({
 				))}
 			</datalist>
 			{count > 0 && (
-				<button type="button" className="tk-clear" title={clearTitle} onClick={onClear}>
-					Clear {count} override{count === 1 ? '' : 's'}
-				</button>
+				<Actions>
+					<Action tone="quiet" title={clearTitle} onClick={onClear}>
+						Clear {count} override{count === 1 ? '' : 's'}
+					</Action>
+				</Actions>
 			)}
 		</>
 	);

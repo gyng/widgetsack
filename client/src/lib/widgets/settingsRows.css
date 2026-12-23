@@ -1,0 +1,74 @@
+/* Layout only, for the Settings and Plugins pages. Looks come from the Studio kit (studio/studio.css). */
+.st-fact > :nth-child(2) {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.st-page .st-fact > :nth-child(2) {
+	justify-self: end;
+}
+/* Row fills overhang the text edge, as they do in a column. */
+.st-lines {
+	margin-inline: -8px;
+}
+.st-lines[data-scroll='true'] {
+	max-height: 320px;
+	overflow: hidden auto;
+	scrollbar-width: thin;
+}
+.st-lines .st-item-meta {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.st-line-end {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	max-width: 60%;
+	padding-right: 8px;
+}
+.st-with-action {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+.st-with-action > :first-child {
+	flex: 1;
+	min-width: 0;
+}
+.st-turns {
+	display: grid;
+	gap: 12px;
+	max-height: 240px;
+	margin-bottom: 12px;
+	overflow: hidden auto;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.st-prompt {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.st-log {
+	max-height: 240px;
+	overflow: hidden auto;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.st-packages {
+	max-width: 600px;
+}
+.st-intro {
+	margin-bottom: 8px;
+}
+.st-prose {
+	display: grid;
+	gap: 8px;
+}
+.st-sections {
+	margin-top: 12px;
+}

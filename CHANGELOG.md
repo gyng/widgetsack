@@ -12,14 +12,14 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Changed
 
-- Studio has a simpler monochrome look. Sections are text tabs in the title bar, and **Add widget**
-  is above the canvas. In Layout and Build, the monitor picker is only in the left column and the
-  Assistant is only a tab in the right column.
-- Selected tabs and rows in Studio use a straight underline or a flat fill, without the curved accent.
-- Studio's buttons, fields, checkboxes and tabs now share one size and look in every section. Themes can
-  restyle them with `--ui-field`, `--ui-hover` and `--ui-selected`.
-- Studio columns share the same edges and spacing. Build shows full template names, and stars and copy
-  buttons appear on the row in use.
+- Studio has a new, simpler look with three columns. The left column lists your widgets, the middle
+  shows the canvas or a page, and the right column shows the settings of the selected widget.
+- Studio's sections are now at the top of the left column. **My widgets** replaces **Build**, and
+  **Saved and shared** replaces **Share** and **Saved**. **Settings** is one page.
+- **Add** opens the widget catalog in the left column. Widget settings are one list with sections that
+  open in place, instead of tabs.
+- **Revert** replaces **Cancel**, beside **Save** at the bottom right. The monitor picker is in
+  the top line, beside **MCP**; undo and zoom are in the bottom line.
 - Widgets have a new default look, Hairline: thin bars and arcs, sentence-case labels, one text color
   and the Geist font. It applies to any layout with no theme selected. To get the previous look back,
   choose **Themes → Original** (formerly **App**). Layouts with a selected theme keep it, and CSS
@@ -30,12 +30,18 @@ Notable changes per release. Older releases are described by their auto-generate
 - Select boxes always show an outline and an arrow.
 - The theme CSS editor is wider, and a new theme starts from the default look.
 
+### Removed
+
+- The Studio Assistant. Connect your own agent through **MCP** instead: it can make the same layout
+  edits. The AI Prompt and AI Chat widgets are unchanged.
+
 ### Fixed
 
-- **Save** and **Cancel** in the theme CSS editor no longer go off-screen when a theme is long.
+- The buttons in the theme CSS editor no longer go off-screen when a theme is long.
 - Bars in the Disks widget, and counts in Connections, line up from row to row.
 - On macOS, the Disks widget leaves out mounted installer images (read-only `.dmg` files).
 - The Timer's text is readable with light themes.
+- Air Quality and History text is readable with every theme: their colors are now small dots.
 
 ## 0.0.74
 

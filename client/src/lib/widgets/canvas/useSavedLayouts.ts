@@ -54,7 +54,7 @@ export function useSavedLayouts({
 
 	// Load the saved layout names when the Presets section opens.
 	useEffect(() => {
-		if (studio && navSection === 'saved-layouts') listLayouts().then(setLayoutNames);
+		if (studio && navSection === 'sacks') listLayouts().then(setLayoutNames);
 	}, [studio, navSection]);
 
 	const saveCurrentLayout = useCallback(

@@ -19,8 +19,7 @@ async function emptyPointInsideMonitor(page: Page): Promise<{ x: number; y: numb
 				const y = frame.top + frame.height * fy;
 				const el = document.elementFromPoint(x, y);
 				if (!el || !el.closest('.canvas')) continue;
-				if (el.closest('.widget, .splitter, .grid-cell, .ctag, .inspector, .outline, .nav-rail'))
-					continue;
+				if (el.closest('.widget, .splitter, .grid-cell, .ctag, .st')) continue;
 				if (el.classList.contains('flow-frame') || el.hasAttribute('data-id')) return { x, y };
 			}
 		return null;

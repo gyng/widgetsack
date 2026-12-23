@@ -1,47 +1,42 @@
-/* The shared <Select> control. Mirrors the studio's native input/select look (themeable, Geist,
-   var(--text-md), an outline and a chevron at rest, accent on hover/focus). The menu is portaled to <body> and fixed-positioned, so these
-   .np-select-menu styles are intentionally NOT scoped to any panel. */
-
+/* The shared <Select>. It matches a kit field, plus an outline and a chevron that are always there: a
+   control that opens a list must not pass for a label. The menu is portaled to <body>, so these rules
+   are deliberately not scoped to a panel. */
 .np-select {
 	position: relative;
 	width: 100%;
 	min-width: 0;
+	font: var(--ui-font-weight) 14px/20px var(--ui-font);
 }
-
-/* Two classes, so a panel's own `button` rules can't strip the outline. */
 .np-select .np-select-trigger {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
-	width: 100%;
+	gap: 8px;
 	box-sizing: border-box;
-	background: var(--ui-raised);
-	/* Outlined at rest: a select must not pass for a label. */
+	width: 100%;
+	height: 32px;
+	margin: 0;
+	padding: 0 8px;
 	border: 1px solid var(--ui-control-line);
-	border-radius: var(--radius-control);
+	border-radius: 5px;
+	background: transparent;
 	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	line-height: var(--line-body);
-	padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-	min-height: var(--control-h);
+	font: inherit;
 	text-align: left;
 	cursor: pointer;
 }
 .np-select.np-select-combo .np-select-trigger {
-	height: var(--control-h);
-	padding: 0; /* the inner <input> carries the padding */
+	padding-left: 0;
 	cursor: text;
 }
 .np-select .np-select-trigger:hover {
-	border-color: rgb(var(--ui-accent-rgb));
+	border-color: var(--ui-fg-muted);
 }
 .np-select-combo:focus-within .np-select-trigger {
-	border-color: rgb(var(--ui-accent-rgb));
+	border-color: var(--ui-accent-fg);
 }
-
 .np-select-value {
-	flex: 1 1 auto;
+	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -49,36 +44,32 @@
 .np-select-ph {
 	color: var(--ui-fg-dim);
 }
-
-.np-select-input {
-	flex: 1 1 auto;
+.np-select .np-select-input {
+	flex: 1;
 	min-width: 0;
+	height: 100%;
+	margin: 0;
+	padding: 0 0 0 8px;
+	border: 0;
 	background: transparent;
-	border: none;
 	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	padding: 0 var(--space-4);
+	font: inherit;
 }
-.np-select-input:focus {
+.np-select .np-select-input:focus {
 	outline: none;
 }
-
-.np-select-caret {
-	flex: 0 0 auto;
-	background: transparent;
-	border: none;
+.np-select .np-select-caret {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	justify-content: center;
-	color: var(--ui-fg);
-	padding: 0 var(--space-1);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--ui-fg-muted);
 	cursor: pointer;
 }
-.np-select-combo .np-select-caret:hover {
-	color: rgb(var(--ui-accent-rgb));
-}
-
 .np-select-trigger:disabled,
 .np-select-input:disabled,
 .np-select-caret:disabled {
@@ -86,104 +77,63 @@
 	cursor: default;
 }
 
-/* Portaled, fixed-positioned popup (position/top/left/width come from inline style). */
+/* Position, width and top come from the inline style. */
 .np-select-menu {
-	margin: 0;
-	padding: var(--space-1);
-	list-style: none;
-	background: var(--ui-raised);
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-panel);
-	max-height: 248px;
-	overflow-y: auto;
 	z-index: 50;
-	box-shadow: 0 6px 18px var(--ui-scrim);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
+	box-sizing: border-box;
+	max-height: 336px;
+	margin: 0;
+	padding: 8px;
+	overflow: hidden auto;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-raised);
+	box-shadow: 0 6px 24px var(--ui-scrim);
+	font: var(--ui-font-weight) 14px/20px var(--ui-font);
+	list-style: none;
 }
-
 .np-select-option {
 	display: flex;
-	/* center (not baseline) so a leading colour swatch lines up with the label text */
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-4);
-	padding: var(--space-1) var(--space-3);
-	border-radius: var(--radius-control);
-	color: var(--ui-fg);
+	gap: 12px;
+	min-height: 32px;
+	padding: 0 8px;
+	border-radius: 5px;
+	color: var(--ui-fg-muted);
 	cursor: pointer;
 }
 .np-select-option[data-highlighted] {
-	background: rgba(var(--ui-accent-rgb), 0.18);
+	background: rgba(var(--ui-accent-rgb), 0.09);
 	color: var(--ui-fg);
 }
 .np-select-option[data-selected] {
-	color: var(--ui-accent-fg);
+	color: var(--ui-fg);
 }
 .np-select-opt-label {
-	flex: 1 1 auto; /* take the slack so a leading swatch + label sit left, the hint to the right */
+	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .np-select-opt-hint {
-	flex: 0 0 auto;
+	flex: none;
 	color: var(--ui-fg-dim);
-	font-size: var(--text-sm);
+	font-size: 12px;
+	line-height: 16px;
 }
-
 .np-select-empty {
-	padding: var(--space-1) var(--space-3);
-	color: var(--ui-fg-dim);
-}
-
-.np-select-menu {
-	overflow-x: hidden;
-}
-.np-select-opt-label {
-	min-width: 0;
-}
-.np-select-menu.wrap-options .np-select-opt-label {
-	white-space: normal;
-	overflow-wrap: anywhere;
-	line-height: var(--line-body);
+	padding: 6px 8px;
+	color: var(--ui-fg-muted);
 }
 .np-select-menu.wrap-options .np-select-option {
-	align-items: flex-start;
+	padding-block: 6px;
+}
+.np-select-menu.wrap-options :is(.np-select-opt-label, .np-select-opt-hint) {
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 .np-select-menu.wrap-options .np-select-opt-hint {
 	max-width: 45%;
-	white-space: normal;
-	overflow-wrap: anywhere;
-}
-
-/* Native selects draw the same outline and chevron as the shared control. `.edit` is always present
-   while the chrome shows; it lifts this above each panel's own `select` rules. */
-.canvas.studio.edit
-	:is(.rail-panel, .inspector, .outline, .studio-bar, .studio-assistant)
-	select:not([data-w] *) {
-	appearance: none;
-	min-height: var(--control-h);
-	padding: var(--space-1) 28px var(--space-1) var(--space-4);
-	border: 1px solid var(--ui-control-line);
-	border-radius: var(--radius-control);
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	cursor: pointer;
-	background:
-		linear-gradient(45deg, transparent 43%, var(--ui-fg) 43% 57%, transparent 57%) right 14px
-			center / 5px 5px no-repeat,
-		linear-gradient(-45deg, transparent 43%, var(--ui-fg) 43% 57%, transparent 57%) right 9px
-			center / 5px 5px no-repeat,
-		var(--ui-raised);
-}
-.canvas.studio.edit
-	:is(.rail-panel, .inspector, .outline, .studio-bar, .studio-assistant)
-	select:not([data-w] *):hover {
-	border-color: rgb(var(--ui-accent-rgb));
-}
-.np-select .np-select-caret {
-	border: 0;
-	background: transparent;
 }

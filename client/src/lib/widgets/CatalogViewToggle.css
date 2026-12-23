@@ -1,8 +1,0 @@
-.catalog-view {
-	display: inline-flex;
-}
-.catalog-view button {
-	display: inline-flex;
-	gap: var(--space-2);
-	min-width: 28px;
-}

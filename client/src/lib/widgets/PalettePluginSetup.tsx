@@ -1,7 +1,8 @@
-import Icon from './Icon';
 import type { TelemetryHub } from '../core/telemetry';
+import { Action } from '../studio/kit';
 import { statusDotFrom } from './plugin';
 import { useSensor } from './useSensor';
+import './leftColumn.css';
 
 export default function PalettePluginSetup({
 	hub,
@@ -18,25 +19,14 @@ export default function PalettePluginSetup({
 }) {
 	const state = useSensor(hub, sensor);
 	const raw = state.value?.kind === 'text' ? state.value.value : null;
-	const status = raw ? statusDotFrom(raw) : { state: 'off', label: 'Setup status unknown' };
-	if (raw === 'unconfigured') status.state = 'warn';
 	return (
-		<span className="palette-plugin-setup">
-			<span
-				className={`palette-plugin-status palette-plugin-status--${status.state}`}
-				role="status"
-			>
-				<span aria-hidden="true">●</span> {status.label}
+		<div className="st-spread">
+			<span className="st-mute" role="status">
+				{raw ? statusDotFrom(raw).label : 'Setup status unknown'}
 			</span>
-			<button
-				type="button"
-				className="palette-configure"
-				aria-label={`Configure ${name}`}
-				title={`Configure ${name}`}
-				onClick={() => onConfigure(id)}
-			>
-				<Icon name="settings" size={14} />
-			</button>
-		</span>
+			<Action aria-label={`Configure ${name}`} onClick={() => onConfigure(id)}>
+				Configure
+			</Action>
+		</div>
 	);
 }

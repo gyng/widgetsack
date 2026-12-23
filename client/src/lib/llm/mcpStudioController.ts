@@ -1,6 +1,6 @@
 import { studioIntegrationTool } from './studioIntegrationTools';
-import { decodeStudioOps, type StudioOp } from '../core/studioAssistant';
-import type { StudioSnapshot } from './studioAgentSession';
+import { decodeStudioOps, type StudioOp } from '../core/studioOps';
+import type { StudioSnapshot } from './verifyStudioSnapshot';
 import type { StudioApplyResult } from '../widgets/plugin';
 import type { StudioVerification } from '../core/studioVerification';
 export type McpStudioRequest =

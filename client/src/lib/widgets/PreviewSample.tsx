@@ -6,7 +6,7 @@ import AiChat from './meters/AiChat';
 import AudioSwitcher from './meters/AudioSwitcher';
 import AudioMixer from './meters/AudioMixer';
 import ServiceHealth from './meters/ServiceHealth';
-import WidgetIcon from './WidgetIcon';
+import Icon from './Icon';
 import './PreviewSample.css';
 
 const TYPES = new Set([
@@ -144,7 +144,7 @@ export default function PreviewSample({ type }: { type: string }) {
 			content = (
 				<div className="sample-media">
 					<span className="sample-cover">
-						<WidgetIcon type="nowplaying" />
+						<Icon name="play" size={16} />
 					</span>
 					<strong>Sample track</strong>
 					<span>Sample artist</span>
@@ -155,7 +155,7 @@ export default function PreviewSample({ type }: { type: string }) {
 			content = (
 				<div className="sample-web">
 					<strong>
-						<WidgetIcon type="iframe" /> Example webpage
+						<Icon name="web" size={16} /> Example webpage
 					</strong>
 					<span className="sample-web-line" />
 					<span className="sample-web-line" />
@@ -167,7 +167,7 @@ export default function PreviewSample({ type }: { type: string }) {
 			content = (
 				<div className="sample-copy">
 					<strong>
-						<WidgetIcon type="transcribe" /> Transcribe
+						<Icon name="mic" size={16} /> Transcribe
 					</strong>
 					<p>Your spoken words appear here.</p>
 				</div>
@@ -176,7 +176,7 @@ export default function PreviewSample({ type }: { type: string }) {
 		default:
 			content = (
 				<div className="sample-copy">
-					<WidgetIcon type="spacer" />
+					<Icon name="spacer" size={16} />
 					<p>A flexible gap between widgets.</p>
 				</div>
 			);

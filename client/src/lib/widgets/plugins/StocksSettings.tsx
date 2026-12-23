@@ -1,15 +1,10 @@
-import Icon from '../Icon';
-import { useSettingsOperations } from './useSettingsOperations';
 // The stocks plugin's settings pane (studio → Plugins → Stocks). A container (AGENTS.md §6): owns the
 // symbol/interval form and drives the Tauri commands via stocks-commands.ts. The live badge reads the
 // `stocks.status` telemetry sample through the hub (reusing the HA status→badge mapping). Below the
-// form, the configured symbols' bindable `stocks.<SYMBOL>.*` ids are listed with copy-id. Reuses the
-// shared `has-*` settings styles (loaded by the HA plugin).
+// form, the configured symbols' bindable `stocks.<SYMBOL>.*` ids are listed with copy-id.
 import { useEffect, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
-import { haStatusBadge } from '../../core/haStatus';
-import { copyToClipboard } from '../../overlay';
 import {
 	saveStocksConfig,
 	stocksConfigStatus,
@@ -19,15 +14,18 @@ import {
 import { refreshStocksCatalog, stocksSource } from './stocks-source';
 import { parseSymbols } from './stocks-symbols';
 import TokenListField from './TokenListField';
+import { Actions, Field, Input, Note } from '../../studio/kit';
+import { CopyLine, Lines, SubSection } from '../settingsRows';
+import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useSettingsOperations } from './useSettingsOperations';
 
 export default function StocksSettings() {
 	const hub = useTelemetryHub();
 	const status = useSensor(hub, 'stocks.status');
-	const badge = haStatusBadge(status.value?.kind === 'text' ? status.value.value : null);
+	const statusText = status.value?.kind === 'text' ? status.value.value : null;
 
 	const [symbols, setSymbols] = useState<string[]>([]);
 	const [pollSeconds, setPollSeconds] = useState(60);
-	const [configured, setConfigured] = useState(false);
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
 	useEffect(() => {
@@ -39,7 +37,6 @@ export default function StocksSettings() {
 				if (!alive || !current()) return;
 				setSymbols(s.symbols);
 				setPollSeconds(s.pollSeconds);
-				setConfigured(s.configured);
 			})
 			.catch(() => undefined);
 		return () => {
@@ -53,35 +50,17 @@ export default function StocksSettings() {
 	const onSave = async () => {
 		/* v8 ignore next -- the only Save control is disabled for invalid or in-flight submissions. */
 		if (!canSubmit) return;
-		await save(
-			async () => {
-				await saveStocksConfig({ provider: 'yahoo', symbols, pollSeconds });
-				await stocksReconnect();
-				await refreshStocksCatalog();
-			},
-			() => setConfigured(symbols.length > 0)
-		);
+		await save(async () => {
+			await saveStocksConfig({ provider: 'yahoo', symbols, pollSeconds });
+			await stocksReconnect();
+			await refreshStocksCatalog();
+		});
 	};
 	const ids = stocksSource.catalogEntries?.() ?? [];
 
 	return (
-		<div className="has">
-			{saveError && <div className="has-test err">Couldn’t save: {saveError}</div>}
-			<div className="has-statusline">
-				<span className={`has-badge ${badge.tone}`} aria-live="polite">
-					● {badge.label}
-				</span>
-				<span className="has-state-dim">{configured ? 'configured' : 'not configured'}</span>
-			</div>
-
-			<div className="rp-hd">Symbols</div>
-			<div className="has-help">
-				Quotes come from Yahoo Finance. No API key is needed. Add symbols such as <code>AAPL</code>,{' '}
-				<code>BTC-USD</code>, or <code>^GSPC</code>. Add a <strong>Stock Ticker</strong> widget and
-				select its symbol. You can also bind <code>stocks.&lt;SYMBOL&gt;.*</code> sensors to other
-				widgets.
-			</div>
-
+		<>
+			<ConnectionStatus raw={statusText} />
 			<TokenListField
 				label="Tickers"
 				values={symbols}
@@ -90,14 +69,10 @@ export default function StocksSettings() {
 					dirtied();
 				}}
 				parse={parseSymbols}
-				placeholder="AAPL — Enter to add, or paste a comma/newline list"
-				listLabel="Tickers"
-				emptyHint="No tickers yet — type one above and press Enter."
+				placeholder="AAPL, BTC-USD, ^GSPC"
 			/>
-
-			<label className="has-field">
-				Poll interval (seconds)
-				<input
+			<Field label="Refresh, seconds">
+				<Input
 					type="number"
 					min={15}
 					max={3600}
@@ -108,57 +83,26 @@ export default function StocksSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-
-			<div className="has-warn">
-				<Icon name="alert" /> Yahoo&rsquo;s endpoint is unofficial and best-effort — it can
-				rate-limit or change without notice. Polling is paused automatically while no ticker is
-				shown.
-			</div>
-
-			<div className="has-actions">
-				<button
-					type="button"
-					className="has-primary"
-					onClick={onSave}
-					disabled={!canSubmit}
-					aria-busy={saving}
-				>
-					{saving ? 'Saving…' : 'Save & refresh'}
-				</button>
-				{saved && <span className="has-ok">Saved ✓</span>}
-			</div>
-
-			<div className="rp-hd">Sensors</div>
-			<div className="has-help">
-				This list shows sensor IDs for your symbols. Copy an ID. Use it in a Text, Gauge, or
-				Sparkline widget.
-			</div>
-			{symbols.length ? (
-				<ul className="has-entities" aria-label="Stock sensors">
-					{ids.map((e) => (
-						<li key={e.id} className="has-entity">
-							<span className="has-entity-name" title={e.id}>
-								{e.label ?? e.id}
-							</span>
-							<code className="has-entity-id" title={e.id}>
-								{e.id}
-							</code>
-							<button
-								type="button"
-								className="has-copy"
-								title="Copy sensor id"
-								aria-label={`Copy sensor id ${e.id}`}
-								onClick={() => void copyToClipboard(e.id)}
-							>
-								⧉
-							</button>
-						</li>
-					))}
-				</ul>
-			) : (
-				<div className="has-help">No symbols yet — add some above and save.</div>
-			)}
-		</div>
+			</Field>
+			<Note>
+				Quotes come from Yahoo Finance. The service is unofficial, so it can slow down or stop.
+				Updates pause while no ticker is on screen.
+			</Note>
+			<Actions>
+				<SaveAction saving={saving} disabled={!canSubmit} onClick={onSave} />
+			</Actions>
+			<Feedback saved={saved} error={saveError} />
+			<SubSection title="Sensors">
+				{symbols.length ? (
+					<Lines aria-label="Stock sensors" scroll>
+						{ids.map((e) => (
+							<CopyLine key={e.id} id={e.id} name={e.label ?? e.id} meta={e.id} />
+						))}
+					</Lines>
+				) : (
+					<Note>No tickers yet. Add one above and save.</Note>
+				)}
+			</SubSection>
+		</>
 	);
 }

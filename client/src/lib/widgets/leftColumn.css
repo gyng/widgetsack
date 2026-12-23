@@ -1,0 +1,115 @@
+/* Layout of the left column's lists: Layout, Add and My widgets. Controls get their look from the
+   Studio kit (../studio/studio.css). */
+.st-search {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 16px;
+	margin-bottom: 8px;
+}
+.st-spread {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0 16px;
+}
+.st-group {
+	margin-top: 8px;
+}
+.st-group:first-child {
+	margin-top: 0;
+}
+/* Rows nested one level deeper than the kit expects keep their overhang. */
+.st-outdent {
+	margin-inline: -8px;
+}
+/* The actions of one row, opened under it. */
+.st-more {
+	display: flex;
+	flex: 1 0 100%;
+	flex-wrap: wrap;
+	gap: 0 16px;
+	min-width: 0;
+	padding: 0 8px 4px 24px;
+}
+.st-group > .st-more {
+	margin-inline: -8px;
+}
+
+/* --- Layout tree --------------------------------------------------------------------------------- */
+.st-tree > .st-outdent {
+	margin-bottom: 8px;
+}
+.st-tree > .st-item,
+.st-tree .st-outdent > .st-item {
+	flex-wrap: wrap;
+}
+.st-tree .st-item-main {
+	flex-basis: 0;
+}
+.st-tree .st-item-main > .st-item-meta {
+	flex: 0 1 auto;
+	max-width: 50%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.st-tree .st-twist {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	min-height: 32px;
+	padding-inline: 8px;
+}
+/* Where a dragged row would land, or that it can't. */
+.st-tree .st-item[data-drop='ok'] {
+	outline: 2px dashed var(--ui-accent-fg);
+	outline-offset: -2px;
+}
+.st-tree .st-item[data-drop='no'] {
+	outline: 1px dashed var(--ui-danger-fg);
+	outline-offset: -1px;
+	cursor: no-drop;
+}
+
+/* --- Previews ------------------------------------------------------------------------------------ */
+.st-specimen {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 112px;
+	overflow: hidden;
+	pointer-events: none;
+	user-select: none;
+}
+.st-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+	gap: 8px;
+	margin-inline: -8px;
+}
+.st-tile {
+	min-width: 0;
+}
+.st-peek {
+	position: fixed;
+	z-index: 1000;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 248px;
+	max-width: calc(100vw - 16px);
+	padding: 16px;
+	border-radius: 8px;
+	background: var(--ui-raised);
+	box-shadow: 0 6px 24px var(--ui-scrim);
+}
+.st.st-peek {
+	pointer-events: none;
+}
+.st-peek .st-specimen {
+	height: 120px;
+}

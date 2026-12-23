@@ -1,35 +1,33 @@
-/* The inline crash fallback (ErrorBoundary.tsx): compact, warn-toned, never larger than a couple
-   of rows. The actions (Reload section / Copy error) sit on their own line so a long message
-   can wrap without pushing them off the panel. */
+/* The inline crash message (ErrorBoundary.tsx). It must render without Studio's own styles, so it
+   carries its own small set. The actions sit on their own line, so a long message can wrap. */
 .error-boundary {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
-	padding: var(--space-2) var(--space-3);
-	margin: var(--space-2);
-	border: 1px solid rgba(var(--ui-warn-rgb), 0.5);
-	border-radius: 4px;
-	color: var(--ui-warn-fg);
-	font-size: var(--text-md);
+	gap: 8px;
+	color: var(--ui-danger-fg);
+	font: var(--ui-font-weight) 14px/20px var(--ui-font);
 	overflow-wrap: anywhere;
 	pointer-events: auto;
 }
 
 .error-boundary .eb-actions {
 	display: flex;
-	gap: var(--space-2);
+	flex-wrap: wrap;
+	gap: 0 20px;
 }
 
 .error-boundary .eb-actions button {
-	padding: var(--space-1) var(--space-3);
-	border: 1px solid rgba(var(--ui-warn-rgb), 0.6);
-	border-radius: var(--radius-control, 3px);
+	min-height: 32px;
+	margin: 0;
+	padding: 0;
+	border: 0;
 	background: transparent;
-	color: inherit;
+	color: var(--ui-fg);
 	font: inherit;
 	cursor: pointer;
 }
 
 .error-boundary .eb-actions button:hover {
-	background: rgba(var(--ui-warn-rgb), 0.15);
+	text-decoration: underline;
+	text-underline-offset: 4px;
 }

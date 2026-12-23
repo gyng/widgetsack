@@ -1,52 +1,110 @@
-# Layout and Build
+# Layout and My widgets
 
-**Layout** arranges widgets on your monitors. **Build** creates and manages reusable widgets in **My widgets**. Both use the same widget catalog, search, categories, sample previews and List / Previews choices. The narrower Build pane uses a category dropdown.
+**Layout** arranges widgets on your monitors. **My widgets** creates and manages reusable widgets.
+Both are in the list at the top of Studio's left column. Both show the same widget catalog and favourites.
+
+## Find your way around
+
+- **Left column:** the widgets on this monitor, the widget catalog, or your own widgets. The list of Studio sections is at the bottom.
+- **Middle:** the canvas, or a page such as **Themes** or **Settings**.
+- **Right column:** the settings of the selected widget.
+- **Top line:** the monitor picker, and **MCP** to [connect your own agent](mcp.md). Select **widgetsack** to open a small menu.
+- **Bottom line:** **Undo**, **Redo**, and zoom controls. **Revert** and **Save** appear on the right when you have unsaved changes.
 
 ## Find and add a widget
 
-Open **Layout → Add**. Browse Widgets, Templates or My widgets, or search by name and description. Click a widget to add it, or drag it onto the canvas. Select it and open Configure to change its source, content, layout or appearance.
+1. Open **Layout**.
+2. Select the monitor in the top line.
+3. Select **Add** in the left column.
+4. Select a widget to add it, or drag it onto the canvas.
+5. Select **Done** to return to the list of widgets on this monitor.
 
-Star a widget or template to add it to **Favourites**. Favourites are shared by Layout and Build and survive restarts. Starring does not place a widget or change its settings.
+Use **Search** to find a widget by name or description. Turn on **Previews** to show a sample of each widget.
+Select the new widget on the canvas to change its source, content, position, or appearance in the right column.
 
-Templates are working starting points. Clicking a template in Layout adds a separate copy; templates with options open a setup dialog first. Preview opens a read-only specimen. My widgets adds a copy linked to the saved widget.
+Select **Favourite** on a widget to add it to **Favourites**. For a template or a saved widget, select **More** first.
+Favourites appear in Layout and My widgets, and stay after a restart. This does not add the widget to your layout.
+
+Templates are working starting points. Select a template to add a separate copy. A template with options opens a short form first.
+To look at a template without adding it, select **More**, then **Preview**.
+Items under **My widgets** add a copy that stays linked to the saved widget.
 
 ## Make your own widget
 
-Open **Build → New widget** and choose a starting point:
+1. Open **My widgets**.
+2. Select **New widget**.
+3. Choose a starting point.
+4. Edit the widget on the canvas and in the right column.
+5. Select **Done** above the canvas to return to My widgets.
+6. Select **Save**.
 
-- **Start with a template:** preview a panel, then use its copy action to create an editable widget.
-- **Start with a built-in widget:** start with a working clock, meter or control.
-- **Copy from My widgets:** use the copy action beside a saved widget to keep the original intact.
-- **Advanced → Create blank widget:** start from individual meters and containers.
+The starting points are:
 
-![Build with a clock template, shared catalog previews and editing context](img/build.png)
+- **Start with a template:** select a template to preview it, then select **Clone to edit**.
+- **Start with a built-in widget:** select a clock, meter, or control to start from it.
+- **Copy from My widgets:** select **More** on a saved widget, then **Duplicate**. The original stays the same.
+- **Create blank widget:** start with an empty widget and add meters and containers.
 
-Name the widget in Build. Done keeps it in My widgets. Add it to a monitor from Layout → Add → My widgets.
+![Editing a clock template in Studio](img/build.png)
 
-You can also select a widget, inline group or container in Layout and choose **Save as custom widget**. For multiple items, choose **Save selection as widget**. Floating widgets form one panel; flow items must share a parent container. The original pieces are replaced by one linked placement in the same undoable edit.
+To rename a widget, select **More** on its row, then **Rename**.
+To put it on a monitor, open **Layout**, select **Add**, and select it under **My widgets**.
+
+You can also make a reusable widget from your layout:
+
+1. Select a widget, a container, or several items in **Layout**.
+2. Select **Save to My widgets** in the right column.
+
+Several floating widgets become one panel. Items inside the layout must be in the same container.
+One linked copy replaces the original items. One **Undo** reverses the change.
 
 ## Choose what an edit affects
 
-The editing breadcrumb shows the monitor, reusable widget and current selection. Open a reusable widget from Layout to edit it in place. **Done** returns to the original workspace and placement; **Back to layout** returns directly to the monitor.
+The settings of the selected copy affect that copy only.
+**Linked copies**, in the right column, holds the shared name, size, CSS, and settings. A change there affects every linked copy.
 
-Placement parameters and appearance affect the selected placement. Shared name, dimensions, parameters and CSS are identified as shared settings.
+To edit the widget itself:
 
-Before opening a shared widget, Studio shows its known usage on monitors and in saved layouts. Choose **Edit all linked copies** to update the source. Choose **Edit only this placement** to give that placement an independent source first. From Build, **Make a copy** creates another entry in My widgets.
+1. Select a linked copy in **Layout**.
+2. Select **Edit shared widget** in the right column.
+3. Review where the widget is used on monitors and in saved layouts.
+4. Choose what to edit:
+   - **Edit all linked copies** changes the shared widget.
+   - **Edit only this placement** makes this copy a separate widget first.
+5. Select **Done** to return to where you started, or **Back to layout** to return to the monitor.
 
-If a source cannot be read, usage is marked partly unavailable. The count shows known locations; it does not claim that unreadable layouts are unused. Refresh usage to check again.
+When you open a saved widget from **My widgets**, the second choice is **Make a copy**. It creates another saved widget.
+
+If Studio cannot read a layout, it shows **Usage partly unavailable**. The count then includes only the places it could read.
+To check again, open **Linked copies** and select **Refresh usage**.
 
 ## Arrange with a preview
 
-Use Ctrl/Shift-click or a marquee to select several items, or select a container, then choose **Arrange…**. Review Before / After diagrams for a vertical stack, a row, equal horizontal or vertical spacing, or fitting content. Nothing changes until Apply arrangement; the result is one undo step.
+1. Select several items with Ctrl-click or Shift-click, or hold Shift and drag across them. You can also select one container.
+2. Select **Arrange** in the right column.
+3. Choose a stack, a row, equal spacing, or **Fit to content**.
+4. Compare the **Before** and **After** diagrams.
+5. Select **Apply arrangement**.
 
-Arrange floating widgets together, or choose siblings in the same container. Fit to content uses rendered text for intrinsic widgets such as Clock, and authored content sizes for panels. It does not change sensor bindings or provider setup.
+Nothing changes until you apply the arrangement. One **Undo** reverses it.
+
+Arrange floating widgets together, or choose items in the same container.
+**Fit to content** uses the displayed text for widgets such as Clock, and the content size for panels.
+It does not change sensors or plugin settings.
 
 ## Choose a consistent look
 
-In Appearance → Override theme, choose **Minimal**, **Compact** or **Detailed**, then a design style and density. The visual choices preview the amount of detail; style controls the surface and density controls readable text, spacing and control sizes.
+1. Select a widget or group.
+2. Open **Appearance** in the right column.
+3. Under **Preset**, choose the **Detail**, **Style**, and **Density**.
+4. Select **Apply preset**.
 
-Apply the preset to a widget or group from its Appearance controls. Use Themes → Tokens to apply it across the layout. Shared groups keep their source link: presentation choices are applied to that placement's resolved content. Sources, commands, provider credentials and the shared definition stay intact.
+**Detail** sets how many labels, charts, and readings show. **Style** sets the surface. **Density** sets the text size, spacing, and control size.
+To apply a preset to the whole layout, open **Themes → Edit colors**.
 
-Registered display controls determine which extra labels, charts and readings each widget supports. Date-only clock formats and authored HTML keep their purpose; explicit widget CSS can override theme sizes. Presets do not automatically enlarge fixed boxes. See [Widget design presets](design-presets.md) for the supported styles, densities and widget limits.
+A preset on a linked copy affects that copy only. It does not change sources, commands, saved credentials, or the shared widget.
+Each widget supports different labels, charts, and readings. Date-only clocks and custom HTML keep their purpose.
+Widget CSS can override theme sizes. Presets do not enlarge fixed boxes.
+See [Widget design presets](design-presets.md) for the supported styles, densities, and limits.
 
-Changes appear live on the desktop. Save keeps the layout; Undo reverses individual edits.
+Changes appear on the desktop immediately. Select **Save** to keep them, or **Undo** to reverse one edit.

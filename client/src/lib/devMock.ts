@@ -75,20 +75,6 @@ export function installDevMock(opts: { layout?: string } = {}): void {
 				return true;
 			case COMMANDS.mcpStudioReply:
 				return undefined;
-			case COMMANDS.studioAgentStatus:
-				return {
-					defaultBackend: 'pi',
-					backends: [
-						{ id: 'pi', label: 'Pi (installed)', available: true },
-						{ id: 'codex', label: 'Codex', available: false },
-						{ id: 'claude', label: 'Claude', available: false }
-					]
-				};
-			case COMMANDS.studioAgentRun:
-				throw new Error('Sign in with an installed agent to run the studio assistant.');
-			case COMMANDS.studioAgentCancel:
-			case COMMANDS.studioAgentReply:
-				return undefined;
 			case COMMANDS.listMonitorInputs:
 				return [
 					{

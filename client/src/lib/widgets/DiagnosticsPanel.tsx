@@ -26,7 +26,9 @@ import { formatBytes } from '../core/format';
 import { formatDuration } from '../core/timer';
 import { openDevtoolsFor, reloadWindow, setWindowInteractive } from '../diag';
 import { useDiagnostics } from './useDiagnostics';
-import './DiagnosticsPanel.css';
+import Select from './Select';
+import { Action, Actions, Field, Input, Label, Note, Switch } from '../studio/kit';
+import { Fact, Line, Lines } from './settingsRows';
 
 // Log lines kept client-side (matches the backend ring buffer) and shown in the pane at once.
 const LOG_KEEP = 1000;
@@ -96,287 +98,200 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 			logFilePath: logPath
 		});
 		const ok = await copyToClipboard(text);
-		setCopyStatus(ok ? 'copied' : 'copy failed');
+		setCopyStatus(ok ? 'Diagnostics copied.' : 'Could not copy the diagnostics.');
 	};
 
 	return (
-		<div className="diag">
-			<div className="diag-actions">
-				<button
-					type="button"
+		<>
+			<Actions>
+				<Action
 					onClick={() => void copyReport()}
-					title="Copy a text report (version, monitors, host process, watchdog/display/overlay trail + recent warnings) to paste into a bug report"
+					title="A text report for a bug report: version, monitors, process, and recent warnings"
 				>
-					⎘ Copy diagnostics
-				</button>
-				<button
-					type="button"
-					onClick={() => void revealLogDir()}
-					title="Open the folder holding widgetsack.log in Explorer"
-				>
-					▤ Open log folder
-				</button>
-				{copyStatus && <span className="dim">{copyStatus}</span>}
-			</div>
-			<div
-				className="dim"
-				title="The rotating JSON-lines log the backend writes (survives a crash)"
-			>
-				log file: <code>{logPath ?? 'unknown'}</code>
-			</div>
+					Copy diagnostics
+				</Action>
+				<Action tone="quiet" onClick={() => void revealLogDir()} title={logPath ?? undefined}>
+					Open log folder
+				</Action>
+			</Actions>
+			<div aria-live="polite">{copyStatus && <Note>{copyStatus}</Note>}</div>
+
+			<Label>Windows</Label>
 			{proc && (
-				<div className="diag-win diag-proc">
-					<div className="diag-win-hd">
-						<span className="diag-label">native process</span>
-						<span className="dim">
-							Rust host · pid {proc.pid} · {proc.cpus} cpus
-						</span>
-					</div>
-					<div className="diag-stats">
-						<span title="Host-process CPU as a % of the whole machine (WebView2 renderers are separate processes — their JS heap is the rows below)">
-							cpu {proc.cpuPercent.toFixed(1)}%
-						</span>
-						<span title="Resident set size (physical memory) of the Rust host process">
-							rss {formatBytes(proc.memBytes)}
-						</span>
-						<span title="Virtual memory size of the host process">
-							virt {formatBytes(proc.virtualBytes)}
-						</span>
-						<span title="How long the host process has been running">
-							up {formatDuration(proc.uptimeSecs)}
-						</span>
-					</div>
-				</div>
+				<Fact label="Widgetsack" help={`pid ${proc.pid}, up ${formatDuration(proc.uptimeSecs)}`}>
+					<span title={`Virtual memory ${formatBytes(proc.virtualBytes)}, ${proc.cpus} CPUs`}>
+						{proc.cpuPercent.toFixed(1)}% CPU, {formatBytes(proc.memBytes)}
+					</span>
+				</Fact>
 			)}
-			{timings.length > 0 && (
-				<div className="diag-win diag-cost">
-					<div className="diag-win-hd">
-						<span className="diag-label">backend CPU by subsystem</span>
-						<span className="dim">Rust host · ms/s · avg</span>
-					</div>
-					<div className="diag-cost-list">
-						{timings.slice(0, 10).map((t) => (
-							<div className="diag-cost-row" key={t.key} data-hot={t.msPerSec >= 5 || undefined}>
-								<span className="diag-cost-name" title={`${t.samples} runs`}>
-									{t.key}
-								</span>
-								<span title="CPU load: ms of work per second (avg × runs/sec) — the real cost">
-									{t.msPerSec.toFixed(1)} ms/s
-								</span>
-								<span title="average time per run">{t.avgMs.toFixed(2)}ms</span>
-								<span className="dim" title="how often it runs">
-									{t.perSec.toFixed(1)}/s
-								</span>
-							</div>
-						))}
-					</div>
-				</div>
-			)}
-			<div className="diag-win diag-cost">
-				<div className="diag-win-hd">
-					<span className="diag-label">widget render cost</span>
-					<span className="dim">this studio · re-renders/s · render ms</span>
-					{costs.length > 0 && (
-						<button
-							type="button"
-							className="diag-cost-reset"
-							title="Clear the captured render stats and start fresh"
-							onClick={resetCosts}
-						>
-							reset
-						</button>
-					)}
-				</div>
-				{costs.length === 0 ? (
-					<div className="rp-stub">
-						No renders captured yet — open a layout in the studio (each widget is profiled here).
-					</div>
-				) : (
-					<div className="diag-cost-list">
-						{costs.slice(0, 8).map((c) => (
-							<div className="diag-cost-row" key={c.id} data-hot={c.perSec >= 2 || undefined}>
-								<span className="diag-cost-name" title={c.id}>
-									{c.type}
-								</span>
-								<span title="re-renders per second — a high steady number is churn (re-rendering when nothing changed)">
-									{c.perSec.toFixed(1)}/s
-								</span>
-								<span title="average render (React reconcile) time — not paint/GPU">
-									{c.avgMs.toFixed(2)}ms
-								</span>
-								<span className="dim" title="commits captured">
-									×{c.commits}
-								</span>
-							</div>
-						))}
-					</div>
-				)}
-			</div>
-			<div className="rp-stub diag-note">
-				“Widget render cost” measures how often + how long each widget RE-RENDERS in this studio
-				window (React Profiler). A high steady re-renders/s is churn; the ms is React reconcile
-				time, not paint or GPU — use Devtools below for those. The heap / DOM rows are per overlay
-				window.
-			</div>
 			{rows.length === 0 ? (
-				<div className="rp-stub">Polling windows…</div>
+				<Note>Checking windows…</Note>
 			) : (
 				rows.map((row) => {
 					const r = row.report;
 					const frac = r ? heapUsedFraction(r.heap) : null;
+					const used = r?.heap
+						? `${formatBytes(r.heap.usedBytes)} of ${formatBytes(r.heap.limitBytes)}`
+						: 'Memory unknown';
 					return (
-						<div className={`diag-win${row.responding ? '' : ' diag-stale'}`} key={row.label}>
-							<div className="diag-win-hd">
-								<span className="diag-label">{row.label}</span>
-								<span className="dim">
-									{row.role}
-									{r?.monitor != null ? ` · mon ${r.monitor}` : ''}
-									{!row.responding && (
+						<div key={row.label} role="group" aria-label={`Window ${row.label}`}>
+							<Fact
+								label={
+									<>
+										{row.label}
+										{r?.monitor != null && <span className="st-mute"> monitor {r.monitor}</span>}
+									</>
+								}
+								help={
+									r && (
 										<>
-											{' · '}
-											<span
-												className="diag-warn"
-												title="No reply to the last polls — the window is closed, launching, or its webview crashed. Use the controls below to inspect or reach it."
-											>
-												not responding
-											</span>
+											{r.domNodes} elements, {r.activeSensors} of {r.sensors} sensors active,{' '}
+											{r.sessions} media sessions, {formatBytes(r.artBytes)} of covers
+											{r.widgets.length > 0 && (
+												<>
+													<br />
+													Elements by widget:{' '}
+													{r.widgets
+														.slice(0, 6)
+														.map((w) => `${w.type}${w.count > 1 ? ` ×${w.count}` : ''} ${w.nodes}`)
+														.join(', ')}
+												</>
+											)}
 										</>
-									)}
-								</span>
-							</div>
-							{r && (
-								<div className="diag-stats">
-									<span title="JS heap used / limit (Chromium estimate)">
-										heap{' '}
-										{r.heap
-											? `${formatBytes(r.heap.usedBytes)} / ${formatBytes(r.heap.limitBytes)}`
-											: 'n/a'}
-										{frac != null ? ` · ${Math.round(frac * 100)}%` : ''}
+									)
+								}
+							>
+								{row.responding ? (
+									r && `${used}${frac != null ? ` (${Math.round(frac * 100)}%)` : ''}`
+								) : (
+									<span
+										className="st-note"
+										data-tone="error"
+										title="No reply to the last checks. The window is closed, starting, or has crashed."
+									>
+										Not responding
 									</span>
-									<span title="now-playing sessions retained, and total album-art bytes held">
-										sessions {r.sessions} · art {formatBytes(r.artBytes)}
-									</span>
-									<span title="sensors active / total seen by this window's hub">
-										sensors {r.activeSensors}/{r.sensors}
-									</span>
-									<span title="DOM element count">dom {r.domNodes}</span>
-								</div>
-							)}
-							{r && r.widgets.length > 0 && (
-								<div
-									className="diag-widgets"
-									title="DOM nodes owned per widget type (heaviest first) — a climbing total is a per-widget DOM leak"
-								>
-									{r.widgets.slice(0, 6).map((w) => (
-										<span key={w.type} className="diag-widget">
-											{w.type}
-											{w.count > 1 ? `×${w.count}` : ''} <b>{w.nodes}</b>
-										</span>
-									))}
-								</div>
-							)}
+								)}
+							</Fact>
 							{row.role !== 'studio' && (
-								<div className="diag-actions">
-									<button type="button" onClick={() => void openDevtoolsFor(row.label)}>
-										⌗ Devtools
-									</button>
-									<button
-										type="button"
-										onClick={() => void reloadWindow(row.label)}
-										title="Reload this window's webview — respawns its renderer to recover a crashed (Out of Memory) overlay without relaunching the app."
-									>
-										↻ Reload
-									</button>
-									<label
-										className="diag-toggle"
-										title="Disable click-through so you can interact with / right-click this overlay (then open devtools). Driven from the backend, so it works even on a crashed window. Toggle off when done."
-									>
-										<input
-											type="checkbox"
+								<>
+									<Field label="Clickable">
+										<Switch
+											aria-label={`Make ${row.label} clickable`}
+											title="Turns off click-through, so you can reach the window. Works on a crashed window too."
 											checked={!!interactive[row.label]}
 											onChange={(e) => toggleInteractive(row.label, e.currentTarget.checked)}
 										/>
-										interactive
-									</label>
-								</div>
+									</Field>
+									<div className="st-with-action">
+										<Action
+											tone="quiet"
+											aria-label={`Reload ${row.label}`}
+											title="Restarts this window's page without restarting the app"
+											onClick={() => void reloadWindow(row.label)}
+										>
+											Reload
+										</Action>
+										<Action
+											tone="quiet"
+											aria-label={`Open developer tools for ${row.label}`}
+											onClick={() => void openDevtoolsFor(row.label)}
+										>
+											Developer tools
+										</Action>
+									</div>
+								</>
 							)}
 						</div>
 					);
 				})
 			)}
-			<div className="diag-win">
-				<div className="diag-win-hd">
-					<span className="diag-label">logs</span>
-					<span className="dim">
-						{visibleLogs.length} shown · {logs.length} buffered
-					</span>
-				</div>
-				<div className="diag-actions" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-					<label className="diag-toggle">
-						level ≥{' '}
-						<select
-							aria-label="Minimum log level"
-							value={minLevel}
-							onChange={(e) => setMinLevel(e.currentTarget.value as LogLevel)}
-						>
-							{LOG_LEVELS.map((l) => (
-								<option key={l} value={l}>
-									{l}
-								</option>
-							))}
-						</select>
-					</label>
-					<input
-						type="text"
-						aria-label="Filter by target"
-						placeholder="target…"
-						value={targetText}
-						onChange={(e) => {
-							setTargetText(e.currentTarget.value);
-							setChip(null);
-						}}
-						style={{ width: '9em' }}
-					/>
-					{LOG_CHIPS.map((c) => (
-						<button
-							type="button"
-							key={c.id}
-							aria-pressed={chip === c.id}
-							onClick={() => setChip((cur) => (cur === c.id ? null : c.id))}
-							style={chip === c.id ? undefined : { opacity: 0.6 }}
-						>
-							{c.label}
-						</button>
+
+			{timings.length > 0 && (
+				<>
+					<Label>CPU time by task</Label>
+					<Lines>
+						{timings.slice(0, 10).map((t) => (
+							<Line
+								key={t.key}
+								name={t.key}
+								title={`${t.samples} runs, ${t.avgMs.toFixed(2)} ms each, ${t.perSec.toFixed(1)} per second`}
+								meta={`${t.msPerSec.toFixed(1)} ms/s`}
+								data-hot={t.msPerSec >= 5 || undefined}
+							/>
+						))}
+					</Lines>
+				</>
+			)}
+
+			<Label>Widget updates in Studio</Label>
+			{costs.length === 0 ? (
+				<Note>None measured yet.</Note>
+			) : (
+				<>
+					<Lines>
+						{costs.slice(0, 8).map((c) => (
+							<Line
+								key={c.id}
+								name={c.type}
+								title={`${c.id}, ${c.commits} updates`}
+								meta={`${c.perSec.toFixed(1)} per second, ${c.avgMs.toFixed(2)} ms`}
+								data-hot={c.perSec >= 2 || undefined}
+							/>
+						))}
+					</Lines>
+					<Action tone="quiet" onClick={resetCosts}>
+						Reset measurements
+					</Action>
+				</>
+			)}
+
+			<Label>
+				Log, {visibleLogs.length} of {logs.length}
+			</Label>
+			<Field label="Lowest level">
+				<Select
+					aria-label="Minimum log level"
+					value={minLevel}
+					options={LOG_LEVELS.map((l) => ({ value: l, label: l }))}
+					onChange={(v) => setMinLevel(v as LogLevel)}
+				/>
+			</Field>
+			<Field label="Source">
+				<Input
+					aria-label="Filter by target"
+					value={targetText}
+					onChange={(e) => {
+						setTargetText(e.currentTarget.value);
+						setChip(null);
+					}}
+				/>
+			</Field>
+			<Actions>
+				{LOG_CHIPS.map((c) => (
+					<Action
+						key={c.id}
+						tone="quiet"
+						aria-pressed={chip === c.id}
+						onClick={() => setChip((cur) => (cur === c.id ? null : c.id))}
+					>
+						{c.label}
+					</Action>
+				))}
+			</Actions>
+			{visibleLogs.length === 0 ? (
+				<Note>No log lines match.</Note>
+			) : (
+				// Scrolls on its own, so it takes focus for the arrow keys.
+				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+				<div className="st-log st-help" role="log" aria-label="Log lines" tabIndex={0}>
+					{visibleLogs.map((r, i) => (
+						<div key={`${r.ts_ms}-${i}`} data-level={r.level}>
+							{formatLogLine(r)}
+						</div>
 					))}
 				</div>
-				{visibleLogs.length === 0 ? (
-					<div className="rp-stub">No log lines match.</div>
-				) : (
-					<pre
-						className="diag-log"
-						style={{
-							margin: 0,
-							maxHeight: 240,
-							overflow: 'auto',
-							whiteSpace: 'pre-wrap',
-							fontSize: 'var(--text-sm)'
-						}}
-					>
-						{visibleLogs.map((r, i) => (
-							<div key={`${r.ts_ms}-${i}`} data-level={r.level}>
-								{formatLogLine(r)}
-							</div>
-						))}
-					</pre>
-				)}
-			</div>
-			<div className="rp-stub diag-note">
-				Watch an overlay’s heap climb to confirm a leak; a steadily-rising “art” total is the
-				media-store fingerprint. A “not responding” window has likely crashed — “interactive” (or
-				the Ctrl+Alt+Shift+E rescue hotkey) drops its click-through so you can reach its Reload
-				page; “Devtools” inspects it. Both work from the backend, so a dead webview is still
-				reachable.
-			</div>
-		</div>
+			)}
+		</>
 	);
 }

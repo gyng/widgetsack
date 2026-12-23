@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { planArrangement, type Arrangement } from '../core/arrangement';
 import type { Library, MonitorLayout, Rect } from '../core/layoutTree';
-import { useFocusTrap } from './canvas/useFocusTrap';
-import './ArrangeSelectionDialog.css';
+import { Action, Actions, Note } from '../studio/kit';
+import '../studio/properties/properties.css';
+import Dialog from '../studio/Dialog';
 
 const OPTIONS: { value: Arrangement; label: string }[] = [
 	{ value: 'column', label: 'Stack vertically' },
@@ -66,13 +66,6 @@ export default function ArrangeSelectionDialog({
 	}));
 	const [mode, setMode] = useState<Arrangement>('column');
 	const [changed, setChanged] = useState(false);
-	const dialog = useRef<HTMLDivElement>(null);
-	const { onKeyDown } = useFocusTrap(dialog, true);
-	useEffect(() => {
-		const opener = document.activeElement as HTMLElement;
-		dialog.current!.querySelector<HTMLButtonElement>('button')!.focus();
-		return () => opener.focus();
-	}, []);
 	const plan = planArrangement(
 		source.monitor,
 		source.ids,
@@ -94,29 +87,14 @@ export default function ArrangeSelectionDialog({
 		bounds.w = Math.max(...boxes.map((rect) => rect.x + rect.w)) - bounds.x;
 		bounds.h = Math.max(...boxes.map((rect) => rect.y + rect.h)) - bounds.y;
 	}
-	return createPortal(
-		<div className="template-setup-backdrop">
-			<div
-				className="inspector template-setup arrangement-dialog"
-				role="dialog"
-				aria-modal="true"
-				aria-label="Arrange selection"
-				ref={dialog}
-				onKeyDown={(event) => {
-					if (event.key === 'Escape') {
-						event.preventDefault();
-						event.stopPropagation();
-						onClose();
-					} else onKeyDown(event);
-				}}
-			>
-				<h2>Arrange selection</h2>
-				<p>Review the proposed arrangement. Apply makes one undoable change.</p>
-				<div className="arrangement-options" role="group" aria-label="Arrangement">
+	return (
+		<Dialog title="Arrange selection" onClose={onClose}>
+			<div role="group" aria-label="Arrangement">
+				<Actions>
 					{OPTIONS.map((option) => (
-						<button
-							type="button"
+						<Action
 							key={option.value}
+							tone="quiet"
 							aria-pressed={mode === option.value}
 							onClick={() => {
 								setMode(option.value);
@@ -124,35 +102,34 @@ export default function ArrangeSelectionDialog({
 							}}
 						>
 							{option.label}
-						</button>
+						</Action>
 					))}
-				</div>
-				{plan.message ? (
-					<p role="status">{plan.message}</p>
-				) : (
-					<div className="arrangement-previews">
-						<Diagram rects={plan.before} bounds={bounds} label="Before" />
-						<Diagram rects={plan.after} bounds={bounds} label="After" />
-					</div>
-				)}
-				{changed && <p role="alert">The layout changed. Close this preview and try again.</p>}
-				<div className="template-setup-actions">
-					<button type="button" onClick={onClose}>
-						Cancel
-					</button>
-					<button
-						type="button"
-						disabled={!plan.monitor}
-						onClick={() => {
-							if (onApply(source.monitor, plan.monitor!)) onClose();
-							else setChanged(true);
-						}}
-					>
-						Apply arrangement
-					</button>
-				</div>
+				</Actions>
 			</div>
-		</div>,
-		document.body
+			{plan.message ? (
+				<p role="status" className="st-note st-gap-above">
+					{plan.message}
+				</p>
+			) : (
+				<div className="st-compare">
+					<Diagram rects={plan.before} bounds={bounds} label="Before" />
+					<Diagram rects={plan.after} bounds={bounds} label="After" />
+				</div>
+			)}
+			{changed && <Note tone="error">The layout changed. Close this preview and try again.</Note>}
+			<Actions>
+				<Action
+					tone="primary"
+					disabled={!plan.monitor}
+					onClick={() => {
+						if (onApply(source.monitor, plan.monitor!)) onClose();
+						else setChanged(true);
+					}}
+				>
+					Apply arrangement
+				</Action>
+				<Action onClick={onClose}>Cancel</Action>
+			</Actions>
+		</Dialog>
 	);
 }

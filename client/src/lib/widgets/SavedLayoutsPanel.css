@@ -1,0 +1,18 @@
+/* Layout only: a name field with its one action, shared by saved layouts and sacks. */
+.st-save {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	max-width: 360px;
+	margin: 8px 0;
+}
+.st-saved {
+	max-width: 600px;
+}
+.st-saved-path {
+	overflow-wrap: anywhere;
+}
+/* Row text lines up with the label; the row fill overhangs it. */
+.st-saved > .st-item {
+	margin-inline: -8px;
+}

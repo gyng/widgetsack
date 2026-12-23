@@ -1,0 +1,48 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const SRC = join(process.cwd(), 'src');
+const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' });
+const read = (file: string) => readFileSync(join(SRC, file), 'utf8');
+const css = files
+	.filter((file) => file.endsWith('.css'))
+	.map((file) => ({ file, text: read(file).replace(/\/\*[\s\S]*?\*\//g, '') }));
+
+// The crash message must render without Studio's styles; the menu bar panel is not part of Studio.
+const OWN_CONTROLS = /studio[\\/]studio\.css$|(ErrorBoundary|MenuBarPanel)\.css$/;
+const CONTROL = /(?<![\w-])(button|input|textarea|select)(?![\w-])[^\s>+~]*$/;
+const SKIN = /(?:^|;)\s*(background|border|border-color|border-radius|font-family|min-height)\s*:/;
+
+describe('Studio design system', () => {
+	it('gives plain buttons and fields their look only in studio.css', () => {
+		const offenders = css
+			.filter(
+				({ file }) =>
+					/^lib[\\/](studio[\\/].*|widgets[\\/][^\\/]+)\.css$/.test(file) &&
+					!OWN_CONTROLS.test(file)
+			)
+			.flatMap(({ file, text }) =>
+				[...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+					.map(([, selector, body]) => ({ selector: selector.replace(/\s+/g, ' ').trim(), body }))
+					.filter(({ selector, body }) => CONTROL.test(selector) && SKIN.test(body))
+					.map(({ selector }) => `${file}: ${selector}`)
+			);
+		expect(offenders).toEqual([]);
+	});
+
+	it('uses only chrome tokens that exist', () => {
+		const defined = new Set(
+			css.flatMap(({ text }) => [...text.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]))
+		);
+		// Meters own a few component variables with inline fallbacks; only Studio's stylesheets are checked.
+		const missing = css
+			.filter(({ file }) => !file.includes('meters'))
+			.flatMap(({ file, text }) =>
+				[...text.matchAll(/var\(\s*(--(?:ui|space|text|line|radius|control|motion)[\w-]*)/g)]
+					.filter((match) => !defined.has(match[1]))
+					.map((match) => `${file}: ${match[1]}`)
+			);
+		expect(missing).toEqual([]);
+	});
+});

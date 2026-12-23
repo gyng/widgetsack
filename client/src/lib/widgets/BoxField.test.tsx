@@ -24,10 +24,10 @@ describe('BoxField', () => {
 
 	it('unlock → four side inputs; editing one emits a per-side object', () => {
 		const onChange = vi.fn();
-		const { getByLabelText } = render(
+		const { getByLabelText, getByRole } = render(
 			<BoxField label="margin" max={100} value={4} onChange={onChange} />
 		);
-		fireEvent.click(getByLabelText('margin locked'));
+		fireEvent.click(getByRole('button', { name: 'margin per side' }));
 		fireEvent.input(getByLabelText('margin top'), { target: { value: '10' } });
 		expect(onChange).toHaveBeenCalledWith({ t: 10, r: 4, b: 4, l: 4 });
 	});
@@ -38,7 +38,7 @@ describe('BoxField', () => {
 		);
 		expect(queryByLabelText('margin all sides')).toBeNull();
 		expect(getByLabelText('margin top')).toBeTruthy();
-		expect(getByLabelText('margin per-side')).toBeTruthy(); // lock control reads as per-side
+		expect(getByLabelText('margin per side')).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	it('clamps each side to max', () => {
@@ -53,9 +53,8 @@ describe('BoxField', () => {
 		const { getByLabelText, queryByLabelText } = render(
 			<BoxField label="margin" max={100} value={{ t: 7, r: 2, b: 3, l: 4 }} onChange={onChange} />
 		);
-		// Non-uniform value forces the per-side view; the lock control reads as 'per-side'.
-		expect(getByLabelText('margin per-side')).toBeTruthy();
-		fireEvent.click(getByLabelText('margin per-side'));
+		// Non-uniform value forces the per-side view.
+		fireEvent.click(getByLabelText('margin per side'));
 		// Collapses to the top side across all four → a uniform number (7).
 		expect(onChange).toHaveBeenCalledWith(7);
 		// And once re-locked with the value emitted, the single field would show.
@@ -68,18 +67,18 @@ describe('BoxField', () => {
 			<BoxField label="pad" max={100} value={6} onChange={onChange} />
 		);
 		expect(getByLabelText('pad all sides')).toBeTruthy(); // locked + uniform → single input
-		fireEvent.click(getByLabelText('pad locked')); // unlock
+		fireEvent.click(getByLabelText('pad per side')); // unlock
 		expect(queryByLabelText('pad all sides')).toBeNull();
 		expect(getByLabelText('pad top')).toBeTruthy();
-		fireEvent.click(getByLabelText('pad per-side')); // re-lock (value still uniform 6)
+		fireEvent.click(getByLabelText('pad per side')); // re-lock (value still uniform 6)
 		expect(onChange).toHaveBeenCalledWith(6); // collapse emits the uniform top value
 		expect(getByLabelText('pad all sides')).toBeTruthy(); // back to single input
 	});
 
-	it('applies the dirty class when dirty', () => {
+	it('marks an unsaved change', () => {
 		const { container } = render(
 			<BoxField label="margin" max={100} value={4} dirty onChange={vi.fn()} />
 		);
-		expect(container.querySelector('.boxfield.dirty')).toBeTruthy();
+		expect(container.querySelector('[data-dirty="true"]')).toBeTruthy();
 	});
 });

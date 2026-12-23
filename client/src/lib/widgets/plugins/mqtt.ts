@@ -12,7 +12,7 @@ export const registerMqttPlugin = (): void =>
 		id: 'mqtt',
 		name: 'MQTT',
 		description:
-			'Subscribe to MQTT topics (zigbee2mqtt, Tasmota, ESPHome, your own publishers) and bind them as mqtt.<topic> sensors. Optional Home Assistant MQTT discovery. Configured in this panel.',
+			'Turns MQTT topics into sensors named mqtt.<topic>. Works with zigbee2mqtt, Tasmota, ESPHome and your own devices. It can also find devices announced for Home Assistant.',
 		sources: [mqttSource],
 		settings: MqttSettings,
 		statusSensor: 'mqtt.status'

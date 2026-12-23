@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, within } from '@testing-library/react';
 import MultiInspector from './MultiInspector';
 import type { MergedField } from './canvas/multiSelect';
@@ -29,6 +29,8 @@ const items = [
 	{ id: 'w2', label: 'Clock' }
 ];
 
+beforeEach(() => localStorage.clear());
+
 const baseProps = {
 	items,
 	fields: [] as MergedField[],
@@ -42,7 +44,7 @@ const baseProps = {
 describe('MultiInspector header + item list', () => {
 	it('shows the selection count and one button per selected item', () => {
 		const { getByText } = render(<MultiInspector {...baseProps} />);
-		expect(getByText('2 widgets selected')).toBeTruthy();
+		expect(getByText('2 selected')).toBeTruthy();
 		expect(getByText('Gauge')).toBeTruthy();
 		expect(getByText('Clock')).toBeTruthy();
 	});
@@ -54,10 +56,10 @@ describe('MultiInspector header + item list', () => {
 		expect(onFocus).toHaveBeenCalledWith('w2');
 	});
 
-	it('the delete button reports the count and fires onDelete', () => {
+	it('the remove button reports the count and fires onDelete', () => {
 		const onDelete = vi.fn();
 		const { getByText } = render(<MultiInspector {...baseProps} onDelete={onDelete} />);
-		const del = getByText(/Delete 2/);
+		const del = getByText('Remove 2');
 		fireEvent.click(del);
 		expect(onDelete).toHaveBeenCalledTimes(1);
 	});
@@ -66,14 +68,16 @@ describe('MultiInspector header + item list', () => {
 describe('MultiInspector common-properties empty state', () => {
 	it('shows the no-shared-properties note when there are no fields', () => {
 		const { getByText } = render(<MultiInspector {...baseProps} fields={[]} />);
-		expect(getByText(/No shared editable properties/)).toBeTruthy();
+		expect(getByText(/no settings in common/)).toBeTruthy();
 	});
 
-	it('shows the "Common properties" heading when fields exist', () => {
-		const { getByText } = render(
-			<MultiInspector {...baseProps} fields={[field(textField, 'Hi')]} />
+	it('leaves out lists, which one text box would overwrite on every widget', () => {
+		const actions: ConfigField = { key: 'actions', label: 'Actions', kind: 'macro' };
+		const { getByText, queryByLabelText } = render(
+			<MultiInspector {...baseProps} fields={[field(actions, [{ domain: 'light' }])]} />
 		);
-		expect(getByText('Common properties')).toBeTruthy();
+		expect(queryByLabelText('Actions')).toBeNull();
+		expect(getByText(/no settings in common/)).toBeTruthy();
 	});
 });
 
@@ -105,13 +109,13 @@ describe('MultiInspector text / number fields', () => {
 		expect(onPatchConfig).toHaveBeenCalledWith('size', 20);
 	});
 
-	it('a MIXED text field shows an empty value with a "mixed" placeholder', () => {
+	it('a MIXED text field shows an empty value with a "Mixed" placeholder', () => {
 		const { getByLabelText } = render(
 			<MultiInspector {...baseProps} fields={[field(textField, undefined, true)]} />
 		);
 		const input = getByLabelText('Label') as HTMLInputElement;
 		expect(input.value).toBe('');
-		expect(input.placeholder).toBe('mixed');
+		expect(input.placeholder).toBe('Mixed');
 	});
 
 	it('renders an UNSET (non-mixed) shared value as empty — never the string "undefined"', () => {
@@ -172,17 +176,17 @@ describe('MultiInspector select field (Downshift listbox)', () => {
 		);
 		// Open the listbox (the trigger carries the field's aria-label) and pick a value.
 		fireEvent.click(getByLabelText('Align'));
-		fireEvent.click(getByText('center'));
+		fireEvent.click(getByText('Center'));
 		expect(onPatchConfig).toHaveBeenCalledWith('align', 'center');
 	});
 
-	it('a MIXED select offers a "— mixed —" option', () => {
+	it('a MIXED select offers a "Mixed" option', () => {
 		const { getByLabelText, getByRole } = render(
 			<MultiInspector {...baseProps} fields={[field(selectField, undefined, true)]} />
 		);
 		fireEvent.click(getByLabelText('Align'));
-		// The trigger also shows the selected "— mixed —" label, so target the listbox OPTION specifically.
-		expect(getByRole('option', { name: '— mixed —' })).toBeTruthy();
+		// The trigger also shows the selected "Mixed" label, so target the listbox OPTION specifically.
+		expect(getByRole('option', { name: 'Mixed' })).toBeTruthy();
 	});
 });
 
@@ -202,25 +206,25 @@ describe('MultiInspector basis (size along the row / column)', () => {
 			<MultiInspector {...baseProps} basis="fixed" onSetBasis={onSetBasis} />
 		);
 		fireEvent.click(getByLabelText('size along the row / column'));
-		fireEvent.click(getByText('grow — stretch to fill'));
+		fireEvent.click(getByText('Fill'));
 		expect(onSetBasis).toHaveBeenCalledWith('grow');
 	});
 
-	it('a MIXED basis adds a "— mixed —" option', () => {
+	it('a MIXED basis adds a "Mixed" option', () => {
 		const { getByLabelText, getByRole } = render(<MultiInspector {...baseProps} basis="mixed" />);
 		fireEvent.click(getByLabelText('size along the row / column'));
-		// The trigger also shows the selected "— mixed —" label, so target the listbox OPTION specifically.
-		expect(getByRole('option', { name: '— mixed —' })).toBeTruthy();
+		// The trigger also shows the selected "Mixed" label, so target the listbox OPTION specifically.
+		expect(getByRole('option', { name: 'Mixed' })).toBeTruthy();
 	});
 });
 
 describe('MultiInspector docked variant', () => {
 	it('adds the docked class when docked', () => {
 		const { container } = render(<MultiInspector {...baseProps} docked />);
-		const root = container.querySelector('.inspector.multi')!;
+		const root = container.querySelector('.inspector')!;
 		expect(root.className).toContain('docked');
 		// Sanity: the same scoped query lands a single root node.
-		expect(within(root as HTMLElement).getByText('2 widgets selected')).toBeTruthy();
+		expect(within(root as HTMLElement).getByText('2 selected')).toBeTruthy();
 	});
 });
 
@@ -274,14 +278,14 @@ it('offers arrangement and a reusable widget for a valid multi-selection', () =>
 	const view = render(
 		<MultiInspector {...baseProps} onArrange={onArrange} onOp={onOp} canSaveSelection />
 	);
-	fireEvent.click(view.getByRole('button', { name: 'Arrange…' }));
+	fireEvent.click(view.getByRole('button', { name: 'Arrange' }));
 	expect(onArrange).toHaveBeenCalledOnce();
-	fireEvent.click(view.getByRole('button', { name: 'Save selection as widget' }));
+	fireEvent.click(view.getByRole('button', { name: 'Save to My widgets' }));
 	expect(onOp).toHaveBeenCalledWith({ op: 'saveSelectionWidget', ids: ['w1', 'w2'] });
 	view.rerender(
 		<MultiInspector {...baseProps} fields={[field(textField, 'label')]} onArrange={onArrange} />
 	);
-	fireEvent.click(view.getByRole('button', { name: 'Arrange…' }));
+	fireEvent.click(view.getByRole('button', { name: 'Arrange' }));
 	expect(onArrange).toHaveBeenCalledTimes(2);
-	expect(view.getByRole('button', { name: 'Save selection as widget' })).toBeDisabled();
+	expect(view.getByRole('button', { name: 'Save to My widgets' })).toBeDisabled();
 });

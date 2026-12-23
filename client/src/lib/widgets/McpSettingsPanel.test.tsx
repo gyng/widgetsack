@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import McpSettingsPanel from './McpSettingsPanel';
 import { mcpStatus, mcpSetPreferences, type McpStatus } from '../bridge/mcp';
@@ -14,32 +14,25 @@ const off: McpStatus = {
 	config: { mcpServers: { widgetsack: { command: 'widgetsack.exe', args: ['--mcp'] } } }
 };
 
-it('offers a compact stdio connection guide without browser debugging controls', async () => {
-	render(<McpSettingsPanel connectionOnly />);
-	expect(await screen.findByText('Use your existing agent')).toBeVisible();
-	expect(screen.getByText(/Model Context Protocol/)).toBeVisible();
-	expect(screen.queryByRole('checkbox', { name: 'Allow browser tools' })).toBeNull();
-	const connection = screen.getByRole('region', { name: 'MCP connection' });
-	expect(within(connection).getByRole('checkbox', { name: 'Enable MCP' })).toBeVisible();
-	expect(within(connection).getByRole('status')).toHaveTextContent('MCP is off.');
-	expect(screen.getByRole('tab', { name: 'Setup prompt' })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	expect(screen.getByLabelText('MCP client configuration')).not.toBeVisible();
-	fireEvent.click(screen.getByRole('tab', { name: 'Manual setup' }));
+it('keeps the configuration out of sight until asked', async () => {
+	render(<McpSettingsPanel />);
+	expect(await screen.findByText('MCP is off.')).toBeVisible();
+	expect(screen.getByRole('checkbox', { name: 'Enable MCP' })).toBeVisible();
+	expect(screen.queryByLabelText('MCP client configuration')).toBeNull();
+	open(/^Set up by hand/);
 	await waitFor(() =>
 		expect(
 			(screen.getByLabelText('MCP client configuration') as HTMLTextAreaElement).value
 		).toContain('--mcp')
 	);
 });
+const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 beforeEach(() => {
 	vi.resetAllMocks();
 	vi.mocked(mcpStatus).mockResolvedValue(off);
 });
 it('copies a setup prompt containing the native server configuration and handles clipboard feedback safely', async () => {
-	const view = render(<McpSettingsPanel connectionOnly />);
+	const view = render(<McpSettingsPanel />);
 	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Enable MCP' })).toBeEnabled());
 	const copy = screen.getByRole('button', { name: 'Copy setup prompt' });
 	vi.mocked(copyToClipboard).mockResolvedValueOnce(true);
@@ -80,11 +73,11 @@ it('keeps MCP and browser access off by default and copies native stdio configur
 	});
 	fireEvent.click(enabled);
 	await waitFor(() => expect(enabled).toBeChecked());
-	expect(screen.getByText('MCP settings saved.')).toBeVisible();
+	expect(screen.getByText('Saved.')).toBeVisible();
 	expect(screen.queryByText(/Restart Widgetsack to apply changes/)).toBeNull();
 	expect(mcpSetPreferences).toHaveBeenCalledWith(true, false);
 	vi.mocked(copyToClipboard).mockResolvedValue(true);
-	fireEvent.click(screen.getByRole('tab', { name: 'Manual setup' }));
+	open(/^Set up by hand/);
 	fireEvent.click(screen.getByText('Copy MCP configuration'));
 	await screen.findByText('MCP configuration copied.');
 	expect(copyToClipboard).toHaveBeenCalledWith(JSON.stringify(off.config, null, 2));
@@ -98,8 +91,11 @@ it('keeps MCP and browser access off by default and copies native stdio configur
 		browserAccess: true,
 		browserUrl: 'http://127.0.0.1:9222'
 	});
+	open(/^Browser access/);
 	fireEvent.click(screen.getByRole('checkbox', { name: 'Allow browser tools' }));
-	await screen.findByText('http://127.0.0.1:9222');
+	await screen.findByText('Port address: http://127.0.0.1:9222');
+	expect(screen.getByText(/Restart Widgetsack to apply the change/)).toBeVisible();
+	expect(screen.getByRole('button', { name: 'Browser access on' })).toBeVisible();
 	expect(mcpSetPreferences).toHaveBeenLastCalledWith(true, true);
 	unmount();
 });
@@ -136,6 +132,7 @@ it('discards late loads and saves after unmount', async () => {
 	);
 	const second = render(<McpSettingsPanel />);
 	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Enable MCP' })).toBeEnabled());
+	open(/^Browser access/);
 	fireEvent.click(screen.getByRole('checkbox', { name: 'Enable MCP' }));
 	expect(screen.getByRole('checkbox', { name: 'Allow browser tools' })).toBeDisabled();
 	second.unmount();
@@ -162,6 +159,7 @@ it('ignores late error and clipboard feedback after unmount', async () => {
 	);
 	const b = render(<McpSettingsPanel />);
 	await waitFor(() => expect(screen.getByLabelText('Enable MCP')).toBeEnabled());
+	open(/^Browser access/);
 	fireEvent.click(screen.getByLabelText('Allow browser tools'));
 	b.unmount();
 	await act(async () => rejectSave(new Error('Old save')));
@@ -174,7 +172,7 @@ it('ignores late error and clipboard feedback after unmount', async () => {
 			})
 	);
 	const c = render(<McpSettingsPanel />);
-	fireEvent.click(screen.getByRole('tab', { name: 'Manual setup' }));
+	open(/^Set up by hand/);
 	await waitFor(() => expect(screen.getByText('Copy MCP configuration')).toBeEnabled());
 	fireEvent.click(screen.getByText('Copy MCP configuration'));
 	c.unmount();

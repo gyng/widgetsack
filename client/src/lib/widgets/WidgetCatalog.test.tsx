@@ -1,44 +1,289 @@
-import { fireEvent, render } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
-import WidgetCatalog from './WidgetCatalog';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import WidgetCatalog, { groupPalette, type WidgetCatalogProps } from './WidgetCatalog';
+import { registerTemplates, unregisterTemplates } from '../core/templates';
+import { leaf, type WidgetDef } from '../core/layoutTree';
 vi.mock('./WidgetPreview', () => ({ default: () => <span>Sample widget</span> }));
 beforeEach(() => localStorage.clear());
-it('stars catalog items, filters favourites and removes a favourite without adding the item', () => {
-	const onOp = vi.fn();
-	const view = render(
-		<WidgetCatalog
-			workspace
-			widgetTypes={[
-				{ type: 'clock', label: 'Clock' },
-				{ type: 'bar', label: 'Bar' }
-			]}
-			onOp={onOp}
-		/>
-	);
-	fireEvent.click(view.getByRole('button', { name: 'Add Clock to favourites' }));
-	expect(onOp).not.toHaveBeenCalled();
-	fireEvent.click(view.getByRole('tab', { name: 'Favourites' }));
-	expect(view.getByRole('button', { name: /^Clock —/ })).toBeVisible();
-	expect(view.queryByRole('button', { name: /^Bar —/ })).toBeNull();
-	fireEvent.click(view.getByRole('button', { name: 'Remove Clock from favourites' }));
-	expect(view.getByRole('status')).toHaveTextContent('No favourites yet');
-	fireEvent.click(view.getByRole('tab', { name: 'Templates' }));
-	fireEvent.click(view.getByRole('button', { name: 'Add System monitor to favourites' }));
-	fireEvent.click(view.getByRole('tab', { name: 'Favourites' }));
-	expect(view.getByRole('button', { name: 'Set up System monitor' })).toBeVisible();
+
+const widgetTypes = [
+	{ type: 'gauge', label: 'Gauge', category: 'Meters' },
+	{ type: 'clock', label: 'Clock', category: 'Clocks' }
+];
+const clock = (id: string) =>
+	leaf({ id, type: 'clock', rect: { x: 0, y: 0, w: 1, h: 1 }, config: {} });
+const def = (id: string, name: string): WidgetDef => ({
+	id,
+	name,
+	size: { w: 100, h: 40 },
+	child: clock(`${id}-w`)
 });
-it('uses the compact category picker in Build and starts a selected built-in', () => {
-	const onNewFromWidget = vi.fn();
-	const view = render(
-		<WidgetCatalog
-			context="build"
-			workspace
-			widgetTypes={[{ type: 'clock', label: 'Clock' }]}
-			onNewFromWidget={onNewFromWidget}
-		/>
-	);
-	fireEvent.click(view.getByRole('combobox', { name: 'Catalog section' }));
-	fireEvent.click(view.getByRole('option', { name: 'Widgets' }));
-	fireEvent.click(view.getByRole('button', { name: /^Clock —/ }));
-	expect(onNewFromWidget).toHaveBeenCalledWith('clock');
+const show = (props: WidgetCatalogProps = {}) => {
+	const onOp = vi.fn();
+	const view = render(<WidgetCatalog widgetTypes={widgetTypes} onOp={onOp} {...props} />);
+	return { onOp, view };
+};
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const search = (value: string) =>
+	fireEvent.change(screen.getByLabelText('Filter the add palette'), { target: { value } });
+
+it('merges category aliases and puts uncategorized widgets last', () => {
+	const groups = groupPalette([
+		{ type: 'a', label: 'A' },
+		{ type: 'b', label: 'B', category: 'Utility' },
+		{ type: 'c', label: 'C', category: 'Utilities' },
+		{ type: 'd', label: 'D', category: 'System' }
+	]);
+	expect(groups.map((g) => [g.category, g.items.length])).toEqual([
+		['Utilities', 2],
+		['Tools', 1],
+		['Other', 1]
+	]);
+});
+
+describe('built-in widgets', () => {
+	it('adds a widget on click and carries its type when dragged', () => {
+		const { onOp } = show();
+		click(/^Gauge —/);
+		expect(onOp).toHaveBeenCalledWith({ op: 'addWidget', widgetType: 'gauge' });
+		const setData = vi.fn();
+		const row = within(screen.getByRole('region', { name: 'Meters' })).getByRole('button', {
+			name: /^Gauge —/
+		});
+		expect(row).toHaveAttribute('draggable', 'true');
+		fireEvent.dragStart(row, { dataTransfer: { setData } });
+		expect(setData).toHaveBeenCalledWith('text/x-widget-type', 'gauge');
+	});
+	it('says where a click adds, and can clear a pinned target', () => {
+		const onClearAddTarget = vi.fn();
+		const { view } = show({ addDest: 'into this row', addInto: 'this row' });
+		expect(screen.getByText('Adding into this row')).toBeVisible();
+		expect(screen.getByRole('button', { name: /^Gauge —/ })).toHaveAccessibleDescription(
+			/Click to add into this row/
+		);
+		view.rerender(<WidgetCatalog addTargetName="Side row" onClearAddTarget={onClearAddTarget} />);
+		expect(screen.getByText('Adding into Side row')).toBeVisible();
+		click('Clear add target');
+		expect(onClearAddTarget).toHaveBeenCalledOnce();
+	});
+	it('shows plugin setup under its group', () => {
+		show({ paletteSetup: { Meters: <button type="button">Configure Meters</button> } });
+		expect(
+			within(screen.getByRole('region', { name: 'Meters' })).getByRole('button', {
+				name: 'Configure Meters'
+			})
+		).toBeVisible();
+	});
+	it('starts a new widget from a built-in one in Build', () => {
+		const onNewFromWidget = vi.fn();
+		show({ context: 'build', onNewFromWidget });
+		click(/^Clock —/);
+		expect(onNewFromWidget).toHaveBeenCalledWith('clock');
+	});
+});
+
+describe('favourites', () => {
+	it('repeats favourites in a group at the top, without adding anything', () => {
+		const { onOp } = show({ defs: [def('d1', 'My Widget')] });
+		expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
+		click('Add Clock to favourites');
+		click('Templates section');
+		click('More actions for My Widget');
+		click('Add My Widget to favourites');
+		expect(
+			screen.getAllByRole('button', { name: 'Remove My Widget from favourites' })
+		).toHaveLength(2);
+		const template = screen.getByRole('button', { name: 'Add System monitor to favourites' });
+		fireEvent.click(template);
+		expect(onOp).not.toHaveBeenCalled();
+		const group = within(screen.getByRole('region', { name: 'Favourites' }));
+		expect(group.getByRole('button', { name: /^Clock —/ })).toBeVisible();
+		expect(group.getByRole('button', { name: 'Set up System monitor' })).toBeVisible();
+		expect(group.getByRole('button', { name: 'My Widget' })).toBeVisible();
+		for (const name of ['Clock', 'System monitor', 'My Widget'])
+			fireEvent.click(group.getByRole('button', { name: `Remove ${name} from favourites` }));
+		expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
+	});
+	it('lists each match once while searching', () => {
+		show();
+		click('Add Clock to favourites');
+		search('clock');
+		expect(screen.getAllByRole('button', { name: /^Clock —/ })).toHaveLength(1);
+	});
+});
+
+describe('templates', () => {
+	it('keeps templates folded until opened, then adds one', () => {
+		const onPreviewTemplate = vi.fn();
+		const { onOp } = show({ onPreviewTemplate });
+		expect(screen.queryByRole('button', { name: /^Now playing/ })).toBeNull();
+		click('Templates section');
+		click(/^Now playing/);
+		expect(onOp).toHaveBeenCalledWith({ op: 'insertTemplate', templateId: 'nowplaying' });
+		click('More actions for System monitor');
+		click('Preview System monitor in the widget builder');
+		expect(onPreviewTemplate).toHaveBeenCalledWith('system');
+	});
+	it('asks for a template’s options before adding it', () => {
+		const { onOp } = show();
+		click('Templates section');
+		click('Set up Clock (JP weekday)');
+		const dialog = within(screen.getByRole('dialog', { name: 'Set up Clock (JP weekday)' }));
+		fireEvent.click(dialog.getByLabelText('Clock (JP weekday) — Weekday'));
+		fireEvent.click(screen.getByText('English', { selector: '.np-select-opt-label' }));
+		fireEvent.click(dialog.getByRole('button', { name: 'Add to layout' }));
+		expect(onOp).toHaveBeenCalledWith(
+			expect.objectContaining({
+				op: 'insertTemplate',
+				templateId: 'clock-jp',
+				options: expect.objectContaining({ weekdayLang: 'en' })
+			})
+		);
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+	it('keeps the draft on Cancel and Escape, and returns focus to the row', () => {
+		const { onOp } = show();
+		click('Templates section');
+		const row = screen.getByRole('button', { name: 'Set up CLI Command' });
+		fireEvent.click(row);
+		const input = screen.getByLabelText('CLI Command — Shell command');
+		expect(input).toHaveFocus();
+		fireEvent.change(input, { target: { value: 'Get-Date' } });
+		fireEvent.keyDown(input, { key: 'Tab' });
+		click('Cancel');
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(row).toHaveFocus();
+		fireEvent.click(row);
+		expect(screen.getByLabelText('CLI Command — Shell command')).toHaveValue('Get-Date');
+		// Escape that closed an open select must not close the dialog too.
+		const handled = new KeyboardEvent('keydown', {
+			key: 'Escape',
+			bubbles: true,
+			cancelable: true
+		});
+		handled.preventDefault();
+		fireEvent(screen.getByRole('dialog'), handled);
+		expect(screen.getByRole('dialog')).toBeVisible();
+		fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(row).toHaveFocus();
+		expect(onOp).not.toHaveBeenCalled();
+	});
+	it('names an option without a label by its key', () => {
+		registerTemplates('Pack', [
+			{
+				id: 'pack-1',
+				name: 'Packed',
+				description: '',
+				size: { w: 10, h: 10 },
+				params: [{ key: 'city', target: 'unit.config.city' }],
+				tree: () => clock('p')
+			}
+		]);
+		try {
+			const { view } = show();
+			click('Templates · Pack section');
+			click('Set up Packed');
+			expect(screen.getByLabelText('Packed — city')).toBeVisible();
+			view.unmount();
+		} finally {
+			unregisterTemplates('Pack');
+		}
+	});
+});
+
+describe('saved widgets', () => {
+	it('inserts a linked copy', () => {
+		const { onOp } = show({ defs: [def('d1', 'My Widget')] });
+		click('My Widget');
+		expect(onOp).toHaveBeenCalledWith({ op: 'insertWidget', defId: 'd1' });
+	});
+	it('hides widgets that would make the one being designed contain itself', () => {
+		const wrapper: WidgetDef = {
+			...def('wrap', 'Wrapper'),
+			child: {
+				id: 'g',
+				unit: { id: 'g', kind: 'group', def: 'self', size: { w: 1, h: 1 }, child: clock('x') }
+			}
+		};
+		show({
+			defs: [def('self', 'Designed'), wrapper, def('d1', 'My Widget')],
+			editingDefId: 'self'
+		});
+		expect(screen.getByRole('button', { name: 'My Widget' })).toBeVisible();
+		expect(screen.queryByRole('button', { name: 'Designed' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Wrapper' })).toBeNull();
+	});
+	it('deletes through the host’s handler, else as a plain op', () => {
+		const onDeleteDef = vi.fn();
+		const { onOp, view } = show({ defs: [def('d1', 'My Widget')], onDeleteDef });
+		click('More actions for My Widget');
+		click('Delete My Widget from My widgets');
+		expect(onDeleteDef).toHaveBeenCalledWith('d1', 'My Widget');
+		expect(onOp).not.toHaveBeenCalled();
+		view.rerender(<WidgetCatalog defs={[def('d1', 'My Widget')]} onOp={onOp} />);
+		click('Delete My Widget from My widgets');
+		expect(onOp).toHaveBeenCalledWith({ op: 'deleteDef', defId: 'd1' });
+	});
+});
+
+it('searches widgets, templates and saved widgets together', () => {
+	show({ defs: [def('d1', 'My Clock')] });
+	search('clock');
+	expect(screen.getByRole('button', { name: /^Clock —/ })).toBeVisible();
+	expect(screen.getByRole('button', { name: 'Set up Clock (JP weekday)' })).toBeVisible();
+	expect(screen.getByRole('button', { name: 'My Clock' })).toBeVisible();
+	expect(screen.queryByRole('button', { name: /^Gauge —/ })).toBeNull();
+	search('zzz-nothing');
+	expect(screen.getByRole('status')).toHaveTextContent('No matches for “zzz-nothing”.');
+});
+
+it('does nothing without handlers', () => {
+	render(<WidgetCatalog widgetTypes={widgetTypes} addTargetName="Row" />);
+	click(/^Gauge —/);
+	click('Clear add target');
+	expect(screen.getByText('Adding into Row')).toBeVisible();
+});
+
+describe('hover sample', () => {
+	it('opens after a pause beside the row, on the side with room', () => {
+		vi.useFakeTimers();
+		try {
+			show();
+			const row = screen.getByRole('button', { name: /^Gauge —/ });
+			fireEvent.mouseEnter(row);
+			expect(screen.queryByRole('tooltip')).toBeNull();
+			fireEvent.mouseEnter(screen.getByRole('button', { name: /^Clock —/ })); // replaces the first
+			act(() => vi.advanceTimersByTime(300));
+			const tip = screen.getByRole('tooltip');
+			expect(tip).toHaveTextContent('Sample widget');
+			expect(tip).toHaveTextContent('Click to add · drag to place');
+			expect(tip.style.left).toBe('12px');
+			fireEvent.mouseLeave(row);
+			expect(screen.queryByRole('tooltip')).toBeNull();
+			row.parentElement!.getBoundingClientRect = () =>
+				({ left: 900, right: 1100, top: 100 }) as DOMRect;
+			fireEvent.mouseEnter(row);
+			act(() => vi.advanceTimersByTime(300));
+			expect(screen.getByRole('tooltip').style.left).toBe('640px');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+	it('leaves the description out when there is none, and drops a pending sample on unmount', () => {
+		vi.useFakeTimers();
+		try {
+			const { view } = show({ defs: [def('d1', 'My Widget')] });
+			const row = screen.getByRole('button', { name: 'My Widget' });
+			fireEvent.mouseEnter(row);
+			act(() => vi.advanceTimersByTime(300));
+			expect(screen.getByRole('tooltip')).toHaveTextContent('My WidgetClick to add a linked copy');
+			fireEvent.mouseEnter(row);
+			view.unmount();
+			act(() => vi.advanceTimersByTime(300));
+			expect(screen.queryByRole('tooltip')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

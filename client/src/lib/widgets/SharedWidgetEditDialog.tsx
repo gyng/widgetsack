@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { useFocusTrap } from './canvas/useFocusTrap';
+import { Action, Actions, Note } from '../studio/kit';
+import Dialog from '../studio/Dialog';
 
 export default function SharedWidgetEditDialog({
 	name,
@@ -21,62 +20,32 @@ export default function SharedWidgetEditDialog({
 	onCopy: () => void;
 	onClose: () => void;
 }) {
-	const dialog = useRef<HTMLDivElement>(null);
-	const { onKeyDown } = useFocusTrap(dialog, true);
-	useEffect(() => {
-		const opener = document.activeElement as HTMLElement;
-		dialog.current!.querySelector<HTMLButtonElement>('button')!.focus();
-		return () => opener.focus();
-	}, []);
-	return createPortal(
-		<div className="template-setup-backdrop">
-			<div
-				className="inspector template-setup"
-				role="dialog"
-				aria-modal="true"
-				aria-label={`Edit ${name}`}
-				ref={dialog}
-				onKeyDown={(event) => {
-					if (event.key === 'Escape') {
-						event.preventDefault();
-						event.stopPropagation();
-						onClose();
-					} else onKeyDown(event);
-				}}
-			>
-				<h2>Edit {name}</h2>
-				<p>Choose which copies should receive your changes.</p>
-				<div className="reuse-card">
-					<strong>{usage}</strong>
-					<ul>
-						{locations.map((location) => (
-							<li key={location.key}>
-								{location.key} · {location.count}
-							</li>
-						))}
-					</ul>
-				</div>
-				<button type="button" onClick={onCopy}>
-					{placement ? 'Edit only this placement' : 'Make a copy'}
-				</button>
-				<small className="field-help">
+	return (
+		<Dialog title={`Edit ${name}`} onClose={onClose}>
+			<p>{usage}</p>
+			<ul className="st-note">
+				{locations.map((location) => (
+					<li key={location.key}>
+						{location.key}: {location.count}
+					</li>
+				))}
+			</ul>
+			<div className="st-gap-above">
+				<Note>
 					{placement
-						? 'Creates an independent widget for this placement. Other copies keep their existing source.'
-						: 'Creates a separate widget in My widgets and keeps the original.'}
-				</small>
-				<button type="button" disabled={loading} onClick={onEdit}>
-					Edit all linked copies
-				</button>
-				<small className="field-help">
-					Updates the shared widget everywhere it is used, including saved layouts.
-				</small>
-				<div className="template-setup-actions">
-					<button type="button" onClick={onClose}>
-						Cancel
-					</button>
-				</div>
+						? 'Edit only this one to turn it into a separate widget. Editing all copies also changes saved layouts.'
+						: 'A copy leaves the original as it is. Editing all copies also changes saved layouts.'}
+				</Note>
 			</div>
-		</div>,
-		document.body
+			<Actions>
+				<Action onClick={onCopy}>{placement ? 'Edit only this placement' : 'Make a copy'}</Action>
+				<Action disabled={loading} onClick={onEdit}>
+					Edit all linked copies
+				</Action>
+				<Action tone="quiet" onClick={onClose}>
+					Cancel
+				</Action>
+			</Actions>
+		</Dialog>
 	);
 }

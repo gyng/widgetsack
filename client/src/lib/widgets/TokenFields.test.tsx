@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import TokenFields from './TokenFields';
+import { sentence } from '../studio/properties/text';
 import { TOKEN_FIELDS } from './themeTokens';
 
 const COLOR = TOKEN_FIELDS.find((t) => t.kind === 'color')!;
@@ -13,16 +14,16 @@ describe('TokenFields', () => {
 			<TokenFields values={{}} onSet={vi.fn()} onClear={vi.fn()} />
 		);
 		for (const t of TOKEN_FIELDS) {
-			expect(getAllByText(t.label).length).toBeGreaterThan(0); // the <label> text
+			expect(getAllByText(sentence(t.label)).length).toBeGreaterThan(0); // the <label> text
 		}
 		// Each colour token renders a ColorField (swatch + text); each font/text token a plain input.
 		const colorCount = TOKEN_FIELDS.filter((t) => t.kind === 'color').length;
-		expect(container.querySelectorAll('.color-field').length).toBe(colorCount);
+		expect(container.querySelectorAll('.st-color').length).toBe(colorCount);
 		// A colour field exposes a swatch control labelled by the token.
 		expect(getByLabelText(`${COLOR.label} swatch`)).toBeTruthy();
 		// Font/text tokens render a labelled text input that is not a ColorField.
-		expect(getByLabelText(FONT.label).closest('.color-field')).toBeNull();
-		expect(getByLabelText(TEXT.label).closest('.color-field')).toBeNull();
+		expect(getByLabelText(FONT.label).closest('.st-color')).toBeNull();
+		expect(getByLabelText(TEXT.label).closest('.st-color')).toBeNull();
 	});
 
 	it('only the font field references the shared datalist', () => {
@@ -64,8 +65,8 @@ describe('TokenFields', () => {
 	it('editing the colour text field commits via onSet', () => {
 		const onSet = vi.fn();
 		const { container } = render(<TokenFields values={{}} onSet={onSet} onClear={vi.fn()} />);
-		// The colour fields render first; the first .cf-text is the first colour token's text input.
-		const input = container.querySelector('.cf-text') as HTMLInputElement;
+		// The colour fields render first; the first .st-color > .st-input is the first colour token's text input.
+		const input = container.querySelector('.st-color > .st-input') as HTMLInputElement;
 		fireEvent.change(input, { target: { value: '#123456' } });
 		fireEvent.blur(input);
 		expect(onSet).toHaveBeenCalledWith(TOKEN_FIELDS[0].key, '#123456');
@@ -78,10 +79,9 @@ describe('TokenFields', () => {
 				baseValues={{ [TEXT.key]: '2px' }}
 				onSet={vi.fn()}
 				onClear={vi.fn()}
-				labelClassName="full"
 			/>
 		);
-		const dirtyLabels = container.querySelectorAll('label.full.dirty');
+		const dirtyLabels = container.querySelectorAll('label[data-dirty="true"]');
 		expect(dirtyLabels.length).toBe(1);
 	});
 
@@ -94,7 +94,7 @@ describe('TokenFields', () => {
 				onClear={vi.fn()}
 			/>
 		);
-		expect(container.querySelectorAll('label.dirty').length).toBe(0);
+		expect(container.querySelectorAll('label[data-dirty="true"]').length).toBe(0);
 	});
 
 	it('shows a singular clear button for one override and calls onClear', () => {
@@ -127,5 +127,15 @@ describe('TokenFields', () => {
 	it('renders no clear button when there are no overrides', () => {
 		const { queryByRole } = render(<TokenFields values={{}} onSet={vi.fn()} onClear={vi.fn()} />);
 		expect(queryByRole('button', { name: /Clear/ })).toBeNull();
+	});
+
+	it('offers presets only where they can be applied', () => {
+		const onApply = vi.fn();
+		const props = { values: {}, onSet: vi.fn(), onClear: vi.fn() };
+		const view = render(<TokenFields {...props} />);
+		expect(view.queryByRole('button', { name: 'Apply design preset' })).toBeNull();
+		view.rerender(<TokenFields {...props} onApply={onApply} />);
+		fireEvent.click(view.getByRole('button', { name: 'Apply design preset' }));
+		expect(onApply).toHaveBeenCalledOnce();
 	});
 });

@@ -1,157 +1,117 @@
-// The container "Visibility / condition" editor (presentational molecule for the Inspector): turn any
-// container conditional — show/hide its contents at runtime when an application is open or a sensor
-// compares a certain way. Emits a whole Condition (or undefined to clear) via onChange; the Inspector
-// routes that into patchContainer({ condition }). Text fields commit on blur (no undo spam); selects
-// and toggles commit immediately. See core/condition.ts for the schema + evaluation.
+// When a container shows: always, while an app is open, or by a sensor value. Emits a whole Condition,
+// or undefined for "always". Text commits on blur, so typing is one undo step; the rest commits at once.
+// See core/condition.ts for the schema and how it is evaluated.
 import { COMPARE_OPS, type CompareOp, type Condition } from '../core/condition';
+import { Field, Input, Switch } from '../studio/kit';
 import Select from './Select';
-import './ConditionEditor.css';
 
 const OP_LABELS: Record<CompareOp, string> = {
-	'>': '> greater than',
-	'>=': '≥ at least',
-	'<': '< less than',
-	'<=': '≤ at most',
-	'==': '= equals',
-	'!=': '≠ not equals'
+	'>': 'Greater than',
+	'>=': 'At least',
+	'<': 'Less than',
+	'<=': 'At most',
+	'==': 'Equal to',
+	'!=': 'Not equal to'
 };
 
 type Props = {
 	value?: Condition;
-	sensors?: string[]; // sensor ids for the 'sensor' kind picker
+	sensors?: string[];
 	onChange: (condition: Condition | undefined) => void;
 	dirty?: boolean;
 };
 
 export default function ConditionEditor({ value, sensors = [], onChange, dirty }: Props) {
-	const enabled = !!value;
 	const negate = !!value?.negate;
 
-	// Build the patched condition and emit it. Always re-attaches `negate` so toggling kind keeps it.
-	const emit = (next: Condition | undefined) => onChange(next);
+	const setKind = (kind: string) => {
+		if (kind === 'always') onChange(undefined);
+		// A sensor condition needs a real sensor: with none, it would be dropped on the next load.
+		else if (kind === 'sensor' && sensors.length > 0)
+			onChange({ kind: 'sensor', sensorId: sensors[0], op: '>', value: '', negate });
+		else onChange(value ? { kind: 'appOpen', negate } : { kind: 'appOpen' });
+	};
+
+	const text = (
+		label: string,
+		current: string,
+		placeholder: string,
+		commit: (text: string) => void,
+		help?: string
+	) => (
+		<Field label={label} help={help}>
+			<Input
+				key={current}
+				aria-label={label}
+				defaultValue={current}
+				placeholder={placeholder}
+				onBlur={(e) => commit(e.currentTarget.value)}
+			/>
+		</Field>
+	);
 
 	return (
-		<div className={['cond-editor', dirty && 'dirty'].filter(Boolean).join(' ')}>
-			<label className="check">
-				<input
-					type="checkbox"
-					checked={enabled}
-					onChange={(e) => emit(e.currentTarget.checked ? { kind: 'appOpen' } : undefined)}
+		<>
+			<Field label="Show" dirty={dirty}>
+				<Select
+					value={value?.kind ?? 'always'}
+					options={[
+						{ value: 'always', label: 'Always' },
+						{ value: 'appOpen', label: 'When an app is open' },
+						{ value: 'sensor', label: 'By a sensor value' }
+					]}
+					onChange={setKind}
+					aria-label="condition type"
 				/>
-				Conditional — show / hide at runtime
-			</label>
-
-			{enabled && value && (
+			</Field>
+			{value?.kind === 'appOpen' && (
 				<>
-					<label className="full">
-						when
-						<Select
-							value={value.kind}
-							options={[
-								{ value: 'appOpen', label: 'an application is open' },
-								{ value: 'sensor', label: 'a sensor value' }
-							]}
-							onChange={(kind) =>
-								// Only switch to a sensor condition when there's a real sensor to bind — otherwise
-								// it'd persist an empty sensorId that parseCondition drops on reload, silently
-								// losing the condition. With none available, stay on appOpen.
-								emit(
-									kind === 'sensor' && sensors.length > 0
-										? { kind: 'sensor', sensorId: sensors[0], op: '>', value: '', negate }
-										: { kind: 'appOpen', negate }
-								)
-							}
-							aria-label="condition type"
-						/>
-					</label>
-
-					{value.kind === 'appOpen' ? (
-						<>
-							<label className="full">
-								exe (e.g. spotify.exe)
-								<input
-									type="text"
-									key={`exe:${value.matchExe ?? ''}`}
-									defaultValue={value.matchExe ?? ''}
-									placeholder="spotify.exe"
-									spellCheck={false}
-									onBlur={(e) =>
-										emit({ ...value, matchExe: e.currentTarget.value.trim() || undefined })
-									}
-								/>
-							</label>
-							<label className="full">
-								window title (glob: * ?)
-								<input
-									type="text"
-									key={`title:${value.matchTitle ?? ''}`}
-									defaultValue={value.matchTitle ?? ''}
-									placeholder="* - YouTube*"
-									spellCheck={false}
-									onBlur={(e) =>
-										emit({ ...value, matchTitle: e.currentTarget.value.trim() || undefined })
-									}
-								/>
-							</label>
-							<label className="full">
-								window class (glob)
-								<input
-									type="text"
-									key={`class:${value.matchClass ?? ''}`}
-									defaultValue={value.matchClass ?? ''}
-									placeholder="Chrome_WidgetWin_1"
-									spellCheck={false}
-									onBlur={(e) =>
-										emit({ ...value, matchClass: e.currentTarget.value.trim() || undefined })
-									}
-								/>
-							</label>
-						</>
-					) : (
-						<div className="row2">
-							<label>
-								sensor
-								<Select
-									value={value.sensorId}
-									options={sensors.map((s) => ({ value: s, label: s }))}
-									placeholder="pick a sensor"
-									onChange={(sensorId) => emit({ ...value, sensorId })}
-									aria-label="condition sensor"
-								/>
-							</label>
-							<label>
-								is
-								<Select
-									value={value.op}
-									options={COMPARE_OPS.map((op) => ({ value: op, label: OP_LABELS[op] }))}
-									onChange={(op) => emit({ ...value, op: op as CompareOp })}
-									aria-label="condition operator"
-								/>
-							</label>
-							<label>
-								value
-								<input
-									type="text"
-									key={`val:${value.value}`}
-									defaultValue={value.value}
-									placeholder="80 / on"
-									spellCheck={false}
-									onBlur={(e) => emit({ ...value, value: e.currentTarget.value })}
-								/>
-							</label>
-						</div>
+					{text('App', value.matchExe ?? '', 'spotify.exe', (next) =>
+						onChange({ ...value, matchExe: next.trim() || undefined })
 					)}
-
-					<label className="check">
-						<input
-							type="checkbox"
-							checked={negate}
-							onChange={(e) => emit({ ...value, negate: e.currentTarget.checked || undefined })}
-						/>
-						Invert — hide (instead of show) when matched
-					</label>
+					{text('Window title', value.matchTitle ?? '', '* - YouTube*', (next) =>
+						onChange({ ...value, matchTitle: next.trim() || undefined })
+					)}
+					{text(
+						'Window class',
+						value.matchClass ?? '',
+						'Chrome_WidgetWin_1',
+						(next) => onChange({ ...value, matchClass: next.trim() || undefined }),
+						'In a title or class, * matches any text and ? one character.'
+					)}
 				</>
 			)}
-		</div>
+			{value?.kind === 'sensor' && (
+				<>
+					<Field label="Sensor">
+						<Select
+							value={value.sensorId}
+							options={sensors.map((s) => ({ value: s, label: s }))}
+							placeholder="Pick a sensor"
+							onChange={(sensorId) => onChange({ ...value, sensorId })}
+							aria-label="condition sensor"
+						/>
+					</Field>
+					<Field label="Is">
+						<Select
+							value={value.op}
+							options={COMPARE_OPS.map((op) => ({ value: op, label: OP_LABELS[op] }))}
+							onChange={(op) => onChange({ ...value, op: op as CompareOp })}
+							aria-label="condition operator"
+						/>
+					</Field>
+					{text('Value', value.value, '80 or on', (next) => onChange({ ...value, value: next }))}
+				</>
+			)}
+			{value && (
+				<Field label="Hide instead">
+					<Switch
+						aria-label="Hide instead"
+						checked={negate}
+						onChange={(e) => onChange({ ...value, negate: e.currentTarget.checked || undefined })}
+					/>
+				</Field>
+			)}
+		</>
 	);
 }

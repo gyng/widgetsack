@@ -1,13 +1,12 @@
-// The studio's theme picker (Themes section): the synthetic "(default)" reset, then the built-in
-// presets grouped Classic / Light / Dark / Fun, then the user's own themes ("Your themes") — a
-// responsive grid of swatch cards (the grid + card look lives in NavRail.css). The active card is
-// badged + highlighted. Built-ins are immutable, so they expose only "duplicate to edit" (⎘); user
-// themes get edit (✎) / duplicate (⎘) / delete (✕). A filter box appears once the list is long
-// enough to be worth searching, and matches across every group by label.
-import { useState } from 'react';
+// The studio's theme picker (Themes page): the synthetic "Default" reset, then the built-in presets by
+// group, then the user's own themes. Each card is painted in its theme's own surface and text colour,
+// with two bars for accent and text. Built-ins are immutable, so they only offer Duplicate; user themes
+// also get Edit and Delete. A filter appears once the list is long enough to be worth searching.
+import { useState, type ReactNode } from 'react';
 import { DEFAULT_THEME_SWATCH } from '../core/builtinThemes';
 import type { Swatch } from '../core/tokens';
-import ColorSwatch from './ColorSwatch';
+import { Action, Input, Label, Note } from '../studio/kit';
+import './ThemeList.css';
 
 /** Case-insensitive substring filter over a list of labels (pure — unit-tested). Empty query → all. */
 export function filterThemes(names: string[], query: string): string[] {
@@ -22,77 +21,63 @@ const FILTER_THRESHOLD = 8;
 export type ThemeItem = { value: string; label: string; swatch?: Swatch };
 export type ThemeGroup = { key: string; label: string; items: ThemeItem[] };
 
-function ThemeRow({
-	value,
-	label,
-	swatch,
+const DEFAULT_ITEM: ThemeItem = { value: '', label: 'Default', swatch: DEFAULT_THEME_SWATCH };
+
+type Actions = {
+	onEdit?: (value: string) => void;
+	onDuplicate?: (value: string) => void;
+	onDelete?: (value: string) => void;
+};
+
+function ThemeCard({
+	item: { value, label, swatch },
 	active,
 	onPick,
 	onEdit,
 	onDuplicate,
 	onDelete
-}: {
-	value: string;
-	label: string;
-	swatch?: Swatch;
-	active: boolean;
-	onPick: (value: string) => void;
-	// Per-row actions. A built-in passes only `onDuplicate` (fork-to-edit); a user theme passes all
-	// three; the "(default)" reset passes none. Each is keyed off the row's selection `value`.
-	onEdit?: (value: string) => void;
-	onDuplicate?: (value: string) => void;
-	onDelete?: (value: string) => void;
-}) {
-	const hasActions = Boolean(onEdit || onDuplicate || onDelete);
+}: { item: ThemeItem; active: boolean; onPick: (value: string) => void } & Actions) {
 	return (
-		<div className={['theme-item', active && 'cur'].filter(Boolean).join(' ')}>
+		<div
+			className="st-theme"
+			data-theme-value={value}
+			data-on={active}
+			data-actions={Boolean(onDuplicate)}
+			style={swatch && { background: swatch.bg, color: swatch.fg }}
+		>
 			<button
 				type="button"
-				className={['theme-row', active && 'active'].filter(Boolean).join(' ')}
+				className="st-theme-main"
 				title={label}
 				aria-pressed={active}
 				onClick={() => onPick(value)}
 			>
-				<ColorSwatch sw={swatch} />
-				<span className="theme-card-foot">
-					<span className="rp-id">{label}</span>
-					{active ? <span className="rp-badge">active</span> : null}
-				</span>
+				<span className="st-item-name">{label}</span>
+				{swatch && (
+					<span className="st-theme-bars" aria-hidden="true">
+						<i style={{ background: swatch.accent }} />
+						<i style={{ background: swatch.fg }} />
+					</span>
+				)}
 			</button>
-			{hasActions && (
-				<span className="theme-acts">
+			{onDuplicate && (
+				<span className="st-theme-actions">
 					{onEdit && (
-						<button
-							type="button"
-							className="dl-icon"
-							title={`Edit "${label}" CSS`}
-							aria-label={`Edit ${label} CSS`}
-							onClick={() => onEdit(value)}
-						>
-							✎
-						</button>
+						<Action aria-label={`Edit ${label} CSS`} onClick={() => onEdit(value)}>
+							Edit
+						</Action>
 					)}
-					{onDuplicate && (
-						<button
-							type="button"
-							className="dl-icon"
-							title={`Duplicate "${label}" to a new editable theme`}
-							aria-label={`Duplicate ${label}`}
-							onClick={() => onDuplicate(value)}
-						>
-							⎘
-						</button>
-					)}
+					<Action
+						title="Make an editable copy"
+						aria-label={`Duplicate ${label}`}
+						onClick={() => onDuplicate(value)}
+					>
+						Duplicate
+					</Action>
 					{onDelete && (
-						<button
-							type="button"
-							className="dl-icon dl-del"
-							title={`Delete "${label}"`}
-							aria-label={`Delete ${label}`}
-							onClick={() => onDelete(value)}
-						>
-							✕
-						</button>
+						<Action aria-label={`Delete ${label}`} onClick={() => onDelete(value)}>
+							Delete
+						</Action>
 					)}
 				</span>
 			)}
@@ -100,7 +85,7 @@ function ThemeRow({
 	);
 }
 
-type Props = {
+export type ThemeListProps = {
 	groups: ThemeGroup[]; // built-in presets, grouped (item.value = `builtin:<id>`)
 	userThemes: ThemeItem[]; // the user's own themes (value = filename), with parsed swatches
 	active: string; // current selection ('' = default)
@@ -118,7 +103,7 @@ export default function ThemeList({
 	onEdit,
 	onDuplicate,
 	onDelete
-}: Props) {
+}: ThemeListProps) {
 	const [query, setQuery] = useState('');
 	const q = query.trim().toLowerCase();
 	const match = (label: string) => q === '' || label.toLowerCase().includes(q);
@@ -128,81 +113,54 @@ export default function ThemeList({
 		.map((g) => ({ ...g, items: g.items.filter((it) => match(it.label)) }))
 		.filter((g) => g.items.length > 0);
 	const shownUser = userThemes.filter((it) => match(it.label));
-	const showDefault = match('(default)');
+	const showDefault = match(DEFAULT_ITEM.label);
 
 	const total = groups.reduce((n, g) => n + g.items.length, 0) + userThemes.length + 1; // + default
 	const shown =
 		shownGroups.reduce((n, g) => n + g.items.length, 0) + shownUser.length + (showDefault ? 1 : 0);
 
+	const cards = (items: ThemeItem[], actions: Actions = {}): ReactNode => (
+		<div className="st-themes" data-wide={Boolean(actions.onDelete)}>
+			{items.map((item) => (
+				<ThemeCard
+					key={item.value}
+					item={item}
+					active={active === item.value}
+					onPick={onPick}
+					{...actions}
+				/>
+			))}
+		</div>
+	);
+
 	return (
 		<>
 			{total - 1 > FILTER_THRESHOLD && (
-				<div className="rp-filter">
-					<input
+				<div className="st-filter">
+					<Input
 						type="search"
 						value={query}
-						placeholder="Filter themes…"
+						placeholder="Filter themes"
 						aria-label="Filter themes"
-						onInput={(e) => setQuery(e.currentTarget.value)}
+						onChange={(e) => setQuery(e.currentTarget.value)}
 					/>
-					<span className="rp-count">{shown !== total ? `${shown} / ${total}` : total}</span>
+					<span className="st-mute">{shown !== total ? `${shown} / ${total}` : total}</span>
 				</div>
 			)}
-			{shown === 0 ? (
-				<div className="rp-stub">No themes match.</div>
-			) : (
-				<>
-					{showDefault && (
-						<div className="theme-list">
-							<ThemeRow
-								label="(default)"
-								value=""
-								swatch={DEFAULT_THEME_SWATCH}
-								active={active === ''}
-								onPick={onPick}
-							/>
-						</div>
-					)}
-					{shownGroups.map((g) => (
-						<div key={g.key} className="theme-group">
-							<div className="rp-hd">{g.label}</div>
-							<div className="theme-list">
-								{g.items.map((it) => (
-									<ThemeRow
-										key={it.value}
-										value={it.value}
-										label={it.label}
-										swatch={it.swatch}
-										active={active === it.value}
-										onPick={onPick}
-										onDuplicate={onDuplicate}
-									/>
-								))}
-							</div>
-						</div>
-					))}
-					{shownUser.length > 0 && (
-						<div className="theme-group">
-							<div className="rp-hd">Your themes</div>
-							<div className="theme-list">
-								{shownUser.map((it) => (
-									<ThemeRow
-										key={it.value}
-										value={it.value}
-										label={it.label}
-										swatch={it.swatch}
-										active={active === it.value}
-										onPick={onPick}
-										onEdit={onEdit}
-										onDuplicate={onDuplicate}
-										onDelete={onDelete}
-									/>
-								))}
-							</div>
-						</div>
-					)}
-				</>
+			{shown === 0 && <Note>No themes match.</Note>}
+			{showDefault && cards([DEFAULT_ITEM])}
+			{shownUser.length > 0 && (
+				<section>
+					<Label>Your themes</Label>
+					{cards(shownUser, { onEdit, onDuplicate, onDelete })}
+				</section>
 			)}
+			{shownGroups.map((g) => (
+				<section key={g.key}>
+					<Label>{g.label}</Label>
+					{cards(g.items, { onDuplicate })}
+				</section>
+			))}
 		</>
 	);
 }

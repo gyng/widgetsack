@@ -3,7 +3,7 @@
 <!-- Generated from the expression helpers, value formats, and widget registry. -->
 
 Use formulas to calculate numeric values. Use text templates to combine text with sensor readings.
-Enter these values in the fields marked **(formula)** in the Inspector.
+Enter these values in the fields marked **(formula)** in the right column of Studio.
 
 | Input | Use | Example |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Use a text template when you need labels, calculations, or several readings.
 
 ## Fields that accept formulas and templates
 
-The Inspector marks these fields **(formula)**:
+Studio marks these fields **(formula)**:
 
 | widget | field | accepts | notes |
 | --- | --- | --- | --- |

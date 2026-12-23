@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchConsole, gotoStudio, addWidget } from './helpers';
+import { watchConsole, gotoStudio, addWidget, openPart, properties } from './helpers';
 
 test('dial timer previews the setting, starts on release, and returns toward zero', async ({
 	page
@@ -42,9 +42,9 @@ test('timer style is selectable in the studio and design gestures cannot start i
 	const timer = await addWidget(page, 'Timer');
 	await expect(timer.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
 	await expect(timer.getByRole('button', { name: 'Reset', exact: true })).toBeDisabled();
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
+	await openPart(properties(page), 'Appearance');
 	await page.getByRole('combobox', { name: 'style', exact: true }).click();
-	await page.locator('.np-select-option', { hasText: /^dial$/ }).click();
+	await page.locator('.np-select-option', { hasText: /^dial$/i }).click();
 	await expect(timer.locator('.timer-dial')).toBeVisible();
 	await expect(timer.getByRole('slider')).toHaveAttribute('aria-disabled', 'true');
 });

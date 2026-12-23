@@ -1,0 +1,71 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { AutoTheme } from '../../widgets/canvas/useAutoTheme';
+import ThemesPage from './ThemesPage';
+
+const auto = (over: Partial<AutoTheme> = {}): AutoTheme => ({
+	canAuto: true,
+	busy: false,
+	status: 'idle',
+	run: vi.fn(() => Promise.resolve()),
+	resetStatus: vi.fn(),
+	...over
+});
+const page = (active = '', autoTheme = auto()) => {
+	const onEditCss = vi.fn();
+	render(
+		<ThemesPage
+			themes={{
+				groups: [{ key: 'dark', label: 'Dark', items: [{ value: 'builtin:nord', label: 'Nord' }] }],
+				userThemes: [{ value: 'mine', label: 'mine' }],
+				active,
+				onPick: vi.fn(),
+				onEdit: vi.fn(),
+				onDuplicate: vi.fn(),
+				onDelete: vi.fn()
+			}}
+			onEditCss={onEditCss}
+			autoTheme={autoTheme}
+			tokens={{ values: {}, onSet: vi.fn(), onClear: vi.fn() }}
+		/>
+	);
+	return onEditCss;
+};
+const openColors = () => fireEvent.click(screen.getByRole('button', { name: 'Edit colors' }));
+
+describe('ThemesPage', () => {
+	it.each([
+		['', 'New theme'],
+		['builtin:nord', 'New from this theme'],
+		['mine', 'Edit theme CSS']
+	])('with "%s" active, the CSS action reads "%s"', (active, name) => {
+		const onEditCss = page(active);
+		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Themes');
+		fireEvent.click(screen.getByRole('button', { name }));
+		expect(onEditCss).toHaveBeenCalledOnce();
+	});
+
+	it('keeps colors closed, then shows the preview and takes colors from the background', () => {
+		const autoTheme = auto();
+		page('', autoTheme);
+		expect(screen.queryByRole('group', { name: 'Theme preview' })).toBeNull();
+		openColors();
+		expect(screen.getByRole('group', { name: 'Theme preview' })).toBeVisible();
+		fireEvent.click(screen.getByRole('button', { name: 'Use background image colors' }));
+		expect(autoTheme.run).toHaveBeenCalledOnce();
+	});
+
+	it('is disabled while reading, and says how it ended', () => {
+		page('', auto({ busy: true, status: 'done' }));
+		openColors();
+		expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled();
+		expect(screen.getByText('Applied to your widgets.')).toBeVisible();
+	});
+
+	it('reports a failure, and explains when there is no image to read', () => {
+		page('', auto({ canAuto: false, status: 'fail' }));
+		openColors();
+		expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t read the image’s colors.');
+		expect(screen.getByText(/set an image background first/)).toBeVisible();
+	});
+});

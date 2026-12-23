@@ -1,6 +1,6 @@
 # Custom HTML widgets
 
-Add **Custom HTML** from the Studio palette to build a self-contained widget with HTML,
+In **Layout**, select **Add**, then **Custom HTML**, to build a self-contained widget with HTML,
 CSS and JavaScript. These source fields live in the widget config, so layouts and exported
 sacks carry the widget without a separate installation. The default example displays CPU
 usage. An agent can edit the same fields through the widget catalog and layout tools.

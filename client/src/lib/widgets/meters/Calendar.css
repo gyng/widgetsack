@@ -81,7 +81,7 @@
 
 /* Leading/trailing days from adjacent months (incl. the whole continuous tail) — dimmed. */
 .cal-out {
-	opacity: var(--cal-out-opacity, 0.32);
+	opacity: var(--cal-out-opacity, 0.45);
 }
 
 .cal-weekend:not(.cal-out) {

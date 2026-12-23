@@ -103,11 +103,9 @@ Weather and stock JSON responses have an 8 MiB limit.
 
 ## Agents
 
-The assistant discovers installed Pi, Codex, and Claude executables.
-It does not install an agent runtime.
-CLI discovery and reply decoding are separate from process ownership and cancellation.
-Prompts use stdin. Process arguments are not passed through a shell.
-Windows job objects terminate child processes on cancellation or timeout.
+Agents connect from outside through MCP. Studio does not run one itself.
+Commands that widgets start are owned by `process_job.rs`: Windows job objects end the whole process
+tree on cancellation or timeout.
 
 Studio edits use validated tool operations and revision checks.
 An edit batch creates one undo step.

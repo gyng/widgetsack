@@ -1,5 +1,3 @@
-import Icon from '../Icon';
-import { useSettingsOperations } from './useSettingsOperations';
 // The Home Assistant plugin's settings pane (studio → Plugins → Home Assistant). A container
 // (AGENTS.md §6): it owns the form state and drives the Tauri commands via ha-commands.ts; the
 // token is write-only (never read back — the bridge omits it), so a blank token on save/test means
@@ -10,7 +8,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
 import { useStore } from '../../../stores/createStore';
-import { haStatusBadge } from '../../core/haStatus';
 import { isExposed, normalizeExposed, toggleExposed } from '../../core/haExposed';
 import { buildRegistryTree, type HaRegistry, type LiveState } from '../../core/haRegistry';
 import { copyToClipboard } from '../../overlay';
@@ -25,19 +22,16 @@ import {
 import { haExposedStore } from './ha-exposed-store';
 import { refreshHaCatalog } from './ha-source';
 import type { HaEntity } from './ha-types';
-
-type TestState =
-	| { kind: 'idle' }
-	| { kind: 'testing' }
-	| { kind: 'ok'; msg: string }
-	| { kind: 'err'; msg: string };
+import { Action, Actions, Field, Input, Label, Note, Switch } from '../../studio/kit';
+import { Line, Lines, SubSection } from '../settingsRows';
+import { ConnectionStatus, Feedback, SaveAction, type TestState } from './settingsFeedback';
+import { useSettingsOperations } from './useSettingsOperations';
 
 export default function HaSettings() {
 	// Live connection state from the `ha.status` text sample (connecting/connected/error/…).
 	const hub = useTelemetryHub();
 	const status = useSensor(hub, 'ha.status');
 	const statusText = status.value?.kind === 'text' ? status.value.value : null;
-	const badge = haStatusBadge(statusText);
 
 	const [url, setUrl] = useState('');
 	const [token, setToken] = useState('');
@@ -54,6 +48,7 @@ export default function HaSettings() {
 		latest
 	} = useSettingsOperations();
 	const [test, setTest] = useState<TestState>({ kind: 'idle' });
+	const [testing, setTesting] = useState(false);
 
 	// Entity browser state: the fetched entities, a search filter, and the (persisted) exposed
 	// allowlist of `ha.<entity_id>` ids that curate the inspector dropdown.
@@ -185,41 +180,35 @@ export default function HaSettings() {
 		state: string,
 		unit?: string
 	) => (
-		<li key={entityId} className="has-entity">
-			<label className="has-entity-expose" title="Expose in the sensor dropdown">
-				<input
-					type="checkbox"
+		<Line
+			key={entityId}
+			name={name}
+			title={entityId}
+			meta={`${state}${unit ? ` ${unit}` : ''}`}
+			actions={
+				<Action
+					aria-label={`Copy sensor id ${sensorId}`}
+					title={`Copy ${sensorId}`}
+					onClick={() => void copyToClipboard(sensorId)}
+				>
+					Copy ID
+				</Action>
+			}
+			end={
+				<Switch
 					checked={isExposed(exposed, sensorId)}
 					onChange={() => haExposedStore.update((cur) => toggleExposed(cur, sensorId))}
 					aria-label={`Expose ${name}`}
 				/>
-			</label>
-			<span className="has-entity-name" title={entityId}>
-				{name}
-			</span>
-			<code className="has-entity-id" title={sensorId}>
-				{entityId}
-			</code>
-			<span className="has-entity-state">
-				{state}
-				{unit ? ` ${unit}` : ''}
-			</span>
-			<button
-				type="button"
-				className="has-copy"
-				title="Copy sensor id"
-				aria-label={`Copy sensor id ${sensorId}`}
-				onClick={() => void copyToClipboard(sensorId)}
-			>
-				⧉
-			</button>
-		</li>
+			}
+		/>
 	);
 
 	// Any edit invalidates the "Saved"/test feedback.
 	const dirtied = () => {
 		invalidate();
 		setTest({ kind: 'idle' });
+		setTesting(false);
 	};
 
 	const canSubmit = url.trim().length > 0 && !saving;
@@ -228,6 +217,7 @@ export default function HaSettings() {
 		/* v8 ignore next -- the only Save control is disabled for invalid or in-flight submissions. */
 		if (!canSubmit) return;
 		setTest({ kind: 'idle' });
+		setTesting(false);
 		await save(
 			async () => {
 				await saveHaConfig(url.trim(), token, insecure, basePath.trim());
@@ -240,39 +230,29 @@ export default function HaSettings() {
 		);
 	};
 	const onTest = async () => {
-		setTest({ kind: 'testing' });
+		setTest({ kind: 'idle' });
+		setTesting(true);
 		await latest(
 			'test',
 			() => haTestConnection(url.trim(), token, insecure, basePath.trim()),
-			(r) =>
+			(r) => {
+				setTesting(false);
 				setTest({
 					kind: 'ok',
-					msg: r.ha_version ? `Connected — Home Assistant ${r.ha_version}` : 'Connected'
-				}),
-			(err) => setTest({ kind: 'err', msg: String(err) })
+					msg: r.ha_version ? `Connected to Home Assistant ${r.ha_version}` : 'Connected'
+				});
+			},
+			(err) => {
+				setTesting(false);
+				setTest({ kind: 'err', msg: String(err) });
+			}
 		);
 	};
 	return (
-		<div className="has">
-			{saveError && <div className="has-test err">Couldn’t save: {saveError}</div>}
-			<div className="has-statusline">
-				<span className={`has-badge ${badge.tone}`} aria-live="polite">
-					● {badge.label}
-				</span>
-				<span className="has-state-dim">{configured ? 'configured' : 'not configured'}</span>
-			</div>
-
-			<div className="rp-hd">Connection</div>
-			<div className="has-help">
-				Enter your Home Assistant address and access token. Create a long-lived token in your Home
-				Assistant profile under Security. Widgetsack stores it locally. The editor does not receive
-				the token.
-			</div>
-
-			<label className="has-field">
-				URL
-				<input
-					type="text"
+		<>
+			<ConnectionStatus raw={statusText} />
+			<Field label="Address">
+				<Input
 					inputMode="url"
 					placeholder="http://homeassistant.local:8123"
 					value={url}
@@ -281,193 +261,149 @@ export default function HaSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-
-			<label className="has-field">
-				Access token
-				<input
+			</Field>
+			<Field
+				label="Access token"
+				help="Create a long-lived token in Home Assistant, in your profile under Security."
+			>
+				<Input
 					type="password"
 					autoComplete="off"
-					placeholder={
-						configured ? '•••••••• saved — leave blank to keep' : 'long-lived access token'
-					}
+					placeholder={configured ? 'Saved. Leave blank to keep' : undefined}
 					value={token}
 					onChange={(e) => {
 						setToken(e.currentTarget.value);
 						dirtied();
 					}}
 				/>
-			</label>
-
-			<label className="has-check">
-				<input
-					type="checkbox"
-					checked={insecure}
-					onChange={(e) => {
-						setInsecure(e.currentTarget.checked);
-						dirtied();
-					}}
-				/>
-				Allow self-signed / invalid TLS certificate
-			</label>
-			{insecure && (
-				<div className="has-warn">
-					<Icon name="alert" /> Skips certificate <em>and</em> hostname verification — only for a
-					trusted LAN Home Assistant behind a self-signed cert.
-				</div>
-			)}
-
-			<details className="has-advanced">
-				<summary>Advanced</summary>
-				<label className="has-field">
-					Reverse-proxy subpath
-					<input
-						type="text"
-						placeholder="(none) — e.g. /homeassistant"
+			</Field>
+			<SubSection title="Advanced" meta={insecure ? 'certificate checks off' : undefined}>
+				<Field label="Allow self-signed certificate">
+					<Switch
+						checked={insecure}
+						onChange={(e) => {
+							setInsecure(e.currentTarget.checked);
+							dirtied();
+						}}
+					/>
+				</Field>
+				{insecure && (
+					<Note tone="error">
+						Certificate and hostname checks are off. Use this only for a trusted server on your LAN.
+					</Note>
+				)}
+				<Field label="Proxy subpath" help="Only if your proxy forwards the prefix. Most strip it.">
+					<Input
+						placeholder="/homeassistant"
 						value={basePath}
 						onChange={(e) => {
 							setBasePath(e.currentTarget.value);
 							dirtied();
 						}}
 					/>
-					<small className="has-help">
-						Leave blank unless HA is behind a proxy that <em>forwards</em> the prefix (most strip it
-						— then leave this empty).
-					</small>
-				</label>
-			</details>
-
-			<div className="has-actions">
-				<button
-					type="button"
+				</Field>
+			</SubSection>
+			<Actions>
+				<SaveAction
+					label="Connect"
+					busyLabel="Connecting…"
+					saving={saving}
+					disabled={!canSubmit}
+					onClick={onSave}
+				/>
+				<Action
+					tone="quiet"
 					onClick={onTest}
 					disabled={url.trim().length === 0}
-					aria-busy={test.kind === 'testing'}
+					aria-busy={testing}
 				>
-					{test.kind === 'testing' ? 'Testing…' : 'Test connection'}
-				</button>
-				<button
-					type="button"
-					className="has-primary"
-					onClick={onSave}
-					disabled={!canSubmit}
-					aria-busy={saving}
-				>
-					{saving ? 'Saving…' : 'Save & connect'}
-				</button>
-				{saved && <span className="has-ok">Saved ✓</span>}
-			</div>
+					{testing ? 'Testing…' : 'Test'}
+				</Action>
+			</Actions>
+			<Feedback saved={saved} error={saveError} test={test} />
 
-			{test.kind === 'ok' && <div className="has-test ok">{test.msg}</div>}
-			{test.kind === 'err' && <div className="has-test err">{test.msg}</div>}
-
-			<div className="rp-hd">Entities</div>
-			<div className="has-help">
-				Select the entities to include in the sensor picker. Select none to include all entities.
-				Bind a widget to <code>ha.&lt;entity_id&gt;</code>. Use Copy to copy an ID.
-			</div>
-
-			<div className="has-browser-bar">
-				<input
-					type="search"
-					className="has-search"
-					placeholder="Filter entities…"
-					value={query}
-					onChange={(e) => setQuery(e.currentTarget.value)}
-					aria-label="Filter entities"
-				/>
-				<button type="button" onClick={onRefreshEntities} disabled={refreshing}>
-					{refreshing ? 'Refreshing…' : '↻ Refresh'}
-				</button>
-			</div>
-
-			<div className="has-browser-count">
-				<span>
-					{exposed.length} exposed · {entities.length} total
-				</span>
-				<label className="has-check has-group-toggle">
-					<input
-						type="checkbox"
-						checked={groupByArea}
-						onChange={(e) => setGroupByArea(e.currentTarget.checked)}
+			<SubSection title="Entities" meta={entities.length}>
+				<Note>Turn on the ones to offer in the sensor picker. With none on, it offers all.</Note>
+				<Field label="Filter">
+					<Input
+						type="search"
+						value={query}
+						onChange={(e) => setQuery(e.currentTarget.value)}
+						aria-label="Filter entities"
 					/>
-					Group by area
-				</label>
-			</div>
-
-			{entities.length > 0 && (
-				<div className="has-bulk">
-					<button
-						type="button"
-						onClick={exposeAllVisible}
-						disabled={
-							visibleSensorIds.length === 0 || visibleExposedCount === visibleSensorIds.length
-						}
-						title="Expose every entity currently shown (respects the filter)"
-					>
-						Expose all{query.trim() ? ' shown' : ''}
-					</button>
-					<button
-						type="button"
-						onClick={clearVisibleExposed}
-						disabled={visibleExposedCount === 0}
-						title="Un-expose every entity currently shown"
-					>
-						Clear{query.trim() ? ' shown' : ''}
-					</button>
-				</div>
-			)}
-
-			{groupByArea ? (
-				treeFiltered.length ? (
-					<div className="has-tree" aria-label="Home Assistant entities by area">
-						{treeFiltered.map((area) => (
-							<div key={area.areaId ?? '__none__'} className="has-area">
-								<div className="has-area-hd">{area.name}</div>
-								{area.devices.map((d) => (
-									<div key={d.id} className="has-device">
-										<div className="has-device-hd">{d.name}</div>
-										<ul className="has-entities">
-											{d.entities.map((e) =>
+				</Field>
+				<Field label="Group by area">
+					<Switch checked={groupByArea} onChange={(e) => setGroupByArea(e.currentTarget.checked)} />
+				</Field>
+				{groupByArea ? (
+					treeFiltered.length ? (
+						<div aria-label="Home Assistant entities by area" role="group">
+							{treeFiltered.map((area) => (
+								<div key={area.areaId ?? '__none__'}>
+									<Label>{area.name}</Label>
+									{area.devices.map((d) => (
+										<div key={d.id}>
+											<Note>{d.name}</Note>
+											<Lines>
+												{d.entities.map((e) =>
+													entityRow(e.sensorId, e.entityId, e.name, e.state ?? '', e.unit)
+												)}
+											</Lines>
+										</div>
+									))}
+									{area.looseEntities.length ? (
+										<Lines>
+											{area.looseEntities.map((e) =>
 												entityRow(e.sensorId, e.entityId, e.name, e.state ?? '', e.unit)
 											)}
-										</ul>
-									</div>
-								))}
-								{area.looseEntities.length ? (
-									<ul className="has-entities">
-										{area.looseEntities.map((e) =>
-											entityRow(e.sensorId, e.entityId, e.name, e.state ?? '', e.unit)
-										)}
-									</ul>
-								) : null}
-							</div>
-						))}
-					</div>
+										</Lines>
+									) : null}
+								</div>
+							))}
+						</div>
+					) : (
+						<Note>{registry ? 'No entities match the filter.' : 'Loading areas…'}</Note>
+					)
+				) : filtered.length ? (
+					<Lines aria-label="Home Assistant entities" scroll>
+						{filtered.map((e) =>
+							entityRow(
+								`ha.${e.entity_id}`,
+								e.entity_id,
+								e.friendly_name ?? e.entity_id,
+								e.state,
+								e.unit
+							)
+						)}
+					</Lines>
 				) : (
-					<div className="has-help">
-						{registry ? 'No entities match the filter.' : 'Loading registry…'}
-					</div>
-				)
-			) : filtered.length ? (
-				<ul className="has-entities" aria-label="Home Assistant entities">
-					{filtered.map((e) =>
-						entityRow(
-							`ha.${e.entity_id}`,
-							e.entity_id,
-							e.friendly_name ?? e.entity_id,
-							e.state,
-							e.unit
-						)
+					<Note>
+						{entities.length
+							? 'No entities match the filter.'
+							: 'No entities. Connect to Home Assistant, then refresh.'}
+					</Note>
+				)}
+				<Actions>
+					{entities.length > 0 && (
+						<>
+							<Action
+								onClick={exposeAllVisible}
+								disabled={
+									visibleSensorIds.length === 0 || visibleExposedCount === visibleSensorIds.length
+								}
+							>
+								{query.trim() ? 'Turn on shown' : 'Turn on all'}
+							</Action>
+							<Action onClick={clearVisibleExposed} disabled={visibleExposedCount === 0}>
+								{query.trim() ? 'Turn off shown' : 'Turn off all'}
+							</Action>
+						</>
 					)}
-				</ul>
-			) : (
-				<div className="has-help">
-					{entities.length
-						? 'No entities match the filter.'
-						: 'No entities — connect to Home Assistant above, then Refresh.'}
-				</div>
-			)}
-		</div>
+					<Action tone="quiet" onClick={onRefreshEntities} disabled={refreshing}>
+						{refreshing ? 'Refreshing…' : 'Refresh'}
+					</Action>
+				</Actions>
+			</SubSection>
+		</>
 	);
 }

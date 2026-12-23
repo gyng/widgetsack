@@ -6,9 +6,9 @@ It shows an outline in Studio and stays hidden on the overlay.
 ## Create a zone
 
 1. Open **Layout** in Studio.
-2. Select the monitor for the zone.
-3. Select **Add**.
-4. Add a **Zone** widget.
+2. Select the monitor for the zone in the top line.
+3. Select **Add** in the left column.
+4. Select **Zone**.
 5. Move and resize it to cover the target area.
 6. Select **Save**.
 
@@ -22,7 +22,7 @@ Drag a snapped window out of the zone to restore its previous size.
 
 ## Arrange windows by rule
 
-Set the zone's application, window class, or title match in the Inspector.
+Select the zone. Set its application, window class, or title match in the right column.
 Select **Arrange windows** from the tray menu to position matching windows.
 
 A non-elevated Widgetsack process cannot move an elevated application window.

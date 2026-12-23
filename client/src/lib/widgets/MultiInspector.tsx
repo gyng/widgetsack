@@ -1,27 +1,27 @@
-// Multi-select details pane (Figma-style): shown when 2+ widgets are selected. Edits the config
-// fields COMMON to all selected widgets (applied to every one at once; differing values read
-// "mixed"), plus bulk sizing and delete. Presentational — the merged fields/basis are computed by
-// canvas/multiSelect.ts and the bulk apply lives in the Canvas (commitOp → one undo step). A list of
-// the selected items lets you drop back to single-select to tweak one.
-import type { MergedField, BasisSummary } from './canvas/multiSelect';
+// The properties column for two or more selected widgets: the settings they share (written to all of
+// them at once), alignment, sizing and bulk actions. Presentational: canvas/multiSelect.ts merges the
+// fields, and Canvas applies each change as one undo step.
 import type { AlignEdge, DistributeAxis } from '../core/align';
+import { Action, Actions, Field, Head, Input, Item, Note, Switch } from '../studio/kit';
+import Part from '../studio/properties/Part';
+import { optionLabel, sentence, textOf } from '../studio/properties/text';
+import '../studio/properties/properties.css';
+import type { MergedField, BasisSummary } from './canvas/multiSelect';
 import type { LayoutOp } from './ops';
 import Select from './Select';
-import './MultiInspector.css';
 
-// Align / distribute buttons (floating widgets only): each emits one op the Canvas applies as a
-// single undo step via core/align.ts (alignRects / distributeRects).
-const ALIGN_BUTTONS: { edge: AlignEdge; glyph: string; label: string }[] = [
-	{ edge: 'left', glyph: '⇤', label: 'Align left' },
-	{ edge: 'centre', glyph: '⇹', label: 'Align centres' },
-	{ edge: 'right', glyph: '⇥', label: 'Align right' },
-	{ edge: 'top', glyph: '⤒', label: 'Align top' },
-	{ edge: 'middle', glyph: '⇳', label: 'Align middles' },
-	{ edge: 'bottom', glyph: '⤓', label: 'Align bottom' }
+// Only free-placed widgets can be aligned; a container places the others.
+const ALIGN: { edge: AlignEdge; text: string; label: string }[] = [
+	{ edge: 'left', text: 'Left', label: 'Align left' },
+	{ edge: 'centre', text: 'Center', label: 'Align centres' },
+	{ edge: 'right', text: 'Right', label: 'Align right' },
+	{ edge: 'top', text: 'Top', label: 'Align top' },
+	{ edge: 'middle', text: 'Middle', label: 'Align middles' },
+	{ edge: 'bottom', text: 'Bottom', label: 'Align bottom' }
 ];
-const DISTRIBUTE_BUTTONS: { axis: DistributeAxis; glyph: string; label: string }[] = [
-	{ axis: 'horizontal', glyph: '⇔', label: 'Distribute horizontally' },
-	{ axis: 'vertical', glyph: '⇕', label: 'Distribute vertically' }
+const DISTRIBUTE: { axis: DistributeAxis; text: string; label: string }[] = [
+	{ axis: 'horizontal', text: 'Space across', label: 'Distribute horizontally' },
+	{ axis: 'vertical', text: 'Space down', label: 'Distribute vertically' }
 ];
 
 type Props = {
@@ -35,17 +35,60 @@ type Props = {
 	onSetBasis: (basis: 'fixed' | 'content' | 'grow') => void;
 	onDelete: () => void;
 	docked?: boolean;
-	// The selected FLOATING widget ids (align/distribute only apply to free-placed widgets; in-flow
-	// ones are positioned by their container). 2+ enables align, 3+ distribute. Emits via onOp.
+	// The selected FLOATING widget ids: 2 or more can be aligned, 3 or more spaced out.
 	floatingIds?: string[];
 	onOp?: (op: LayoutOp) => void;
 };
 
-const num = (v: unknown): number => {
-	/* v8 ignore next -- number fields are produced only from numeric widget metadata values. */
-	return typeof v === 'number' ? v : 0;
-};
-const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
+// Lists and trees have their own editors, one widget at a time: a text box would overwrite them.
+const STRUCTURED = new Set(['macro', 'monitorSources', 'usageProviders']);
+const MIXED = { value: '', label: 'Mixed' };
+
+function SharedField({
+	merged: { field, value, mixed },
+	onPatch
+}: {
+	merged: MergedField;
+	onPatch: (key: string, value: unknown) => void;
+}) {
+	const { key, label } = field;
+	const shown = mixed ? '' : textOf(value);
+	return (
+		<Field label={sentence(label)} help={mixed && field.kind === 'toggle' && 'Mixed'}>
+			{field.kind === 'toggle' ? (
+				<Switch
+					aria-label={label}
+					ref={(el) => {
+						if (el) el.indeterminate = mixed;
+					}}
+					checked={!mixed && !!value}
+					onChange={(e) => onPatch(key, e.currentTarget.checked)}
+				/>
+			) : field.kind === 'select' ? (
+				<Select
+					value={shown}
+					options={[
+						...(mixed ? [MIXED] : []),
+						...field.options.map((o) => ({ value: o, label: optionLabel(o) }))
+					]}
+					onChange={(v) => onPatch(key, v)}
+					aria-label={label}
+				/>
+			) : (
+				<Input
+					type={field.kind === 'number' ? 'number' : 'text'}
+					aria-label={label}
+					value={shown}
+					placeholder={mixed ? 'Mixed' : undefined}
+					onInput={(e) => {
+						const text = e.currentTarget.value;
+						onPatch(key, field.kind === 'number' ? Number(text) : text);
+					}}
+				/>
+			)}
+		</Field>
+	);
+}
 
 export default function MultiInspector({
 	canSaveSelection = false,
@@ -61,163 +104,97 @@ export default function MultiInspector({
 	floatingIds = [],
 	onOp
 }: Props) {
-	const cls = ['inspector', 'multi'];
-	if (docked) cls.push('docked');
-
-	function renderField({ field, value, mixed }: MergedField) {
-		const ph = mixed ? 'mixed' : undefined;
-		if (field.kind === 'toggle') {
-			return (
-				<label key={field.key} className={mixed ? 'check mixed' : 'check'}>
-					<input
-						type="checkbox"
-						ref={(el) => {
-							if (el) el.indeterminate = mixed;
-						}}
-						checked={!mixed && !!value}
-						onChange={(e) => onPatchConfig(field.key, e.currentTarget.checked)}
-					/>
-					{field.label}
-				</label>
-			);
-		}
-		if (field.kind === 'select') {
-			return (
-				<label key={field.key} className="full">
-					{field.label}
-					<Select
-						value={mixed ? '' : str(value)}
-						options={[
-							...(mixed ? [{ value: '', label: '— mixed —' }] : []),
-							...field.options.map((o) => ({ value: o, label: o }))
-						]}
-						onChange={(v) => onPatchConfig(field.key, v)}
-						aria-label={field.label}
-					/>
-				</label>
-			);
-		}
-		return (
-			<label key={field.key} className="full">
-				{field.label}
-				<input
-					type={field.kind === 'number' ? 'number' : 'text'}
-					value={mixed ? '' : str(value)}
-					placeholder={ph}
-					onInput={(e) =>
-						onPatchConfig(
-							field.key,
-							field.kind === 'number' ? num(Number(e.currentTarget.value)) : e.currentTarget.value
-						)
-					}
-				/>
-			</label>
-		);
-	}
-
+	const canAlign = floatingIds.length >= 2;
+	const shared = fields.filter((merged) => !STRUCTURED.has(merged.field.kind));
 	return (
-		<div className={cls.join(' ')}>
-			<div className="fields">
-				<span className="hd">{items.length} widgets selected</span>
-
-				<div className="multi-list">
-					{items.map((it) => (
-						<button key={it.id} type="button" className="multi-item" onClick={() => onFocus(it.id)}>
-							{it.label}
-						</button>
-					))}
-				</div>
-
-				{fields.length > 0 ? (
-					<>
-						{onArrange && (
-							<button type="button" onClick={onArrange}>
-								Arrange…
-							</button>
-						)}
-						<span className="hd">Common properties</span>
-						{fields.map(renderField)}
-					</>
+		<section
+			aria-label="Properties"
+			className={['st', 'st-props', 'inspector', docked && 'docked'].filter(Boolean).join(' ')}
+		>
+			<Head title={`${items.length} selected`} />
+			<div className="st-scroll">
+				{shared.length > 0 ? (
+					shared.map((merged) => (
+						<SharedField key={merged.field.key} merged={merged} onPatch={onPatchConfig} />
+					))
 				) : (
-					<div className="multi-note">
-						{onArrange && (
-							<button type="button" onClick={onArrange}>
-								Arrange…
-							</button>
-						)}
-						No shared editable properties — click an item to edit it.
-					</div>
+					<Note>These have no settings in common.</Note>
 				)}
-
-				{floatingIds.length >= 2 && (
-					<>
-						<span className="hd">Align floating widgets</span>
-						<div className="multi-align" role="group" aria-label="Align">
-							{ALIGN_BUTTONS.map((b) => (
-								<button
-									key={b.edge}
-									type="button"
-									title={b.label}
-									aria-label={b.label}
-									onClick={() => onOp?.({ op: 'alignSelected', ids: floatingIds, edge: b.edge })}
-								>
-									{b.glyph}
-								</button>
-							))}
-						</div>
-						{floatingIds.length >= 3 && (
-							<div className="multi-align" role="group" aria-label="Distribute">
-								{DISTRIBUTE_BUTTONS.map((b) => (
-									<button
-										key={b.axis}
-										type="button"
-										title={b.label}
-										aria-label={b.label}
-										onClick={() =>
-											onOp?.({ op: 'distributeSelected', ids: floatingIds, axis: b.axis })
-										}
+				{(canAlign || basis) && (
+					<Part title="Position" startOpen>
+						{canAlign && (
+							<div className="st-align" role="group" aria-label="Align">
+								{ALIGN.map(({ edge, text, label }) => (
+									<Action
+										key={edge}
+										tone="quiet"
+										aria-label={label}
+										onClick={() => onOp?.({ op: 'alignSelected', ids: floatingIds, edge })}
 									>
-										{b.glyph} {b.axis}
-									</button>
+										{text}
+									</Action>
 								))}
 							</div>
 						)}
-					</>
+						{floatingIds.length >= 3 && (
+							<div className="st-tabs" role="group" aria-label="Distribute">
+								{DISTRIBUTE.map(({ axis, text, label }) => (
+									<Action
+										key={axis}
+										tone="quiet"
+										aria-label={label}
+										onClick={() => onOp?.({ op: 'distributeSelected', ids: floatingIds, axis })}
+									>
+										{text}
+									</Action>
+								))}
+							</div>
+						)}
+						{basis && (
+							<Field label="Size">
+								<Select
+									value={basis === 'mixed' ? '' : basis}
+									options={[
+										...(basis === 'mixed' ? [MIXED] : []),
+										{ value: 'fixed', label: 'Fixed' },
+										{ value: 'content', label: 'Fit content' },
+										{ value: 'grow', label: 'Fill' }
+									]}
+									onChange={(v) => onSetBasis(v as 'fixed' | 'content' | 'grow')}
+									aria-label="size along the row / column"
+								/>
+							</Field>
+						)}
+					</Part>
 				)}
-
-				{basis && (
-					<label className="full">
-						size along the row / column
-						<Select
-							value={basis === 'mixed' ? '' : basis}
-							options={[
-								...(basis === 'mixed' ? [{ value: '', label: '— mixed —' }] : []),
-								{ value: 'fixed', label: "fixed — use each one's w/h" },
-								{ value: 'content', label: 'fit to content' },
-								{ value: 'grow', label: 'grow — stretch to fill' }
-							]}
-							onChange={(v) => onSetBasis(v as 'fixed' | 'content' | 'grow')}
-							aria-label="size along the row / column"
-						/>
-					</label>
-				)}
-
-				<button
-					type="button"
-					disabled={!canSaveSelection}
-					title={
-						canSaveSelection
-							? 'Save these items as one reusable widget'
-							: 'Select floating widgets or items in the same container'
-					}
-					onClick={() => onOp?.({ op: 'saveSelectionWidget', ids: items.map((item) => item.id) })}
-				>
-					Save selection as widget
-				</button>
-				<button type="button" className="multi-delete" onClick={onDelete}>
-					✕ Delete {items.length}
-				</button>
+				<Part title="Selection" startOpen>
+					{items.map((it) => (
+						<Item key={it.id} name={sentence(it.label)} onClick={() => onFocus(it.id)} />
+					))}
+				</Part>
+				<Actions>
+					<Action
+						tone="quiet"
+						disabled={!canSaveSelection}
+						title={
+							canSaveSelection
+								? 'Save these items as one reusable widget'
+								: 'Select floating widgets or items in the same container'
+						}
+						onClick={() => onOp?.({ op: 'saveSelectionWidget', ids: items.map((item) => item.id) })}
+					>
+						Save to My widgets
+					</Action>
+					{onArrange && (
+						<Action tone="quiet" onClick={onArrange}>
+							Arrange
+						</Action>
+					)}
+					<Action tone="danger" onClick={onDelete}>
+						Remove {items.length}
+					</Action>
+				</Actions>
 			</div>
-		</div>
+		</section>
 	);
 }

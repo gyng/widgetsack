@@ -51,10 +51,6 @@ export const COMMANDS = {
 	mcpStudioReply: 'mcp_studio_reply',
 	// the shared WebView2 args every window must be created with (mcp.rs browser_args)
 	webviewBrowserArgs: 'webview_browser_args',
-	studioAgentStatus: 'studio_agent_status',
-	studioAgentRun: 'studio_agent_run',
-	studioAgentReply: 'studio_agent_reply',
-	studioAgentCancel: 'studio_agent_cancel',
 	getAudioMixer: 'get_audio_mixer',
 	setAudioSession: 'set_audio_session',
 	setMicrophoneMute: 'set_microphone_mute',

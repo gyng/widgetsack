@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, addWidget } from './helpers';
+import { gotoStudio, addWidget, openPart, properties } from './helpers';
 
 // The shared <Select> control in a real browser: the sensor typeahead (filter / pick / free-text) and a
 // small closed listbox select. The unit tests cover the logic in happy-dom; these prove the Downshift
@@ -58,9 +58,9 @@ test('sensor field accepts a free-typed custom id (allowCustom commits once, on 
 test('a closed listbox select (Bar orientation) opens and applies the choice', async ({ page }) => {
 	await gotoStudio(page);
 	const bar = await addWidget(page, 'Bar');
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
+	await openPart(properties(page), 'Appearance');
 	const orient = page.getByRole('combobox', { name: 'orientation' });
-	const before = ((await orient.textContent()) ?? '').trim();
+	const before = ((await orient.textContent()) ?? '').trim().toLowerCase();
 	const target = before === 'vertical' ? 'horizontal' : 'vertical';
 	await orient.click();
 	await page.locator('.np-select-option', { hasText: target }).click();

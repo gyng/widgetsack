@@ -27,7 +27,7 @@ test('Studio discovers hardware IDs and samples only visible sensor rows', async
 	await openSection(page, 'sensors');
 	const filter = page.getByRole('searchbox', { name: 'Filter sensors' });
 	await filter.fill('disk.c');
-	await expect(page.locator('.rp-row[title="disk.c.free"]')).toBeVisible();
+	await expect(page.locator('[data-sensor-row="disk.c.free"]')).toBeVisible();
 	await expect.poll(async () => (await latest()).includes('disk.c.free')).toBe(true);
 	await expect.poll(async () => (await latest()).includes('recyclebin.items')).toBe(false);
 	await filter.fill('recyclebin');
@@ -35,9 +35,9 @@ test('Studio discovers hardware IDs and samples only visible sensor rows', async
 	await filter.fill('cpu.total');
 	await expect.poll(async () => (await latest()).includes('recyclebin.items')).toBe(false);
 	await filter.fill('');
-	await page.locator('.rp-row[title="cpu.total"]').scrollIntoViewIfNeeded();
+	await page.locator('[data-sensor-row="cpu.total"]').scrollIntoViewIfNeeded();
 	await expect.poll(async () => (await latest()).includes('recyclebin.items')).toBe(false);
-	await page.locator('.rp-row[title="recyclebin.items"]').scrollIntoViewIfNeeded();
+	await page.locator('[data-sensor-row="recyclebin.items"]').scrollIntoViewIfNeeded();
 	await expect.poll(async () => (await latest()).includes('recyclebin.items')).toBe(true);
 	await openSection(page, 'settings');
 	await expect.poll(async () => (await latest()).includes('recyclebin.items')).toBe(false);

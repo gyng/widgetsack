@@ -6,6 +6,7 @@
 // is selected as `builtin:<id>` so its id can never collide with a user theme's filename, and the
 // existing string-based persistence (widgets.json `theme`) + dirty diff keep working unchanged.
 // Co-located tests in builtinThemes.test.ts.
+import { readableInk } from './palette';
 import { DEFAULT_TOKENS, swatchFromTokens, tokensToCss, type Swatch, type Tokens } from './tokens';
 import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
 import { HAIRLINE_CSS, TYPE_CSS, PIXEL_CSS } from './widgetStyles';
@@ -78,6 +79,8 @@ export function hexToRgb(hex: string): string {
 function specTokens(s: Spec): Tokens {
 	/* v8 ignore next -- every catalog spec supplies accentFg; fallback protects future hand-authored specs. */
 	const accentFg = s.accentFg ?? s.accent;
+	// Text sits on the page and on raised menus, dialogs and selected rows.
+	const ink = (color: string) => readableInk(readableInk(color, s.bg), s.raised);
 	return {
 		// --- chrome ---
 		'--ui-bg': s.bg,
@@ -85,20 +88,21 @@ function specTokens(s: Spec): Tokens {
 		'--ui-bar-bg': s.barBg ?? s.surface,
 		'--ui-raised': s.raised,
 		'--ui-scrim': s.scrim ?? (s.light ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.5)'),
-		'--ui-fg': s.fg,
-		'--ui-fg-muted': s.fgMuted,
-		'--ui-fg-dim': s.fgDim,
+		'--ui-fg': ink(s.fg),
+		'--ui-fg-muted': ink(s.fgMuted),
+		'--ui-fg-dim': ink(s.fgDim),
 		'--ui-border': s.border,
 		/* v8 ignore next -- every catalog spec supplies borderStrong; fallback protects future specs. */
 		'--ui-border-strong': s.borderStrong ?? s.border,
-		'--ui-accent-rgb': hexToRgb(s.accent),
-		'--ui-accent-fg': accentFg,
+		'--ui-control-line': readableInk(s.borderStrong ?? s.border, s.bg, 3),
+		'--ui-accent-rgb': hexToRgb(ink(s.accent)),
+		'--ui-accent-fg': ink(accentFg),
 		'--ui-danger-rgb': hexToRgb(s.danger),
-		'--ui-danger-fg': s.dangerFg ?? s.danger,
+		'--ui-danger-fg': ink(s.dangerFg ?? s.danger),
 		'--ui-success-rgb': hexToRgb(s.success),
-		'--ui-success-fg': s.successFg ?? s.success,
+		'--ui-success-fg': ink(s.successFg ?? s.success),
 		'--ui-warn-rgb': hexToRgb(s.warn),
-		'--ui-warn-fg': s.warnFg ?? s.warn,
+		'--ui-warn-fg': ink(s.warnFg ?? s.warn),
 		// --- widgets ---
 		'--np-accent': s.npAccent ?? s.accent,
 		'--np-fg': s.npFg ?? s.fg,
@@ -106,11 +110,11 @@ function specTokens(s: Spec): Tokens {
 		'--np-label': s.npLabel ?? accentFg,
 		'--np-track': s.npTrack ?? (s.light ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.15)'),
 		'--np-bg': s.npBg ?? (s.light ? 'rgba(255, 255, 255, 0.7)' : 'rgba(10, 10, 12, 0.6)'),
-		'--np-danger': s.danger,
-		'--np-warn': s.warn,
-		'--np-success': s.success,
-		'--np-accent-up': s.success,
-		'--np-accent-down': s.danger,
+		'--np-danger': ink(s.danger),
+		'--np-warn': ink(s.warn),
+		'--np-success': ink(s.success),
+		'--np-accent-up': ink(s.success),
+		'--np-accent-down': ink(s.danger),
 		'--np-font': s.font ?? DEFAULT_TOKENS['--np-font'],
 		'--np-font-display': s.fontDisplay ?? s.font ?? DEFAULT_TOKENS['--np-font-display']
 	};

@@ -18,7 +18,8 @@ export const registerNowPlayingPlugin = (): void =>
 	registerPlugin({
 		id: 'now-playing',
 		name: 'Now Playing',
-		description: 'Currently-playing media (Windows GSMTC) with a source-priority + ignore list.',
+		description:
+			'Shows the media playing on this computer. Choose which apps come first and which to ignore.',
 		// The `media` control domain: transport bangs (play/pause/next/seek/…) from the widget's
 		// buttons and button macros go to the backend media controller via the command adapter.
 		actions: [

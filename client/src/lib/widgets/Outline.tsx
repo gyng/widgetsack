@@ -1,13 +1,13 @@
-// The layout outline (edit mode): a flattened, indented tree of the flow `root` plus
-// the floating layer. Structural editing only — select, reorder (↑/↓), reparent
-// (⟸ out / ⟹ in), dock (⤒) / float (⤓), remove (✕), and add containers. All changes
-// go up as a single `op` event; the Canvas applies them via core/layoutEdit.
+// The Layout column: what is on this monitor, as an indented tree of the flow `root` plus the floating
+// layer. Structural editing only — select, reorder, reparent, snap / float, remove, and add
+// containers. All changes go up as a single `op` event; the Canvas applies them via core/layoutEdit.
+// It returns content only: the parent draws the column (Studio) or the floating panel (desktop).
 //
 // Keyboard: a WAI-ARIA tree with a roving tabindex — ONE tab stop (the focused row), then
 // ArrowUp/Down move between rows, Home/End jump, ArrowLeft/Right collapse/expand a container (or
 // move to its parent / first child), Enter or Space selects. Alt+Arrow runs the structural moves
-// (up/down/out/in) so they stay keyboard-reachable while the row's action glyphs are mouse-only;
-// Delete removes the focused row (the ✕) and the Menu key / Shift+F10 opens its ⋯ menu.
+// (up/down/out/in) so they stay keyboard-reachable while the row's own buttons are mouse-only;
+// Delete removes the focused row and the Menu key / Shift+F10 opens its More actions.
 import {
 	memo,
 	useEffect,
@@ -24,12 +24,14 @@ import { isGroup } from '../core/layoutTree';
 import { outlineRows, type OutlineRow } from '../core/layoutEdit';
 import { getMeta } from '../core/widget';
 import type { LayoutOp } from './ops';
-import './Outline.css';
-import WidgetIcon from './WidgetIcon';
+import { Action, Head, Note, Section } from '../studio/kit';
+import './leftColumn.css';
+import { keepInView } from './keepInView';
 import { contextMenuAnchor } from './canvas/menuPosition';
 
 type Props = {
 	root: Container;
+	/** The title area. Without one the column is titled after the scope, or "Layout". */
 	header?: ReactNode;
 	floating?: Leaf[];
 	selectedId?: string | null;
@@ -37,12 +39,8 @@ type Props = {
 	// reports back via onHover so the Canvas glows the matching widget/container.
 	hoverId?: string | null;
 	onHover?: (id: string | null) => void;
-	// In the studio this panel docks as the full-height left rail (vs a floating box on an
-	// overlay). The rail size + bar height come from the canvas's shared custom properties.
-	docked?: boolean;
 	showIds?: boolean;
-	// When set (e.g. the custom widget being designed), appended to the header so the user can tell
-	// the tree is scoped to that custom widget, not the monitor layout.
+	// The custom widget being designed, when the tree is scoped to it and not to the monitor layout.
 	scopeLabel?: string;
 	onOp?: (op: LayoutOp) => void;
 	// Right-click on a ROW opens the same node context menu as right-clicking the widget on the
@@ -64,6 +62,19 @@ export function visibleRows(rows: OutlineRow[], collapsed: ReadonlySet<string>):
 	return out;
 }
 
+const KIND = { row: 'Row', col: 'Column', grid: 'Grid' } as const;
+
+/** What a row is called: its own label, else its widget type's friendly name. */
+function nodeName(node: LayoutNode): string {
+	if (isContainer(node)) return KIND[node.kind];
+	if (isGroup(node.unit)) return node.unit.name ?? node.unit.def ?? 'Group';
+	const label = node.unit.config?.label;
+	const type = getMeta(node.unit.type)?.label ?? node.unit.type;
+	if (typeof label !== 'string' || !label) return type;
+	// A label that is only a symbol ("↓") says nothing in a list: name the type beside it.
+	return /[\p{L}\p{N}]/u.test(label) ? label : `${type} ${label}`;
+}
+
 function Outline({
 	root,
 	header,
@@ -71,7 +82,6 @@ function Outline({
 	selectedId = null,
 	hoverId = null,
 	onHover,
-	docked = false,
 	showIds = false,
 	scopeLabel,
 	onOp,
@@ -95,7 +105,7 @@ function Outline({
 
 	const rows = useMemo(() => outlineRows(root), [root]);
 
-	// Collapsed containers (their descendants are hidden). Toggled by the ▸/▾ chevron or ←/→.
+	// Collapsed containers (their descendants are hidden). Toggled by the row's + / – or ←/→.
 	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 	const toggleCollapsed = (id: string, next?: boolean) =>
 		setCollapsed((prev) => {
@@ -106,9 +116,9 @@ function Outline({
 			return c;
 		});
 	const shown = useMemo(() => visibleRows(rows, collapsed), [rows, collapsed]);
-	// Every focusable row id in visual order: root, the visible tree rows, then the floating layer.
+	// Every focusable row id in visual order: the floating widgets, the root, then its visible rows.
 	const order = useMemo(
-		() => [root.id, ...shown.map((r) => r.node.id), ...floating.map((f) => f.id)],
+		() => [...floating.map((f) => f.id), root.id, ...shown.map((r) => r.node.id)],
 		[root.id, shown, floating]
 	);
 	const byId = useMemo(() => {
@@ -123,9 +133,16 @@ function Outline({
 	const [prevSelected, setPrevSelected] = useState(selectedId);
 	if (selectedId !== prevSelected) {
 		setPrevSelected(selectedId);
-		if (selectedId) setFocusId(selectedId);
+		if (selectedId) {
+			setFocusId(selectedId);
+			// A selection made on the stage must be visible here: open whatever it sits in.
+			const above: string[] = [];
+			for (let r = byId.get(selectedId); r; r = byId.get(r.parentId)) above.push(r.parentId);
+			if (above.some((id) => collapsed.has(id)))
+				setCollapsed(new Set([...collapsed].filter((id) => !above.includes(id))));
+		}
 	}
-	const tabStop = order.includes(focusId) ? focusId : order[0];
+	const tabStop = order.includes(focusId) ? focusId : root.id;
 	const rowEls = useRef(new Map<string, HTMLElement>());
 	const rowRef = (id: string) => (el: HTMLElement | null) => {
 		if (el) rowEls.current.set(id, el);
@@ -136,11 +153,10 @@ function Outline({
 		rowEls.current.get(id)?.focus();
 	};
 
-	// Per-row "⋯" overflow menu holding the structural moves (up / down / out / in / float / dock), so
-	// the resting and hovered row shows only ✕ + ⋯ and the label never gets crushed.
+	// The one row whose More actions (up / down / out / in / float / snap / remove) are open under it.
 	const [menuFor, setMenuFor] = useState<string | null>(null);
 	const closeMenu = () => setMenuFor(null);
-	// A keyboard-opened ⋯ menu moves focus onto its first enabled action once it has rendered (the
+	// More opened from the keyboard moves focus onto its first enabled action once it has rendered (the
 	// row's buttons are tabIndex -1, so nothing else would put the keyboard inside it).
 	const focusMenuFor = useRef<string | null>(null);
 	useEffect(() => {
@@ -148,13 +164,13 @@ function Outline({
 		focusMenuFor.current = null;
 		rowEls.current
 			.get(menuFor)
-			?.querySelector<HTMLButtonElement>('.row-menu button:not(:disabled)')
+			?.querySelector<HTMLButtonElement>('[data-row-actions] button:not(:disabled)')
 			?.focus();
 	}, [menuFor]);
 
 	function onRowKeyDown(e: ReactKeyboardEvent, id: string) {
-		// Keys typed inside the ⋯ menu belong to it (Escape closes; the rest is native button handling).
-		if ((e.target as HTMLElement).closest('.row-menu')) {
+		// Keys typed inside the open actions belong to them (Escape closes; the rest is native button handling).
+		if ((e.target as HTMLElement).closest('[data-row-actions]')) {
 			if (e.key === 'Escape') {
 				e.preventDefault();
 				e.stopPropagation();
@@ -170,7 +186,7 @@ function Outline({
 		const container = isContainer(node) ? node : null;
 		let handled = true;
 		if (e.altKey) {
-			// Alt+Arrow = the structural moves (the ⋯ menu's actions, keyboard-reachable).
+			// Alt+Arrow = the structural moves (the More actions, keyboard-reachable).
 			if (!row) return;
 			if (e.key === 'ArrowUp' && row.index > 0) op({ op: 'moveUp', id });
 			else if (e.key === 'ArrowDown' && row.index < row.siblingCount - 1)
@@ -201,7 +217,7 @@ function Outline({
 					break;
 				case 'ArrowLeft':
 					// Collapse an expanded container; otherwise move to the parent. The root (always
-					// expanded — it has no chevron) and floating rows have no parent: a no-op there.
+					// expanded) and floating rows have no parent: a no-op there.
 					if (row && container && container.children.length && !collapsed.has(id))
 						toggleCollapsed(id, true);
 					else if (row) moveFocus(row.parentId);
@@ -211,15 +227,14 @@ function Outline({
 					op({ op: 'select', id });
 					break;
 				case 'Delete':
-					// The ✕ button's op, keyboard-reachable (the button itself is not a tab stop). The
-					// root has no ✕: leave the key to the studio's own bindings there.
+					// The root can't be removed: leave the key to the studio's own bindings there.
 					if (id === root.id) handled = false;
 					else op({ op: 'remove', id });
 					break;
 				case 'ContextMenu':
 				case 'F10':
-					// Open the row's ⋯ menu (tree rows only — root and floating rows have none, so the
-					// native contextmenu event, and the Canvas menu it opens, still gets through there).
+					// Open the row's More actions (tree rows only: on the root and floating rows the native
+					// contextmenu event, and the Canvas menu it opens, still gets through).
 					if (row && (e.key === 'ContextMenu' || e.shiftKey)) {
 						focusMenuFor.current = id;
 						setMenuFor(id);
@@ -235,41 +250,20 @@ function Outline({
 		}
 	}
 
-	// Primary text (the widget's friendly name) + a dim hint (what makes THIS row recognizable among
-	// same-type siblings: a user label, the bound sensor, or a group name) — five "Sparkline" rows
-	// are indistinguishable without it.
-	function rowParts(node: LayoutNode): { primary: string; hint: string } {
-		if (isContainer(node)) return { primary: `▦ ${node.kind}`, hint: showIds ? node.id : '' };
-		if (isGroup(node.unit))
-			return { primary: node.unit.name ?? node.unit.def ?? 'Group', hint: showIds ? node.id : '' };
-		const label = node.unit.config?.label;
-		const primary =
-			(typeof label === 'string' && label) || getMeta(node.unit.type)?.label || node.unit.type;
-		return { primary, hint: showIds ? node.id : (node.unit.sensor ?? '') };
-	}
-
-	const rowLabel = (node: LayoutNode) => {
-		const { primary, hint } = rowParts(node);
-		return (
-			<>
-				{!isContainer(node) && <WidgetIcon type={isGroup(node.unit) ? 'group' : node.unit.type} />}
-				{primary}
-				{hint && (
-					<span className="hint" title={hint}>
-						{hint}
-					</span>
-				)}
-			</>
-		);
+	// How many rows share a name: only those need their sensor beside it to be told apart.
+	const nameCount = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const node of [...rows.map((r) => r.node), ...floating]) {
+			const name = nodeName(node);
+			counts.set(name, (counts.get(name) ?? 0) + 1);
+		}
+		return counts;
+	}, [rows, floating]);
+	const hintOf = (node: LayoutNode): string | undefined => {
+		if (showIds) return node.id;
+		if (isContainer(node) || isGroup(node.unit)) return undefined;
+		return nameCount.get(nodeName(node))! > 1 ? node.unit.sensor : undefined;
 	};
-	const breadcrumbs: LayoutNode[] = [];
-	let crumb = selectedId === root.id ? root : byId.get(selectedId ?? '')?.node;
-	while (crumb) {
-		breadcrumbs.unshift(crumb);
-		if (crumb.id === root.id) break;
-		const parent = byId.get(crumb.id)!.parentId;
-		crumb = parent === root.id ? root : byId.get(parent)?.node;
-	}
 
 	// Drag-and-drop into the tree (no canvas coords): drag a row (or a palette widget from the
 	// inspector) onto a CONTAINER row to nest it there. Containers are the only drop targets;
@@ -316,30 +310,11 @@ function Outline({
 		setDropNoId(null);
 	};
 
-	const outlineCls = ['outline'];
-	if (docked) outlineCls.push('docked');
-
-	const rootRowCls = ['row', 'root'];
-	if (selectedId === root.id) rootRowCls.push('sel');
-	if (dragOverId === root.id) rootRowCls.push('dropok');
-	if (hoverId === root.id) rootRowCls.push('hover');
-
-	// An icon-only action button. `aria-label` mirrors the tooltip so screen-reader / keyboard users
-	// get the meaning the glyph alone can't carry. Mouse-only (tabIndex -1): the row itself is the
-	// tab stop and the keyboard path is Alt+Arrow / Enter / the context menu, so tabbing through the
-	// tree costs one stop per row, not six. `mv` buttons reveal on row hover / focus-within (the CSS).
-	const actBtn = (
-		label: string,
-		glyph: string,
-		o: LayoutOp,
-		opts: { reveal?: boolean; danger?: boolean; disabled?: boolean } = {}
-	) => (
-		<button
-			type="button"
-			/* v8 ignore next -- every current outline action is revealable, dangerous, or both. */
-			className={[opts.reveal && 'mv', opts.danger && 'rm'].filter(Boolean).join(' ') || undefined}
-			title={label}
-			aria-label={label}
+	// A row action. Mouse-only (tabIndex -1): the row itself is the tab stop and the keyboard path is
+	// Alt+Arrow / Enter / Delete / the Menu key, so the tree costs one stop, not one per button.
+	const act = (label: string, o: LayoutOp, opts: { danger?: boolean; disabled?: boolean } = {}) => (
+		<Action
+			tone={opts.danger ? 'danger' : 'quiet'}
 			disabled={opts.disabled}
 			tabIndex={-1}
 			onClick={() => {
@@ -347,238 +322,141 @@ function Outline({
 				op(o);
 			}}
 		>
-			{glyph}
-		</button>
+			{label}
+		</Action>
 	);
 
-	// The ⋯ overflow: a small in-row menu of the structural moves for this tree row.
-	const moreMenu = (r: OutlineRow) => {
-		const isLast = r.index === r.siblingCount - 1;
+	// One row: the root (muted, like a group label), a tree row (`r`), or a floating widget.
+	const renderRow = (node: LayoutNode, r?: OutlineRow) => {
+		const { id } = node;
+		const isRoot = id === root.id;
+		const name = isRoot ? `Main ${KIND[root.kind].toLowerCase()}` : nodeName(node);
+		const hint = hintOf(node);
+		const branch = isContainer(node) && node.children.length > 0;
+		const isCollapsed = collapsed.has(id);
+		const menuOpen = menuFor === id;
 		return (
-			<span className="more-wrap">
+			<div
+				key={id}
+				ref={rowRef(id)}
+				className="st-item"
+				data-on={selectedId === id || hoverId === id}
+				data-quiet={isRoot}
+				data-drop={dragOverId === id ? 'ok' : dropNoId === id ? 'no' : undefined}
+				role="treeitem"
+				aria-level={r ? r.depth + 2 : 1}
+				aria-posinset={r && r.index + 1}
+				aria-setsize={r?.siblingCount}
+				aria-selected={selectedId === id}
+				aria-expanded={branch ? !isCollapsed : undefined}
+				tabIndex={tabStop === id ? 0 : -1}
+				onKeyDown={(e) => onRowKeyDown(e, id)}
+				{...(isRoot
+					? undefined
+					: { draggable: true, onDragStart: (e: ReactDragEvent) => onRowDragStart(e, id) })}
+				{...(isRoot || r
+					? {
+							onDragOver: (e: ReactDragEvent) => onRowDragOver(e, node),
+							onDrop: (e: ReactDragEvent) => onRowDrop(e, node),
+							onDragLeave: onRowDragLeave
+						}
+					: undefined)}
+				{...hoverProps(id)}
+				{...ctxProps(id)}
+			>
 				<button
 					type="button"
-					className="mv more"
-					title="More actions"
-					aria-label="More actions"
-					aria-haspopup="menu"
-					aria-expanded={menuFor === r.node.id}
+					className="st-item-main"
+					style={r?.depth ? { paddingLeft: 8 + 16 * Math.min(r.depth, 6) } : undefined}
+					title={name}
 					tabIndex={-1}
-					onClick={() => setMenuFor((cur) => (cur === r.node.id ? null : r.node.id))}
+					onClick={() => op({ op: 'select', id })}
 				>
-					⋯
+					<span className="st-item-name">{name}</span>
+					{hint && (
+						<span className="st-item-meta" title={hint}>
+							{hint}
+						</span>
+					)}
 				</button>
-				{menuFor === r.node.id && (
-					<span className="row-menu" role="menu" aria-label="Row actions">
-						{actBtn(
-							'Move up',
-							'↑',
-							{ op: 'moveUp', id: r.node.id },
-							{ reveal: true, disabled: r.index === 0 }
-						)}
-						{actBtn(
-							'Move down',
-							'↓',
-							{ op: 'moveDown', id: r.node.id },
-							{ reveal: true, disabled: isLast }
-						)}
-						{actBtn(
-							'Move out',
-							'⟸',
-							{ op: 'outdent', id: r.node.id },
-							{ reveal: true, disabled: r.parentId === root.id }
-						)}
-						{actBtn(
-							'Move in',
-							'⟹',
-							{ op: 'indent', id: r.node.id },
-							{ reveal: true, disabled: r.index === 0 }
-						)}
-						{!isContainer(r.node) &&
-							actBtn('Float', '⤓', { op: 'float', id: r.node.id }, { reveal: true })}
+				{r && branch && (
+					<button
+						type="button"
+						className={`st-twist ${isCollapsed ? 'st-item-meta' : 'st-item-actions'}`}
+						aria-label={isCollapsed ? 'Expand' : 'Collapse'}
+						tabIndex={-1}
+						onClick={() => toggleCollapsed(id)}
+					>
+						{isCollapsed ? '+' : '–'}
+					</button>
+				)}
+				{!isRoot && (
+					<span className="st-item-actions">
+						<Action
+							tone="quiet"
+							aria-label="More actions"
+							aria-expanded={menuOpen}
+							tabIndex={-1}
+							onClick={() => setMenuFor(menuOpen ? null : id)}
+						>
+							More
+						</Action>
 					</span>
 				)}
-			</span>
+				{menuOpen && (
+					<div
+						ref={keepInView}
+						className="st-more"
+						data-row-actions
+						role="group"
+						aria-label="Row actions"
+					>
+						{r ? (
+							<>
+								{act('Move up', { op: 'moveUp', id }, { disabled: r.index === 0 })}
+								{act(
+									'Move down',
+									{ op: 'moveDown', id },
+									{ disabled: r.index === r.siblingCount - 1 }
+								)}
+								{act('Move out', { op: 'outdent', id }, { disabled: r.parentId === root.id })}
+								{act('Move in', { op: 'indent', id }, { disabled: r.index === 0 })}
+								{!isContainer(node) && act('Float', { op: 'float', id })}
+							</>
+						) : (
+							act('Snap into layout', { op: 'dock', id })
+						)}
+						{act('Remove', { op: 'remove', id }, { danger: true })}
+					</div>
+				)}
+			</div>
 		);
 	};
 
 	return (
-		<div className={outlineCls.join(' ')}>
-			{header}
-			{breadcrumbs.length > 0 && (
-				<nav className="outline-breadcrumb" aria-label="Selection path">
-					{breadcrumbs.map((node) => (
-						<button
-							type="button"
-							key={node.id}
-							title={rowParts(node).primary}
-							onClick={() => op({ op: 'select', id: node.id })}
-						>
-							{node.id === root.id ? 'Layout' : rowParts(node).primary}
-						</button>
-					))}
-				</nav>
-			)}
-			<div className="hd">
-				<span>Outline{scopeLabel ? ` · ${scopeLabel}` : ''}</span>
-				<span className="add">
-					<button type="button" onClick={() => op({ op: 'addContainer', kind: 'row' })}>
-						＋ Row
-					</button>
-					<button type="button" onClick={() => op({ op: 'addContainer', kind: 'col' })}>
-						＋ Column
-					</button>
-					<button type="button" onClick={() => op({ op: 'addContainer', kind: 'grid' })}>
-						＋ Grid
-					</button>
-				</span>
-			</div>
-
-			<div className="tree" role="tree" aria-label="Layout outline">
-				<div
-					ref={rowRef(root.id)}
-					className={rootRowCls.join(' ')}
-					role="treeitem"
-					aria-level={1}
-					aria-selected={selectedId === root.id}
-					aria-expanded={root.children.length ? true : undefined}
-					tabIndex={tabStop === root.id ? 0 : -1}
-					onKeyDown={(e) => onRowKeyDown(e, root.id)}
-					onDragOver={(e) => onRowDragOver(e, root)}
-					onDrop={(e) => onRowDrop(e, root)}
-					onDragLeave={onRowDragLeave}
-					{...hoverProps(root.id)}
-					{...ctxProps(root.id)}
-				>
-					<button
-						type="button"
-						className="label"
-						tabIndex={-1}
-						onClick={() => op({ op: 'select', id: root.id })}
-					>
-						▦ root ({root.kind})
-					</button>
-				</div>
-
-				{shown.map((r) => {
-					const rowCls = ['row'];
-					if (selectedId === r.node.id) rowCls.push('sel');
-					if (dragOverId === r.node.id) rowCls.push('dropok');
-					if (dropNoId === r.node.id) rowCls.push('dropno');
-					if (hoverId === r.node.id) rowCls.push('hover');
-					if (menuFor === r.node.id) rowCls.push('menu-open');
-					const isLast = r.index === r.siblingCount - 1;
-					const branch = isContainer(r.node) && r.node.children.length > 0;
-					const isCollapsed = collapsed.has(r.node.id);
-					return (
-						<div
-							key={r.node.id}
-							ref={rowRef(r.node.id)}
-							className={rowCls.join(' ')}
-							role="treeitem"
-							aria-level={r.depth + 2}
-							aria-posinset={r.index + 1}
-							aria-setsize={r.siblingCount}
-							aria-selected={selectedId === r.node.id}
-							aria-expanded={branch ? !isCollapsed : undefined}
-							tabIndex={tabStop === r.node.id ? 0 : -1}
-							draggable
-							onKeyDown={(e) => onRowKeyDown(e, r.node.id)}
-							onDragStart={(e) => onRowDragStart(e, r.node.id)}
-							onDragOver={(e) => onRowDragOver(e, r.node)}
-							onDrop={(e) => onRowDrop(e, r.node)}
-							onDragLeave={onRowDragLeave}
-							{...hoverProps(r.node.id)}
-							{...ctxProps(r.node.id)}
-						>
-							<span className="guides" aria-hidden="true">
-								{/* one lane per ancestor (a vertical only while that ancestor still has
-								    siblings below), then this node's elbow — └ if it's the last child, else ├ */}
-								{r.ancestorsLast.map((last, i) => (
-									<span key={i} className={last ? 'lane' : 'lane v'} />
-								))}
-								<span className={isLast ? 'lane elbow' : 'lane elbow cont'} />
-							</span>
-							{branch ? (
-								<button
-									type="button"
-									className="twisty"
-									title={isCollapsed ? 'Expand' : 'Collapse'}
-									aria-label={isCollapsed ? 'Expand' : 'Collapse'}
-									tabIndex={-1}
-									onClick={() => toggleCollapsed(r.node.id)}
-								>
-									{isCollapsed ? '▸' : '▾'}
-								</button>
-							) : null}
-							<button
-								type="button"
-								className="label"
-								title={rowParts(r.node).primary}
-								tabIndex={-1}
-								onClick={() => op({ op: 'select', id: r.node.id })}
-							>
-								{rowLabel(r.node)}
-							</button>
-							<span className="btns">
-								{moreMenu(r)}
-								{actBtn(
-									'Remove',
-									'✕',
-									{ op: 'remove', id: r.node.id },
-									{ reveal: true, danger: true }
-								)}
-							</span>
+		<>
+			{header || <Head title={scopeLabel ?? 'Widgets'} />}
+			<div className="st-scroll">
+				<div className="st-tree" role="tree" aria-label="Layout outline">
+					{floating.length > 0 && (
+						<div className="st-outdent" role="group" aria-label="Floating widgets">
+							{floating.map((leaf) => renderRow(leaf))}
 						</div>
-					);
-				})}
-
-				{floating.length > 0 && (
-					<div role="group" aria-label="Floating widgets">
-						<div className="hd2">Floating</div>
-						{floating.map((lf) => {
-							const lfCls = ['row'];
-							if (selectedId === lf.id) lfCls.push('sel');
-							if (hoverId === lf.id) lfCls.push('hover');
-							return (
-								<div
-									key={lf.id}
-									ref={rowRef(lf.id)}
-									className={lfCls.join(' ')}
-									role="treeitem"
-									aria-level={1}
-									aria-selected={selectedId === lf.id}
-									tabIndex={tabStop === lf.id ? 0 : -1}
-									draggable
-									onKeyDown={(e) => onRowKeyDown(e, lf.id)}
-									onDragStart={(e) => onRowDragStart(e, lf.id)}
-									{...hoverProps(lf.id)}
-									{...ctxProps(lf.id)}
-								>
-									<button
-										type="button"
-										className="label"
-										tabIndex={-1}
-										onClick={() => op({ op: 'select', id: lf.id })}
-									>
-										{rowLabel(lf)}
-									</button>
-									<span className="btns">
-										{actBtn('Snap into layout', '⤒', { op: 'dock', id: lf.id }, { reveal: true })}
-										{actBtn(
-											'Remove',
-											'✕',
-											{ op: 'remove', id: lf.id },
-											{ reveal: true, danger: true }
-										)}
-									</span>
-								</div>
-							);
-						})}
+					)}
+					{renderRow(root)}
+					{shown.map((r) => renderRow(r.node, r))}
+				</div>
+				{!rows.length && !floating.length && <Note>Nothing here yet. Add a widget to start.</Note>}
+				<Section title="Structure">
+					<Note>Rows, columns and grids line widgets up.</Note>
+					<div className="st-spread">
+						<Action onClick={() => op({ op: 'addContainer', kind: 'row' })}>Add row</Action>
+						<Action onClick={() => op({ op: 'addContainer', kind: 'col' })}>Add column</Action>
+						<Action onClick={() => op({ op: 'addContainer', kind: 'grid' })}>Add grid</Action>
 					</div>
-				)}
+				</Section>
 			</div>
-		</div>
+		</>
 	);
 }
 

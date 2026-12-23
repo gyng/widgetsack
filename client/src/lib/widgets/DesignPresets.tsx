@@ -1,4 +1,3 @@
-import { PRESENTATIONS, type Presentation } from '../core/widgetPresentation';
 import { useState, type CSSProperties } from 'react';
 import {
 	DESIGN_STYLES,
@@ -8,13 +7,18 @@ import {
 	type DesignDensity
 } from '../core/designPresets';
 import type { Tokens } from '../core/tokens';
+import { PRESENTATIONS, type Presentation } from '../core/widgetPresentation';
+import { Action, Actions, Field, Label, Switch } from '../studio/kit';
+import '../studio/properties/properties.css';
 import Select from './Select';
 
+/** Pick a look, see it on a sample reading, then apply it as one undoable edit. */
 export default function DesignPresets({
 	values,
 	onApply,
 	onApplyPresentation
 }: {
+	/** Given for a widget: the preset may also change which readings and charts show. */
 	onApplyPresentation?: (mode: Presentation, tokens: Tokens) => void;
 	values: Tokens;
 	onApply?: (tokens: Tokens) => void;
@@ -24,55 +28,42 @@ export default function DesignPresets({
 	const [density, setDensity] = useState<DesignDensity>('large');
 	const [replace, setReplace] = useState(false);
 	const tokens = applyDesignPreset(values, style, density, replace);
+	const choice = <T extends string>(
+		label: string,
+		name: string,
+		value: T,
+		list: readonly { id: T; name: string; description: string }[],
+		onChange: (value: T) => void
+	) => (
+		<div title={list.find((item) => item.id === value)!.description}>
+			<Field label={label}>
+				<Select
+					aria-label={name}
+					value={value}
+					options={list.map((item) => ({ value: item.id, label: item.name }))}
+					onChange={(next) => onChange(next as T)}
+				/>
+			</Field>
+		</div>
+	);
 	return (
-		<fieldset className="design-presets">
-			<legend>Widget design preset</legend>
-			<div className="presentation-options" role="group" aria-label="Widget presentation">
-				{PRESENTATIONS.map((mode) => (
-					<button
-						type="button"
-						className="presentation-option"
-						key={mode.id}
-						aria-pressed={presentation === mode.id}
-						onClick={() => setPresentation(mode.id)}
-					>
-						<span className="presentation-specimen" aria-hidden="true">
-							{mode.id !== 'minimal' && <small>CPU </small>}
-							<strong>37%</strong>
-							{mode.id !== 'minimal' && <span> ▁▂▅▃▆</span>}
-							{mode.id === 'detailed' && (
-								<small className="presentation-extra">8 cores · 4.2 GHz</small>
-							)}
-						</span>
-						<span>{mode.name}</span>
-						<small>{mode.description}</small>
-					</button>
-				))}
+		<div role="group" aria-label="Widget design preset">
+			<Label>Preset</Label>
+			{onApplyPresentation &&
+				choice('Detail', 'Widget presentation', presentation, PRESENTATIONS, setPresentation)}
+			{choice<DesignStyle>('Style', 'Design style', style, DESIGN_STYLES, setStyle)}
+			{choice<DesignDensity>('Density', 'Design density', density, DESIGN_DENSITIES, setDensity)}
+			<div title="Off: the theme overrides you set below stay as they are">
+				<Field label="Overwrite">
+					<Switch
+						aria-label="Replace matching token overrides"
+						checked={replace}
+						onChange={(e) => setReplace(e.currentTarget.checked)}
+					/>
+				</Field>
 			</div>
-			<label>
-				Style
-				<Select
-					aria-label="Design style"
-					value={style}
-					options={DESIGN_STYLES.map((p) => ({ value: p.id, label: p.name }))}
-					onChange={(v) => setStyle(v as DesignStyle)}
-				/>
-			</label>
-			<p className="hint">{DESIGN_STYLES.find((p) => p.id === style)!.description}</p>
-			<label>
-				Density
-				<Select
-					aria-label="Design density"
-					value={density}
-					options={DESIGN_DENSITIES.map((p) => ({ value: p.id, label: p.name }))}
-					onChange={(v) => setDensity(v as DesignDensity)}
-				/>
-			</label>
-			<p className="hint">
-				{DESIGN_DENSITIES.find((p) => p.id === density)!.description}. Explicit widget CSS keeps its
-				own sizes.
-			</p>
 			<div
+				className="st-sample"
 				aria-label="Design preset preview"
 				style={
 					{
@@ -101,22 +92,16 @@ export default function DesignPresets({
 					▁▂▅▃▆▅
 				</span>
 			</div>
-			<label>
-				<input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-				Replace matching token overrides
-			</label>
-			<p className="hint">
-				Manual overrides are kept by default. Applying changes this token scope in one undoable
-				edit.
-			</p>
-			<button
-				type="button"
-				onClick={() =>
-					onApplyPresentation ? onApplyPresentation(presentation, tokens) : onApply!(tokens)
-				}
-			>
-				Apply design preset
-			</button>
-		</fieldset>
+			<Actions>
+				<Action
+					aria-label="Apply design preset"
+					onClick={() =>
+						onApplyPresentation ? onApplyPresentation(presentation, tokens) : onApply!(tokens)
+					}
+				>
+					Apply preset
+				</Action>
+			</Actions>
+		</div>
 	);
 }

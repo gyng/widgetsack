@@ -85,3 +85,10 @@
 	font-size: var(--np-text-caption, 12px);
 	line-height: var(--np-line-caption, 16px);
 }
+.np-dashboard .history-legend i {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 6px;
+	border-radius: 50%;
+}

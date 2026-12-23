@@ -33,31 +33,17 @@ body {
 	--ui-font-mono: 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
 	--ui-font-weight: 400;
 	--space-1: 2px;
-	--space-2: 4px;
 	--space-3: 6px;
 	--space-4: 8px;
-	--space-5: 12px;
-	--space-6: 16px;
-	--space-7: 24px;
-	--space-8: 32px;
 	/* Role sizes and line heights: see docs/dev/design-system.md. */
-	--text-xs: 12px;
 	--text-sm: 12px;
 	--text-md: 14px;
-	--text-lg: 16px;
-	--text-xl: 20px;
-	--line-caption: 16px;
 	--line-body: 20px;
-	--line-heading: 22px;
-	--line-title: 26px;
 	/* Radii: small controls vs panels/menus */
 	--radius-control: 4px;
-	--radius-panel: 6px;
 	/* State */
 	--disabled-opacity: 0.5;
 	/* One control height for inputs/selects/buttons (use as min-height when content might wrap) */
-	--control-h: 32px;
-	--control-h-sm: 24px; /* icon buttons and row actions */
 }
 
 /* --- Studio-chrome theme tokens ------------------------------------------------------------------
@@ -141,21 +127,6 @@ html.ov-fade-in #root {
 	background: var(--ui-bg);
 }
 
-/* One text weight across the chrome; headings opt into more. */
-.canvas.studio
-	:is(
-		.rail-panel,
-		.inspector,
-		.outline,
-		.studio-assistant,
-		.studio-bar,
-		.nav-rail,
-		.theme-editor,
-		.ctx
-	) {
-	font-weight: var(--ui-font-weight);
-}
-
 /* Windowed-debug mode (Settings → Overlay → Debug): an overlay temporarily rendered as a normal
    decorated window. Paint the page opaque so the see-through overlay surface reads as an ordinary
    window (and a crash/Reload page isn't transparent). Keyed on a class the Canvas toggles on <html>. */
@@ -189,28 +160,8 @@ html.overlay-windowed body {
 	outline-offset: 1px;
 }
 
-/* Studio text roles. Widget content keeps its --np-* typography. */
-.inspector,
-.outline,
-.nav-rail,
-.canvas .rail-panel,
-.canvas .studio-bar,
-.canvas .ctx,
-.canvas .def-banner {
-	line-height: var(--line-body);
-}
-.canvas .rail-panel,
-.canvas .ctx button {
-	font-size: var(--text-md);
-}
+/* Widget content keeps its --np-* typography. */
 .canvas :is(code, pre),
-.inspector textarea.cfg-expr,
-.inspector textarea.data-area,
-.inspector .adv textarea,
 .cm-editor {
 	font-family: var(--ui-font-mono);
-}
-.inspector input[type='number'],
-.diag {
-	font-variant-numeric: tabular-nums;
 }

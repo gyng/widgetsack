@@ -13,12 +13,11 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 		const page = await browser.newPage({ baseURL });
 		await page.goto('/');
 		await page.locator('.canvas.studio.edit').waitFor({ timeout: 120_000 });
-		// The studio chrome (rail, inspector, outline, panels) is lazy: wait for it to mount too.
-		await page.locator('.nav-rail .nav-item').first().waitFor({ timeout: 60_000 });
-		await page
-			.locator('.inspector .palette')
-			.first()
-			.waitFor({ state: 'attached', timeout: 60_000 });
+		// The studio's columns are lazy: wait for the left one, then for the properties of a widget. The
+		// studio warms its other pages itself.
+		await page.locator('.st-nav [data-section]').first().waitFor({ timeout: 60_000 });
+		await page.locator('.st-tree [role="treeitem"]').last().getByRole('button').first().click();
+		await page.locator('.st-right .st-head').waitFor({ timeout: 60_000 });
 		await page.goto('/gallery/');
 		await page.locator('[data-shot]').first().waitFor({ state: 'attached', timeout: 120_000 });
 	} catch (error) {

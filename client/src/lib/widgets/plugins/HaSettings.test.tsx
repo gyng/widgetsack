@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Mock the Tauri command adapter so the panel (and the ha-source it drives) can be exercised
 // without a backend. Each fn is a spy so we can assert call args + ordering (Save must save →
@@ -71,6 +71,9 @@ function renderPanel() {
 	);
 }
 
+// Opens one of the form's nested sections.
+const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	haExposedStore.set([]); // reset the persisted allowlist between tests
@@ -100,7 +103,7 @@ describe('HaSettings', () => {
 		await waitFor(() => expect(url.value).toBe('http://ha:8123')); // wait for the async prefill
 		const token = container.querySelector('input[type="password"]') as HTMLInputElement;
 		fireEvent.change(token, { target: { value: 'secret-token' } });
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 
 		await waitFor(() =>
 			expect(saveHaConfig).toHaveBeenCalledWith('http://ha:8123', 'secret-token', false, '')
@@ -120,7 +123,7 @@ describe('HaSettings', () => {
 		const { getByText, findByText, container } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-		fireEvent.click(getByText('Test connection'));
+		fireEvent.click(getByText('Test'));
 		expect(haTestConnection).toHaveBeenCalled();
 		expect(await findByText(/Home Assistant 2026\.6\.0/)).toBeTruthy();
 	});
@@ -130,7 +133,7 @@ describe('HaSettings', () => {
 		const { getByText, findByText, container } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-		fireEvent.click(getByText('Test connection'));
+		fireEvent.click(getByText('Test'));
 		expect(await findByText(/auth_invalid: bad token/)).toBeTruthy();
 	});
 
@@ -146,6 +149,7 @@ describe('HaSettings', () => {
 	it('lists entities (friendly name) and toggling Expose updates the allowlist', async () => {
 		const { findByText, getByLabelText } = renderPanel();
 		// Entities arrive from ha-source.refreshHaCatalog → listHaEntities (mocked).
+		open(/^Entities/);
 		expect(await findByText('Kitchen Light')).toBeTruthy();
 		const box = getByLabelText('Expose Kitchen Light') as HTMLInputElement;
 		expect(box.checked).toBe(false);
@@ -158,6 +162,7 @@ describe('HaSettings', () => {
 
 	it('filters the entity list by the search box', async () => {
 		const { findByText, queryByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.change(getByLabelText('Filter entities'), { target: { value: 'temp' } });
 		expect(queryByText('Kitchen Light')).toBeNull();
@@ -166,6 +171,7 @@ describe('HaSettings', () => {
 
 	it('copies the ha.<entity_id> sensor id', async () => {
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Copy sensor id ha.light.kitchen'));
 		expect(copyToClipboard).toHaveBeenCalledWith('ha.light.kitchen');
@@ -173,6 +179,7 @@ describe('HaSettings', () => {
 
 	it('groups entities by area > device when "Group by area" is enabled', async () => {
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light'); // flat list populated first
 		fireEvent.click(getByLabelText('Group by area'));
 		// Area + device headers from the (mocked) registry snapshot.
@@ -184,41 +191,43 @@ describe('HaSettings', () => {
 
 	it('edits the URL field (marking the form dirty) and the basePath in Advanced', async () => {
 		const { container, findByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		fireEvent.change(url, { target: { value: 'http://ha.local:8123' } });
 		expect(url.value).toBe('http://ha.local:8123');
-		// The reverse-proxy subpath input is the second text-typed field (inside <details>).
-		const texts = container.querySelectorAll('input[type="text"]');
-		const basePath = texts[1] as HTMLInputElement;
+		open(/^Advanced/);
+		const basePath = screen.getByLabelText(/Proxy subpath/) as HTMLInputElement;
 		fireEvent.change(basePath, { target: { value: '/homeassistant' } });
 		expect(basePath.value).toBe('/homeassistant');
 	});
 
 	it('toggles the insecure-TLS checkbox and shows the warning', async () => {
-		const { container, findByText, queryByText } = renderPanel();
+		const { findByText, queryByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
-		// The first checkbox is the self-signed/invalid TLS toggle.
-		const insecure = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
-		expect(queryByText(/Skips certificate/)).toBeNull();
+		open(/^Advanced/);
+		const insecure = screen.getByLabelText('Allow self-signed certificate') as HTMLInputElement;
+		expect(queryByText(/checks are off/)).toBeNull();
 		fireEvent.click(insecure);
 		expect(insecure.checked).toBe(true);
-		expect(await findByText(/Skips certificate/)).toBeTruthy();
+		expect(await findByText(/checks are off/)).toBeTruthy();
 		// Toggling it back hides the warning again.
 		fireEvent.click(insecure);
-		expect(queryByText(/Skips certificate/)).toBeNull();
+		expect(queryByText(/checks are off/)).toBeNull();
 	});
 
 	it('passes the insecure flag and base path through to save', async () => {
 		const { container, getByText, findByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-		const insecure = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
-		fireEvent.click(insecure);
-		const basePath = container.querySelectorAll('input[type="text"]')[1] as HTMLInputElement;
+		open(/^Advanced/);
+		fireEvent.click(screen.getByLabelText('Allow self-signed certificate'));
+		const basePath = screen.getByLabelText(/Proxy subpath/);
 		fireEvent.change(basePath, { target: { value: '/ha' } });
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		await waitFor(() =>
 			expect(saveHaConfig).toHaveBeenCalledWith('http://ha:8123', '', true, '/ha')
 		);
@@ -229,7 +238,7 @@ describe('HaSettings', () => {
 		const { container, getByText, findByText } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		expect(await findByText(/Couldn.t save: disk full/)).toBeTruthy();
 	});
 
@@ -238,23 +247,25 @@ describe('HaSettings', () => {
 		const { container, getByText, findByText } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-		fireEvent.click(getByText('Test connection'));
+		fireEvent.click(getByText('Test'));
 		const ok = await findByText('Connected');
 		expect(ok.textContent).toBe('Connected');
 	});
 
 	it('refreshes the entity catalog from the Refresh button', async () => {
 		const { findByText, getByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		vi.mocked(listHaEntities).mockResolvedValueOnce([
 			{ entity_id: 'switch.fan', state: 'off', friendly_name: 'Fan' }
 		]);
-		fireEvent.click(getByText('↻ Refresh'));
+		fireEvent.click(getByText('Refresh'));
 		expect(await findByText('Fan')).toBeTruthy();
 	});
 
 	it('shows "No entities match the filter." when the flat search excludes everything', async () => {
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.change(getByLabelText('Filter entities'), { target: { value: 'zzz-nope' } });
 		expect(await findByText('No entities match the filter.')).toBeTruthy();
@@ -262,15 +273,17 @@ describe('HaSettings', () => {
 
 	it('bulk-exposes then clears every visible entity', async () => {
 		const { findByText, getByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
-		fireEvent.click(getByText('Expose all'));
+		fireEvent.click(getByText('Turn on all'));
 		expect(haExposedStore.getSnapshot()).toEqual(['ha.light.kitchen', 'ha.sensor.temp']);
-		fireEvent.click(getByText('Clear'));
+		fireEvent.click(getByText('Turn off all'));
 		expect(haExposedStore.getSnapshot()).toEqual([]);
 	});
 
 	it('filters the grouped tree (exercising the tree match fn)', async () => {
 		const { findAllByText, findByText, queryByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area'));
 		await findByText('Living Room');
@@ -282,19 +295,21 @@ describe('HaSettings', () => {
 		expect((await findAllByText('Kitchen Light')).length).toBeGreaterThan(0);
 	});
 
-	it('shows "Loading registry…" when grouping is on before the registry resolves', async () => {
+	it('shows "Loading areas…" when grouping is on before the registry resolves', async () => {
 		// Never-resolving snapshot → the grouped view stays in its loading state with no tree.
 		vi.mocked(haRegistrySnapshot).mockReturnValueOnce(new Promise(() => undefined));
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area'));
 		// The flat entities are gone (grouped view) but the registry hasn't arrived yet.
-		expect(await findByText('Loading registry…')).toBeTruthy();
+		expect(await findByText('Loading areas…')).toBeTruthy();
 	});
 
 	it('falls back to the entity_id when an entity has no friendly name', async () => {
 		vi.mocked(listHaEntities).mockResolvedValueOnce([{ entity_id: 'light.bare', state: 'on' }]);
 		const { findAllByText } = renderPanel();
+		open(/^Entities/);
 		// No friendly_name → the name cell shows the entity_id itself (also shown in the id <code>).
 		expect((await findAllByText('light.bare')).length).toBeGreaterThan(0);
 	});
@@ -307,6 +322,7 @@ describe('HaSettings', () => {
 			{ entity_id: 'switch.bare', state: 'off' }
 		]);
 		const { findByText, getByLabelText, queryByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.change(getByLabelText('Filter entities'), { target: { value: 'kitchen' } });
 		// switch.bare is dropped (its id misses + it has no friendly_name); kitchen stays.
@@ -316,6 +332,7 @@ describe('HaSettings', () => {
 
 	it('shows "No entities match the filter." in the grouped view too', async () => {
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area'));
 		await findByText('Living Room'); // registry resolved
@@ -349,6 +366,7 @@ describe('HaSettings', () => {
 			]
 		});
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area'));
 		expect(await findByText('Ghost Light')).toBeTruthy();
@@ -364,25 +382,26 @@ describe('HaSettings', () => {
 			base_path: ''
 		});
 		const { container, findByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		expect(url.value).toBe('');
 	});
 
-	it('auto-dismisses the "Saved ✓" tick after 2.5s', async () => {
+	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
 		vi.useFakeTimers();
 		try {
 			const { container, getByText, queryByText } = renderPanel();
 			await act(async () => {}); // flush the prefill promises (url must be set for canSubmit)
 			const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 			expect(url.value).toBe('http://ha:8123');
-			fireEvent.click(getByText('Save & connect'));
+			fireEvent.click(getByText('Connect'));
 			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved ✓')).toBeTruthy();
+			expect(getByText('Saved')).toBeTruthy();
 			act(() => {
 				vi.advanceTimersByTime(2500);
 			});
-			expect(queryByText('Saved ✓')).toBeNull();
+			expect(queryByText('Saved')).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -391,9 +410,9 @@ describe('HaSettings', () => {
 	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
 		vi.mocked(haConnect).mockRejectedValue(new Error('no backend'));
 		vi.mocked(haConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container, findByText } = renderPanel();
+		const { container } = renderPanel();
 		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		expect(await findByText('not configured')).toBeTruthy();
+		await act(async () => {});
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		expect(url.value).toBe('');
 	});
@@ -415,6 +434,7 @@ describe('HaSettings', () => {
 	it('stays on the flat list when the registry snapshot fetch rejects', async () => {
 		vi.mocked(haRegistrySnapshot).mockRejectedValueOnce(new Error('ws down'));
 		const { findByText, getByLabelText, queryByText } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area'));
 		// The rejection is swallowed: no grouped headers appear, and the panel doesn't crash.
@@ -429,6 +449,7 @@ describe('HaSettings', () => {
 			() => new Promise((res) => (resolveRegistry = res))
 		);
 		const { findByText, getByLabelText, unmount } = renderPanel();
+		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area')); // kicks the (deferred) registry fetch
 		unmount();
@@ -452,14 +473,14 @@ it('keeps a newer token and does not show Saved when the form changes during a s
 	await waitFor(() => expect(url.value).toBe('http://ha:8123'));
 	const token = container.querySelector('input[type="password"]') as HTMLInputElement;
 	fireEvent.change(token, { target: { value: 'submitted' } });
-	fireEvent.click(getByText('Save & connect'));
+	fireEvent.click(getByText('Connect'));
 	fireEvent.change(token, { target: { value: 'newer' } });
 	await act(async () => {
 		release();
 	});
 	await waitFor(() => expect(haReconnect).toHaveBeenCalled());
 	expect(token.value).toBe('newer');
-	expect(queryByText('Saved ✓')).toBeNull();
+	expect(queryByText('Saved')).toBeNull();
 });
 it('does not apply an old connection test after the URL changes', async () => {
 	let release!: (value: { ha_version: string }) => void;
@@ -472,7 +493,7 @@ it('does not apply an old connection test after the URL changes', async () => {
 	const { container, getByText, queryByText } = renderPanel();
 	const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 	await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-	fireEvent.click(getByText('Test connection'));
+	fireEvent.click(getByText('Test'));
 	fireEvent.change(url, { target: { value: 'http://other:8123' } });
 	await act(async () => {
 		release({ ha_version: 'old-server' });

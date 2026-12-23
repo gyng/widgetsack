@@ -127,7 +127,7 @@ describe('TokenListField', () => {
 				parse={(raw) => [raw]}
 			/>
 		);
-		const ul = container.querySelector('ul.has-tokens') as HTMLUListElement;
+		const ul = container.querySelector('ul') as HTMLUListElement;
 		expect(ul.hasAttribute('aria-label')).toBe(false);
 		// The add input falls back to the generic label too.
 		expect(screen.getByLabelText('Add item')).toBeTruthy();

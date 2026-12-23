@@ -77,7 +77,8 @@ export default function History({
 				{lines.map((l, i) => {
 					const stats = historySummary(l.history);
 					return (
-						<span key={l.id} style={{ color: COLORS[i % COLORS.length] }}>
+						<span key={l.id}>
+							<i style={{ background: COLORS[i % COLORS.length] }} />
 							{l.id}
 							{showStats && stats
 								? ` · min ${stats.min.toFixed(1)} / avg ${stats.average.toFixed(1)} / max ${stats.max.toFixed(1)}`

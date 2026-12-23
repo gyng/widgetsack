@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { addWidget, gotoStudio, navItem, openSection, watchConsole } from './helpers';
+import {
+	addWidget,
+	gotoStudio,
+	leftColumn,
+	navItem,
+	openPart,
+	openSection,
+	properties,
+	studioPage,
+	watchConsole
+} from './helpers';
 
 // Boot + the canonical template-geometry regression. Layout geometry the happy-dom unit tests can't do
 // (no layout engine) is asserted here in a real browser via the dev Tauri mock.
@@ -11,36 +21,34 @@ test('studio boots clean: chrome renders, no console errors, no unmocked command
 	await gotoStudio(page);
 	// The whole chrome is gated behind editMode — assert it actually rendered (guards the regression
 	// where setEditModeImmediate never fires and the studio shows a bare canvas).
-	// the primary toolbar (a secondary `.studio-bar.studio-subbar` may also exist)
-	await expect(page.locator('.studio-bar:not(.studio-subbar)')).toBeVisible();
-	await expect(page.locator('.nav-rail')).toBeVisible();
-	await expect(page.locator('.powerbar')).toBeVisible();
+	await expect(page.locator('.st-top')).toBeVisible();
+	await expect(leftColumn(page).getByRole('tree', { name: 'Layout outline' })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Studio sections' })).toBeVisible();
+	await expect(page.locator('.st-bottom')).toBeVisible();
 	expect(log.errors, `console errors:\n${log.errors.join('\n')}`).toEqual([]);
 	// Self-policing: a new boot-time Tauri command that the dev mock doesn't answer must fail the suite
 	// here, not silently return null and corrupt a later test.
 	expect(log.mockWarns, `unmocked Tauri commands:\n${log.mockWarns.join('\n')}`).toEqual([]);
 });
 
-test('Studio keeps the footer row while replacing canvas hints with section status', async ({
+test('the bottom line stays on every page while the canvas controls leave with the canvas', async ({
 	page
 }) => {
 	await gotoStudio(page);
-	const footer = page.locator('.powerbar');
-	await expect(footer).toBeVisible();
-	await expect(footer.locator('kbd').first()).toBeVisible();
-	const before = (await page.locator('.nav-rail').boundingBox())!;
+	const footer = page.locator('.st-bottom');
+	const nav = page.getByRole('navigation', { name: 'Studio sections' });
+	const undo = footer.getByRole('button', { name: 'Undo', exact: true });
+	await expect(undo).toBeVisible();
+	const before = await nav.boundingBox();
 	await openSection(page, 'sensors');
-	await expect(footer).toBeVisible();
-	await expect(footer).toHaveText('Sensors');
-	await expect(footer.locator('kbd')).toHaveCount(0);
-	const after = (await page.locator('.nav-rail').boundingBox())!;
-	expect(after.height).toBe(before.height);
-	const panelBottom = await page
-		.locator('.rail-panel')
-		.evaluate((el) => el.getBoundingClientRect().bottom);
-	expect(panelBottom).toBe((await footer.boundingBox())!.y);
+	await expect(footer.getByRole('status')).toHaveText('Saved');
+	await expect(undo).toHaveCount(0);
+	// The navigation does not move, and the page ends at the bottom line.
+	expect(await nav.boundingBox()).toEqual(before);
+	const panel = (await studioPage(page).boundingBox())!;
+	expect(panel.y + panel.height).toBe((await footer.boundingBox())!.y);
 	await openSection(page, 'layouts');
-	await expect(footer.locator('kbd').first()).toBeVisible();
+	await expect(undo).toBeVisible();
 });
 
 test('Clock (JP weekday): analog icon stays visible (fill meter) + date row is one line', async ({
@@ -78,7 +86,7 @@ test('Clock (JP weekday): analog icon stays visible (fill meter) + date row is o
 	expect(month.x, 'month sits to the right of the day-of-month').toBeGreaterThan(date.x);
 });
 
-test('Sensors pane: per-sensor "stays active after the studio closes?" dots + legend', async ({
+test('Sensors pane: each sensor says whether it stays active after the studio closes', async ({
 	page
 }) => {
 	await gotoStudio(page);
@@ -86,35 +94,33 @@ test('Sensors pane: per-sensor "stays active after the studio closes?" dots + le
 	await addWidget(page, 'Gauge');
 
 	await openSection(page, 'sensors');
-	await expect(navItem(page, 'sensors')).toHaveClass(/active/);
+	await expect(navItem(page, 'sensors')).toHaveAttribute('aria-current', 'page');
 	// The legend gives the at-a-glance answer.
-	await expect(page.locator('.rp-sensor-legend')).toContainText('stay active after close');
+	await expect(
+		studioPage(page).getByText(/\d+ in use · \d+ always on · \d+ on demand/)
+	).toBeVisible();
 
-	const filter = page.locator('.rp-filter input');
-	const dotFor = (id: string) => page.locator('.rp-row', { hasText: id }).locator('.sensor-dot');
+	const filter = page.getByRole('searchbox', { name: 'Filter sensors' });
+	const row = (id: string) => page.locator(`[data-sensor-row="${id}"]`);
 
-	// Referenced by the gauge → mint ★ (.on): stays sampled because a widget uses it. Distinct SHAPE
-	// (star, not just colour) from the always-on dot below.
+	// Bound to the gauge: it stays sampled because a widget uses it.
 	await filter.fill('cpu.total');
-	await expect(dotFor('cpu.total')).toHaveClass(/\bon\b/);
-	await expect(dotFor('cpu.total')).toHaveText('★');
+	await expect(row('cpu.total')).toContainText('In use');
 
-	// Cheap always-on system sensor, unused → amber ● (.amb): still sampled regardless.
+	// A cheap system sensor that nothing uses: still sampled.
 	await filter.fill('cpu.cores.logical');
-	await expect(dotFor('cpu.cores.logical')).toHaveClass(/\bamb\b/);
-	await expect(dotFor('cpu.cores.logical')).toHaveText('●');
+	await expect(row('cpu.cores.logical')).toContainText('Always on');
 
-	// Demand-gated sensor, no widget → hollow ○ (.off): stops once the studio closes.
+	// Sampled only on demand, and no widget asks: it stops when the studio closes.
 	await filter.fill('net.linkspeed.rx');
-	await expect(dotFor('net.linkspeed.rx')).toHaveClass(/\boff\b/);
-	await expect(dotFor('net.linkspeed.rx')).toHaveText('○');
+	await expect(row('net.linkspeed.rx')).toContainText('On demand');
 });
 
 test('analog clock line thickness is editable without changing its box', async ({ page }) => {
 	await gotoStudio(page);
 	const widget = await addWidget(page, 'Analog Clock');
 	const original = await widget.boundingBox();
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
+	await openPart(properties(page), 'Appearance');
 	const thickness = page.getByRole('spinbutton', { name: 'line thickness (px)', exact: true });
 	await thickness.fill('2');
 	await thickness.press('Tab');
@@ -143,14 +149,14 @@ test('tab navigation switches directly without capturing whole-window fade snaps
 	await gotoStudio(page);
 	for (const id of ['settings', 'plugins', 'sensors', 'layouts']) {
 		await openSection(page, id);
-		await expect(navItem(page, id)).toHaveClass(/active/);
+		await expect(navItem(page, id)).toHaveAttribute('aria-current', 'page');
 	}
-	await page.keyboard.press('Control+9');
-	await expect(navItem(page, 'settings')).toHaveClass(/active/);
+	await page.keyboard.press('Control+8');
+	await expect(navItem(page, 'settings')).toHaveAttribute('aria-current', 'page');
 	await page.keyboard.press('Control+1');
-	await expect(navItem(page, 'layouts')).toHaveClass(/active/);
+	await expect(navItem(page, 'layouts')).toHaveAttribute('aria-current', 'page');
 	await page.keyboard.press('Control+Tab');
-	await expect(navItem(page, 'widget-designer')).toHaveClass(/active/);
+	await expect(navItem(page, 'widget-designer')).toHaveAttribute('aria-current', 'page');
 	expect(
 		await page.evaluate(
 			() => (window as unknown as { sectionTransitions: number }).sectionTransitions

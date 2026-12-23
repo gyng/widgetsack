@@ -29,18 +29,34 @@ export function watchConsole(page: Page): { errors: string[]; mockWarns: string[
 	return { errors, mockWarns };
 }
 
-/**
- * A left NavRail section button by its stable section id (layouts/widget-designer/sensors/plugins/
- * themes/sacks/controls/settings). Keyed off data-section, NOT the visible short label, which is
- * responsive ("Design"↔"Defs").
- */
+/** A Studio section in the left column's navigation, by its stable id (canvas/studioSections.ts). */
 export function navItem(page: Page, id: string): Locator {
-	return page.locator(`.nav-rail .nav-item[data-section="${id}"]`);
+	return page.locator(`.st-nav [data-section="${id}"]`);
 }
 
-/** Switch the studio to a NavRail section (by id). */
+/** Switch the studio to a section (by id). */
 export async function openSection(page: Page, id: string): Promise<void> {
 	await navItem(page, id).click();
+}
+
+/** The three columns, and the full-width pages that replace the canvas and properties. */
+export const leftColumn = (page: Page): Locator => page.locator('.st-left');
+export const properties = (page: Page): Locator => page.locator('.st-right');
+export const studioPage = (page: Page): Locator => page.locator('.st-page');
+
+/** Open a collapsed section (a heading button with a + or –) inside `scope`. */
+export async function openPart(scope: Locator, title: string | RegExp): Promise<void> {
+	const name = typeof title === 'string' ? new RegExp(`^${title}( |$)`) : title;
+	const heading = scope.getByRole('heading').getByRole('button', { name }).first();
+	if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
+}
+
+/** Open the widget catalog in the left column (Layout section) and return the column. */
+export async function openCatalog(page: Page): Promise<Locator> {
+	await openSection(page, 'layouts');
+	await page.getByRole('button', { name: 'Add widget', exact: true }).click();
+	await expect(page.getByLabel('Filter the add palette')).toBeVisible();
+	return leftColumn(page);
 }
 
 /** Open the designer and read-only-preview a built-in template by its exact name. */
@@ -50,7 +66,7 @@ export async function previewTemplate(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Add a widget from the Inspector palette (Layouts section) and return the now-selected host.
+ * Add a widget from the catalog (Layout section) and return the now-selected host.
  * `type` is the palette LABEL (e.g. "Gauge", "Analog Clock"). The palette button's accessible name
  * is "<label> — <description>" (the description was folded into the aria-label), so we anchor on the
  * label: the accessible name is exactly the label, or the label followed by the " — " separator. The
@@ -58,30 +74,21 @@ export async function previewTemplate(page: Page, name: string): Promise<void> {
  * "…linear bar…", "Text" ⊂ Transcribe's "…speech-to-text…").
  */
 export async function addWidget(page: Page, type: string): Promise<Locator> {
-	await openSection(page, 'layouts');
-	// The Add palette lives in a <details> that auto-collapses once a node is selected, so re-open it
-	// (a no-op on a fresh boot where nothing is selected) before reaching for a palette button.
-	await page.getByRole('button', { name: 'Add widget', exact: true }).click();
-	const catalog = page.locator('.inspector .add-panel');
-	await expect(catalog).toHaveAttribute('open', '');
-	await catalog.getByRole('tab', { name: 'Widgets', exact: true }).click();
+	const catalog = await openCatalog(page);
 	const label = type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // escape regex metachars in the label
 	// The add selects the new widget. When a widget is ALREADY selected (a second add), waiting for
 	// `.widget.selected` to be visible passes at once — before the click has even committed — and the
 	// caller then measures / edits the PREVIOUS widget. So wait for the selection to move to a new id.
 	const selected = page.locator('.widget.selected');
 	const before = (await selected.count()) ? await selected.first().getAttribute('data-w') : null;
-	await page
-		.locator('.inspector .palette')
-		.getByRole('button', { name: new RegExp(`^${label}( — |$)`) })
-		.click();
+	await catalog.getByRole('button', { name: new RegExp(`^${label}( — |$)`) }).click();
 	await expect(selected.first()).toBeVisible();
 	await expect(selected.first()).not.toHaveAttribute('data-w', before ?? '');
 	const id = await selected.first().getAttribute('data-w');
 	expect(id, 'the added widget host carries its id').toBeTruthy();
 	// A stable handle on THIS widget, not on "whatever is selected now", so a later add or a deselect
 	// can't silently retarget the caller's locator.
-	await page.getByRole('tab', { name: 'Configure', exact: true }).click();
+	await catalog.getByRole('button', { name: 'Done', exact: true }).click();
 	return page.locator(`.widget[data-w="${id}"]`);
 }
 

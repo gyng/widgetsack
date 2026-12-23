@@ -7,6 +7,7 @@ import {
 	quantize,
 	pickSeed,
 	averageLuminance,
+	readableInk,
 	deriveTokens,
 	rgbCss,
 	rgbaCss,
@@ -184,5 +185,13 @@ describe('deriveTokens', () => {
 		const t = deriveTokens(wall);
 		const accent = (t['--np-accent'].match(/\d+/g) ?? []).map(Number) as RGB;
 		expect(contrast(relLuminance(accent), averageLuminance(wall))).toBeGreaterThanOrEqual(2.9);
+	});
+});
+
+describe('readableInk', () => {
+	it('moves a color only as far as it takes to read, away from the background', () => {
+		expect(readableInk('#2b2b29', '#f7f6f3')).toBe('#2b2b29');
+		expect(readableInk('#ffffff', '#ffffff')).toBe('#707070');
+		expect(readableInk('#000000', '#000000')).toBe('#7a7a7a');
 	});
 });

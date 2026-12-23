@@ -65,6 +65,23 @@ export function contrast(l1: number, l2: number): number {
 	return (hi + 0.05) / (lo + 0.05);
 }
 
+const hexChannels = (hex: string): RGB =>
+	[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
+
+/** `ink` (#rrggbb) moved toward black or white, only as far as needed to stand out from `paper`
+ *  (#rrggbb): 4.5:1 reads as body text, 3:1 is enough for an outline. A color that already does is
+ *  returned unchanged. */
+export function readableInk(ink: string, paper: string, ratio = 4.5): string {
+	const behind = relLuminance(hexChannels(paper));
+	const end = behind > 0.18 ? 0 : 255;
+	const from = hexChannels(ink);
+	for (let step = 0; ; step += 0.04) {
+		const mixed = from.map((c) => Math.round(c + (end - c) * Math.min(step, 1))) as RGB;
+		if (step >= 1 || contrast(relLuminance(mixed), behind) >= ratio)
+			return step ? `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}` : ink;
+	}
+}
+
 export const rgbCss = ([r, g, b]: RGB): string => `rgb(${r}, ${g}, ${b})`;
 export const rgbaCss = ([r, g, b]: RGB, a: number): string => `rgba(${r}, ${g}, ${b}, ${a})`;
 

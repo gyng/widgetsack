@@ -61,9 +61,9 @@ describe('hostOf', () => {
 
 describe('AgendaSettings', () => {
 	it('prefills the form from agenda_config_status (URL stays blank, host in the placeholder) and starts the live feed', async () => {
-		const { container, getByText } = renderPanel();
+		const { container } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved (calendar.example.com)'));
+		await waitFor(() => expect(url.placeholder).toContain('Saved (calendar.example.com)'));
 		expect(url.value).toBe(''); // the secret is never read back
 		expect(url.type).toBe('password');
 		const title = container.querySelector('input[placeholder="Agenda"]') as HTMLInputElement;
@@ -71,31 +71,30 @@ describe('AgendaSettings', () => {
 		// pollSeconds is shown as minutes (1800s → 30min).
 		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
 		expect(poll.value).toBe('30');
-		expect(getByText('configured')).toBeTruthy();
 		// The studio panel kicks the poll task so the badge has a live status to read.
 		expect(agendaConnect).toHaveBeenCalled();
 	});
 
-	it('shows "not configured" with an empty URL (and a URL-shaped placeholder) when unconfigured; Save is disabled until a URL is typed', async () => {
+	it('when unconfigured, shows an empty URL with a URL-shaped placeholder; Save is disabled until a URL is typed', async () => {
 		vi.mocked(agendaConfigStatus).mockResolvedValue({
 			configured: false,
 			host: '',
 			title: '',
 			pollSeconds: 1800
 		});
-		const { findByText, container, getByRole } = renderPanel();
-		expect(await findByText('not configured')).toBeTruthy();
+		const { container, getByRole } = renderPanel();
+		await act(async () => {});
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
 		expect(url.value).toBe('');
 		expect(url.placeholder).toContain('https://');
 		// no saved feed + blank field → nothing to keep → Save stays disabled
-		expect(getByRole('button', { name: /Save & fetch/ }).hasAttribute('disabled')).toBe(true);
+		expect(getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
 	});
 
 	it('updates the URL input as the user types', async () => {
 		const { container } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved'));
+		await waitFor(() => expect(url.placeholder).toContain('Saved'));
 		fireEvent.change(url, { target: { value: 'https://other.example/cal.ics' } });
 		expect(url.value).toBe('https://other.example/cal.ics');
 	});
@@ -103,10 +102,10 @@ describe('AgendaSettings', () => {
 	it('flags a non-URL value and disables Save', async () => {
 		const { container, getByRole } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved'));
+		await waitFor(() => expect(url.placeholder).toContain('Saved'));
 		fireEvent.change(url, { target: { value: 'not-a-url' } });
 		expect(url.getAttribute('aria-invalid')).toBe('true');
-		const save = getByRole('button', { name: /Save & fetch/ });
+		const save = getByRole('button', { name: 'Save' });
 		expect(save.hasAttribute('disabled')).toBe(true);
 		// A bad URL must not reach the backend.
 		fireEvent.click(save);
@@ -116,16 +115,16 @@ describe('AgendaSettings', () => {
 	it('accepts a webcal:// URL as valid', async () => {
 		const { container, getByRole } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved'));
+		await waitFor(() => expect(url.placeholder).toContain('Saved'));
 		fireEvent.change(url, { target: { value: 'webcal://cal.example/feed.ics' } });
 		expect(url.getAttribute('aria-invalid')).toBe('false');
-		expect(getByRole('button', { name: /Save & fetch/ }).hasAttribute('disabled')).toBe(false);
+		expect(getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
 	});
 
 	it('saves the trimmed config (minutes → seconds) then restarts the task in order, clearing the field', async () => {
 		const { container, getByRole } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved'));
+		await waitFor(() => expect(url.placeholder).toContain('Saved'));
 		// Leading/trailing whitespace is trimmed before it crosses the bridge.
 		fireEvent.change(url, { target: { value: '  https://new.example/feed.ics  ' } });
 		const title = container.querySelector('input[placeholder="Agenda"]') as HTMLInputElement;
@@ -133,7 +132,7 @@ describe('AgendaSettings', () => {
 		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
 		fireEvent.change(poll, { target: { value: '45' } });
 
-		fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
+		fireEvent.click(getByRole('button', { name: 'Save' }));
 
 		await waitFor(() =>
 			expect(saveAgendaConfig).toHaveBeenCalledWith({
@@ -151,16 +150,16 @@ describe('AgendaSettings', () => {
 
 		// the secret is cleared from the field and the placeholder now names the NEW host
 		await waitFor(() => expect(url.value).toBe(''));
-		expect(url.placeholder).toContain('saved (new.example)');
+		expect(url.placeholder).toContain('Saved (new.example)');
 	});
 
 	it('a blank URL on save keeps the saved feed (url: "") — the write-only contract', async () => {
 		const { container, getByRole } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved'));
+		await waitFor(() => expect(url.placeholder).toContain('Saved'));
 		const title = container.querySelector('input[placeholder="Agenda"]') as HTMLInputElement;
 		fireEvent.change(title, { target: { value: 'Renamed' } });
-		fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
+		fireEvent.click(getByRole('button', { name: 'Save' }));
 		await waitFor(() =>
 			expect(saveAgendaConfig).toHaveBeenCalledWith({
 				url: '',
@@ -168,29 +167,29 @@ describe('AgendaSettings', () => {
 				pollSeconds: 1800
 			})
 		);
-		expect(url.placeholder).toContain('saved (calendar.example.com)');
+		expect(url.placeholder).toContain('Saved (calendar.example.com)');
 	});
 
-	it('shows the "Saved ✓" confirmation after a successful save', async () => {
+	it('shows the "Saved" confirmation after a successful save', async () => {
 		const { container, getByRole, findByText } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('saved'));
-		fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
-		expect(await findByText('Saved ✓')).toBeTruthy();
+		await waitFor(() => expect(url.placeholder).toContain('Saved'));
+		fireEvent.click(getByRole('button', { name: 'Save' }));
+		expect(await findByText('Saved')).toBeTruthy();
 	});
 
-	it('auto-dismisses the "Saved ✓" tick after 2.5s', async () => {
+	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
 		vi.useFakeTimers();
 		try {
 			const { getByRole, getByText, queryByText } = renderPanel();
 			await act(async () => {}); // flush the prefill promises
-			fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
+			fireEvent.click(getByRole('button', { name: 'Save' }));
 			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved ✓')).toBeTruthy();
+			expect(getByText('Saved')).toBeTruthy();
 			act(() => {
 				vi.advanceTimersByTime(2500);
 			});
-			expect(queryByText('Saved ✓')).toBeNull();
+			expect(queryByText('Saved')).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -199,9 +198,9 @@ describe('AgendaSettings', () => {
 	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
 		vi.mocked(agendaConnect).mockRejectedValue(new Error('no backend'));
 		vi.mocked(agendaConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container, findByText } = renderPanel();
+		const { container } = renderPanel();
 		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		expect(await findByText('not configured')).toBeTruthy();
+		await act(async () => {});
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
 		expect(url.value).toBe('');
 	});
@@ -274,6 +273,6 @@ it('uses a generic saved placeholder when the stored feed has no hostname', asyn
 	await waitFor(() =>
 		expect(
 			(container.querySelector('input[inputmode="url"]') as HTMLInputElement).placeholder
-		).toContain('saved')
+		).toContain('Saved')
 	);
 });

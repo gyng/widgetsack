@@ -24,8 +24,8 @@ describe('themingReferenceMarkdown', () => {
 	it('separates theme selection from CSS editing and identifies the editor controls', () => {
 		expect(md).toContain('## Select a theme');
 		expect(md).toContain('## Edit theme CSS');
-		expect(md).toContain('**Edit CSS**');
-		expect(md).toContain('**Save & apply**');
+		expect(md).toContain('**Edit**');
+		expect(md).toContain('**Save and apply**');
 	});
 
 	it('lists the built-in theme catalog', () => {
@@ -39,7 +39,7 @@ describe('themingReferenceMarkdown', () => {
 
 	it('explains the cascade order and the scoping caveat', () => {
 		expect(md).toMatch(/cascade/i);
-		expect(md).toContain('Global token overrides from Themes.');
+		expect(md).toContain('Global token overrides from **Themes → Edit colors**.');
 		expect(md).toContain('Token overrides and CSS on individual widgets or groups.');
 		expect(md).toContain('CSS selector specificity');
 		expect(md).toContain('dev/theming.md');

@@ -26,45 +26,45 @@ import type { Extension } from '@codemirror/state';
 import { CSS_PART_HINTS, tokenCompletions } from '../core/cssComplete';
 import { cssDiagnostics } from './cssEditorLint';
 
-// Dark syntax theme tuned to the inspector palette (accent rgb(119,196,211), label green).
+// Few colours, all from the Studio theme, so the editor is readable on light and dark ones alike.
 const highlightStyle = HighlightStyle.define([
-	{ tag: t.comment, color: '#6a737d', fontStyle: 'italic' },
-	{ tag: t.propertyName, color: 'rgb(150, 214, 228)' },
-	{ tag: [t.variableName, t.atom], color: 'rgb(218, 237, 226)' },
-	{ tag: [t.className, t.tagName], color: 'rgb(119, 196, 211)' },
-	{ tag: t.keyword, color: 'rgb(199, 146, 234)' },
-	{ tag: t.string, color: 'rgb(186, 222, 160)' },
-	{ tag: [t.number, t.unit], color: 'rgb(224, 180, 120)' },
-	{ tag: t.color, color: 'rgb(224, 180, 120)' },
-	{ tag: t.operator, color: '#aaa' }
+	{ tag: t.comment, color: 'var(--ui-fg-dim)' },
+	{ tag: [t.propertyName, t.className, t.tagName], color: 'var(--ui-fg)' },
+	{ tag: [t.variableName, t.atom, t.keyword, t.operator], color: 'var(--ui-fg-muted)' },
+	{ tag: t.string, color: 'var(--ui-success-fg)' },
+	{ tag: [t.number, t.unit, t.color], color: 'var(--ui-warn-fg)' }
 ]);
 
-const editorTheme = EditorView.theme(
-	{
-		'&': {
-			color: '#eee',
-			backgroundColor: '#1a1a1e',
-			border: '1px solid #333',
-			borderRadius: '3px',
-			fontSize: '11px'
-		},
-		'&.cm-focused': { outline: 'none', borderColor: 'rgba(119, 196, 211, 0.75)' },
-		'.cm-content': { fontFamily: 'monospace', caretColor: 'rgb(119, 196, 211)' },
-		'.cm-scroller': { fontFamily: 'monospace', lineHeight: '1.4' },
-		'.cm-gutters': { display: 'none' },
-		'.cm-placeholder': { color: '#666' },
-		'.cm-tooltip': { background: '#0d0d10', border: '1px solid #333', color: '#eee' },
-		'.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'monospace', fontSize: '11px' },
-		'.cm-tooltip-autocomplete ul li[aria-selected]': {
-			background: 'rgba(119, 196, 211, 0.25)',
-			color: '#fff'
-		},
-		'.cm-completionDetail': { color: '#888', fontStyle: 'normal', marginLeft: '1em' },
-		'.cm-diagnostic-error': { borderLeftColor: 'rgb(220, 120, 120)' },
-		'.cm-diagnostic-warning': { borderLeftColor: 'rgb(224, 180, 120)' }
+const editorTheme = EditorView.theme({
+	'&': {
+		color: 'var(--ui-fg)',
+		backgroundColor: 'transparent',
+		border: '1px solid var(--ui-control-line)',
+		borderRadius: '5px',
+		fontSize: '12px'
 	},
-	{ dark: true }
-);
+	'&.cm-focused': { outline: 'none', borderColor: 'var(--ui-accent-fg)' },
+	'.cm-content': { fontFamily: 'var(--ui-font-mono)', caretColor: 'var(--ui-accent-fg)' },
+	'.cm-scroller': { fontFamily: 'var(--ui-font-mono)', lineHeight: '18px' },
+	'.cm-gutters': { display: 'none' },
+	'.cm-placeholder': { color: 'var(--ui-fg-dim)' },
+	'.cm-tooltip': {
+		background: 'var(--ui-raised)',
+		border: '1px solid var(--ui-border)',
+		color: 'var(--ui-fg)'
+	},
+	'.cm-tooltip.cm-tooltip-autocomplete > ul': {
+		fontFamily: 'var(--ui-font-mono)',
+		fontSize: '12px'
+	},
+	'.cm-tooltip-autocomplete ul li[aria-selected]': {
+		background: 'var(--ui-selected)',
+		color: 'var(--ui-fg)'
+	},
+	'.cm-completionDetail': { color: 'var(--ui-fg-muted)', fontStyle: 'normal', marginLeft: '1em' },
+	'.cm-diagnostic-error': { borderLeftColor: 'var(--ui-danger-fg)' },
+	'.cm-diagnostic-warning': { borderLeftColor: 'var(--ui-warn-fg)' }
+});
 
 // `--np-*` theme tokens, offered when typing a custom property (e.g. inside `var(--np-…)`).
 // Exported for testing — registered as a CSS language autocomplete source in cssExtensions.

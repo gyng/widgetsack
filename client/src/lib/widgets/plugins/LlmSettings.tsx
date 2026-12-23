@@ -1,5 +1,3 @@
-import Icon from '../Icon';
-import { useSettingsOperations } from './useSettingsOperations';
 // The AI Provider plugin's settings pane (studio → Plugins → AI Provider). A container (AGENTS.md §6):
 // owns the provider-config form and drives the Tauri commands via llm-commands.ts; the api_key is
 // write-only (a blank save keeps the saved one). Below the form sit two consumers that prove the
@@ -40,10 +38,13 @@ import {
 import { sttAvailable } from '../../stt';
 import { useRecording } from '../../useRecording';
 import type { LlmModel, LlmStatus } from './llm-types';
+import { Action, Actions, Field, Input, Note, Switch, TextArea } from '../../studio/kit';
+import { SubSection } from '../settingsRows';
+import { Feedback, SaveAction, type TestState } from './settingsFeedback';
+import { useSettingsOperations } from './useSettingsOperations';
 
-type TestState = { kind: 'idle' } | { kind: 'ok'; msg: string } | { kind: 'err'; msg: string };
-// The model-picker's own status, kept SEPARATE from `test` so refresh feedback shows next to the
-// ↻ Models button (not buried under the Test/Save line at the bottom of the form).
+// The model-picker's own status, kept SEPARATE from `test` so refresh feedback shows under the
+// model field, not with the Save/Test result.
 type ModelsState = TestState | { kind: 'loading' };
 
 export default function LlmSettings() {
@@ -258,14 +259,14 @@ export default function LlmSettings() {
 		);
 	};
 	// Auto-load the model list when the active provider changes (or its saved key becomes usable), so the
-	// dropdown populates without a manual "↻ Models" click. Keyed on `provider`/`hasKey` ONLY — a
-	// not-yet-saved key typed char-by-char must not fire a request per keystroke; use ↻ Models for that.
+	// dropdown populates without a manual "Refresh models" click. Keyed on `provider`/`hasKey` ONLY — a
+	// not-yet-saved key typed char-by-char must not fire a request per keystroke; use Refresh models for that.
 	useEffect(() => {
 		if (!canListModels) return;
 		// Defer the auto-load off the synchronous effect body: onLoadModels sets a `loading` status
 		// immediately, and doing that synchronously inside an effect triggers a cascading render the
 		// React Compiler flags. A macrotask hop lands the updates after commit (imperceptible); the
-		// manual ↻ Models button still calls onLoadModels directly from its handler.
+		// manual Refresh models button still calls onLoadModels directly from its handler.
 		let cancelled = false;
 		const id = setTimeout(() => {
 			/* v8 ignore else -- cleanup clears the timeout; this protects an already-queued callback. */
@@ -279,53 +280,57 @@ export default function LlmSettings() {
 	}, [provider, hasKey]);
 
 	return (
-		<div className="has">
-			{saveError && <div className="has-test err">Couldn’t save: {saveError}</div>}
-			<div className="has-statusline">
-				<span className={`has-badge ${hasKey ? 'ok' : 'idle'}`}>
-					● {hasKey ? 'configured' : 'not configured'}
-				</span>
-				<span className="has-state-dim">{meta.label}</span>
+		<>
+			<Field label="Provider" help={meta.help}>
+				<Select
+					value={provider}
+					options={PROVIDERS.map((p) => ({
+						value: p.id,
+						label: p.label,
+						hint: !p.needsKey
+							? 'no key needed'
+							: status?.providers[p.id]?.hasKey
+								? 'key saved'
+								: undefined
+					}))}
+					aria-label="Provider"
+					onChange={onPickProvider}
+				/>
+			</Field>
+			{needsKey && (
+				<Field label="API key">
+					<Input
+						type="password"
+						autoComplete="off"
+						placeholder={savedKey ? 'Saved. Leave blank to keep' : undefined}
+						value={apiKey}
+						onChange={(e) => {
+							setApiKey(e.currentTarget.value);
+							dirtied();
+						}}
+					/>
+				</Field>
+			)}
+			<Field label="Model">
+				<Select
+					allowCustom
+					value={model}
+					options={modelOptions}
+					/* v8 ignore next -- provider metadata always declares a sample model. */
+					placeholder={meta.sampleModels[0] ?? 'model id'}
+					aria-label="Model"
+					onChange={(v) => {
+						setModel(v);
+						dirtied();
+					}}
+				/>
+			</Field>
+			<div aria-live="polite">
+				{modelsState.kind === 'ok' && <Note>{modelsState.msg}</Note>}
+				{modelsState.kind === 'err' && <Note>{modelsState.msg}</Note>}
 			</div>
-
-			<div className="rp-hd">Provider</div>
-			<div className="has-help">
-				Choose a provider for AI widgets and layout proposals. Each provider keeps its own settings.
-				Widgetsack stores API keys locally. The editor does not receive them. The Studio assistant
-				uses its installed agent settings.
-			</div>
-
-			<label className="has-field">
-				Provider
-				<select value={provider} onChange={(e) => onPickProvider(e.currentTarget.value)}>
-					{PROVIDERS.map((p) => (
-						<option key={p.id} value={p.id}>
-							{p.label}
-						</option>
-					))}
-				</select>
-			</label>
-			{/* Per-provider auth at a glance (the active one outlined), so the multi-provider state is visible. */}
-			<div className="has-authrow" aria-label="Provider authentication">
-				{PROVIDERS.map((p) => {
-					const keyed = !p.needsKey || !!status?.providers[p.id]?.hasKey;
-					return (
-						<span
-							key={p.id}
-							className={`has-chip${keyed ? ' ok' : ''}${p.id === provider ? ' active' : ''}`}
-						>
-							{p.label.split(' ')[0]} {keyed ? '✓' : '—'}
-						</span>
-					);
-				})}
-			</div>
-			<div className="has-help">{meta.help}</div>
-
-			<div className="rp-hd">Connection</div>
-			<label className="has-field">
-				Base URL
-				<input
-					type="text"
+			<Field label="Base URL">
+				<Input
 					autoComplete="off"
 					placeholder={meta.defaultBaseUrl}
 					value={baseUrl}
@@ -334,76 +339,11 @@ export default function LlmSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-
-			{needsKey && (
-				<label className="has-field">
-					API key
-					<input
-						type="password"
-						autoComplete="off"
-						placeholder={hasKey ? '•••••••• saved — leave blank to keep' : 'API key'}
-						value={apiKey}
-						onChange={(e) => {
-							setApiKey(e.currentTarget.value);
-							dirtied();
-						}}
-					/>
-				</label>
-			)}
-			{needsKey && savedKey && (
-				<div className="has-actions">
-					<button type="button" onClick={onClearKey} disabled={saving}>
-						Clear saved key
-					</button>
-				</div>
-			)}
-
-			<div className="has-browser-bar">
-				<label className="has-field" style={{ flex: 3 }}>
-					Model
-					<Select
-						allowCustom
-						value={model}
-						options={modelOptions}
-						/* v8 ignore next -- provider metadata always declares a sample model. */
-						placeholder={meta.sampleModels[0] ?? 'model id'}
-						aria-label="Model"
-						onChange={(v) => {
-							setModel(v);
-							dirtied();
-						}}
-					/>
-				</label>
-				<button
-					type="button"
-					onClick={onLoadModels}
-					disabled={modelsState.kind === 'loading' || !canListModels}
-					aria-busy={modelsState.kind === 'loading'}
-					title={canListModels ? "List the provider's models" : 'Enter an API key first'}
-				>
-					{modelsState.kind === 'loading' ? 'Loading…' : '↻ Models'}
-				</button>
-			</div>
-			{modelsState.kind === 'ok' && <div className="has-test ok">{modelsState.msg}</div>}
-			{modelsState.kind === 'err' && (
-				<div className="has-test err">
-					<Icon name="alert" /> {modelsState.msg}
-				</div>
-			)}
-			<small className="has-help">
-				Blank uses the provider default; ↻ Models lists what your key can access.
-			</small>
+			</Field>
 
 			{meta.supportsAudio && (
-				<>
-					<div className="rp-hd">Speech</div>
-					<div className="has-help">
-						Voice models for the dictation (speech-to-text) and read-aloud (text-to-speech)
-						features. Leave blank for the provider defaults (whisper-1 / tts-1).
-					</div>
-					<label className="has-field">
-						Speech-to-text model
+				<SubSection title="Speech">
+					<Field label="Speech to text">
 						<Select
 							allowCustom
 							value={sttModel}
@@ -415,129 +355,112 @@ export default function LlmSettings() {
 								dirtied();
 							}}
 						/>
-					</label>
-					<div className="has-browser-bar">
-						<label className="has-field" style={{ flex: 1 }}>
-							Text-to-speech model
-							<Select
-								allowCustom
-								value={ttsModel}
-								options={sampleOptions(meta.sampleTtsModels)}
-								placeholder="tts-1"
-								aria-label="Text-to-speech model"
-								onChange={(v) => {
-									setTtsModel(v);
-									dirtied();
-								}}
-							/>
-						</label>
-						<label className="has-field" style={{ flex: 1 }}>
-							Voice
-							<Select
-								allowCustom
-								value={ttsVoice}
-								options={sampleOptions(meta.sampleVoices)}
-								placeholder="alloy"
-								aria-label="Text-to-speech voice"
-								onChange={(v) => {
-									setTtsVoice(v);
-									dirtied();
-								}}
-							/>
-						</label>
-					</div>
-				</>
+					</Field>
+					<Field label="Text to speech">
+						<Select
+							allowCustom
+							value={ttsModel}
+							options={sampleOptions(meta.sampleTtsModels)}
+							placeholder="tts-1"
+							aria-label="Text-to-speech model"
+							onChange={(v) => {
+								setTtsModel(v);
+								dirtied();
+							}}
+						/>
+					</Field>
+					<Field label="Voice">
+						<Select
+							allowCustom
+							value={ttsVoice}
+							options={sampleOptions(meta.sampleVoices)}
+							placeholder="alloy"
+							aria-label="Text-to-speech voice"
+							onChange={(v) => {
+								setTtsVoice(v);
+								dirtied();
+							}}
+						/>
+					</Field>
+				</SubSection>
 			)}
-
-			<details className="has-advanced">
-				<summary>Advanced</summary>
-				<div className="has-browser-bar">
-					<label className="has-field" style={{ flex: 1 }}>
-						Temperature
-						<input
-							type="number"
-							min={0}
-							max={2}
-							step={0.1}
-							value={temperature}
-							onChange={(e) => {
-								setTemperature(Number(e.currentTarget.value));
-								dirtied();
-							}}
-						/>
-					</label>
-					<label className="has-field" style={{ flex: 1 }}>
-						Max tokens
-						<input
-							type="number"
-							min={1}
-							max={32000}
-							value={maxTokens}
-							onChange={(e) => {
-								setMaxTokens(Number(e.currentTarget.value) || 1024);
-								dirtied();
-							}}
-						/>
-					</label>
-				</div>
-				<label className="has-check">
-					<input
-						type="checkbox"
+			<SubSection title="Advanced" meta={insecure ? 'certificate checks off' : undefined}>
+				<Field label="Temperature">
+					<Input
+						type="number"
+						min={0}
+						max={2}
+						step={0.1}
+						value={temperature}
+						onChange={(e) => {
+							setTemperature(Number(e.currentTarget.value));
+							dirtied();
+						}}
+					/>
+				</Field>
+				<Field label="Max tokens">
+					<Input
+						type="number"
+						min={1}
+						max={32000}
+						value={maxTokens}
+						onChange={(e) => {
+							setMaxTokens(Number(e.currentTarget.value) || 1024);
+							dirtied();
+						}}
+					/>
+				</Field>
+				<Field label="Allow self-signed certificate" help="For a local server you trust.">
+					<Switch
 						checked={insecure}
 						onChange={(e) => {
 							setInsecure(e.currentTarget.checked);
 							dirtied();
 						}}
 					/>
-					Allow self-signed / invalid TLS (a local endpoint behind a self-signed cert)
-				</label>
-				<label className="has-check">
-					<input
-						type="checkbox"
+				</Field>
+				<Field
+					label="Allow agent control"
+					help="Opens a token-protected port on this computer, so an MCP agent can control media and Home Assistant. Applies at once."
+				>
+					<Switch
 						checked={agentControl}
 						onChange={(e) => void applyAgentControl(e.currentTarget.checked)}
 					/>
-					Enable agent control (local port for MCP media / Home Assistant actuation)
-				</label>
-				{agentControl && (
-					<div className="has-warn">
-						<Icon name="alert" /> Opens a token-guarded server on 127.0.0.1 so an MCP agent can
-						control media + Home Assistant. Off by default; only enable if you use the MCP
-						integration.
-					</div>
-				)}
-			</details>
+				</Field>
+			</SubSection>
 
-			<div className="has-actions">
-				<button
-					type="button"
-					className="has-primary"
-					onClick={onSave}
-					disabled={!canSubmit}
-					aria-busy={saving}
+			<Actions>
+				<SaveAction saving={saving} disabled={!canSubmit} onClick={onSave} />
+				<Action
+					tone="quiet"
+					onClick={onTest}
+					disabled={saving}
+					title="Checks these settings without saving them"
 				>
-					{saving ? 'Saving…' : 'Save'}
-				</button>
-				<button type="button" onClick={onTest} disabled={saving}>
 					Test
-				</button>
-				{saved && <span className="has-ok">Saved ✓</span>}
-				{!saved && dirty && <span className="has-unsaved">● Unsaved — click Save</span>}
-			</div>
-			<small className="has-help">
-				<strong>Test</strong> checks the key without saving. <strong>Save</strong> persists it so
-				Chat, the assistant &amp; widgets can use the provider.
-			</small>
-			{test.kind === 'ok' && <div className="has-test ok">{test.msg}</div>}
-			{test.kind === 'err' && (
-				<div className="has-test err">
-					<Icon name="alert" /> {test.msg}
-				</div>
-			)}
+				</Action>
+				<Action
+					tone="quiet"
+					onClick={onLoadModels}
+					disabled={modelsState.kind === 'loading' || !canListModels}
+					aria-busy={modelsState.kind === 'loading'}
+					title={canListModels ? "List the provider's models" : 'Enter an API key first'}
+				>
+					{modelsState.kind === 'loading' ? 'Loading models…' : 'Refresh models'}
+				</Action>
+				{needsKey && savedKey && (
+					<Action tone="quiet" onClick={onClearKey} disabled={saving}>
+						Clear saved key
+					</Action>
+				)}
+			</Actions>
+			{!saved && dirty && <Note>Unsaved. Widgets use the last saved settings.</Note>}
+			<Feedback saved={saved} error={saveError} test={test} />
 
 			<LayoutAssistant sensorIds={() => hub.sensorIds()} />
 			<ChatTester ready={activeReady} activeLabel={activeLabel} />
-		</div>
+		</>
 	);
 }
 
@@ -599,7 +522,7 @@ function LayoutAssistant({ sensorIds }: { sensorIds: () => string[] }) {
 	const micStatus = {
 		idle: '',
 		starting: 'Opening microphone…',
-		recording: '● Listening… click the mic again to stop.',
+		recording: 'Listening…',
 		processing: 'Transcribing…'
 	}[mic.phase];
 	let feedback = msg;
@@ -608,19 +531,11 @@ function LayoutAssistant({ sensorIds }: { sensorIds: () => string[] }) {
 	if (generateError) feedback = 'Failed: ' + generateError;
 
 	return (
-		<>
-			<div className="rp-hd">Layout assistant</div>
-			<div className="has-help">
-				Describe the change you want. For example:{' '}
-				<em>“Add a CPU gauge and a GPU gauge in a row.”</em> Review the result. Press Ctrl+Z to undo
-				the batch.
-			</div>
-			<label className="has-field">
-				<textarea
-					className="has-search"
+		<SubSection title="Change the layout">
+			<Field label="Describe a change to the current layout" stack>
+				<TextArea
 					rows={2}
-					spellCheck={false}
-					placeholder="add a clock top-left and a memory bar under it"
+					placeholder="Add a clock at the top left and a memory bar under it"
 					value={prompt}
 					onChange={(e) => {
 						invalidate();
@@ -631,30 +546,23 @@ function LayoutAssistant({ sensorIds }: { sensorIds: () => string[] }) {
 						if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void onGenerate();
 					}}
 				/>
-			</label>
-			<div className="has-actions">
-				<button
-					type="button"
-					className="has-primary"
+			</Field>
+			<Actions>
+				<Action
 					onClick={onGenerate}
 					disabled={busy || prompt.trim().length === 0}
+					title="⌘/Ctrl+Enter. Undo reverts the whole change"
 				>
-					{busy ? 'Thinking…' : 'Generate (⌘/Ctrl+↵)'}
-				</button>
+					{busy ? 'Generating…' : 'Generate'}
+				</Action>
 				{sttAvailable() && (
-					<button
-						type="button"
-						className={recording ? 'has-primary' : ''}
-						onClick={onMic}
-						disabled={mic.busy}
-						title="Dictate the request (speech-to-text)"
-					>
-						<Icon name={recording ? 'stop' : 'mic'} /> {recording ? 'Stop' : 'Speak'}
-					</button>
+					<Action tone="quiet" onClick={onMic} disabled={mic.busy} title="Dictate the request">
+						{recording ? 'Stop' : 'Speak'}
+					</Action>
 				)}
-			</div>
-			{feedback && <div className="has-help">{feedback}</div>}
-		</>
+			</Actions>
+			<div aria-live="polite">{feedback && <Note>{feedback}</Note>}</div>
+		</SubSection>
 	);
 }
 
@@ -677,69 +585,60 @@ function ChatTester({ ready, activeLabel }: { ready: boolean; activeLabel?: stri
 	};
 
 	return (
-		<>
-			<div className="rp-hd">Chat</div>
-			<div className="has-help">
-				A quick streamed test of the saved provider{activeLabel ? ` (${activeLabel})` : ''}.
-			</div>
+		<SubSection title="Try a chat" meta={`with ${activeLabel}`}>
 			{!ready ? (
 				// The chat calls the SAVED active provider — make the "you must Save first" requirement
 				// explicit instead of letting a send fail with an error turn.
-				<div className="has-warn">Save a configured provider above to start chatting.</div>
+				<Note>Save a provider first.</Note>
 			) : (
 				<>
 					{chat.turns.length > 0 && (
-						<div
-							className="has-entities"
-							ref={logRef}
-							style={{ maxHeight: 180, overflowY: 'auto' }}
-						>
+						<div className="st-turns" ref={logRef}>
 							{chat.turns.map((t) => (
-								<div key={t.id} className="has-entity" style={{ display: 'block' }}>
-									<span className="has-state-dim">{t.role === 'user' ? 'you' : 'ai'}</span>{' '}
-									<span>
-										{t.error && <Icon name="alert" />}
-										{t.error ? t.error : t.content || (t.streaming ? '…' : '')}
-									</span>
+								<div
+									key={t.id}
+									className={t.role === 'user' ? 'st-mute' : undefined}
+									data-turn={t.role}
+								>
+									<span className="sr-only">{t.role === 'user' ? 'You: ' : 'AI: '}</span>
+									{t.error ? (
+										<Note tone="error">{t.error}</Note>
+									) : (
+										t.content || (t.streaming ? '…' : '')
+									)}
 									{t.role === 'assistant' && t.content && !t.streaming && ttsAvailable() && (
-										<button
-											type="button"
-											className="has-copy"
-											title="Read aloud"
-											aria-label="Read aloud"
-											onClick={() => void speakSmart(t.content)}
-										>
-											<Icon name="speaker-high" />
-										</button>
+										<div>
+											<Action tone="quiet" onClick={() => void speakSmart(t.content)}>
+												Read aloud
+											</Action>
+										</div>
 									)}
 								</div>
 							))}
 						</div>
 					)}
-					<div className="has-browser-bar">
-						<label className="has-field" style={{ flex: 3 }}>
-							<input
-								type="text"
-								autoComplete="off"
-								placeholder="Ask anything…"
-								value={input}
-								onChange={(e) => setInput(e.currentTarget.value)}
-								onKeyDown={(e) => {
-									if (e.key === 'Enter') onSend();
-								}}
-							/>
-						</label>
-						<button type="button" className="has-primary" onClick={onSend} disabled={!input.trim()}>
+					<div className="st-with-action">
+						<Input
+							autoComplete="off"
+							aria-label="Chat message"
+							placeholder="Ask anything"
+							value={input}
+							onChange={(e) => setInput(e.currentTarget.value)}
+							onKeyDown={(e) => {
+								if (e.key === 'Enter') onSend();
+							}}
+						/>
+						<Action onClick={onSend} disabled={!input.trim()}>
 							Send
-						</button>
+						</Action>
 						{chat.turns.length > 0 && (
-							<button type="button" onClick={reset} title="Clear the transcript">
+							<Action tone="quiet" onClick={reset}>
 								Clear
-							</button>
+							</Action>
 						)}
 					</div>
 				</>
 			)}
-		</>
+		</SubSection>
 	);
 }

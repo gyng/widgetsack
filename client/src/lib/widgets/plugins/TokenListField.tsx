@@ -1,4 +1,4 @@
-// A reusable "add a token → removable chip" field for settings panels that collect a LIST of short
+// A reusable "add a token → removable line" field for settings panels that collect a LIST of short
 // strings (stock tickers, MQTT topics, …) — a structured replacement for the raw textareas those
 // panels used, mirroring the editable-list affordance NowPlaying already has. Presentational: it owns
 // only the pending-input text; the committed list lives in the parent (controlled `values`/`onChange`).
@@ -7,6 +7,8 @@
 // passes its own splitter (stocks splits on newline/comma + upper-cases; MQTT splits on newline only,
 // since topics may contain commas). Adds dedupe against the existing list, so paste-a-list just works.
 import { useState } from 'react';
+import { Action, Input } from '../../studio/kit';
+import { Line, Lines } from '../settingsRows';
 
 type Props = {
 	label: React.ReactNode;
@@ -16,7 +18,7 @@ type Props = {
 	parse: (raw: string) => string[];
 	placeholder?: string;
 	addLabel?: string;
-	/** aria-label for the chip list (defaults to a string `label`). */
+	/** aria-label for the list (defaults to a string `label`). */
 	listLabel?: string;
 	/** Shown when the list is empty. */
 	emptyHint?: string;
@@ -47,39 +49,30 @@ export default function TokenListField({
 	const remove = (token: string) => onChange(values.filter((v) => v !== token));
 
 	return (
-		<div className="has-field">
+		<div className="st-field" data-stack="true">
 			<span>{label}</span>
 			{values.length > 0 ? (
-				<ul
-					className="has-tokens"
-					aria-label={listLabel ?? (typeof label === 'string' ? label : undefined)}
-				>
+				<Lines aria-label={listLabel ?? (typeof label === 'string' ? label : undefined)}>
 					{values.map((v) => (
-						<li key={v} className="has-token">
-							<span className="has-token-text" title={v}>
-								{v}
-							</span>
-							<button
-								type="button"
-								className="has-token-x"
-								title={`Remove ${v}`}
-								aria-label={`Remove ${v}`}
-								onClick={() => remove(v)}
-							>
-								×
-							</button>
-						</li>
+						<Line
+							key={v}
+							name={v}
+							title={v}
+							actions={
+								<Action aria-label={`Remove ${v}`} onClick={() => remove(v)}>
+									Remove
+								</Action>
+							}
+						/>
 					))}
-				</ul>
+				</Lines>
 			) : (
-				emptyHint && <div className="has-help">{emptyHint}</div>
+				emptyHint && <span className="st-help">{emptyHint}</span>
 			)}
-			<div className="has-token-add">
-				<input
-					type="text"
+			<div className="st-with-action">
+				<Input
 					value={pending}
 					placeholder={placeholder}
-					spellCheck={false}
 					aria-label={typeof label === 'string' ? `Add ${label}` : 'Add item'}
 					onChange={(e) => setPending(e.currentTarget.value)}
 					onKeyDown={(e) => {
@@ -89,7 +82,7 @@ export default function TokenListField({
 						}
 					}}
 					onPaste={(e) => {
-						// Intercept a "list" paste (contains a separator) so it fans out into chips; a single
+						// Intercept a "list" paste (contains a separator) so it fans out into lines; a single
 						// token paste falls through to the input for the user to review and Add.
 						const text = e.clipboardData.getData('text');
 						if (/[\n,]/.test(text)) {
@@ -98,13 +91,9 @@ export default function TokenListField({
 						}
 					}}
 				/>
-				<button
-					type="button"
-					onClick={() => commit(pending)}
-					disabled={parse(pending).length === 0}
-				>
+				<Action onClick={() => commit(pending)} disabled={parse(pending).length === 0}>
 					{addLabel}
-				</button>
+				</Action>
 			</div>
 		</div>
 	);

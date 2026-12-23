@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 // Mock the LLM Tauri command adapter so the panel (the form + the model picker + the chat tester) can
 // be exercised without a backend. Every fn is a spy so we can assert call args. The api_key is
@@ -115,21 +115,22 @@ const configuredStatus = (over: Partial<LlmStatus> = {}): LlmStatus => ({
 });
 
 // Field-locating helpers: the form has no test ids, so reach inputs by their wrapping <label> text.
-const baseUrlInput = (c: HTMLElement) =>
-	[...c.querySelectorAll('label')]
-		.find((l) => l.textContent?.includes('Base URL'))!
-		.querySelector('input') as HTMLInputElement;
+const baseUrlInput = (c: HTMLElement) => within(c).getByLabelText('Base URL') as HTMLInputElement;
 const apiKeyInput = (c: HTMLElement) =>
 	c.querySelector('input[type="password"]') as HTMLInputElement;
-const providerSelect = (c: HTMLElement) =>
-	[...c.querySelectorAll('label')]
-		.find((l) => l.textContent?.startsWith('Provider'))!
-		.querySelector('select') as HTMLSelectElement;
+const provider = () => screen.getByLabelText('Provider');
+const pickProvider = (name: RegExp) => {
+	fireEvent.click(provider());
+	fireEvent.click(screen.getByRole('option', { name }));
+};
 // "Save"/"Test" also appear as <strong> in the help line, so target the actual <button> by its text.
 const button = (c: HTMLElement, text: string) =>
 	[...c.querySelectorAll('button')].find(
 		(b) => b.textContent?.trim() === text
 	) as HTMLButtonElement;
+
+// Opens one of the form's nested sections.
+const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -145,22 +146,23 @@ beforeEach(() => {
 describe('LlmSettings', () => {
 	it('prefills the active provider + base URL from llm_config_status, never showing the key', async () => {
 		const { container } = renderPanel();
-		await waitFor(() => expect(providerSelect(container).value).toBe('openai'));
+		await waitFor(() => expect(provider()).toHaveTextContent('OpenAI'));
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		// The API key is write-only: the field stays empty even though OpenAI is configured.
 		expect(apiKeyInput(container).value).toBe('');
 		// The placeholder signals a saved key without revealing it.
-		expect(apiKeyInput(container).placeholder).toMatch(/saved — leave blank to keep/);
+		expect(apiKeyInput(container).placeholder).toMatch(/Saved\. Leave blank to keep/);
 	});
 
-	it('shows the "configured" badge + the active provider label when the saved provider has a key', async () => {
+	it('marks in the provider list which providers are ready to use', async () => {
 		const { container } = renderPanel();
-		// The status badge flips to ● configured once the saved key is loaded.
-		await waitFor(() =>
-			expect(container.querySelector('.has-badge')?.textContent).toMatch(/● configured/)
+		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
+		fireEvent.click(provider());
+		expect(screen.getByRole('option', { name: /OpenAI/ })).toHaveTextContent('key saved');
+		expect(screen.getByRole('option', { name: /Ollama/ })).toHaveTextContent('no key needed');
+		expect(screen.getByRole('option', { name: /Anthropic/ }).textContent).toBe(
+			'Anthropic (Claude)'
 		);
-		// The active provider's label sits in the dim status line next to the badge.
-		expect(container.querySelector('.has-state-dim')?.textContent).toBe('OpenAI / compatible');
 	});
 
 	it('auto-loads the provider model list on mount', async () => {
@@ -182,16 +184,16 @@ describe('LlmSettings', () => {
 
 	it('switches providers and reloads the picked provider defaults (key field hidden for keyless ollama)', async () => {
 		const { container, queryByText } = renderPanel();
-		await waitFor(() => expect(providerSelect(container).value).toBe('openai'));
-		fireEvent.change(providerSelect(container), { target: { value: 'ollama' } });
+		await waitFor(() => expect(provider()).toHaveTextContent('OpenAI'));
+		pickProvider(/^Ollama/);
 		// Ollama has no saved entry → its catalog default base URL + first sample model populate the form.
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('http://localhost:11434'));
 		// Ollama is keyless, so the API key field is not rendered at all.
 		expect(apiKeyInput(container)).toBeNull();
-		expect(queryByText(/saved — leave blank to keep/)).toBeNull();
+		expect(queryByText(/Saved\. Leave blank to keep/)).toBeNull();
 	});
 
-	it('saves the form body, clears the key, refreshes status and shows Saved ✓', async () => {
+	it('saves the form body, clears the key, refreshes status and shows Saved', async () => {
 		const { container, findByText } = renderPanel();
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		fireEvent.change(apiKeyInput(container), { target: { value: 'sk-new-key' } });
@@ -213,7 +215,7 @@ describe('LlmSettings', () => {
 		await waitFor(() => expect(llmConfigStatus).toHaveBeenCalledTimes(2));
 		// The key field is cleared back to write-only and the toast appears.
 		await waitFor(() => expect(apiKeyInput(container).value).toBe(''));
-		expect(await findByText('Saved ✓')).toBeTruthy();
+		expect(await findByText('Saved')).toBeTruthy();
 	});
 
 	it('clears the saved key after confirming and refreshes the status', async () => {
@@ -231,8 +233,7 @@ describe('LlmSettings', () => {
 		await waitFor(() => expect(llmClearKey).toHaveBeenCalledWith('openai'));
 		// The refreshed status hides the button and drops the badge + saved-key placeholder.
 		await waitFor(() => expect(button(container, 'Clear saved key')).toBeUndefined());
-		expect(container.querySelector('.has-badge')?.textContent).toMatch(/not configured/);
-		expect(apiKeyInput(container).placeholder).toBe('API key');
+		expect(apiKeyInput(container).placeholder).toBe('');
 		expect(saveLlmConfig).not.toHaveBeenCalled();
 		confirm.mockRestore();
 	});
@@ -287,11 +288,11 @@ describe('LlmSettings', () => {
 		expect(await findByText(/401 invalid api key/)).toBeTruthy();
 	});
 
-	it('refreshes the model list and reports the count next to the ↻ Models button', async () => {
+	it('refreshes the model list and reports the count next to the Refresh models button', async () => {
 		const { getByText, findByText } = renderPanel();
 		await waitFor(() => expect(llmListModels).toHaveBeenCalled()); // the on-mount auto-load
 		vi.mocked(llmListModels).mockClear();
-		fireEvent.click(getByText('↻ Models'));
+		fireEvent.click(getByText('Refresh models'));
 		await waitFor(() => expect(llmListModels).toHaveBeenCalledTimes(1));
 		expect(await findByText('Loaded 2 models')).toBeTruthy();
 	});
@@ -300,7 +301,7 @@ describe('LlmSettings', () => {
 		const { getByText, findByText } = renderPanel();
 		await waitFor(() => expect(llmListModels).toHaveBeenCalled());
 		vi.mocked(llmListModels).mockResolvedValueOnce([]);
-		fireEvent.click(getByText('↻ Models'));
+		fireEvent.click(getByText('Refresh models'));
 		expect(await findByText(/returned no models/)).toBeTruthy();
 	});
 
@@ -308,15 +309,16 @@ describe('LlmSettings', () => {
 		const { getByText, findByText } = renderPanel();
 		await waitFor(() => expect(llmListModels).toHaveBeenCalled());
 		vi.mocked(llmListModels).mockRejectedValueOnce('network down');
-		fireEvent.click(getByText('↻ Models'));
+		fireEvent.click(getByText('Refresh models'));
 		expect(await findByText(/Could not list models: network down/)).toBeTruthy();
 	});
 
 	it('gates the chat tester on a SAVED configured provider', async () => {
 		// Active provider is configured → the chat input is reachable (no "save first" warning).
-		const { findByPlaceholderText, queryByText } = renderPanel();
-		expect(await findByPlaceholderText('Ask anything…')).toBeTruthy();
-		expect(queryByText(/Save a configured provider/)).toBeNull();
+		const { findByLabelText, queryByText } = renderPanel();
+		open(/^Try a chat/);
+		expect(await findByLabelText('Chat message')).toBeTruthy();
+		expect(queryByText(/Save a provider first/)).toBeNull();
 	});
 
 	it('shows the chat "save first" warning when no provider is configured', async () => {
@@ -326,13 +328,15 @@ describe('LlmSettings', () => {
 				providers: { openai: { ...configuredStatus().providers.openai, hasKey: false } }
 			})
 		);
-		const { findByText, queryByPlaceholderText } = renderPanel();
-		expect(await findByText(/Save a configured provider above to start chatting/)).toBeTruthy();
-		expect(queryByPlaceholderText('Ask anything…')).toBeNull();
+		const { findByText, queryByLabelText } = renderPanel();
+		open(/^Try a chat/);
+		expect(await findByText(/Save a provider first/)).toBeTruthy();
+		expect(queryByLabelText('Chat message')).toBeNull();
 	});
 
 	it('disables the layout assistant Generate button until a prompt is typed, then runs it', async () => {
 		const { container, getByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const gen = getByText(/Generate/).closest('button') as HTMLButtonElement;
 		expect(gen.disabled).toBe(true);
@@ -362,6 +366,7 @@ describe('LlmSettings', () => {
 
 	it('shows the speech model fields only for an audio-capable provider and folds edits into the save body', async () => {
 		const { container } = renderPanel();
+		open(/^Speech/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		// OpenAI supports audio → the STT/TTS/voice combobox inputs render (Select sets an aria-label).
 		const stt = await waitFor(() => {
@@ -376,7 +381,7 @@ describe('LlmSettings', () => {
 			expect(saveLlmConfig).toHaveBeenCalledWith(expect.objectContaining({ sttModel: 'whisper-1' }))
 		);
 		// Switching to keyless Ollama (no audio support) removes the speech pickers entirely.
-		fireEvent.change(providerSelect(container), { target: { value: 'ollama' } });
+		pickProvider(/^Ollama/);
 		await waitFor(() =>
 			expect(container.querySelector('input[aria-label="Speech-to-text model"]')).toBeNull()
 		);
@@ -384,6 +389,7 @@ describe('LlmSettings', () => {
 
 	it('persists the advanced temperature / max-token params into the save body', async () => {
 		const { container } = renderPanel();
+		open(/^Advanced/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const temp = container.querySelector('input[type="number"][max="2"]') as HTMLInputElement;
 		const maxTok = container.querySelector('input[type="number"][max="32000"]') as HTMLInputElement;
@@ -400,8 +406,9 @@ describe('LlmSettings', () => {
 
 	it('persists only agent control, leaving an unsaved provider switch unsaved', async () => {
 		const { container } = renderPanel();
+		open(/^Advanced/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
-		fireEvent.change(providerSelect(container), { target: { value: 'anthropic' } });
+		pickProvider(/^Anthropic/);
 		const toggle = [...container.querySelectorAll('input[type="checkbox"]')].find((c) =>
 			c.closest('label')?.textContent?.includes('agent control')
 		) as HTMLInputElement;
@@ -410,12 +417,13 @@ describe('LlmSettings', () => {
 		await waitFor(() => expect(controlStart).toHaveBeenCalled());
 		expect(setAgentControl).toHaveBeenCalledWith(true);
 		expect(saveLlmConfig).not.toHaveBeenCalled();
-		expect(providerSelect(container).value).toBe('anthropic');
+		expect(provider()).toHaveTextContent('Anthropic');
 	});
 
 	it('sends a chat message: shows the user turn and streams via llm_stream', async () => {
-		const { container, findByPlaceholderText, findByText } = renderPanel();
-		const input = (await findByPlaceholderText('Ask anything…')) as HTMLInputElement;
+		const { container, findByLabelText, findByText } = renderPanel();
+		open(/^Try a chat/);
+		const input = (await findByLabelText('Chat message')) as HTMLInputElement;
 		fireEvent.change(input, { target: { value: 'hello there' } });
 		fireEvent.click(button(container, 'Send'));
 		// The user's turn renders immediately and the stream is kicked off.
@@ -433,6 +441,7 @@ describe('LlmSettings', () => {
 	it('reports an agent-control toggle failure in the test line', async () => {
 		vi.mocked(setAgentControl).mockRejectedValueOnce('locked');
 		const { container, findByText } = renderPanel();
+		open(/^Advanced/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const toggle = [...container.querySelectorAll('input[type="checkbox"]')].find((c) =>
 			c.closest('label')?.textContent?.includes('agent control')
@@ -448,6 +457,7 @@ describe('LlmSettings', () => {
 
 	it('marks the form dirty when the model / TTS-voice combobox is edited', async () => {
 		const { container } = renderPanel();
+		open(/^Speech/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const model = container.querySelector('input[aria-label="Model"]') as HTMLInputElement;
 		fireEvent.change(model, { target: { value: 'gpt-4o-mini' } });
@@ -481,6 +491,7 @@ describe('LlmSettings', () => {
 
 	it('marks the form dirty when the self-signed-TLS checkbox is toggled', async () => {
 		const { container } = renderPanel();
+		open(/^Advanced/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const insecure = [...container.querySelectorAll('input[type="checkbox"]')].find((c) =>
 			c.closest('label')?.textContent?.includes('self-signed')
@@ -505,6 +516,7 @@ describe('LlmSettings', () => {
 		vi.mocked(llmTranscribe).mockResolvedValueOnce('hello world');
 
 		const { container, findByText, getByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		// First click starts the mic.
 		fireEvent.click(getByText('Speak'));
@@ -524,6 +536,7 @@ describe('LlmSettings', () => {
 		const stop = vi.fn(() => Promise.resolve({ bytes: new Uint8Array([9]), mime: 'audio/webm' }));
 		vi.mocked(startRecording).mockResolvedValue({ stop, cancel: vi.fn() });
 		const { container, getByText, findByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
 		fireEvent.change(textarea, { target: { value: 'existing' } });
@@ -542,14 +555,15 @@ describe('LlmSettings', () => {
 
 	it('falls back to the openai provider when the saved status reports no active provider', async () => {
 		vi.mocked(llmConfigStatus).mockResolvedValue(configuredStatus({ active: '' }));
-		const { container } = renderPanel();
-		await waitFor(() => expect(providerSelect(container).value).toBe('openai'));
+		renderPanel();
+		await waitFor(() => expect(provider()).toHaveTextContent('OpenAI'));
 	});
 
 	it('stops the agent-control server when the toggle is switched OFF', async () => {
 		// Start from a status with agent control already ON so the toggle's first flip turns it off.
 		vi.mocked(llmConfigStatus).mockResolvedValue(configuredStatus({ agentControl: true }));
 		const { container } = renderPanel();
+		open(/^Advanced/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const toggle = [...container.querySelectorAll('input[type="checkbox"]')].find((c) =>
 			c.closest('label')?.textContent?.includes('agent control')
@@ -565,12 +579,13 @@ describe('LlmSettings', () => {
 		const { getByText, findByText } = renderPanel();
 		await waitFor(() => expect(llmListModels).toHaveBeenCalled());
 		vi.mocked(llmListModels).mockResolvedValueOnce([{ id: 'gpt-4o', label: 'gpt-4o' }]);
-		fireEvent.click(getByText('↻ Models'));
+		fireEvent.click(getByText('Refresh models'));
 		expect(await findByText('Loaded 1 model')).toBeTruthy();
 	});
 
 	it('falls back to 1024 max-tokens when the field is cleared', async () => {
 		const { container } = renderPanel();
+		open(/^Advanced/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const maxTok = container.querySelector('input[type="number"][max="32000"]') as HTMLInputElement;
 		fireEvent.change(maxTok, { target: { value: '' } });
@@ -584,6 +599,7 @@ describe('LlmSettings', () => {
 	it('shows a mic-unavailable message when starting the recorder rejects', async () => {
 		vi.mocked(startRecording).mockRejectedValueOnce('NotAllowedError');
 		const { container, getByText, findByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		fireEvent.click(getByText('Speak'));
 		expect(await findByText(/Voice failed: NotAllowedError/)).toBeTruthy();
@@ -592,6 +608,7 @@ describe('LlmSettings', () => {
 	it('ignores a Ctrl+Enter on an empty prompt (no completion call)', async () => {
 		setLlmStudioApi({ monitor: () => emptyMonitorLayout(), apply: vi.fn() });
 		const { container } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
 		fireEvent.keyDown(textarea, { key: 'Enter', ctrlKey: true });
@@ -604,6 +621,7 @@ describe('LlmSettings', () => {
 			apply: () => ({ applied: 0, addedIds: [], errors: [] })
 		});
 		const { container, getByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
 		fireEvent.change(textarea, { target: { value: 'add a clock' } });
@@ -616,6 +634,7 @@ describe('LlmSettings', () => {
 		const monitor = emptyMonitorLayout();
 		setLlmStudioApi({ monitor: () => monitor, apply });
 		const { container, findByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
 		fireEvent.change(textarea, { target: { value: 'add a clock and a gauge' } });
@@ -635,6 +654,7 @@ describe('LlmSettings', () => {
 		// First: a reply the parser rejects → "did not return valid layout ops".
 		vi.mocked(llmComplete).mockResolvedValueOnce('not json at all');
 		const { container, getByText, findByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
 		fireEvent.change(textarea, { target: { value: 'do a thing' } });
@@ -662,8 +682,9 @@ describe('LlmSettings', () => {
 	// --- chat tester: streamed assistant turn + read-aloud ----------------------------------
 
 	it('renders a finished assistant turn with a working read-aloud button, and sends on Enter', async () => {
-		const { container, findByPlaceholderText, findByLabelText } = renderPanel();
-		const input = (await findByPlaceholderText('Ask anything…')) as HTMLInputElement;
+		const { container, findByLabelText, findByRole } = renderPanel();
+		open(/^Try a chat/);
+		const input = (await findByLabelText('Chat message')) as HTMLInputElement;
 		fireEvent.change(input, { target: { value: 'hi' } });
 		// Enter (no modifier) sends — covers the chat input keydown handler.
 		fireEvent.keyDown(input, { key: 'Enter' });
@@ -674,17 +695,18 @@ describe('LlmSettings', () => {
 			handleDelta({ requestId, token: 'a reply', done: false });
 			handleDelta({ requestId, token: '', done: true });
 		});
-		const speak = (await findByLabelText('Read aloud')) as HTMLButtonElement;
+		const speak = (await findByRole('button', { name: 'Read aloud' })) as HTMLButtonElement;
 		fireEvent.click(speak);
 		expect(speakSmart).toHaveBeenCalledWith('a reply');
 		// Clearing the transcript removes the turns + the Clear button.
 		fireEvent.click(button(container, 'Clear'));
-		await waitFor(() => expect(container.querySelector('.has-entity')).toBeNull());
+		await waitFor(() => expect(container.querySelector('[data-turn]')).toBeNull());
 	});
 
 	it('ignores Enter with an empty chat input and renders an errored assistant turn', async () => {
-		const { findByPlaceholderText, findByText } = renderPanel();
-		const input = (await findByPlaceholderText('Ask anything…')) as HTMLInputElement;
+		const { findByLabelText, findByText } = renderPanel();
+		open(/^Try a chat/);
+		const input = (await findByLabelText('Chat message')) as HTMLInputElement;
 		// Enter on an empty input is a no-op (covers the onSend empty guard).
 		fireEvent.keyDown(input, { key: 'Enter' });
 		expect(llmStream).not.toHaveBeenCalled();
@@ -698,20 +720,21 @@ describe('LlmSettings', () => {
 	});
 
 	it('renders a finished assistant turn with no content as an empty line (no ellipsis, no 🔊)', async () => {
-		const { container, findByPlaceholderText, queryByLabelText } = renderPanel();
-		const input = (await findByPlaceholderText('Ask anything…')) as HTMLInputElement;
+		const { container, findByLabelText, queryByText } = renderPanel();
+		open(/^Try a chat/);
+		const input = (await findByLabelText('Chat message')) as HTMLInputElement;
 		fireEvent.change(input, { target: { value: 'hi' } });
 		fireEvent.keyDown(input, { key: 'Enter' });
 		await waitFor(() => expect(llmStream).toHaveBeenCalled());
 		const requestId = vi.mocked(llmStream).mock.calls[0][0] as string;
 		// The stream finishes without ever producing a token (e.g. an immediately-cancelled request).
 		act(() => handleDelta({ requestId, token: '', done: true }));
-		const rows = container.querySelectorAll('.has-entity');
+		const rows = container.querySelectorAll('[data-turn]');
 		expect(rows.length).toBe(2); // the user turn + the (empty) assistant turn
 		const ai = rows[1] as HTMLElement;
-		expect(ai.textContent).toContain('ai');
+		expect(ai.textContent).toContain('AI');
 		expect(ai.textContent).not.toContain('…'); // finished — not the streaming ellipsis
-		expect(queryByLabelText('Read aloud')).toBeNull(); // no content → no read-aloud button
+		expect(queryByText('Read aloud')).toBeNull(); // no content → no read-aloud button
 	});
 
 	it('does not generate on a plain keypress in the assistant prompt (Ctrl/⌘+Enter only)', async () => {
@@ -720,6 +743,7 @@ describe('LlmSettings', () => {
 			apply: () => ({ applied: 0, addedIds: [], errors: [] })
 		});
 		const { container } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
 		fireEvent.change(textarea, { target: { value: 'add a clock' } });
@@ -729,8 +753,9 @@ describe('LlmSettings', () => {
 	});
 
 	it('does not send the chat on a non-Enter key', async () => {
-		const { findByPlaceholderText } = renderPanel();
-		const input = (await findByPlaceholderText('Ask anything…')) as HTMLInputElement;
+		const { findByLabelText } = renderPanel();
+		open(/^Try a chat/);
+		const input = (await findByLabelText('Chat message')) as HTMLInputElement;
 		fireEvent.change(input, { target: { value: 'hi' } });
 		fireEvent.keyDown(input, { key: 'a' });
 		expect(llmStream).not.toHaveBeenCalled();
@@ -738,7 +763,7 @@ describe('LlmSettings', () => {
 
 	// --- init edge cases ---------------------------------------------------------------------
 
-	it('auto-dismisses the "Saved ✓" tick after 2.5s', async () => {
+	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
 		vi.useFakeTimers();
 		try {
 			const { container, getByText, queryByText } = renderPanel();
@@ -749,11 +774,11 @@ describe('LlmSettings', () => {
 				await Promise.resolve();
 				await Promise.resolve();
 			});
-			expect(getByText('Saved ✓')).toBeTruthy();
+			expect(getByText('Saved')).toBeTruthy();
 			await act(async () => {
 				await vi.advanceTimersByTimeAsync(2500);
 			});
-			expect(queryByText('Saved ✓')).toBeNull();
+			expect(queryByText('Saved')).toBeNull();
 		} finally {
 			vi.clearAllTimers();
 			vi.useRealTimers();
@@ -762,10 +787,10 @@ describe('LlmSettings', () => {
 
 	it('renders with catalog defaults when the status fetch rejects', async () => {
 		vi.mocked(llmConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container, findByText } = renderPanel();
+		const { container } = renderPanel();
 		// The rejection is swallowed; the panel stays on the openai defaults, unconfigured.
-		expect(await findByText(/not configured/)).toBeTruthy();
-		expect(providerSelect(container).value).toBe('openai');
+		await act(async () => {});
+		expect(provider()).toHaveTextContent('OpenAI');
 		expect(baseUrlInput(container).value).toBe('');
 	});
 
@@ -790,6 +815,7 @@ describe('LlmSettings', () => {
 			() => new Promise<Recorder>((res) => (resolveRec = res))
 		);
 		const { container, getByText, findByText } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const mic = getByText('Speak');
 		fireEvent.click(mic); // starts (pending) — startingRef guards…
@@ -819,6 +845,7 @@ it.each(['monitor', 'prompt', 'unmount'])(
 				})
 		);
 		const { container, getByText, unmount } = renderPanel();
+		open(/^Change the layout/);
 		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		const textarea = container.querySelector('textarea')!;
 		fireEvent.change(textarea, { target: { value: 'clear' } });
@@ -843,6 +870,7 @@ it('releases dictation acquired after the settings panel closes', async () => {
 			})
 	);
 	const { container, getByText, unmount } = renderPanel();
+	open(/^Change the layout/);
 	await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 	fireEvent.click(getByText('Speak'));
 	unmount();
@@ -862,6 +890,7 @@ it('replaces an old dictation error with the next generation result', async () =
 	vi.mocked(startRecording).mockRejectedValueOnce('permission denied');
 	vi.mocked(llmComplete).mockResolvedValueOnce('{"ops":[{"op":"clear"}],"summary":"Updated"}');
 	const { container, getByText, findByText } = renderPanel();
+	open(/^Change the layout/);
 	await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 	fireEvent.click(getByText('Speak'));
 	await findByText(/Voice failed/);
@@ -879,6 +908,8 @@ it('ignores agent-control changes while saving and discards dictation after unmo
 			})
 	);
 	const { container, getByText, unmount } = renderPanel();
+	open(/^Change the layout/);
+	open(/^Advanced/);
 	await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 	fireEvent.click(button(container, 'Save'));
 	const toggle = [...container.querySelectorAll('input[type="checkbox"]')].find((c) =>

@@ -43,5 +43,5 @@ it('omits the control when a group has no charts and explains copies of linked w
 			onChange={vi.fn()}
 		/>
 	);
-	expect(view.getByText(/creates a separate copy/)).toBeTruthy();
+	expect(view.getByText(/makes this a separate copy/)).toBeTruthy();
 });

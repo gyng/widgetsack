@@ -4,11 +4,11 @@ import MacroEditor from './MacroEditor';
 import type { Macro } from '../core/macro';
 
 describe('MacroEditor', () => {
-	it('shows an empty hint and adds a blank action via "+ action"', () => {
+	it('shows an empty hint and adds a blank action with "Add action"', () => {
 		const onChange = vi.fn();
 		const { getByText } = render(<MacroEditor value={[]} onChange={onChange} />);
-		expect(() => getByText(/inert until you add one/i)).not.toThrow();
-		fireEvent.click(getByText('+ action'));
+		expect(() => getByText(/does nothing until you add one/)).not.toThrow();
+		fireEvent.click(getByText('Add action'));
 		expect(onChange).toHaveBeenCalledWith([{ domain: '', service: '' }]);
 	});
 
@@ -25,8 +25,8 @@ describe('MacroEditor', () => {
 	it('commits a JSON data object on blur', () => {
 		const onChange = vi.fn();
 		const value: Macro = [{ domain: 'light', service: 'toggle' }];
-		const { getByPlaceholderText } = render(<MacroEditor value={value} onChange={onChange} />);
-		const data = getByPlaceholderText(/data \(JSON\)/i);
+		const { getByLabelText } = render(<MacroEditor value={value} onChange={onChange} />);
+		const data = getByLabelText('Extra data (JSON)');
 		fireEvent.change(data, { target: { value: '{"entity_id":"light.kitchen"}' } });
 		fireEvent.blur(data);
 		expect(onChange).toHaveBeenCalledWith([
@@ -37,19 +37,19 @@ describe('MacroEditor', () => {
 	it('flags invalid JSON data and does not commit it', () => {
 		const onChange = vi.fn();
 		const value: Macro = [{ domain: 'light', service: 'toggle' }];
-		const { getByPlaceholderText } = render(<MacroEditor value={value} onChange={onChange} />);
-		const data = getByPlaceholderText(/data \(JSON\)/i);
+		const { getByLabelText } = render(<MacroEditor value={value} onChange={onChange} />);
+		const data = getByLabelText('Extra data (JSON)');
 		fireEvent.change(data, { target: { value: '{not json' } });
 		fireEvent.blur(data);
 		expect(onChange).not.toHaveBeenCalled();
-		expect(data.className).toContain('error');
+		expect(data).toHaveAttribute('aria-invalid', 'true');
 	});
 
 	it('clears data when the JSON field is emptied (committing undefined)', () => {
 		const onChange = vi.fn();
 		const value: Macro = [{ domain: 'light', service: 'toggle', data: { brightness_pct: 60 } }];
-		const { getByPlaceholderText } = render(<MacroEditor value={value} onChange={onChange} />);
-		const data = getByPlaceholderText(/data \(JSON\)/i) as HTMLInputElement;
+		const { getByLabelText } = render(<MacroEditor value={value} onChange={onChange} />);
+		const data = getByLabelText('Extra data (JSON)') as HTMLInputElement;
 		// Seeds from props, then user clears it.
 		expect(data.value).toBe('{"brightness_pct":60}');
 		fireEvent.change(data, { target: { value: '   ' } });
@@ -57,36 +57,36 @@ describe('MacroEditor', () => {
 		expect(onChange).toHaveBeenCalledWith([
 			{ domain: 'light', service: 'toggle', data: undefined }
 		]);
-		expect(data.className).not.toContain('error');
+		expect(data).toHaveAttribute('aria-invalid', 'false');
 	});
 
 	it('flags valid JSON that is not a plain object (array) and does not commit it', () => {
 		const onChange = vi.fn();
 		const value: Macro = [{ domain: 'light', service: 'toggle' }];
-		const { getByPlaceholderText } = render(<MacroEditor value={value} onChange={onChange} />);
-		const data = getByPlaceholderText(/data \(JSON\)/i);
+		const { getByLabelText } = render(<MacroEditor value={value} onChange={onChange} />);
+		const data = getByLabelText('Extra data (JSON)');
 		fireEvent.change(data, { target: { value: '[1,2,3]' } });
 		fireEvent.blur(data);
 		expect(onChange).not.toHaveBeenCalled();
-		expect(data.className).toContain('error');
+		expect(data).toHaveAttribute('aria-invalid', 'true');
 	});
 
 	it('flags valid JSON that is a non-object scalar (number) and does not commit it', () => {
 		const onChange = vi.fn();
 		const value: Macro = [{ domain: 'light', service: 'toggle' }];
-		const { getByPlaceholderText } = render(<MacroEditor value={value} onChange={onChange} />);
-		const data = getByPlaceholderText(/data \(JSON\)/i);
+		const { getByLabelText } = render(<MacroEditor value={value} onChange={onChange} />);
+		const data = getByLabelText('Extra data (JSON)');
 		fireEvent.change(data, { target: { value: '42' } });
 		fireEvent.blur(data);
 		expect(onChange).not.toHaveBeenCalled();
-		expect(data.className).toContain('error');
+		expect(data).toHaveAttribute('aria-invalid', 'true');
 	});
 
 	it('renders the empty hint only when there are no actions', () => {
 		const { queryByText, rerender } = render(<MacroEditor value={[]} onChange={vi.fn()} />);
-		expect(queryByText(/inert until you add one/i)).not.toBeNull();
+		expect(queryByText(/does nothing until you add one/)).not.toBeNull();
 		rerender(<MacroEditor value={[{ domain: 'light', service: 'toggle' }]} onChange={vi.fn()} />);
-		expect(queryByText(/inert until you add one/i)).toBeNull();
+		expect(queryByText(/does nothing until you add one/)).toBeNull();
 	});
 
 	it('tolerates a null value (treated as an empty macro)', () => {
@@ -95,8 +95,8 @@ describe('MacroEditor', () => {
 		const { getByText, queryByText } = render(
 			<MacroEditor value={null as unknown as Macro} onChange={onChange} />
 		);
-		expect(queryByText(/inert until you add one/i)).not.toBeNull();
-		fireEvent.click(getByText('+ action'));
+		expect(queryByText(/does nothing until you add one/)).not.toBeNull();
+		fireEvent.click(getByText('Add action'));
 		expect(onChange).toHaveBeenCalledWith([{ domain: '', service: '' }]);
 	});
 
@@ -148,10 +148,10 @@ describe('MacroEditor', () => {
 	it('commits the entity picker into data.entity_id on blur', () => {
 		const onChange = vi.fn();
 		const value: Macro = [{ domain: 'light', service: 'toggle' }];
-		const { getByPlaceholderText } = render(
+		const { getByLabelText } = render(
 			<MacroEditor value={value} onChange={onChange} entities={['light.kitchen', 'light.lounge']} />
 		);
-		const entity = getByPlaceholderText(/entity \(optional\)/i);
+		const entity = getByLabelText('Entity');
 		fireEvent.change(entity, { target: { value: 'light.kitchen' } });
 		fireEvent.blur(entity);
 		expect(onChange).toHaveBeenCalledWith([

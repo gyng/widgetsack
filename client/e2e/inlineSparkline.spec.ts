@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { addWidget, gotoStudio, previewTemplate } from './helpers';
+import { addWidget, gotoStudio, openPart, previewTemplate, properties } from './helpers';
 
 test('inline network places download then upload on one row with matching value and chart colours', async ({
 	page
@@ -27,7 +27,11 @@ test('inline network places download then upload on one row with matching value 
 		const value = (await reading.locator('.value').boundingBox())!;
 		const spark = (await graph.boundingBox())!;
 		const arrow = (await reading.locator('.label').boundingBox())!;
-		expect(value.x - arrow.x - arrow.width).toBeLessThan(10);
+		// In layout pixels: the preview is zoomed to fill the canvas, whatever width that has.
+		const zoom = await reading.evaluate(
+			(el) => el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth
+		);
+		expect((value.x - arrow.x - arrow.width) / zoom).toBeLessThan(6);
 		await expect(reading.locator('.value')).toHaveCSS('text-align', 'left');
 		for (const text of ['0K/s', '<1K/s', '1024K/s', '1.0M/s', '24M/s', '1000M/s']) {
 			await reading.locator('.value').evaluate((el, value) => {
@@ -120,12 +124,14 @@ test('system inline uses fixed number columns even for one and three digit readi
 	for (const offset of offsets) expect(Math.abs(offset - offsets[0])).toBeLessThan(1);
 });
 
-test('text sparkline can be switched on, resized and hidden in the inspector', async ({ page }) => {
+test('text sparkline can be switched on, resized and hidden in the properties', async ({
+	page
+}) => {
 	await gotoStudio(page);
 	const widget = await addWidget(page, 'Text');
 	const graph = widget.locator('.text-sparkline');
 	await expect(graph).toHaveCount(0);
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
+	await openPart(properties(page), 'Appearance');
 	await page.getByLabel('show sparkline', { exact: true }).check();
 	await expect(graph).toBeVisible();
 	await page.getByLabel('sparkline width', { exact: true }).fill('24');

@@ -13,6 +13,7 @@ import {
 	hexToRgb,
 	isBuiltinName
 } from './builtinThemes';
+import { readableInk } from './palette';
 import { cssBraceImbalance } from './style';
 import { DEFAULT_TOKENS, tokensToCss } from './tokens';
 
@@ -36,6 +37,18 @@ describe('BUILTIN_THEMES catalog', () => {
 	it('starts with the canonical "app" preset', () => {
 		expect(BUILTIN_THEMES[0].id).toBe('app');
 		expect(BUILTIN_THEMES[0].group).toBe('classic');
+	});
+
+	it("keeps every theme's Studio text readable on its background", () => {
+		const unreadable = BUILTIN_THEMES.flatMap(({ id, css }) => {
+			const papers = ['bg', 'raised'].map(
+				(name) => new RegExp(`--ui-${name}: *(#\\w{6})`).exec(css)![1]
+			);
+			return [...css.matchAll(/(--ui-[\w-]*fg[\w-]*): *(#\w{6})/g)]
+				.filter(([, , ink]) => papers.some((paper) => readableInk(ink, paper) !== ink))
+				.map(([, token]) => `${id} ${token}`);
+		});
+		expect(unreadable).toEqual([]);
 	});
 
 	it('has unique kebab-case ids and unique display names', () => {

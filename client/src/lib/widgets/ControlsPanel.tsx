@@ -1,15 +1,9 @@
-import Icon from './Icon';
-// Controls tab (Settings → Controls): lists every registered control (grouped), shows its effective
+// Settings → Shortcuts: lists every registered control (grouped), shows its effective
 // binding, lets the user rebind keyboard chords (capture the next chord), flags conflicts, and resets
 // one or all remaps. All the logic (formatTrigger, detectConflicts, mergeOverrides) lives in
 // core/controls.ts — this is just the presentational shell + the capture interaction. Pointer/wheel
 // gestures and the multi-directional nudge are shown read-only; remap those by editing controls.json
 // (it live-reloads).
-//
-// NOTE: this renders INSIDE the settings panel's `.pl-detail`, so its root must be a plain in-flow
-// block — NOT a `position: fixed` `.rail-panel` (which would cover the settings tab list and trap the
-// user on this tab). Its inner `.rp-*`/button styles still resolve via the outer `.settings-panel`,
-// which is itself a `.rail-panel`.
 import { useEffect, useMemo, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
 import { DEFAULT_EDIT_HOTKEY, editHotkeyLabel, type EditHotkeyStatus } from '../core/editHotkey';
@@ -24,7 +18,8 @@ import {
 	type ControlOverrides,
 	type Trigger
 } from '../core/controls';
-import './ControlsPanel.css';
+import { Action, Actions, Label } from '../studio/kit';
+import { Line, Lines } from './settingsRows';
 
 type Props = {
 	overrides: ControlOverrides;
@@ -46,14 +41,14 @@ const GROUP_ORDER: ControlGroup[] = ['edit', 'selection', 'view', 'file', 'navig
 // The OS-level hotkeys the backend registers (main.rs / hotkey.rs). They work while any app is focused
 // and can't be remapped from here, so they're listed read-only as "built-in" — the rescue chord in
 // particular must be discoverable from the same page as every other shortcut. The edit chord is the
-// CONFIGURED one (Settings → Startup changes it or turns it off), read from the backend.
+// CONFIGURED one (changed at the top of Settings), read from the backend.
 const EDIT_SHORTCUT = {
-	label: 'Toggle desktop edit mode (global)',
-	help: 'Arrange widgets right on the desktop. Ctrl+E does the same inside a widgetsack window. Change it or turn it off in Settings → Startup.'
+	label: 'Edit the desktop',
+	help: 'Arrange widgets right on the desktop. Ctrl+E does the same inside a widgetsack window. Change it at the top of Settings.'
 } as const;
 export const BUILTIN_SHORTCUTS = [
 	{
-		label: 'Rescue all windows (global)',
+		label: 'Rescue all windows',
 		keys: 'Ctrl+Alt+Shift+E',
 		help: 'Forces every widgetsack window interactive and brings it forward — even if its webview crashed.'
 	}
@@ -69,7 +64,12 @@ function rebindableAsKey(c: Control): boolean {
 }
 
 function triggerText(triggers: Trigger[]): string {
-	return Array.from(new Set(triggers.map(formatTrigger))).join('   ') || '—';
+	return Array.from(new Set(triggers.map(formatTrigger))).join(', ') || 'None';
+}
+
+// The registry's labels double as mid-sentence hints, so some start in lower case.
+function rowLabel(label: string): string {
+	return label[0].toUpperCase() + label.slice(1);
 }
 
 function keyEventToTrigger(e: KeyboardEvent): Trigger {
@@ -131,81 +131,74 @@ export default function ControlsPanel({ overrides, onRebind, onReset, onResetAll
 	const groups = GROUP_ORDER.filter((g) => all.some((c) => c.group === g));
 
 	return (
-		<div className="controls-panel">
-			<div className="cp-head">
-				<button type="button" className="cp-resetall" onClick={onResetAll}>
-					↺ Reset all
-				</button>
-			</div>
+		<>
 			{groups.map((g) => (
-				<div key={g} className="cp-group">
-					<div className="cp-grouphd">{GROUP_LABEL[g]}</div>
-					<div className="rp-list">
+				<div key={g}>
+					<Label>{GROUP_LABEL[g]}</Label>
+					<Lines>
 						{all
 							.filter((c) => c.group === g)
 							.map((c) => {
 								const ov = overrides[c.id];
-								const triggers = ov?.triggers ?? c.triggers;
+								const label = rowLabel(c.label);
+								const keys = triggerText(ov?.triggers ?? c.triggers);
 								return (
-									<div className="cp-row" key={c.id}>
-										<span className="cp-label">{c.label}</span>
-										<span
-											className={`cp-keys${conflictIds.has(c.id) ? ' cp-conflict' : ''}`}
-											title={conflictIds.has(c.id) ? 'Conflicts with another control' : undefined}
-											aria-label={
-												conflictIds.has(c.id)
-													? `${triggerText(triggers)} — conflicts with another control`
-													: undefined
-											}
-										>
-											{conflictIds.has(c.id) && (
-												<span className="cp-conflict-mark" aria-hidden="true">
-													<Icon name="alert" />{' '}
+									<Line
+										key={c.id}
+										data-control={c.id}
+										name={label}
+										title={label}
+										actions={
+											(rebindableAsKey(c) || ov) && (
+												<>
+													{rebindableAsKey(c) && (
+														<Action
+															aria-label={`Change ${label}`}
+															onClick={() => setCapturing(c.id)}
+														>
+															Change
+														</Action>
+													)}
+													{ov && (
+														<Action
+															aria-label={`Reset ${label}`}
+															title="Reset to default"
+															onClick={() => onReset(c.id)}
+														>
+															Reset
+														</Action>
+													)}
+												</>
+											)
+										}
+										meta={
+											capturing === c.id ? (
+												<span role="status">Press keys, or Esc</span>
+											) : conflictIds.has(c.id) ? (
+												<span className="st-note" data-tone="error">
+													{keys}, used twice
 												</span>
-											)}
-											{capturing === c.id ? 'Press keys… (Esc cancels)' : triggerText(triggers)}
-										</span>
-										<span className="cp-actions">
-											{rebindableAsKey(c) && (
-												<button type="button" onClick={() => setCapturing(c.id)}>
-													Rebind
-												</button>
-											)}
-											{ov && (
-												<button
-													type="button"
-													title="Reset to default"
-													onClick={() => onReset(c.id)}
-												>
-													↺
-												</button>
-											)}
-										</span>
-									</div>
+											) : (
+												keys
+											)
+										}
+									/>
 								);
 							})}
-					</div>
+					</Lines>
 				</div>
 			))}
-			<div className="cp-group">
-				<div className="cp-grouphd">Global (work from any app)</div>
-				<div className="rp-list">
-					{globalShortcuts.map((b) => (
-						<div className="cp-row" key={b.label}>
-							<span className="cp-label" title={b.help}>
-								{b.label}
-							</span>
-							<span className="cp-keys dim">{b.keys}</span>
-							<span
-								className="cp-actions dim"
-								title="Registered with Windows by the app — not remappable here"
-							>
-								built-in
-							</span>
-						</div>
-					))}
-				</div>
-			</div>
-		</div>
+			<Label>From any app</Label>
+			<Lines>
+				{globalShortcuts.map((b) => (
+					<Line key={b.label} name={b.label} title={b.help} meta={b.keys} />
+				))}
+			</Lines>
+			<Actions>
+				<Action tone="quiet" onClick={onResetAll}>
+					Reset all shortcuts
+				</Action>
+			</Actions>
+		</>
 	);
 }

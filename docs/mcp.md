@@ -5,16 +5,23 @@ Connect an external agent to Studio to build widgets, check layouts, and configu
 ## Connect
 
 1. Open Studio.
-2. Open **Assistant → Your agent** (or **Settings → MCP**).
+2. Select **MCP** in the top line. It opens **Settings → Agent connection (MCP)**.
 3. Turn on **Enable MCP**.
-4. Select **Copy MCP configuration**.
-5. Add the configuration to your agent's MCP server settings.
+4. Select **Copy setup prompt**.
+5. Paste the prompt into your agent's chat.
 6. Keep Widgetsack running and Studio open.
-The **Setup prompt** tab opens by default. Select **Copy setup prompt** and paste it into your agent's chat to ask
-the agent to register the MCP server for you. It includes this app's executable and arguments,
-preserves other MCP settings, and asks the agent to check the connection. **Preview prompt**
-shows the text before copying. Use **Manual setup** for the configuration JSON instead.
-The **Enable MCP** card and connection status stay above both tabs.
+
+The prompt asks the agent to register the MCP server for you. It includes this app's executable and arguments.
+It tells the agent to keep your other MCP settings and to check the connection.
+Open **Read the prompt** to see the text before you copy it.
+
+To set up the connection yourself:
+
+1. Turn on **Enable MCP**.
+2. Open **Set up by hand**.
+3. Select **Copy MCP configuration**.
+4. Add the configuration to your agent's MCP server settings.
+5. Reconnect the agent.
 
 ## Tools
 
@@ -31,7 +38,7 @@ The **Enable MCP** card and connection status stay above both tabs.
 
 ### Configure integrations
 
-Agents can configure **Home Assistant, AI providers, MQTT, stocks, weather, RSS and agenda** through the same Studio settings commands. The built-in Studio assistant supports these tools too.
+Agents can configure **Home Assistant, AI providers, MQTT, stocks, weather, RSS and agenda** through the same Studio settings commands.
 
 Start with `studio_integrations`. It describes the available fields and which credentials are already configured. Pass only fields to change:
 
@@ -65,15 +72,16 @@ The screenshot shows only Studio. It does not include other desktop windows.
 
 Browser access is off by default. Layout edits, verification, and Studio screenshots work without it.
 
-1. Turn on **Allow browser tools** in **Settings → MCP**.
-2. Restart Widgetsack.
-3. Copy the local browser endpoint from the MCP page.
-4. Connect a browser tool or Playwright to this endpoint through CDP.
-5. Open `/json/list` to find the Studio target.
+1. Open **Settings → Agent connection (MCP) → Browser access**.
+2. Turn on **Allow browser tools**.
+3. Restart Widgetsack.
+4. Copy the **Port address** from the same section.
+5. Connect a browser tool or Playwright to this address through CDP.
+6. Open `/json/list` to find the Studio target.
 
 Browser tools can inspect the DOM, operate controls, and take screenshots.
 The port also exposes overlay webviews. Other programs on this machine can use it.
-To close browser access, clear **Allow browser tools** and restart Widgetsack.
+To close browser access, turn off **Allow browser tools** and restart Widgetsack.
 
 ## Troubleshooting
 

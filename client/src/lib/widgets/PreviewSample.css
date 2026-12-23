@@ -33,7 +33,7 @@
 	background: linear-gradient(135deg, #18354a, #78b4ba);
 	border-radius: var(--radius-control);
 }
-.sample-cover .widget-icon {
+.sample-cover > svg {
 	width: 28px;
 	height: 28px;
 }

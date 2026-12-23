@@ -53,7 +53,7 @@ test('studio stays open after a failed close-save, then closes after retry succe
 	await close();
 	await expect.poll(() => messages.length).toBe(1);
 	expect(messages[0]).toContain('NOT saved');
-	await expect(page.locator('button.save')).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 	await expect(widget).toBeVisible();
 	expect(
 		await page.evaluate(

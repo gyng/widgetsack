@@ -1,8 +1,6 @@
-// Resizable studio panes (item: drag the rail dividers). The three studio column widths live as CSS
-// custom properties on the `.canvas` root (--rail-l left rail, --tree-w the designer structure tree,
-// --rail-r right details rail); the stage fills what's left. This hook holds them in state, seeds
-// from localStorage, exposes them as inline vars (overriding the CSS defaults), and drives a divider
-// drag. Persisted per-machine (a UI pref, not part of the portable widgets.json). The drag math is
+// Resizable Studio columns. Their widths live as CSS custom properties on the `.canvas` root (--rail-l,
+// --rail-r) and the stage fills what is left. This hook holds them in state, seeds from localStorage,
+// exposes them as inline vars (overriding the CSS defaults), and drives a divider drag. Persisted per-machine (a UI pref, not part of the portable widgets.json). The drag math is
 // pure (clampPane / applyDelta) and unit-tested in usePaneSizes.test.ts.
 import {
 	useCallback,
@@ -15,16 +13,15 @@ import {
 
 import { readJson, writeJson } from '../../../stores/persist';
 
-export type Edge = 'left' | 'right' | 'tree';
-export type PaneSizes = { railL: number; railR: number; treeW: number };
+export type Edge = 'left' | 'right';
+export type PaneSizes = { railL: number; railR: number };
 
-export const PANE_DEFAULTS: PaneSizes = { railL: 224, railR: 360, treeW: 200 };
+export const PANE_DEFAULTS: PaneSizes = { railL: 264, railR: 336 };
 const LIMITS: Record<Edge, [number, number]> = {
-	left: [180, 520],
-	right: [280, 800],
-	tree: [120, 460]
+	left: [220, 520],
+	right: [280, 800]
 };
-const KEY = 'widgetsack.studio.panes';
+const KEY = 'widgetsack.studio.columns';
 
 /** Clamp a pane width to its edge's [min, max] (and round to a whole px). Pure. */
 export function clampPane(edge: Edge, value: number): number {
@@ -36,7 +33,6 @@ export function clampPane(edge: Edge, value: number): number {
  * width increases as the divider moves left → `startVal - dx`). Other widths are untouched. Pure. */
 export function applyDelta(sizes: PaneSizes, edge: Edge, startVal: number, dx: number): PaneSizes {
 	if (edge === 'left') return { ...sizes, railL: clampPane('left', startVal + dx) };
-	if (edge === 'tree') return { ...sizes, treeW: clampPane('tree', startVal + dx) };
 	return { ...sizes, railR: clampPane('right', startVal - dx) };
 }
 
@@ -45,8 +41,7 @@ function load(): PaneSizes {
 	if (!o) return PANE_DEFAULTS;
 	return {
 		railL: clampPane('left', typeof o.railL === 'number' ? o.railL : PANE_DEFAULTS.railL),
-		railR: clampPane('right', typeof o.railR === 'number' ? o.railR : PANE_DEFAULTS.railR),
-		treeW: clampPane('tree', typeof o.treeW === 'number' ? o.treeW : PANE_DEFAULTS.treeW)
+		railR: clampPane('right', typeof o.railR === 'number' ? o.railR : PANE_DEFAULTS.railR)
 	};
 }
 
@@ -66,7 +61,7 @@ export function usePaneSizes(studio: boolean): PaneSizing {
 	const startResize = useCallback((edge: Edge, e: PointerEvent) => {
 		e.preventDefault();
 		const s = sizesRef.current;
-		const startVal = edge === 'left' ? s.railL : edge === 'tree' ? s.treeW : s.railR;
+		const startVal = edge === 'left' ? s.railL : s.railR;
 		const startX = e.clientX;
 		const onMove = (ev: globalThis.PointerEvent) => {
 			setSizes((cur) => applyDelta(cur, edge, startVal, ev.clientX - startX));
@@ -83,8 +78,7 @@ export function usePaneSizes(studio: boolean): PaneSizing {
 	const vars: CSSProperties = studio
 		? ({
 				'--rail-l': `${sizes.railL}px`,
-				'--rail-r': `min(${sizes.railR}px, max(280px, calc(100vw - var(--rail-l) - var(--assistant-w) - var(--tree-inset, 0px) - 400px)))`,
-				'--tree-w': `${sizes.treeW}px`
+				'--rail-r': `min(${sizes.railR}px, max(280px, calc(100vw - var(--rail-l) - 400px)))`
 			} as CSSProperties)
 		: {};
 

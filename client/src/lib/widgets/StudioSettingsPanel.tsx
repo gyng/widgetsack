@@ -1,11 +1,9 @@
-import Icon from './Icon';
-// Settings section (extracted from Canvas): the side tab list + one focused subsection at a time
-// (Monitor / Overlay / Startup / Shortcuts / Diagnostics / About / Danger zone). Purely a panel —
-// the prefs/handlers it surfaces stay owned by Canvas and arrive as grouped props; the only module
-// calls it makes itself are the stateless overlay helpers (devtools / rescue / clipboard / launch at
-// login). Lazy-loaded like the other studio panels (Canvas's lazy() block), so the overlay never
-// fetches it. Every tab is a ≤640px form: label on the left, its control right beside it.
-import { useEffect, useState } from 'react';
+// The Settings page (extracted from Canvas): the everyday settings, then the rest in sections that open
+// in place. The prefs/handlers it surfaces stay owned by Canvas and arrive as grouped props; the only
+// module calls it makes itself are the stateless overlay helpers (devtools / rescue / clipboard /
+// launch at login). Lazy-loaded like the other studio panels (Canvas's lazy() block), so the overlay
+// never fetches it.
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Rect } from '../core/layout';
 import type { ControlOverrides, Trigger } from '../core/controls';
 import type { OverlayLayer, OverlayPrefs } from './canvas/overlayPrefs';
@@ -27,16 +25,16 @@ import {
 	useAppUpdate
 } from '../appUpdate';
 import { updateStatusLine } from '../core/updateNotice';
-import { editHotkeyOptions, type EditHotkeyStatus } from '../core/editHotkey';
+import { DEFAULT_EDIT_HOTKEY, editHotkeyOptions, type EditHotkeyStatus } from '../core/editHotkey';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import Select from './Select';
 import McpSettingsPanel from './McpSettingsPanel';
 import mascotUrl from '../../assets/mascot.png';
-import './StudioSettingsPanel.css';
+import { Action, Actions, Field, Head, Note, Switch } from '../studio/kit';
+import { Fact, PageSection, useOpenSection } from './settingsRows';
 
-// The overlay's window layer, in the shared vocabulary (never "WorkerW" on screen). Both the picker
-// and the "Current layer:" status line read from this one table.
+// The overlay's window layer, in the shared vocabulary (never "WorkerW" on screen).
 const OVERLAY_LAYER_LABEL: Record<OverlayLayer, string> = {
 	bottom: 'Below windows',
 	desktop: 'On desktop',
@@ -51,9 +49,13 @@ export const OVERLAY_LAYER_OPTIONS: { value: OverlayLayer; label: string; hint?:
 	{ value: 'wallpaper', label: OVERLAY_LAYER_LABEL.wallpaper }
 ];
 
-export function overlayLayerLabel(layer: OverlayLayer): string {
-	return OVERLAY_LAYER_LABEL[layer];
-}
+// What the chosen layer means, shown under the picker.
+const OVERLAY_LAYER_HELP: Record<OverlayLayer, string> = {
+	bottom: 'Behind apps, above desktop icons. Show Desktop hides the widgets.',
+	desktop: 'Behind apps. Show Desktop keeps the widgets visible and clickable.',
+	top: 'Above every other window.',
+	wallpaper: 'Under the desktop icons. This Windows feature is experimental.'
+};
 
 // About → Updates: the backend's background checker (update.rs) keeps the last result and pushes
 // new ones; `useAppUpdate` mirrors that here so the tab shows "vX available — Open release page"
@@ -98,43 +100,35 @@ function AppUpdateCheck() {
 	};
 	return (
 		<>
-			<div className="rp-hd">Updates</div>
-			<label className="rp-row set-check">
-				<input
-					type="checkbox"
+			<Field label="Check for updates automatically" help="Asks GitHub every 6 hours.">
+				<Switch
 					checked={autoCheck ?? false}
 					disabled={autoCheck === null}
 					onChange={(e) => void onToggleAuto(e.currentTarget.checked)}
-					title="Off by default. When on, the app asks GitHub for the latest release every 6 hours and shows it in the tray and here. Nothing is downloaded or installed automatically."
 				/>
-				<span>check for updates automatically</span>
-			</label>
-			<div className="pl-desc">{updateStatusLine(known)}</div>
-			{known?.updateAvailable && (
-				<div className="set-row">
-					<span className="set-label">v{known.latest} available</span>
-					<span className="set-actions">
-						<button
-							type="button"
+			</Field>
+			<div role="status">
+				<Note>{updateStatusLine(known)}</Note>
+			</div>
+			{state.kind === 'error' && <Note tone="error">Update check failed: {state.message}</Note>}
+			<Actions>
+				{known?.updateAvailable && (
+					<>
+						<Action
 							onClick={() => void openReleasePage(known.url)}
-							title="Open the release page in your browser (there is no auto-installer)"
+							title="Opens in your browser. Updates are not installed for you."
 						>
-							<Icon name="external" /> Open release page
-						</button>{' '}
-						<button type="button" onClick={() => void copyToClipboard(known.url)}>
-							copy link
-						</button>
-					</span>
-				</div>
-			)}
-			<button type="button" disabled={state.kind === 'busy'} onClick={() => void onCheck()}>
-				{state.kind === 'busy' ? 'Checking…' : '⟳ Check for updates'}
-			</button>
-			{state.kind === 'error' && (
-				<div className="pl-desc set-error" title={state.message}>
-					Update check failed: {state.message}
-				</div>
-			)}
+							Open release page
+						</Action>
+						<Action tone="quiet" onClick={() => void copyToClipboard(known.url)}>
+							Copy link
+						</Action>
+					</>
+				)}
+				<Action tone="quiet" disabled={state.kind === 'busy'} onClick={() => void onCheck()}>
+					{state.kind === 'busy' ? 'Checking…' : 'Check for updates'}
+				</Action>
+			</Actions>
 		</>
 	);
 }
@@ -166,20 +160,14 @@ function LaunchAtLogin() {
 	};
 	return (
 		<>
-			<label className="rp-row set-check">
-				<input
-					type="checkbox"
+			<Field label="Open at login" help="Starts with widgets only. Open Studio from the tray.">
+				<Switch
 					checked={enabled ?? false}
 					disabled={enabled === null}
 					onChange={(e) => void onToggle(e.currentTarget.checked)}
 				/>
-				<span>launch at login</span>
-			</label>
-			{error && (
-				<div className="pl-desc set-error" role="alert">
-					Couldn’t change launch at login: {error}
-				</div>
-			)}
+			</Field>
+			{error && <Note tone="error">Couldn’t change Open at login: {error}</Note>}
 		</>
 	);
 }
@@ -213,11 +201,16 @@ function EditHotkeySetting() {
 			setBusy(false);
 		}
 	};
-	const failed = status?.error ?? null;
 	return (
 		<>
-			<div className="set-row">
-				<span className="set-label">edit mode</span>
+			<Field
+				label="Edit shortcut"
+				help={
+					status?.hotkey === DEFAULT_EDIT_HOTKEY
+						? 'Edits widgets on the desktop, from any app. If AltGr no longer types ę or €, pick another.'
+						: 'Edits widgets on the desktop, from any app.'
+				}
+			>
 				{status ? (
 					<Select
 						value={status.hotkey}
@@ -228,51 +221,41 @@ function EditHotkeySetting() {
 						aria-label="Edit mode shortcut"
 					/>
 				) : (
-					<span className="dim">unavailable</span>
+					<span>Unavailable</span>
 				)}
-			</div>
-			<div className="pl-desc">
-				Turn desktop edit mode on or off from anywhere. Use <code>Ctrl+E</code> inside a Widgetsack
-				window. On some keyboard layouts AltGr is the same as <code>Ctrl+Alt</code>, so{' '}
-				<code>Ctrl+Alt+E</code> can block typing characters such as ę or €. Choose another shortcut
-				or Off if that happens.
-			</div>
+			</Field>
 			{error ? (
-				<div className="pl-desc set-error" role="alert">
-					Couldn’t change the edit shortcut: {error}
-				</div>
+				<Note tone="error">Couldn’t change the edit shortcut: {error}</Note>
 			) : (
-				failed && (
-					<div className="pl-desc set-error" role="alert">
-						Couldn’t register {status?.hotkey}: {failed}. No edit shortcut is active.
-					</div>
+				status?.error && (
+					<Note tone="error">
+						Couldn’t register {status.hotkey}: {status.error}. No edit shortcut is active.
+					</Note>
 				)
 			)}
 		</>
 	);
 }
 
-// Settings subsections — a side list (mirrors the Plugins list+detail split) so the pane shows one
-// focused topic at a time (progressive disclosure / chunking) instead of one long scroll, and each
-// subsection carries a title + one-line purpose for orientation. Ordered safe → informational →
-// destructive; 'danger' is set apart and coloured (error prevention). Ids are stable (Canvas state +
-// e2e); only the labels follow the shared vocabulary ("Shortcuts", not "Controls").
+// Where the page can be opened. 'display', 'overlay' and 'startup' are the everyday settings at the
+// top; every other id is a section that opens. Ids are stable (Canvas state + e2e).
 export const SETTINGS_TABS = [
 	{ id: 'display', label: 'Monitor' },
 	{ id: 'overlay', label: 'Overlay' },
 	{ id: 'startup', label: 'Startup' },
 	{ id: 'controls', label: 'Shortcuts' },
+	{ id: 'mcp', label: 'Agent connection (MCP)' },
 	{ id: 'diagnostics', label: 'Diagnostics' },
-	{ id: 'mcp', label: 'MCP' },
 	{ id: 'about', label: 'About' },
 	{ id: 'danger', label: 'Danger zone' }
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
+const REPO = 'github.com/gyng/widgetsack';
 
 type Props = {
 	tab: SettingsTab;
 	onTab: (tab: SettingsTab) => void;
-	// Monitor tab: the monitor this layout drives + the theme + the stage view.
+	// The monitor this layout drives + the stage view.
 	display: {
 		monName: string;
 		monSize: { w: number; h: number };
@@ -319,280 +302,160 @@ export default function StudioSettingsPanel({
 }: Props) {
 	const { monName, monSize, workArea, multiMonitor, zoom, fit } = display;
 	const { prefs: overlayPrefs, setPrefs: setOverlayPrefs, layerStatus } = overlay;
+	const { root, markClicked } = useOpenSection(tab);
+	const layerFailed = /FAILED/.test(layerStatus);
+	const section = (id: SettingsTab, children: ReactNode) => (
+		<PageSection
+			id={id}
+			title={SETTINGS_TABS.find((t) => t.id === id)!.label}
+			open={tab === id}
+			onToggle={(open) => {
+				markClicked(open ? id : 'display');
+				onTab(open ? id : 'display');
+			}}
+		>
+			{children}
+		</PageSection>
+	);
 	return (
-		<div className="rail-panel plugins-panel settings-panel">
-			<nav className="pl-list" aria-label="Settings pages">
-				<div className="rp-hd">Settings</div>
-				{SETTINGS_TABS.map((t) => (
-					<button
-						key={t.id}
-						type="button"
-						aria-current={t.id === tab ? 'page' : undefined}
-						className={['pl-item', t.id === tab && 'cur', t.id === 'danger' && 'set-danger']
-							.filter(Boolean)
-							.join(' ')}
-						onClick={() => onTab(t.id)}
-					>
-						{t.label}
-					</button>
-				))}
-			</nav>
-			<div className="pl-detail">
-				<div className="set-form">
-					{tab === 'display' && (
-						<>
-							<h2 className="pl-title">Monitor</h2>
-							<div className="pl-desc">
-								This layout uses the selected monitor. Each monitor has its own layout.
-							</div>
-							<div className="rp-hd">
-								{monName || '—'} · {monSize.w}×{monSize.h}
-							</div>
-							<div className="set-row">
-								<span className="set-label">Work area</span>
-								<span className="dim">
-									{Math.round(workArea.w)}×{Math.round(workArea.h)}
-								</span>
-							</div>
-							{multiMonitor && (
-								<div className="rp-stub">
-									Move a widget to another monitor. Right-click it and select “Move to”.
-								</div>
-							)}
-							<div className="rp-hd">Theme</div>
-							<label className="rp-row set-check">
-								<input
-									type="checkbox"
-									checked={theme.lock}
-									onChange={(e) => theme.setLock(e.currentTarget.checked)}
-								/>
-								<span>Apply theme to all monitors</span>
-							</label>
-							<div className="set-row">
-								<span className="set-label" id="set-theme-label">
-									{theme.lock ? 'Theme (all monitors)' : `Theme · ${monName || 'this monitor'}`}
-								</span>
-								<Select
-									value={theme.selected}
-									options={theme.options}
-									onChange={theme.setTheme}
-									searchable={false}
-									aria-label={theme.lock ? 'Theme for all monitors' : 'Theme for this monitor'}
-								/>
-							</div>
-							<div className="pl-desc">
-								{theme.lock
-									? 'One theme styles every monitor. Clear this option to set a separate theme for each monitor.'
-									: 'Each monitor keeps its own theme. Use the picker above to select this monitor’s theme. Select this option to apply one theme to all monitors. Edit themes in Themes.'}
-							</div>
-							<div className="rp-hd">View</div>
-							<button type="button" onClick={fit}>
-								Fit to window ({Math.round(zoom * 100)}%)
-							</button>
-						</>
-					)}
-					{tab === 'overlay' && (
-						<>
-							<h2 className="pl-title">Overlay</h2>
-							<div className="pl-desc">
-								Choose where desktop widgets appear and how their windows behave.
-							</div>
-							<label className="rp-row set-check">
-								<input
-									type="checkbox"
-									checked={overlayPrefs.respectWorkArea}
-									onChange={(e) => setOverlayPrefs({ respectWorkArea: e.currentTarget.checked })}
-								/>
-								<span>keep clear of the taskbar</span>
-							</label>
-							<div className="set-row">
-								<span className="set-label">window layer</span>
-								<Select
-									value={overlayPrefs.overlayLayer}
-									options={OVERLAY_LAYER_OPTIONS}
-									onChange={(v) => setOverlayPrefs({ overlayLayer: v as OverlayLayer })}
-									aria-label="Window layer"
-								/>
-							</div>
-							<ul className="pl-desc set-help-list">
-								<li>
-									<strong>Below windows:</strong> Widgets appear behind apps and above desktop
-									icons. Show Desktop hides them.
-								</li>
-								<li>
-									<strong>On desktop:</strong> Like Below windows, but Show Desktop keeps them
-									visible and clickable.
-								</li>
-								<li>
-									<strong>Always on top:</strong> Widgets appear above other windows.
-								</li>
-								<li>
-									<strong>Behind desktop icons:</strong> Widgets appear below the icons. This
-									Windows feature is experimental.
-								</li>
-							</ul>
-							<p className="pl-desc">Changes to the window layer apply immediately.</p>
-							<div className="pl-desc set-status">
-								Current layer: <strong>{overlayLayerLabel(overlayPrefs.overlayLayer)}</strong>
-								{layerStatus && (
-									<>
-										{' '}
-										<span
-											className={/FAILED/.test(layerStatus) ? 'set-error' : 'dim'}
-											title="The last layer-apply result reported by an overlay window"
-										>
-											· {layerStatus}
-										</span>
-									</>
-								)}
-							</div>
-							<div className="rp-hd">Debug</div>
-							<label className="rp-row set-check">
-								<input
-									type="checkbox"
-									checked={overlayPrefs.debugWindowed}
-									onChange={(e) => setOverlayPrefs({ debugWindowed: e.currentTarget.checked })}
-								/>
-								<span>windowed mode</span>
-							</label>
-							<p className="pl-desc">
-								Use windowed mode to inspect a widget window or recover from an error.
-							</p>
-							<ul className="pl-desc set-help-list">
-								<li>Each widget window has a title bar and an opaque background.</li>
-								<li>You can click the window and select it from the taskbar or with Alt+Tab.</li>
-								<li>If an error page appears, you can select Reload.</li>
-							</ul>
-							<p className="pl-desc">
-								To recover a window you cannot click, press <code>Ctrl+Alt+Shift+E</code>. The
-								shortcut brings all widget windows forward so you can click them.
-							</p>
-						</>
-					)}
-					{tab === 'startup' && (
-						<>
-							<h2 className="pl-title">Startup</h2>
-							<div className="pl-desc">What happens when you sign in to Windows.</div>
-							<LaunchAtLogin />
-							<div className="pl-desc">
-								The overlay starts with clicks passing through to the desktop. Open Studio from the
-								tray icon or Start menu.
-							</div>
-							<div className="rp-hd">Global shortcuts</div>
-							<EditHotkeySetting />
-							<div className="set-row">
-								<span className="set-label">
-									<code>Ctrl+Alt+Shift+E</code>
-								</span>
-								<span>
-									Bring all widget windows forward so you can click them. Use this shortcut if a
-									window stops responding.
-								</span>
-							</div>
-						</>
-					)}
-					{tab === 'controls' && (
-						<>
-							<h2 className="pl-title">Shortcuts</h2>
-							<div className="pl-desc">
-								Change the keyboard shortcuts for Studio and the overlays. The list also shows
-								built-in global shortcuts.
-							</div>
-							<ControlsPanel
-								overrides={controls.overrides}
-								onRebind={controls.onRebind}
-								onReset={controls.onReset}
-								onResetAll={controls.onResetAll}
+		<div ref={root} data-panel="settings">
+			<div data-section="display">
+				<Head title="Settings" />
+				<Field label={theme.lock ? 'Theme' : `Theme for ${monName || 'this monitor'}`}>
+					<Select
+						value={theme.selected}
+						options={theme.options}
+						onChange={theme.setTheme}
+						searchable={false}
+						aria-label={theme.lock ? 'Theme for all monitors' : 'Theme for this monitor'}
+					/>
+				</Field>
+				<Field label="One theme for all monitors">
+					<Switch checked={theme.lock} onChange={(e) => theme.setLock(e.currentTarget.checked)} />
+				</Field>
+			</div>
+			<div data-section="overlay">
+				<Field label="Widget layer" help={OVERLAY_LAYER_HELP[overlayPrefs.overlayLayer]}>
+					<Select
+						value={overlayPrefs.overlayLayer}
+						options={OVERLAY_LAYER_OPTIONS}
+						onChange={(v) => setOverlayPrefs({ overlayLayer: v as OverlayLayer })}
+						aria-label="Widget layer"
+					/>
+				</Field>
+				{layerFailed && <Note tone="error">Couldn’t change the layer: {layerStatus}</Note>}
+				<Field label="Keep clear of the taskbar">
+					<Switch
+						checked={overlayPrefs.respectWorkArea}
+						onChange={(e) => setOverlayPrefs({ respectWorkArea: e.currentTarget.checked })}
+					/>
+				</Field>
+			</div>
+			<div data-section="startup">
+				<LaunchAtLogin />
+				<EditHotkeySetting />
+			</div>
+			<Fact
+				label="Monitor"
+				help={multiMonitor && 'To move a widget to another monitor, right-click it.'}
+			>
+				<span
+					className="st-mute"
+					title={`Work area ${Math.round(workArea.w)}×${Math.round(workArea.h)}`}
+				>
+					{monName || 'Unnamed'}, {monSize.w}×{monSize.h}
+				</span>
+			</Fact>
+			<Fact label="Layout view">
+				<Action onClick={fit}>Fit to window ({Math.round(zoom * 100)}%)</Action>
+			</Fact>
+
+			<div className="st-sections">
+				{section(
+					'controls',
+					<ControlsPanel
+						overrides={controls.overrides}
+						onRebind={controls.onRebind}
+						onReset={controls.onReset}
+						onResetAll={controls.onResetAll}
+					/>
+				)}
+				{section('mcp', <McpSettingsPanel />)}
+				{section(
+					'diagnostics',
+					<>
+						<Field label="Developer mode" help="Shows ids and developer tools in menus.">
+							<Switch
+								checked={overlayPrefs.developerMode}
+								onChange={(e) => setOverlayPrefs({ developerMode: e.currentTarget.checked })}
 							/>
-						</>
-					)}
-					{tab === 'mcp' && <McpSettingsPanel />}
-					{tab === 'diagnostics' && (
-						<>
-							<h2 className="pl-title">Diagnostics</h2>
-							<div className="pl-desc">
-								Check memory use, retained media, widget element counts, and logs for Studio and the
-								overlays. Use developer tools to inspect a window.
-							</div>
-							<label className="rp-row set-check">
-								<input
-									type="checkbox"
-									checked={overlayPrefs.developerMode}
-									onChange={(e) => setOverlayPrefs({ developerMode: e.currentTarget.checked })}
-								/>
-								<span>Developer mode (show ids and devtools items)</span>
-							</label>
-							<div className="set-actions">
-								{overlayPrefs.developerMode && (
-									<button type="button" onClick={openDevtools}>
-										⌗ Inspect this window (devtools)
-									</button>
-								)}
-								<button
-									type="button"
-									onClick={() => void rescueWindows()}
-									title="Bring all widget windows forward so you can click them. This is the same action as Ctrl+Alt+Shift+E."
-								>
-									<Icon name="rescue" /> Rescue all windows
-								</button>
-							</div>
-							<DiagnosticsPanel appVersion={appVersion} />
-						</>
-					)}
-					{tab === 'about' && (
-						<>
-							<div className="about-hd">
-								<img
-									className="about-mascot"
-									src={mascotUrl}
-									alt="widgetsack mascot: a beckoning cat carrying a sack and a little CRT"
-									width={88}
-									height={88}
-								/>
-								<h2 className="pl-title">widgetsack</h2>
-							</div>
-							<div className="pl-desc">
-								Desktop widgets for Windows. Show system meters, clocks, music, and Home Assistant
-								controls. Arrange them in Studio.
-							</div>
-							<div className="set-row">
-								<span className="set-label">version</span>
-								<span className="dim">{appVersion ?? '…'}</span>
-							</div>
-							<div className="set-row">
-								<span className="set-label">license</span>
-								<span className="dim">MIT OR Apache-2.0</span>
-							</div>
-							<AppUpdateCheck />
-							<div className="rp-hd">Source</div>
-							<div className="set-row">
-								<span className="set-repo">github.com/gyng/widgetsack</span>
-								<span className="set-actions">
-									<button
-										type="button"
-										onClick={() => {
-											void copyToClipboard('https://github.com/gyng/widgetsack');
-										}}
-									>
-										copy
-									</button>
-								</span>
-							</div>
-						</>
-					)}
-					{tab === 'danger' && (
-						<>
-							<h2 className="pl-title set-danger-title">Danger zone</h2>
-							<div className="pl-desc">
-								Clear this monitor’s layout. Press Ctrl+Z to undo it before you open the widget
-								builder or reload the layout.
-							</div>
-							<button type="button" className="rp-danger" onClick={clearMonitor}>
-								✕ Clear this monitor
-							</button>
-						</>
-					)}
-				</div>
+						</Field>
+						<Field
+							label="Windowed mode"
+							help="Gives widget windows a title bar and a solid background, so you can inspect or reload them."
+						>
+							<Switch
+								checked={overlayPrefs.debugWindowed}
+								onChange={(e) => setOverlayPrefs({ debugWindowed: e.currentTarget.checked })}
+							/>
+						</Field>
+						{layerStatus && !layerFailed && <Fact label="Widget layer">{layerStatus}</Fact>}
+						<Fact
+							label="Widgets don’t respond"
+							help={
+								<>
+									Brings every widget window forward so you can click it.{' '}
+									<code>Ctrl+Alt+Shift+E</code> does the same from any app.
+								</>
+							}
+						>
+							<Action onClick={() => void rescueWindows()}>Rescue all windows</Action>
+						</Fact>
+						{overlayPrefs.developerMode && (
+							<Fact label="This window">
+								<Action onClick={() => void openDevtools()}>Open developer tools</Action>
+							</Fact>
+						)}
+						<DiagnosticsPanel appVersion={appVersion} />
+					</>
+				)}
+				{section(
+					'about',
+					<>
+						<img
+							className="about-mascot"
+							src={mascotUrl}
+							alt="widgetsack mascot: a beckoning cat carrying a sack and a little CRT"
+							width={88}
+							height={88}
+						/>
+						<Fact label="Version">{appVersion ?? '…'}</Fact>
+						<Fact label="License">MIT OR Apache-2.0</Fact>
+						<Fact label={REPO}>
+							<Action
+								aria-label="Copy the source link"
+								onClick={() => void copyToClipboard(`https://${REPO}`)}
+							>
+								Copy link
+							</Action>
+						</Fact>
+						<AppUpdateCheck />
+					</>
+				)}
+				{section(
+					'danger',
+					<>
+						<Note>
+							Removes every widget from this monitor. Ctrl+Z brings them back, until you open the
+							widget builder or reload the layout.
+						</Note>
+						<Actions>
+							<Action tone="danger" onClick={clearMonitor}>
+								Clear this monitor
+							</Action>
+						</Actions>
+					</>
+				)}
 			</div>
 		</div>
 	);

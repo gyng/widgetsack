@@ -75,16 +75,6 @@ See [Documentation](documentation.md) for writing and review rules.
 
 ## Agent maintenance
 
-CLI discovery and decoding live in `studio_agent_cli.rs`.
-Process ownership, bounded output, timeouts, and cancellation live in `studio_agent.rs`.
-The assistant prefers installed Pi, Codex, and Claude in that order.
-Standard npm shims resolve to an installed JavaScript entry point and Node executable.
-Standalone executables do not require Node.
-
-Agents keep their existing login and model settings.
-AI Provider widget credentials are separate.
-Run `cargo test studio_agent` for native protocol and lifecycle checks.
-
 The installer removes legacy bundled agent resources during upgrades.
 After an NSIS build, run `widgetsack/windows/test-agent-cleanup.ps1` against its isolated fixtures.
 The release workflow runs this check before upload.

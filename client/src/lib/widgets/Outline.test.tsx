@@ -27,8 +27,7 @@ function tree(): Container {
 }
 
 describe('Outline ARIA tree semantics', () => {
-	it('keeps IDs in Developer mode and lets breadcrumbs select ancestors', () => {
-		const onOp = vi.fn();
+	it('shows ids beside names in Developer mode', () => {
 		const root = labelledRoot();
 		root.children.push(
 			leaf(
@@ -37,16 +36,20 @@ describe('Outline ARIA tree semantics', () => {
 				})
 			)
 		);
-		const view = render(<Outline showIds root={root} selectedId="a-text" onOp={onOp} />);
-		expect(within(view.getByRole('tree')).getByText('a-text')).toBeVisible();
-		expect(view.getByText('named-group')).toBeVisible();
-		expect(view.getByText('rowA')).toBeVisible();
-		fireEvent.click(
-			within(view.getByRole('navigation', { name: 'Selection path' })).getByRole('button', {
-				name: '▦ row'
-			})
-		);
-		expect(onOp).toHaveBeenCalledWith({ op: 'select', id: 'rowA' });
+		const view = render(<Outline showIds root={root} selectedId="a-text" />);
+		for (const id of ['root', 'rowA', 'a-text', 'named-group'])
+			expect(within(view.getByRole('tree')).getByText(id)).toBeVisible();
+	});
+	it('names the type beside a label that is only a symbol', () => {
+		const root = tree();
+		(root.children[1] as Leaf).unit = {
+			id: 'c',
+			type: 'text',
+			rect: { x: 0, y: 0, w: 10, h: 10 },
+			config: { label: '↓' }
+		};
+		const { getByRole } = render(<Outline root={root} />);
+		expect(getByRole('treeitem', { name: /Text ↓/ })).toBeVisible();
 	});
 	it('exposes a tree with treeitems carrying level / selection', () => {
 		const { getByRole, getAllByRole } = render(
@@ -57,7 +60,7 @@ describe('Outline ARIA tree semantics', () => {
 		// root + r1 + a + b + c
 		expect(items.length).toBe(5);
 		// the row container sits at level 2 (depth 0); its leaf children sit deeper (level 3)
-		const rowItem = items.find((el) => el.textContent?.includes('row'));
+		const rowItem = items.find((el) => el.textContent?.includes('Row'));
 		expect(rowItem?.getAttribute('aria-level')).toBe('2');
 		const deepLeaf = items.find((el) => el.getAttribute('aria-level') === '3');
 		expect(deepLeaf).toBeTruthy();
@@ -66,16 +69,14 @@ describe('Outline ARIA tree semantics', () => {
 	});
 
 	it('gives every action button an accessible name (not glyph-only)', () => {
-		const { getAllByLabelText, getByText } = render(
+		const { getAllByLabelText, getAllByText, getByText } = render(
 			<Outline root={tree()} selectedId="c" onOp={() => undefined} />
 		);
-		// these would be ✕ / ⋯ / ⤓ glyphs without an aria-label
-		expect(getAllByLabelText('Remove').length).toBeGreaterThan(0);
-		expect(getAllByLabelText('More actions').length).toBeGreaterThan(0);
-		// The structural moves live in the ⋯ overflow menu.
-		fireEvent.click(within(getByText('▦ row').closest('.row')!).getByLabelText('More actions'));
-		expect(getAllByLabelText('Move up').length).toBe(1);
-		expect(getAllByLabelText('Move down').length).toBe(1);
+		expect(getAllByLabelText('Collapse').length).toBe(1);
+		expect(getAllByLabelText('More actions').length).toBe(4);
+		fireEvent.click(within(getByText('Row').closest('.st-item')!).getByLabelText('More actions'));
+		expect(getAllByText('Move up').length).toBe(1);
+		expect(getAllByText('Move down').length).toBe(1);
 	});
 });
 
@@ -83,14 +84,16 @@ describe('Outline leaf-drop feedback', () => {
 	it('marks a leaf row as an invalid drop target on dragover (no reparent)', () => {
 		const onOp = vi.fn();
 		const { getAllByText } = render(<Outline root={tree()} onOp={onOp} />);
-		const leafRow = getAllByText('Text', { selector: '.label' })[0].closest('.row') as HTMLElement;
+		const leafRow = getAllByText('Text', { selector: '.st-item-name' })[0].closest(
+			'.st-item'
+		) as HTMLElement;
 		const data = {
 			getData: () => 'a',
 			dropEffect: '',
 			effectAllowed: ''
 		} as unknown as DataTransfer;
 		fireEvent.dragOver(leafRow, { dataTransfer: data });
-		expect(leafRow.className).toContain('dropno');
+		expect(leafRow).toHaveAttribute('data-drop', 'no');
 		// dropping on a leaf does not reparent
 		fireEvent.drop(leafRow, { dataTransfer: data });
 		expect(onOp).not.toHaveBeenCalledWith(expect.objectContaining({ op: 'reparent' }));
@@ -110,7 +113,9 @@ describe('Outline row context menu', () => {
 		const { getAllByText } = render(
 			<Outline root={tree()} onOp={() => undefined} onNodeContextMenu={onMenu} />
 		);
-		const row = getAllByText('Text', { selector: '.label' })[0].closest('.row') as HTMLElement;
+		const row = getAllByText('Text', { selector: '.st-item-name' })[0].closest(
+			'.st-item'
+		) as HTMLElement;
 		const ev = fireEvent.contextMenu(row, { clientX: 40, clientY: 60, button: 2 });
 		expect(onMenu).toHaveBeenCalledWith({ id: 'a', x: 40, y: 60 });
 		expect(ev).toBe(false); // fireEvent returns false when preventDefault() was called
@@ -121,7 +126,9 @@ describe('Outline row context menu', () => {
 		const { getAllByText } = render(
 			<Outline root={tree()} onOp={() => undefined} onNodeContextMenu={onMenu} />
 		);
-		const row = getAllByText('Text', { selector: '.label' })[0].closest('.row') as HTMLElement;
+		const row = getAllByText('Text', { selector: '.st-item-name' })[0].closest(
+			'.st-item'
+		) as HTMLElement;
 		row.getBoundingClientRect = () => ({ left: 10, top: 100, width: 200, height: 24 }) as DOMRect;
 		fireEvent.contextMenu(row, { clientX: 0, clientY: 0, button: 0 });
 		expect(onMenu).toHaveBeenCalledWith({ id: 'a', x: 110, y: 112 });
@@ -129,7 +136,9 @@ describe('Outline row context menu', () => {
 
 	it('leaves right-click native when no handler is supplied (overlay / preview)', () => {
 		const { getAllByText } = render(<Outline root={tree()} onOp={() => undefined} />);
-		const row = getAllByText('Text', { selector: '.label' })[0].closest('.row') as HTMLElement;
+		const row = getAllByText('Text', { selector: '.st-item-name' })[0].closest(
+			'.st-item'
+		) as HTMLElement;
 		expect(fireEvent.contextMenu(row)).toBe(true); // not prevented
 	});
 });
@@ -163,16 +172,25 @@ const labelledRoot = (): Container =>
 	);
 
 describe('Outline row labels + hints', () => {
-	it('shows each node primary text + the recognisable hint (label / sensor)', () => {
+	it('names each row by its label, else its widget type', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} />);
-		expect(getByText('▦ root (col)')).toBeTruthy();
-		expect(getByText('▦ row')).toBeTruthy();
+		expect(getByText('Main column')).toBeTruthy();
+		expect(getByText('Row')).toBeTruthy();
 		expect(getByText('Hello')).toBeTruthy();
 		expect(getByText('Gauge')).toBeTruthy();
 		expect(getByText('Clock')).toBeTruthy();
-		// hints: text leaf surfaces config.label, gauge surfaces its bound sensor.
-		expect(getByText('Hello')).toBeTruthy();
-		expect(getByText('cpu.total')).toBeTruthy();
+	});
+
+	it('shows sensors only beside rows that share a name', () => {
+		const root = container('root', 'col', [
+			leaf(prim('g1', 'gauge', { sensor: 'cpu.total' })),
+			leaf(prim('g2', 'gauge', { sensor: 'mem.used' })),
+			leaf(prim('s1', 'sparkline', { sensor: 'net.down' }))
+		]);
+		const { getByText, queryByText } = render(<Outline root={root} />);
+		expect(getByText('cpu.total')).toBeVisible();
+		expect(getByText('mem.used')).toBeVisible();
+		expect(queryByText('net.down')).toBeNull();
 	});
 
 	it('shows a group leaf as "group" with its name as the hint', () => {
@@ -198,9 +216,14 @@ describe('Outline row labels + hints', () => {
 		expect(render(<Outline root={r2} />).getByText('Group')).toBeTruthy();
 	});
 
-	it('appends the scopeLabel to the header when given', () => {
-		const { getByText } = render(<Outline root={labelledRoot()} scopeLabel="MyDef" />);
-		expect(getByText('Outline · MyDef')).toBeTruthy();
+	it('is titled by its header, else by the scope, else Layout', () => {
+		const view = render(<Outline root={labelledRoot()} />);
+		expect(view.getByRole('heading', { name: 'Widgets' })).toBeVisible();
+		view.rerender(<Outline root={labelledRoot()} scopeLabel="MyDef" />);
+		expect(view.getByRole('heading', { name: 'MyDef' })).toBeVisible();
+		view.rerender(<Outline root={labelledRoot()} scopeLabel="MyDef" header={<b>Mine</b>} />);
+		expect(view.getByText('Mine')).toBeVisible();
+		expect(view.queryByRole('heading', { name: 'MyDef' })).toBeNull();
 	});
 });
 
@@ -215,16 +238,17 @@ describe('Outline select + structural ops', () => {
 	it('clicking the root row selects the root', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		fireEvent.click(getByText('▦ root (col)'));
+		fireEvent.click(getByText('Main column'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'select', id: 'root' });
 	});
 
-	it('the header +Row / +Column / +Grid buttons emit addContainer ops', () => {
+	it('Structure adds rows, columns and grids', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		fireEvent.click(getByText('＋ Row'));
-		fireEvent.click(getByText('＋ Column'));
-		fireEvent.click(getByText('＋ Grid'));
+		fireEvent.click(getByText('Structure'));
+		fireEvent.click(getByText('Add row'));
+		fireEvent.click(getByText('Add column'));
+		fireEvent.click(getByText('Add grid'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'addContainer', kind: 'row' });
 		expect(onOp).toHaveBeenCalledWith({ op: 'addContainer', kind: 'col' });
 		expect(onOp).toHaveBeenCalledWith({ op: 'addContainer', kind: 'grid' });
@@ -240,22 +264,22 @@ describe('Outline select + structural ops', () => {
 		const root = container('root', 'col', [row]);
 		const { getByText } = render(<Outline root={root} onOp={onOp} />);
 		// Scope the (per-row) action buttons to a-text's own row — every row renders the same set.
-		// The moves sit behind the row's ⋯ menu (which closes after each action).
-		const aRow = within(getByText('Text').closest('.row')!);
+		// The moves sit behind the row's More actions (which closes after each action).
+		const aRow = within(getByText('Text').closest('.st-item')!);
 		fireEvent.click(aRow.getByLabelText('More actions'));
-		fireEvent.click(aRow.getByLabelText('Move down'));
+		fireEvent.click(aRow.getByText('Move down'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'moveDown', id: 'a-text' });
-		expect(aRow.queryByRole('menu')).toBeNull(); // closed after acting
+		expect(aRow.queryByRole('group', { name: 'Row actions' })).toBeNull(); // closed after acting
 		fireEvent.click(aRow.getByLabelText('More actions'));
-		fireEvent.click(aRow.getByLabelText('Move out'));
+		fireEvent.click(aRow.getByText('Move out'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'outdent', id: 'a-text' });
 		fireEvent.click(aRow.getByLabelText('More actions'));
-		fireEvent.click(aRow.getByLabelText('Float'));
+		fireEvent.click(aRow.getByText('Float'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'float', id: 'a-text' });
-		// ⋯ toggles: a second click closes without acting.
+		// More toggles: a second click closes without acting.
 		fireEvent.click(aRow.getByLabelText('More actions'));
 		fireEvent.click(aRow.getByLabelText('More actions'));
-		expect(aRow.queryByRole('menu')).toBeNull();
+		expect(aRow.queryByRole('group', { name: 'Row actions' })).toBeNull();
 	});
 
 	it('disables Move up for a first child and Move out for a direct child of root', () => {
@@ -263,15 +287,17 @@ describe('Outline select + structural ops', () => {
 		const root = container('root', 'col', [leaf(prim('x', 'text')), leaf(prim('y', 'text'))]);
 		const { getAllByText } = render(<Outline root={root} />);
 		// x is the first direct child of root → Move up disabled; its parent IS root → Move out disabled.
-		const xRow = within(getAllByText('Text')[0].closest('.row')!);
+		const xRow = within(getAllByText('Text')[0].closest('.st-item')!);
 		fireEvent.click(xRow.getByLabelText('More actions'));
-		expect((xRow.getByLabelText('Move up') as HTMLButtonElement).disabled).toBe(true);
-		expect((xRow.getByLabelText('Move out') as HTMLButtonElement).disabled).toBe(true);
+		expect((xRow.getByText('Move up') as HTMLButtonElement).disabled).toBe(true);
+		expect((xRow.getByText('Move out') as HTMLButtonElement).disabled).toBe(true);
 	});
 
-	it('marks the selected node row with the .sel class', () => {
+	it('marks the selected row', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} selectedId="b-clock" />);
-		expect(getByText('Clock', { selector: '.label' }).closest('.row')!.className).toContain('sel');
+		const row = getByText('Clock').closest('.st-item')!;
+		expect(row).toHaveAttribute('data-on', 'true');
+		expect(row).toHaveAttribute('aria-selected', 'true');
 	});
 });
 
@@ -279,16 +305,18 @@ describe('Outline hover cross-highlight', () => {
 	it('reports hover enter/leave for a row via onHover', () => {
 		const onHover = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onHover={onHover} />);
-		const row = getByText('Clock').closest('.row')!;
+		const row = getByText('Clock').closest('.st-item')!;
 		fireEvent.mouseEnter(row);
 		expect(onHover).toHaveBeenCalledWith('b-clock');
 		fireEvent.mouseLeave(row);
 		expect(onHover).toHaveBeenCalledWith(null);
 	});
 
-	it('marks the hovered row with the .hover class from the hoverId prop', () => {
+	it('lights the row of the widget hovered on the stage', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} hoverId="b-clock" />);
-		expect(getByText('Clock').closest('.row')!.className).toContain('hover');
+		const row = getByText('Clock').closest('.st-item')!;
+		expect(row).toHaveAttribute('data-on', 'true');
+		expect(row).toHaveAttribute('aria-selected', 'false');
 	});
 });
 
@@ -309,10 +337,10 @@ describe('Outline drag-and-drop into containers', () => {
 	it('dropping a node-id onto a CONTAINER row emits a reparent op', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const containerRow = getByText('▦ row').closest('.row')!;
+		const containerRow = getByText('Row').closest('.st-item')!;
 		const dt = fakeDataTransfer({ 'text/x-node-id': 'b-clock' });
 		fireEvent.dragOver(containerRow, { dataTransfer: dt });
-		expect(containerRow.className).toContain('dropok'); // valid target highlight
+		expect(containerRow).toHaveAttribute('data-drop', 'ok'); // valid target highlight
 		fireEvent.drop(containerRow, { dataTransfer: dt });
 		expect(onOp).toHaveBeenCalledWith({ op: 'reparent', id: 'b-clock', containerId: 'rowA' });
 	});
@@ -320,7 +348,7 @@ describe('Outline drag-and-drop into containers', () => {
 	it('dropping a palette widget-type onto a container row emits a dropWidget op', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const containerRow = getByText('▦ row').closest('.row')!;
+		const containerRow = getByText('Row').closest('.st-item')!;
 		const dt = fakeDataTransfer({ 'text/x-widget-type': 'sparkline' });
 		fireEvent.dragOver(containerRow, { dataTransfer: dt });
 		fireEvent.drop(containerRow, { dataTransfer: dt });
@@ -333,7 +361,7 @@ describe('Outline drag-and-drop into containers', () => {
 
 	it('dragging a row writes its node id onto the dataTransfer (so it can be reparented)', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} />);
-		const leafRow = getByText('Clock').closest('.row')!;
+		const leafRow = getByText('Clock').closest('.st-item')!;
 		const dt = fakeDataTransfer();
 		fireEvent.dragStart(leafRow, { dataTransfer: dt });
 		// The row carries its node id as the drag payload → a later drop reparents THIS node.
@@ -342,25 +370,25 @@ describe('Outline drag-and-drop into containers', () => {
 
 	it('drag-leave clears the drop-target highlight from a container row', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} />);
-		const containerRow = getByText('▦ row').closest('.row')!;
+		const containerRow = getByText('Row').closest('.st-item')!;
 		const dt = fakeDataTransfer({ 'text/x-node-id': 'b-clock' });
 		fireEvent.dragOver(containerRow, { dataTransfer: dt });
-		expect(containerRow.className).toContain('dropok');
+		expect(containerRow).toHaveAttribute('data-drop', 'ok');
 		fireEvent.dragLeave(containerRow, { dataTransfer: dt });
-		expect(containerRow.className).not.toContain('dropok');
+		expect(containerRow).not.toHaveAttribute('data-drop');
 	});
 
 	it('tolerates drag events that carry no dataTransfer (synthetic drags)', () => {
 		const { getByText } = render(<Outline root={labelledRoot()} />);
-		const leafRow = getByText('Clock').closest('.row')!;
-		const containerRow = getByText('▦ row').closest('.row')!;
+		const leafRow = getByText('Clock').closest('.st-item')!;
+		const containerRow = getByText('Row').closest('.st-item')!;
 		// No dataTransfer on any of these — the handlers must skip the payload/effect writes without
 		// crashing, and the visual target feedback still applies (it doesn't depend on the payload).
 		fireEvent.dragStart(leafRow);
 		fireEvent.dragOver(leafRow);
-		expect(leafRow.className).toContain('dropno');
+		expect(leafRow).toHaveAttribute('data-drop', 'no');
 		fireEvent.dragOver(containerRow);
-		expect(containerRow.className).toContain('dropok');
+		expect(containerRow).toHaveAttribute('data-drop', 'ok');
 	});
 });
 
@@ -369,18 +397,23 @@ describe('Outline floating layer', () => {
 
 	it('renders a Floating section with a dock + remove action per floating leaf', () => {
 		const onOp = vi.fn();
-		const { getByText, getByLabelText } = render(
+		const { getByRole, getByText } = render(
 			<Outline root={labelledRoot()} floating={floating} onOp={onOp} />
 		);
-		expect(getByText('Floating')).toBeTruthy();
+		expect(getByRole('group', { name: 'Floating widgets' })).toBeVisible();
 		expect(getByText('Floater')).toBeTruthy(); // the floating leaf's label hint
-		fireEvent.click(getByLabelText('Snap into layout'));
+		const row = within(getByText('Floater').closest('.st-item')!);
+		fireEvent.click(row.getByLabelText('More actions'));
+		fireEvent.click(row.getByText('Snap into layout'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'dock', id: 'fl-1' });
+		fireEvent.click(row.getByLabelText('More actions'));
+		fireEvent.click(row.getByText('Remove'));
+		expect(onOp).toHaveBeenCalledWith({ op: 'remove', id: 'fl-1' });
 	});
 
-	it('omits the Floating section when there are no floating leaves', () => {
-		const { queryByText } = render(<Outline root={labelledRoot()} />);
-		expect(queryByText('Floating')).toBeNull();
+	it('omits the floating group when there are no floating leaves', () => {
+		const { queryByRole } = render(<Outline root={labelledRoot()} />);
+		expect(queryByRole('group', { name: 'Floating widgets' })).toBeNull();
 	});
 
 	it('marks a floating row selected / hovered, drags it, and selects it on click', () => {
@@ -396,9 +429,9 @@ describe('Outline floating layer', () => {
 				onOp={onOp}
 			/>
 		);
-		const flRow = getByText('Floater').closest('.row') as HTMLElement;
-		expect(flRow.className).toContain('sel');
-		expect(flRow.className).toContain('hover');
+		const flRow = getByText('Floater').closest('.st-item') as HTMLElement;
+		expect(flRow).toHaveAttribute('aria-selected', 'true');
+		expect(flRow).toHaveAttribute('data-on', 'true');
 		// Dragging a floating row writes its node id as the drag payload.
 		const store: Record<string, string> = {};
 		const dt = {
@@ -417,25 +450,19 @@ describe('Outline floating layer', () => {
 });
 
 describe('Outline root row', () => {
-	it('adds a "docked" class to the panel when docked', () => {
-		const { container: root } = render(<Outline root={labelledRoot()} docked />);
-		expect(root.querySelector('.outline')!.className).toContain('docked');
-	});
-
 	it('marks the root row selected / hovered from the props', () => {
 		const { getByText } = render(
 			<Outline root={labelledRoot()} selectedId="root" hoverId="root" />
 		);
-		const rootRow = getByText('▦ root (col)').closest('.row') as HTMLElement;
-		expect(rootRow.className).toContain('sel');
-		expect(rootRow.className).toContain('root');
-		expect(rootRow.className).toContain('hover');
+		const rootRow = getByText('Main column').closest('.st-item') as HTMLElement;
+		expect(rootRow).toHaveAttribute('aria-selected', 'true');
+		expect(rootRow).toHaveAttribute('data-on', 'true');
 	});
 
 	it('accepts a drop onto the root row (highlight + reparent into root)', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const rootRow = getByText('▦ root (col)').closest('.row') as HTMLElement;
+		const rootRow = getByText('Main column').closest('.st-item') as HTMLElement;
 		const store: Record<string, string> = { 'text/x-node-id': 'b-clock' };
 		const dt = {
 			dropEffect: '',
@@ -446,7 +473,7 @@ describe('Outline root row', () => {
 			getData: (k: string) => store[k] ?? ''
 		};
 		fireEvent.dragOver(rootRow, { dataTransfer: dt });
-		expect(rootRow.className).toContain('dropok'); // root is a container → a valid drop target
+		expect(rootRow).toHaveAttribute('data-drop', 'ok'); // root is a container → a valid drop target
 		fireEvent.drop(rootRow, { dataTransfer: dt });
 		expect(onOp).toHaveBeenCalledWith({ op: 'reparent', id: 'b-clock', containerId: 'root' });
 	});
@@ -465,10 +492,10 @@ describe('Outline keyboard tree', () => {
 		);
 		let stops = tabStops(c);
 		expect(stops.length).toBe(1);
-		expect(stops[0].textContent).toContain('cpu.total');
+		expect(stops[0].textContent).toContain('Gauge');
 		// Inner buttons (label / actions) are not extra stops.
 		expect(
-			[...c.querySelectorAll<HTMLElement>('.row button')].every((b) => b.tabIndex === -1)
+			[...c.querySelectorAll<HTMLElement>('.st-item button')].every((b) => b.tabIndex === -1)
 		).toBe(true);
 		// Selecting another node re-homes the stop onto it.
 		rerender(<Outline root={labelledRoot()} floating={floating} selectedId="b-clock" />);
@@ -483,12 +510,12 @@ describe('Outline keyboard tree', () => {
 		// A fresh tree with nothing selected starts at the root.
 		const { container: c2 } = render(<Outline root={labelledRoot()} />);
 		expect(tabStops(c2).length).toBe(1);
-		expect(tabStops(c2)[0].className).toContain('root');
+		expect(tabStops(c2)[0].textContent).toContain('Main column');
 	});
 
-	it('ArrowDown / ArrowUp / Home / End move focus through root → tree rows → floating', () => {
+	it('ArrowDown / ArrowUp / Home / End move focus through floating → root → tree rows', () => {
 		const { container: c } = render(<Outline root={labelledRoot()} floating={floating} />);
-		const rows = items(c); // [root, rowA, a-text, a-gauge, b-clock, fl-1]
+		const rows = items(c); // [fl-1, root, rowA, a-text, a-gauge, b-clock]
 		rows[0].focus();
 		fireEvent.keyDown(rows[0], { key: 'ArrowDown' });
 		expect(document.activeElement).toBe(rows[1]);
@@ -522,7 +549,7 @@ describe('Outline keyboard tree', () => {
 
 	it('ArrowLeft collapses an expanded container (hiding its children); ArrowRight expands it', () => {
 		const { container: c, getByText, queryByText } = render(<Outline root={labelledRoot()} />);
-		const rowA = getByText('▦ row').closest('.row') as HTMLElement;
+		const rowA = getByText('Row').closest('.st-item') as HTMLElement;
 		expect(rowA.getAttribute('aria-expanded')).toBe('true');
 		fireEvent.keyDown(rowA, { key: 'ArrowLeft' });
 		expect(rowA.getAttribute('aria-expanded')).toBe('false');
@@ -541,13 +568,13 @@ describe('Outline keyboard tree', () => {
 		fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
 		expect(document.activeElement).toBe(rowA);
 		// Leaves have no aria-expanded and ignore ArrowRight.
-		const clock = getByText('Clock').closest('.row') as HTMLElement;
+		const clock = getByText('Clock').closest('.st-item') as HTMLElement;
 		expect(clock.getAttribute('aria-expanded')).toBeNull();
 		fireEvent.keyDown(clock, { key: 'ArrowRight' });
 		expect(document.activeElement).toBe(rowA);
 	});
 
-	it('the ▸/▾ chevron toggles collapse with the mouse, and the root ignores ArrowLeft', () => {
+	it('the + / – toggles collapse with the mouse, and the root ignores ArrowLeft', () => {
 		const {
 			container: c,
 			getByText,
@@ -568,13 +595,13 @@ describe('Outline keyboard tree', () => {
 		expect(document.activeElement).toBe(items(c)[1]);
 		// A floating row has no parent: ArrowLeft is a no-op there, and Alt+Arrow (tree-only) too.
 		const { container: c2 } = render(<Outline root={emptyRoot()} floating={floating} />);
-		const fl = items(c2)[1];
+		const fl = items(c2)[0];
 		fl.focus();
 		fireEvent.keyDown(fl, { key: 'ArrowLeft' });
 		expect(document.activeElement).toBe(fl);
 		expect(fireEvent.keyDown(fl, { key: 'ArrowUp', altKey: true })).toBe(true);
 		// An empty root has nothing to expand into.
-		const emptyRootRow = items(c2)[0];
+		const emptyRootRow = items(c2)[1];
 		fireEvent.keyDown(emptyRootRow, { key: 'ArrowRight' });
 		expect(emptyRootRow.getAttribute('aria-expanded')).toBeNull();
 	});
@@ -582,7 +609,7 @@ describe('Outline keyboard tree', () => {
 	it('Alt+Arrow runs the structural moves (up / down / out / in) for the focused tree row', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		const gauge = getByText('Gauge').closest('.row') as HTMLElement; // 2nd child of rowA
+		const gauge = getByText('Gauge').closest('.st-item') as HTMLElement; // 2nd child of rowA
 		fireEvent.keyDown(gauge, { key: 'ArrowUp', altKey: true });
 		expect(onOp).toHaveBeenLastCalledWith({ op: 'moveUp', id: 'a-gauge' });
 		fireEvent.keyDown(gauge, { key: 'ArrowLeft', altKey: true });
@@ -592,74 +619,83 @@ describe('Outline keyboard tree', () => {
 		onOp.mockClear();
 		fireEvent.keyDown(gauge, { key: 'ArrowDown', altKey: true }); // last sibling → no-op
 		expect(onOp).not.toHaveBeenCalled();
-		const text = getByText('Hello').closest('.row') as HTMLElement; // 1st child of rowA
+		const text = getByText('Hello').closest('.st-item') as HTMLElement; // 1st child of rowA
 		fireEvent.keyDown(text, { key: 'ArrowDown', altKey: true });
 		expect(onOp).toHaveBeenLastCalledWith({ op: 'moveDown', id: 'a-text' });
 		onOp.mockClear();
 		fireEvent.keyDown(text, { key: 'ArrowUp', altKey: true }); // first sibling → no-op
 		fireEvent.keyDown(text, { key: 'ArrowRight', altKey: true }); // no previous sibling → no-op
-		const rowA = getByText('▦ row').closest('.row') as HTMLElement;
+		const rowA = getByText('Row').closest('.st-item') as HTMLElement;
 		fireEvent.keyDown(rowA, { key: 'ArrowLeft', altKey: true }); // direct child of root → no-op
 		expect(fireEvent.keyDown(rowA, { key: 'x', altKey: true })).toBe(true);
 		expect(onOp).not.toHaveBeenCalled();
 	});
 
-	it('Delete removes the focused tree / floating row (the ✕ op), but not the root', () => {
+	it('Delete removes the focused tree / floating row , but not the root', () => {
 		const onOp = vi.fn();
 		const { container: c, getByText } = render(
 			<Outline root={labelledRoot()} floating={floating} onOp={onOp} />
 		);
-		const gauge = getByText('Gauge').closest('.row') as HTMLElement;
+		const gauge = getByText('Gauge').closest('.st-item') as HTMLElement;
 		expect(fireEvent.keyDown(gauge, { key: 'Delete' })).toBe(false); // claimed (preventDefault)
 		expect(onOp).toHaveBeenLastCalledWith({ op: 'remove', id: 'a-gauge' });
-		const fl = getByText('Floater').closest('.row') as HTMLElement;
+		const fl = getByText('Floater').closest('.st-item') as HTMLElement;
 		fireEvent.keyDown(fl, { key: 'Delete' });
 		expect(onOp).toHaveBeenLastCalledWith({ op: 'remove', id: 'fl-1' });
 		onOp.mockClear();
-		// The root has no ✕: Delete passes through to the studio's own bindings.
-		expect(fireEvent.keyDown(items(c)[0], { key: 'Delete' })).toBe(true);
+		// The root can't be removed: Delete passes through to the studio's own bindings.
+		expect(fireEvent.keyDown(items(c)[1], { key: 'Delete' })).toBe(true);
 		expect(onOp).not.toHaveBeenCalled();
 	});
 
-	it('the Menu key / Shift+F10 open the focused tree row’s ⋯ menu and focus its first action', () => {
+	it('the Menu key / Shift+F10 open the focused tree row’s More actions and focus its first action', () => {
 		const onOp = vi.fn();
 		const { container: c, getByText } = render(
 			<Outline root={labelledRoot()} floating={floating} onOp={onOp} />
 		);
-		const gauge = getByText('Gauge').closest('.row') as HTMLElement; // 2nd child of rowA
+		const gauge = getByText('Gauge').closest('.st-item') as HTMLElement; // 2nd child of rowA
 		gauge.focus();
 		expect(fireEvent.keyDown(gauge, { key: 'ContextMenu' })).toBe(false);
-		const menu = within(gauge).getByRole('menu');
+		const menu = within(gauge).getByRole('group', { name: 'Row actions' });
 		// Move up is the first item and enabled for a 2nd child — it gets the focus.
-		expect(document.activeElement).toBe(within(menu).getByLabelText('Move up'));
+		expect(document.activeElement).toBe(within(menu).getByText('Move up'));
 		fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
-		expect(within(gauge).queryByRole('menu')).toBeNull();
+		expect(within(gauge).queryByRole('group', { name: 'Row actions' })).toBeNull();
 		expect(document.activeElement).toBe(gauge);
 		// Shift+F10 is the other conventional binding; a bare F10 is left alone.
 		expect(fireEvent.keyDown(gauge, { key: 'F10' })).toBe(true);
-		expect(within(gauge).queryByRole('menu')).toBeNull();
+		expect(within(gauge).queryByRole('group', { name: 'Row actions' })).toBeNull();
 		fireEvent.keyDown(gauge, { key: 'F10', shiftKey: true });
-		expect(within(gauge).getByRole('menu')).toBeTruthy();
+		expect(within(gauge).getByRole('group', { name: 'Row actions' })).toBeTruthy();
 		// A first child's first enabled action is Move down (Move up is disabled).
-		const text = getByText('Hello').closest('.row') as HTMLElement;
+		const text = getByText('Hello').closest('.st-item') as HTMLElement;
 		fireEvent.keyDown(text, { key: 'ContextMenu' });
-		expect(document.activeElement).toBe(within(text).getByLabelText('Move down'));
-		// Root and floating rows have no ⋯ menu: the key passes through (native contextmenu path).
-		expect(fireEvent.keyDown(items(c)[0], { key: 'ContextMenu' })).toBe(true);
-		const fl = getByText('Floater').closest('.row') as HTMLElement;
+		expect(document.activeElement).toBe(within(text).getByText('Move down'));
+		// Root and floating rows have no More actions: the key passes through (native contextmenu path).
+		expect(fireEvent.keyDown(items(c)[1], { key: 'ContextMenu' })).toBe(true);
+		const fl = getByText('Floater').closest('.st-item') as HTMLElement;
 		expect(fireEvent.keyDown(fl, { key: 'F10', shiftKey: true })).toBe(true);
 		expect(onOp).not.toHaveBeenCalled();
 	});
 
+	it('opens the containers around a widget selected on the stage', () => {
+		const { getByLabelText, queryByText, rerender } = render(<Outline root={labelledRoot()} />);
+		fireEvent.click(getByLabelText('Collapse'));
+		rerender(<Outline root={labelledRoot()} selectedId="b-clock" />);
+		expect(queryByText('Hello')).toBeNull(); // not inside it: stays closed
+		rerender(<Outline root={labelledRoot()} selectedId="a-text" />);
+		expect(queryByText('Hello')).toBeVisible();
+	});
+
 	it('falls back to the root tab stop when the focused row gets hidden by a collapse', () => {
 		const { container: c, getByText } = render(<Outline root={labelledRoot()} />);
-		const gauge = getByText('Gauge').closest('.row') as HTMLElement;
+		const gauge = getByText('Gauge').closest('.st-item') as HTMLElement;
 		gauge.focus();
 		fireEvent.keyDown(gauge, { key: 'ArrowUp' }); // focus a-text (roving stop moves with it)
 		expect(tabStops(c)[0].textContent).toContain('Hello');
-		fireEvent.click(within(getByText('▦ row').closest('.row')!).getByLabelText('Collapse'));
+		fireEvent.click(within(getByText('Row').closest('.st-item')!).getByLabelText('Collapse'));
 		expect(tabStops(c).length).toBe(1);
-		expect(tabStops(c)[0].className).toContain('root');
+		expect(tabStops(c)[0].textContent).toContain('Main column');
 	});
 
 	it('labels a row by the widget type label, falling back to the raw type when unregistered', () => {
@@ -668,15 +704,15 @@ describe('Outline keyboard tree', () => {
 		expect(getByText('mystery.type')).toBeTruthy();
 	});
 
-	it('Escape inside the ⋯ menu closes it and returns focus to the row', () => {
+	it('Escape inside the More actions closes it and returns focus to the row', () => {
 		const { getByText, queryByRole } = render(<Outline root={labelledRoot()} />);
-		const rowA = getByText('▦ row').closest('.row') as HTMLElement;
+		const rowA = getByText('Row').closest('.st-item') as HTMLElement;
 		fireEvent.click(within(rowA).getByLabelText('More actions'));
-		const menuBtn = within(rowA).getByLabelText('Move up');
+		const menuBtn = within(rowA).getByText('Move up');
 		menuBtn.focus();
 		expect(fireEvent.keyDown(menuBtn, { key: 'ArrowDown' })).toBe(true); // menu keys pass through
 		fireEvent.keyDown(menuBtn, { key: 'Escape' });
-		expect(queryByRole('menu')).toBeNull();
+		expect(queryByRole('group', { name: 'Row actions' })).toBeNull();
 		expect(document.activeElement).toBe(rowA);
 	});
 });

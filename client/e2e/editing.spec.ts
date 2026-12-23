@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, openSection, rightClickEmptyCanvas } from './helpers';
+import { gotoStudio, openSection, properties, rightClickEmptyCanvas, studioPage } from './helpers';
 
 // Direct-manipulation editor flows: the right-click → menu → op pipeline, selection, and delete/undo.
 // These live entirely in the in-memory editor model (no backend), but need a real layout engine
@@ -10,7 +10,7 @@ test('the stage context menu does not open in off-stage sections (no irrelevant 
 }) => {
 	await gotoStudio(page);
 	await openSection(page, 'settings');
-	const panel = page.locator('.rail-panel').first();
+	const panel = studioPage(page);
 	await expect(panel).toBeVisible();
 	// Right-click an off-stage section panel: the stage menu (Split / Add inside / …) has nothing to act
 	// on here, so it must NOT pop. (On a stage it does — see the tests below.)
@@ -37,8 +37,7 @@ test('canvas context menu opens with Add widget… + Split/Add items; developer 
 
 	// "Add widget…" opens the Add palette and focuses its filter box.
 	await ctx.locator('button', { hasText: 'Add widget…' }).click();
-	await expect(page.locator('.inspector .add-panel[open]')).toHaveCount(1);
-	await expect(page.locator('.inspector .palette-filter')).toBeFocused();
+	await expect(page.getByLabel('Filter the add palette')).toBeFocused();
 });
 
 test('with Developer mode on, Copy debug JSON sits just above Inspect (devtools)', async ({
@@ -70,14 +69,14 @@ test('splitting the empty flow root into a 2×2 grid yields a grid container wit
 	await expect(grid).toHaveCount(1);
 	await expect(grid.locator('> [data-kind]'), '2×2 grid has four cell containers').toHaveCount(4);
 	// The edit is undoable.
-	await expect(page.locator('.studio-bar button[title^="Undo"]')).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
 });
 
-test('clicking a widget selects it and fills the Inspector', async ({ page }) => {
+test('clicking a widget selects it and fills the properties', async ({ page }) => {
 	await gotoStudio(page);
 	await page.locator('.widget[data-type="button"] button.drag-overlay').click();
 	await expect(page.locator('.widget.selected')).toHaveCount(1);
-	await expect(page.locator('.inspector .fields .hd').first()).toContainText(/button/i);
+	await expect(properties(page).getByRole('heading', { level: 1 })).toHaveText(/button/i);
 });
 
 test('removing a widget via the context menu drops it; Undo restores it', async ({ page }) => {
@@ -90,6 +89,6 @@ test('removing a widget via the context menu drops it; Undo restores it', async 
 	await page.locator('.ctx button.rm', { hasText: 'Remove' }).click();
 	await expect(widgets).toHaveCount(before - 1);
 
-	await page.locator('.studio-bar button[title^="Undo"]').click();
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
 	await expect(widgets).toHaveCount(before);
 });

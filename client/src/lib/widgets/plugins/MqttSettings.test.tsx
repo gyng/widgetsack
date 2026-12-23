@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Mock the MQTT command adapter (the source it drives uses these too). Password is write-only.
 vi.mock('./mqtt-commands', () => ({
@@ -50,6 +50,9 @@ function renderPanel() {
 	);
 }
 
+// Opens one of the form's nested sections.
+const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
 beforeEach(() => vi.clearAllMocks());
 
 describe('MqttSettings', () => {
@@ -65,7 +68,7 @@ describe('MqttSettings', () => {
 		const { getByText, container } = renderPanel();
 		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(host.value).toBe('broker.local'));
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		await waitFor(() =>
 			expect(saveMqttConfig).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -80,6 +83,7 @@ describe('MqttSettings', () => {
 
 	it('lists catalog topics and copies the mqtt.<topic> id', async () => {
 		const { findByText, getByLabelText } = renderPanel();
+		open(/^Received topics/);
 		await findByText('Temp');
 		fireEvent.click(getByLabelText('Copy sensor id mqtt.zigbee2mqtt/temp'));
 		expect(copyToClipboard).toHaveBeenCalledWith('mqtt.zigbee2mqtt/temp');
@@ -95,18 +99,19 @@ describe('MqttSettings', () => {
 	});
 
 	it('edits every broker field, toggles the options and folds them into the save body', async () => {
-		const { container, getByText, getByLabelText, getByPlaceholderText } = renderPanel();
+		const { container, getByText, getByLabelText } = renderPanel();
 		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(host.value).toBe('broker.local'));
 
+		open(/^Advanced/);
 		fireEvent.change(host, { target: { value: 'mqtt.example' } });
 		const port = container.querySelector('input[type="number"]') as HTMLInputElement;
 		fireEvent.change(port, { target: { value: '8883' } });
-		const username = getByPlaceholderText('(optional)') as HTMLInputElement;
+		const username = getByLabelText('Username') as HTMLInputElement;
 		fireEvent.change(username, { target: { value: 'alice' } });
 		const password = container.querySelector('input[type="password"]') as HTMLInputElement;
 		fireEvent.change(password, { target: { value: 'secret' } });
-		const clientId = getByPlaceholderText('widgetsack (default)') as HTMLInputElement;
+		const clientId = getByLabelText('Client ID') as HTMLInputElement;
 		fireEvent.change(clientId, { target: { value: 'cid' } });
 
 		// Removing a topic chip drives the TokenListField onChange.
@@ -128,7 +133,7 @@ describe('MqttSettings', () => {
 		// The self-signed warning renders once insecure is checked.
 		expect(getByText(/only for a trusted LAN broker/)).toBeTruthy();
 
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		await waitFor(() =>
 			expect(saveMqttConfig).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -152,7 +157,7 @@ describe('MqttSettings', () => {
 		await waitFor(() => expect(host.value).toBe('broker.local'));
 		const port = container.querySelector('input[type="number"]') as HTMLInputElement;
 		fireEvent.change(port, { target: { value: '' } });
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		await waitFor(() =>
 			expect(saveMqttConfig).toHaveBeenCalledWith(expect.objectContaining({ port: 1883 }))
 		);
@@ -163,7 +168,7 @@ describe('MqttSettings', () => {
 		const { container, getByText, findByText } = renderPanel();
 		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(host.value).toBe('broker.local'));
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		expect(await findByText(/Couldn’t save: broker refused/)).toBeTruthy();
 	});
 
@@ -172,37 +177,38 @@ describe('MqttSettings', () => {
 		const { container, getByText, findByText } = renderPanel();
 		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(host.value).toBe('broker.local'));
-		fireEvent.click(getByText('Save & connect'));
+		fireEvent.click(getByText('Connect'));
 		expect(await findByText(/Couldn’t save: disk full/)).toBeTruthy();
 	});
 
 	it('refreshes the topic catalog on demand and falls back to the topic when an entry has no label', async () => {
 		// First mount loads the default catalog; the refresh returns a label-less entry → topic fallback.
 		const { findByText, getByText } = renderPanel();
+		open(/^Received topics/);
 		await findByText('Temp');
 		vi.mocked(mqttCatalog).mockResolvedValueOnce([
 			{ id: 'mqtt.tasmota/x', topic: 'tasmota/x', label: null, unit: null }
 		]);
-		fireEvent.click(getByText('↻ Refresh'));
+		fireEvent.click(getByText('Refresh'));
 		// The label-less entry renders its topic as the name (e.label ?? e.topic).
-		const name = await findByText('tasmota/x', { selector: '.has-entity-name' });
+		const name = await findByText('tasmota/x');
 		expect(name).toBeTruthy();
 	});
 
-	it('auto-dismisses the "Saved ✓" tick after 2.5s', async () => {
+	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
 		vi.useFakeTimers();
 		try {
 			const { container, getByText, queryByText } = renderPanel();
 			await act(async () => {}); // flush the prefill promises (host must be set for canSubmit)
 			const host = container.querySelector('input[type="text"]') as HTMLInputElement;
 			expect(host.value).toBe('broker.local');
-			fireEvent.click(getByText('Save & connect'));
+			fireEvent.click(getByText('Connect'));
 			await act(async () => {}); // flush the save → restart → catalog chain
-			expect(getByText('Saved ✓')).toBeTruthy();
+			expect(getByText('Saved')).toBeTruthy();
 			act(() => {
 				vi.advanceTimersByTime(2500);
 			});
-			expect(queryByText('Saved ✓')).toBeNull();
+			expect(queryByText('Saved')).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -211,9 +217,9 @@ describe('MqttSettings', () => {
 	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
 		vi.mocked(mqttConnect).mockRejectedValue(new Error('no backend'));
 		vi.mocked(mqttConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container, findByText } = renderPanel();
+		const { container } = renderPanel();
 		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		expect(await findByText('not configured')).toBeTruthy();
+		await act(async () => {});
 		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
 		expect(host.value).toBe('');
 	});

@@ -34,14 +34,15 @@ For an update, save your Studio changes and exit Widgetsack from the tray before
 
 1. Install Widgetsack with the [latest installer](https://github.com/gyng/widgetsack/releases/latest).
 2. Open **Studio** from the tray icon or Start menu.
-3. Open **Layout**. Select a monitor above the outline.
-4. Select **Add** to insert a widget.
-5. Drag the widget to position it. Drag its handles to resize it.
-6. Use the Inspector to configure the widget.
-7. Select **Save** to keep the layout.
+3. Select **Layout** at the top of the left column.
+4. Select a monitor in the top line.
+5. Select **Add** in the left column, then select a widget.
+6. Drag the widget to position it. Drag its handles to resize it.
+7. Change the widget's settings in the right column.
+8. Select **Save** at the bottom right to keep the layout.
 
-Edits appear immediately on the desktop. Select **Cancel** to restore the saved layout.
-Use **Presets** to save a monitor's layout under a name and load it later.
+Edits appear immediately on the desktop. Select **Revert**, beside **Save**, to restore the saved layout.
+Use **Saved and shared** to save a monitor's layout under a name and load it later.
 
 If widgets go blank, right-click the tray icon and choose **Refresh overlays** to rebuild
 all monitors from the saved layout. Studio stays open. Use **Re-fit overlays to monitors**
@@ -50,7 +51,7 @@ tries automatic recovery after 1, 3, then 10 seconds. Two minutes without a fail
 manual refresh resets the three-attempt limit shared across monitors.
 
 <p align="center">
-  <img src="docs/img/studio.png" alt="Studio with the layout outline, canvas, and widget Inspector" width="900">
+  <img src="docs/img/studio.png" alt="Studio with the layout list, canvas, and widget settings" width="900">
 </p>
 
 ## Dashboard presets
@@ -67,11 +68,11 @@ The app includes four dashboard presets:
 | <img src="docs/img/presets/home.png" width="400" alt="Home preset with clock, weather, agenda, Home Assistant endpoint health, and household checklist"> | <img src="docs/img/presets/minimal.png" width="400" alt="Minimal preset with time, download speed, CPU history, and an active alert"> |
 | Weather, upcoming events, service health, and household tasks.                                                                                           | Time, download speed, CPU history, and alerts when needed.                                                                            |
 
-1. Open **Share** in Studio.
-2. Select **Built-in: Work**, **Built-in: Gaming**, **Built-in: Home**, or **Built-in: Minimal** to import it.
-3. Open **Layout → Add → My widgets**.
-4. Insert the dashboard.
-5. Configure its widgets in the Inspector.
+1. Open **Saved and shared** in Studio.
+2. Under **Sacks**, select **Built-in: Work**, **Built-in: Gaming**, **Built-in: Home**, or **Built-in: Minimal** to import it.
+3. Open **Layout** and select **Add**.
+4. Select the dashboard under **My widgets**.
+5. Change its settings in the right column.
 6. Select **Save**.
 
 Configure Weather and Agenda in **Plugins**. For the Home Assistant health card, enter your server's address.
@@ -84,19 +85,20 @@ Widgets that use these services need a configured connection or data source.
 
 Community packages can add templates, themes, and sensor sources:
 
-1. Open **Plugins → Packages → Install a package**.
-2. Enter a GitHub repository or a package URL.
+1. Open **Plugins** and find **Packages**.
+2. Enter a GitHub repository or a package URL in **Install a package**.
 3. Select **Install**.
-4. Review the requested network access before you enable the package.
+4. Turn on the package. Review any access it requests before you accept.
 
 Packages start disabled. Install packages from sources you trust.
-Use **Check updates** to check a package for updates.
+Use **Check for updates** to check a package for updates.
 
 ## Customization
 
-Use **Themes** to edit a theme. You can also add CSS to an individual widget in the Inspector.
+Use **Themes** to select or edit a theme. To add CSS to one widget, select it and open **Appearance** in the right column.
 Use formulas to calculate values or combine sensor readings.
-Layout arranges your desktop; Build creates reusable widgets in My widgets. Both share the same catalog and favourites. See [Layout and Build](docs/studio-workflows.md) for starting points, shared edits and arrangement previews.
+Use **Layout** to arrange your desktop. Use **My widgets** to create reusable widgets. Both show the same catalog and favourites.
+See [Layout and My widgets](docs/studio-workflows.md) for starting points, shared edits, and arrangement previews.
 
 See the [theme guide](docs/theming.md) and [templates and formulas](docs/templating.md) for examples.
 
@@ -105,22 +107,22 @@ See the [theme guide](docs/theming.md) and [templates and formulas](docs/templat
 Describe the widget you want in plain language. Your agent can combine built-in meters,
 bind available sensors, and adjust layout, labels, and CSS in Studio.
 
-1. Open **Assistant** in the Studio toolbar.
-2. Use **Your agent** for stdio MCP setup, or select **Built-in** and choose an installed and signed-in Pi, Codex, or Claude agent.
-3. Describe the content, size, and appearance you want. For example:
+1. Select **MCP** in the top line of Studio, then turn on **Enable MCP**.
+2. Select **Copy setup prompt** and paste it into your agent's chat. The agent connects itself. See [Agent connection](docs/mcp.md).
+3. Keep Studio open and describe the content, size, and appearance you want. For example:
 
    > Build a compact CPU and memory row with percentages and sparklines. Match my theme,
    > use readable text, and keep it within a 360 px sidebar. Check for clipping afterward.
 
 4. Review the result. Use **Undo** to reverse a batch or **Save** to keep it.
 
-Use Build, or save a selection from Layout, to create a reusable widget.
+To create a reusable widget, use **My widgets**, or select items in **Layout** and choose **Save to My widgets**.
 Agents can configure Home Assistant, AI providers and other integrations through MCP after you request setup. Saved credentials remain write-only; integration settings save immediately outside layout Undo. Commands still require local activation. The layout tools work with
 existing widget types. For a fully custom renderer, add **Custom HTML** and let your agent
 write portable HTML/CSS/JavaScript with selected sensors, theme tokens and responsive sizing.
 See the [Custom HTML guide](docs/custom-html.md). Adding a new sensor source requires development.
 
-You can also use an external agent through **Settings → MCP**. Follow the
+You can also use an external agent through **Settings → Agent connection (MCP)**. Follow the
 [connection guide](docs/mcp.md), then ask it to read, edit, verify, and screenshot your layout.
 For scheduled prompts and interactive chat widgets, see [AI widgets](docs/ai-widgets.md).
 
@@ -130,14 +132,14 @@ Choose reusable [widget design presets](docs/design-presets.md): Transparent, In
 
 ## Settings and troubleshooting
 
-- **Launch at login:** enable this option in **Settings → Startup**.
-- **Update checks:** enable automatic checks in **Settings → About**. Open the release page to download an update.
-- **Window layer:** use **Settings → Overlay** to place widgets below windows, above windows, or behind desktop icons. Choose **On desktop** to keep widgets visible and clickable during Show Desktop / Win+D.
+- **Open at login:** turn on this option in **Settings**.
+- **Update checks:** turn on automatic checks in **Settings → About**. Open the release page to download an update.
+- **Widget layer:** use this option in **Settings** to place widgets below windows, above windows, or behind desktop icons. Choose **On desktop** to keep widgets visible and clickable during Show Desktop / Win+D.
 - **Media priority:** use **Plugins → Now Playing** to choose which media source the widget shows.
 
 Press **Ctrl+Alt+E** to turn desktop edit mode on or off.
 Use **Ctrl+E** inside a Widgetsack window.
-You can change this shortcut or turn it off in **Settings → Startup**. On some keyboard layouts
+You can change this shortcut or turn it off under **Edit shortcut** in **Settings**. On some keyboard layouts
 AltGr is the same as Ctrl+Alt, so the default can block typing characters such as ę or €.
 
 If you cannot click a widget window, press **Ctrl+Alt+Shift+E** to bring it forward and enable clicks.

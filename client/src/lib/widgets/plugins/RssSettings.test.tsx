@@ -48,7 +48,7 @@ beforeEach(() => {
 
 describe('RssSettings', () => {
 	it('prefills every field from rss_config_status (pollSeconds → minutes)', async () => {
-		const { container, getByText } = renderPanel();
+		const { container } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
 		const texts = container.querySelectorAll('input[type="text"]');
@@ -57,12 +57,11 @@ describe('RssSettings', () => {
 		expect((numbers[0] as HTMLInputElement).value).toBe('12'); // headline count
 		expect((numbers[1] as HTMLInputElement).value).toBe('30'); // 1800s / 60 = 30 min
 		// "configured" state reflected next to the badge.
-		expect(getByText('configured')).toBeTruthy();
 		// The live feed is started in the studio window for the badge.
 		expect(rssConnect).toHaveBeenCalled();
 	});
 
-	it('shows "not configured" when status reports it, defaulting empty/zero fields', async () => {
+	it('when unconfigured, defaults empty and zero fields', async () => {
 		vi.mocked(rssConfigStatus).mockResolvedValueOnce({
 			configured: false,
 			url: '',
@@ -70,8 +69,8 @@ describe('RssSettings', () => {
 			title: '',
 			pollSeconds: 0 // falsy → default 900 → 15 min
 		});
-		const { container, getByText } = renderPanel();
-		await waitFor(() => expect(getByText('not configured')).toBeTruthy());
+		const { container } = renderPanel();
+		await act(async () => {});
 		const numbers = container.querySelectorAll('input[type="number"]');
 		expect((numbers[0] as HTMLInputElement).value).toBe('8'); // default headline count
 		expect((numbers[1] as HTMLInputElement).value).toBe('15'); // default 900s / 60
@@ -126,7 +125,7 @@ describe('RssSettings', () => {
 		fireEvent.change(url, { target: { value: 'ftp://nope' } });
 		expect(getByText(/Enter a full http/)).toBeTruthy();
 		expect(url.getAttribute('aria-invalid')).toBe('true');
-		expect((getByText('Save & fetch') as HTMLButtonElement).disabled).toBe(true);
+		expect((getByText('Save') as HTMLButtonElement).disabled).toBe(true);
 	});
 
 	it('saves (clamping count + minutes→seconds) then restarts in order (save → restart)', async () => {
@@ -136,7 +135,7 @@ describe('RssSettings', () => {
 		// Push count past its max (30) to prove the clamp on save.
 		const count = container.querySelectorAll('input[type="number"]')[0] as HTMLInputElement;
 		fireEvent.change(count, { target: { value: '99' } });
-		fireEvent.click(getByText('Save & fetch'));
+		fireEvent.click(getByText('Save'));
 
 		await waitFor(() =>
 			expect(saveRssConfig).toHaveBeenCalledWith({
@@ -152,7 +151,7 @@ describe('RssSettings', () => {
 
 		expect(save).toBeLessThan(restart);
 
-		expect(await waitFor(() => getByText('Saved ✓'))).toBeTruthy();
+		expect(await waitFor(() => getByText('Saved'))).toBeTruthy();
 	});
 
 	it('does not save while the URL is invalid', async () => {
@@ -161,7 +160,7 @@ describe('RssSettings', () => {
 		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
 		fireEvent.change(url, { target: { value: 'not-a-url' } });
 		// The disabled button still fires onClick in jsdom/happy-dom; the guard must short-circuit.
-		fireEvent.click(getByText('Save & fetch'));
+		fireEvent.click(getByText('Save'));
 		await waitFor(() => expect(rssConfigStatus).toHaveBeenCalled());
 		expect(saveRssConfig).not.toHaveBeenCalled();
 	});
@@ -175,18 +174,18 @@ describe('RssSettings', () => {
 		expect(getByText(/Connected/)).toBeTruthy();
 	});
 
-	it('auto-dismisses the "Saved ✓" tick after 2.5s', async () => {
+	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
 		vi.useFakeTimers();
 		try {
 			const { getByRole, getByText, queryByText } = renderPanel();
 			await act(async () => {}); // flush the prefill promises
-			fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
+			fireEvent.click(getByRole('button', { name: 'Save' }));
 			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved ✓')).toBeTruthy();
+			expect(getByText('Saved')).toBeTruthy();
 			act(() => {
 				vi.advanceTimersByTime(2500);
 			});
-			expect(queryByText('Saved ✓')).toBeNull();
+			expect(queryByText('Saved')).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -195,9 +194,9 @@ describe('RssSettings', () => {
 	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
 		vi.mocked(rssConnect).mockRejectedValue(new Error('no backend'));
 		vi.mocked(rssConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container, findByText } = renderPanel();
+		const { container } = renderPanel();
 		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		expect(await findByText('not configured')).toBeTruthy();
+		await act(async () => {});
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		expect(url.value).toBe('');
 	});

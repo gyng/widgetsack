@@ -1,20 +1,21 @@
-import { useSettingsOperations } from './useSettingsOperations';
 // The Agenda plugin's settings pane (studio → Plugins → Agenda). A container (AGENTS.md §6): owns the
 // form state, drives the Tauri commands via agenda-commands.ts. The ICS URL is a SECRET (a calendar's
 // private address embeds a token that reads the whole calendar), so — like the HA token field — it is
 // write-only: never read back (the status carries only the saved host), and a blank field on save
 // means "keep the saved one". The live badge reads the `agenda.status` telemetry sample through the
-// hub. Reuses the `has-*` styling.
+// hub.
 import { useEffect, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
-import { haStatusBadge } from '../../core/haStatus';
 import {
 	agendaConfigStatus,
 	saveAgendaConfig,
 	agendaConnect,
 	agendaReconnect
 } from './agenda-commands';
+import { Actions, Field, Input, Note } from '../../studio/kit';
+import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useSettingsOperations } from './useSettingsOperations';
 
 /** The hostname of a feed URL for the "saved" placeholder ('' when it doesn't parse). Pure. */
 export function hostOf(url: string): string {
@@ -29,7 +30,6 @@ export default function AgendaSettings() {
 	const hub = useTelemetryHub();
 	const status = useSensor(hub, 'agenda.status');
 	const statusText = status.value?.kind === 'text' ? status.value.value : null;
-	const badge = haStatusBadge(statusText);
 
 	const [url, setUrl] = useState(''); // write-only: blank = keep the saved feed
 	const [savedHost, setSavedHost] = useState('');
@@ -79,31 +79,20 @@ export default function AgendaSettings() {
 		);
 	};
 	return (
-		<div className="has">
-			{saveError && <div className="has-test err">Couldn’t save: {saveError}</div>}
-			<div className="has-statusline">
-				<span className={`has-badge ${badge.tone}`} aria-live="polite">
-					● {badge.label}
-				</span>
-				<span className="has-state-dim">{configured ? 'configured' : 'not configured'}</span>
-			</div>
-
-			<div className="rp-hd">Calendar feed</div>
-			<div className="has-help">
-				Paste an ICS calendar address. Your calendar may call it a secret iCal address. Keep this
-				address private. <code>webcal://</code> links also work.
-			</div>
-
-			<label className="has-field">
-				ICS URL
-				<input
+		<>
+			<ConnectionStatus raw={statusText} />
+			<Field
+				label="Calendar address"
+				help="The private iCal (ICS) address from your calendar. https:// and webcal:// both work."
+			>
+				<Input
 					type="password"
 					inputMode="url"
 					autoComplete="off"
 					placeholder={
 						configured
-							? `•••••••• saved${savedHost ? ` (${savedHost})` : ''} — leave blank to keep`
-							: 'https://calendar.google.com/…/basic.ics'
+							? `Saved${savedHost ? ` (${savedHost})` : ''}. Leave blank to keep`
+							: 'https://…/basic.ics'
 					}
 					value={url}
 					aria-invalid={url !== '' && !valid}
@@ -112,14 +101,12 @@ export default function AgendaSettings() {
 						dirtied();
 					}}
 				/>
-				{url !== '' && !valid && (
-					<small className="has-field-err">Enter an https:// or webcal:// calendar URL.</small>
-				)}
-			</label>
-			<label className="has-field">
-				Title (optional)
-				<input
-					type="text"
+			</Field>
+			{url !== '' && !valid && (
+				<Note tone="error">Enter an https:// or webcal:// calendar address.</Note>
+			)}
+			<Field label="Title">
+				<Input
 					placeholder="Agenda"
 					value={title}
 					onChange={(e) => {
@@ -127,10 +114,9 @@ export default function AgendaSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-			<label className="has-field">
-				Refresh (minutes)
-				<input
+			</Field>
+			<Field label="Refresh, minutes">
+				<Input
 					type="number"
 					min={5}
 					max={360}
@@ -140,24 +126,11 @@ export default function AgendaSettings() {
 						dirtied();
 					}}
 				/>
-			</label>
-
-			<div className="has-actions">
-				<button
-					type="button"
-					className="has-primary"
-					onClick={onSave}
-					disabled={!valid || saving}
-					aria-busy={saving}
-				>
-					{saving ? 'Saving…' : 'Save & fetch'}
-				</button>
-				{saved && <span className="has-ok">Saved ✓</span>}
-			</div>
-
-			<div className="has-help">
-				Add an <strong>Agenda</strong> widget from the widget list to show upcoming events.
-			</div>
-		</div>
+			</Field>
+			<Actions>
+				<SaveAction saving={saving} disabled={!valid || saving} onClick={onSave} />
+			</Actions>
+			<Feedback saved={saved} error={saveError} />
+		</>
 	);
 }

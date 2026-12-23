@@ -1,29 +1,24 @@
-/* The Themes-section preview: representative meters on a dark, wallpaper-ish backdrop so the (light,
-   transparent-overlay) widgets read the way they do on the desktop. Each cell centres its widget;
-   WidgetHost absolutely-positions at its rect, so we override to relative to flow in the grid. */
-.theme-preview {
+/* Representative meters on the theme's own ground, so light and dark themes are both readable. */
+.st-preview {
 	display: grid;
-	grid-template-columns: auto 1fr;
+	grid-template-columns: auto minmax(0, 1fr);
 	align-items: center;
-	gap: 10px 14px;
-	padding: var(--space-5);
-	margin-bottom: var(--space-4);
-	border-radius: 8px;
-	/* Intentionally hardcoded: previews theme colours on a neutral wallpaper-ish ground, so it must
-	   not follow the --ui-* chrome tokens. */
-	background: linear-gradient(140deg, #14202a 0%, #0c151c 60%, #0a1014 100%);
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+	gap: 8px 16px;
+	max-width: 320px;
+	margin: 8px 0 16px;
+	padding: 16px;
+	border-radius: 5px;
+	background: var(--ui-bg);
+	box-shadow: inset 0 0 0 1px var(--ui-border);
 }
-
-.theme-preview .tp-cell {
+.st-preview-cell {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	min-width: 0;
 }
-
-/* WidgetHost positions absolutely at the instance rect (0,0); relative lets it sit in the cell. */
-.theme-preview .tp-cell > .widget {
+/* WidgetHost positions itself absolutely at its rect; relative lets it sit in the cell. */
+.st-preview-cell > .widget {
 	position: relative;
 	inset: auto;
 }

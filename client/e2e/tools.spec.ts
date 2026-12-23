@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, previewTemplate, watchConsole } from './helpers';
+import { gotoStudio, openCatalog, previewTemplate, watchConsole } from './helpers';
 test('tool widgets are discoverable and preview without executing commands', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
@@ -12,8 +12,6 @@ test('tool widgets are discoverable and preview without executing commands', asy
 	await expect(
 		page.locator('.world .np-command').getByRole('button', { name: 'Run', exact: true })
 	).toBeDisabled();
-	const list = page.locator('.designer-list');
-	await expect(list).toHaveCSS('scrollbar-width', 'thin');
 	await page.screenshot({ path: 'test-results/cli-command-preview.png' });
 	expect(log.errors).toEqual([]);
 	expect(log.mockWarns).toEqual([]);
@@ -22,7 +20,8 @@ test('tool widgets are discoverable and preview without executing commands', asy
 test('CLI template accepts a command without running it on insertion', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
-	await page.getByRole('tab', { name: 'Templates', exact: true }).click();
+	await openCatalog(page);
+	await page.getByRole('button', { name: 'Templates section', exact: true }).click();
 	await page.getByRole('button', { name: 'Set up CLI Command', exact: true }).click();
 	await page.getByRole('textbox', { name: 'CLI Command — Shell command' }).fill('Get-Date');
 	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -34,17 +33,13 @@ test('CLI template accepts a command without running it on insertion', async ({ 
 	await expect(command).toHaveValue('Get-Date');
 	await expect(command).toBeFocused();
 	await page.keyboard.press('Shift+Tab');
-	await expect(page.getByRole('button', { name: 'Add to layout', exact: true })).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(command).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(setup).toBeFocused();
 	await setup.click();
-	await page
-		.locator('.tpl-opts')
-		.filter({ hasText: 'CLI Command' })
-		.getByRole('button', { name: 'Add to layout', exact: true })
-		.click();
+	await page.getByRole('button', { name: 'Add to layout', exact: true }).click();
 	await expect(page.locator('.world .np-command code')).toHaveText('Get-Date');
 	await expect(page.locator('.world .np-command')).not.toContainText('Mock command output');
 	expect(log.errors).toEqual([]);

@@ -1,5 +1,12 @@
 import type { UsageItem } from '../core/aiUsage';
 import type { UsageSettings } from '../core/aiUsageSettings';
+import { Field, Input, Switch } from '../studio/kit';
+import { sentence } from '../studio/properties/text';
+import Select from './Select';
+
+type NumberKey = 'graphHours' | 'rateHours' | 'warning' | 'critical';
+
+/** The settings of one reading of an AI Usage provider. */
 export default function UsageItemSettingsEditor({
 	item,
 	value,
@@ -9,108 +16,64 @@ export default function UsageItemSettingsEditor({
 	value: UsageSettings;
 	onChange: (value: Partial<UsageSettings>) => void;
 }) {
+	const choice = (
+		label: string,
+		current: string,
+		options: string[],
+		commit: (next: string) => void
+	) => (
+		<Field label={label}>
+			<Select
+				aria-label={label}
+				value={current}
+				options={options.map((o) => ({ value: o, label: sentence(o) }))}
+				onChange={commit}
+			/>
+		</Field>
+	);
+	const number = (label: string, key: NumberKey, min: number, max: number, step?: number) => (
+		<Field label={label}>
+			<Input
+				type="number"
+				min={min}
+				max={max}
+				step={step}
+				value={value[key]}
+				onChange={(e) => onChange({ [key]: Number(e.currentTarget.value) })}
+			/>
+		</Field>
+	);
+
 	if (item === 'graph')
 		return (
 			<>
-				<label>
-					Graph metric
-					<select
-						value={value.graphMetric}
-						onChange={(e) =>
-							onChange({ graphMetric: e.target.value as UsageSettings['graphMetric'] })
-						}
-					>
-						{['tokens', 'credits', 'quota'].map((key) => (
-							<option key={key}>{key}</option>
-						))}
-					</select>
-				</label>
-				<label>
-					History hours
-					<input
-						type="number"
-						min={1}
-						max={720}
-						value={value.graphHours}
-						onChange={(e) => onChange({ graphHours: Number(e.target.value) })}
-					/>
-				</label>
+				{choice('Metric', value.graphMetric, ['tokens', 'credits', 'quota'], (next) =>
+					onChange({ graphMetric: next as UsageSettings['graphMetric'] })
+				)}
+				{number('Hours shown', 'graphHours', 1, 720)}
 			</>
 		);
-	if (item === 'eta')
-		return (
-			<label>
-				Rate window hours
-				<input
-					type="number"
-					min={0.25}
-					max={24}
-					step={0.25}
-					value={value.rateHours}
-					onChange={(e) => onChange({ rateHours: Number(e.target.value) })}
-				/>
-			</label>
-		);
+	if (item === 'eta') return number('Rate over (h)', 'rateHours', 0.25, 24, 0.25);
 	if (item === 'resets')
-		return (
-			<label>
-				Reset format
-				<select
-					value={value.resetDisplay}
-					onChange={(e) =>
-						onChange({ resetDisplay: e.target.value as UsageSettings['resetDisplay'] })
-					}
-				>
-					{['countdown', 'date', 'both'].map((key) => (
-						<option key={key}>{key}</option>
-					))}
-				</select>
-			</label>
+		return choice('Format', value.resetDisplay, ['countdown', 'date', 'both'], (next) =>
+			onChange({ resetDisplay: next as UsageSettings['resetDisplay'] })
 		);
-
 	return (
 		<>
-			<label>
-				Display
-				<select
-					value={value.remaining ? 'left' : 'used'}
-					onChange={(e) => onChange({ remaining: e.target.value === 'left' })}
-				>
-					<option value="left">Left</option>
-					<option value="used">Used</option>
-				</select>
-			</label>
-
+			{choice('Display', value.remaining ? 'left' : 'used', ['left', 'used'], (next) =>
+				onChange({ remaining: next === 'left' })
+			)}
 			{['session', 'week', 'other'].includes(item) && (
 				<>
-					<label>
-						<input
-							type="checkbox"
+					<Field label="Show suffix">
+						<Switch
+							aria-label="Show left / used suffix"
 							checked={value.showMode}
-							onChange={(e) => onChange({ showMode: e.target.checked })}
+							onChange={(e) => onChange({ showMode: e.currentTarget.checked })}
 						/>
-						Show left / used suffix
-					</label>
-					<label>
-						Warning used %
-						<input
-							type="number"
-							min={0}
-							max={100}
-							value={value.warning}
-							onChange={(e) => onChange({ warning: Number(e.target.value) })}
-						/>
-					</label>
-					<label>
-						Critical used %
-						<input
-							type="number"
-							min={0}
-							max={100}
-							value={value.critical}
-							onChange={(e) => onChange({ critical: Number(e.target.value) })}
-						/>
-					</label>
+					</Field>
+					{number('Warn at (%)', 'warning', 0, 100)}
+					{number('Critical at (%)', 'critical', 0, 100)}
 				</>
 			)}
 		</>

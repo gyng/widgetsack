@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, openSection, addWidget } from './helpers';
+import { gotoStudio, openSection, addWidget, studioPage } from './helpers';
 
 // Full chrome theming + the custom (borderless) title bar. Real-browser checks: picking a theme must
 // repaint the STUDIO CHROME (not just the widgets), and the studio must draw its own title bar with
@@ -17,30 +17,19 @@ test('the theme picker lists grouped built-ins and the user section', async ({ p
 	await gotoStudio(page);
 	await openSection(page, 'themes');
 	// Grouped headers + a representative preset from two groups.
-	await expect(page.locator('.theme-group .rp-hd', { hasText: 'Classic' })).toBeVisible();
-	await expect(page.locator('.theme-group .rp-hd', { hasText: 'Dark' })).toBeVisible();
-	await expect(page.locator('.theme-row', { hasText: 'Original' })).toBeVisible();
-	// 'Dracula' is unique (unlike 'Nord', which is also a prefix of 'Nord Light').
-	await expect(page.locator('.theme-row', { hasText: 'Dracula' })).toBeVisible();
+	const panel = studioPage(page);
+	await expect(panel.getByRole('heading', { name: 'Classic', exact: true })).toBeVisible();
+	await expect(panel.getByRole('heading', { name: 'Dark', exact: true })).toBeVisible();
+	const original = panel.getByRole('button', { name: 'Original', exact: true });
+	const dracula = panel.getByRole('button', { name: 'Dracula', exact: true });
+	await expect(original).toBeVisible();
+	await expect(dracula).toBeVisible();
 
-	// Each built-in row shows a colour swatch (surface fill + accent/fg dots) so the gallery is scannable.
-	const appSw = page.locator('.theme-row', { hasText: 'Original' }).locator('.np-swatch');
-	await expect(appSw).toBeVisible();
-	await expect(appSw.locator('.np-swatch-dot')).toHaveCount(2);
-});
-
-test('the app-bar theme dropdown shows swatches in its options', async ({ page }) => {
-	await gotoStudio(page);
-	// Open the title-bar theme quick-switch (the Select next to the "Theme" label) via its caret toggle.
-	await page.locator('.studio-bar .sb-select .np-select-caret').first().click();
-	// Each Select portals an (empty) menu <ul> to <body>; only the OPEN one renders option children, so
-	// target options directly. Built-in options carry a swatch (the dropdown is swatched, not just the panel).
-	const options = page.locator('.np-select-option');
-	await expect(options.first()).toBeVisible();
-	await expect(options.locator('.np-swatch').first()).toBeVisible();
-	await expect(
-		page.locator('.np-select-option', { hasText: 'Dracula' }).locator('.np-swatch')
-	).toHaveCount(1);
+	// Each card is painted in its own theme's surface color, so the gallery is easy to scan.
+	const surface = (card: typeof original) =>
+		card.locator('..').evaluate((el) => getComputedStyle(el).backgroundColor);
+	expect(await surface(dracula)).toBe('rgb(40, 42, 54)');
+	expect(await surface(original)).not.toBe(await surface(dracula));
 });
 
 test('picking a light built-in flips the whole studio chrome light', async ({ page }) => {
@@ -48,7 +37,7 @@ test('picking a light built-in flips the whole studio chrome light', async ({ pa
 	const before = await studioBg(page); // dark default (#0b0b0e)
 
 	await openSection(page, 'themes');
-	await page.locator('.theme-row', { hasText: 'Solarized Light' }).click();
+	await page.getByRole('button', { name: 'Solarized Light', exact: true }).click();
 
 	// The chrome backdrop must actually change (themes drive --ui-bg, not just the widget tokens)…
 	await expect.poll(() => studioBg(page)).not.toBe(before);
@@ -70,7 +59,7 @@ test('a colourless widget follows the theme: the analog clock hands track --np-f
 	const before = await handColor(); // default --np-fg ≈ white
 
 	await openSection(page, 'themes');
-	await page.locator('.theme-row', { hasText: 'Solarized Light' }).click();
+	await page.getByRole('button', { name: 'Solarized Light', exact: true }).click();
 
 	// Solarized Light sets --np-fg to a dark ink → the hands repaint dark (proves it tracks the token).
 	await expect.poll(handColor).not.toBe(before);
@@ -83,12 +72,10 @@ test('a colourless widget follows the theme: the analog clock hands track --np-f
 
 test('the studio draws a custom title bar with window controls', async ({ page }) => {
 	await gotoStudio(page);
-	const bar = page.locator('.studio-bar').first();
+	const bar = page.locator('.st-top');
 	await expect(bar).toBeVisible();
 	// The bar is the window drag region (borderless window — decorations:false).
 	expect(await bar.getAttribute('data-tauri-drag-region')).not.toBeNull();
-	// Minimize / maximize / close cluster is present (close is the styled red one).
-	await expect(bar.locator('.win-controls .winbtn')).toHaveCount(3);
-	await expect(bar.locator('.win-controls .winbtn-close')).toBeVisible();
-	await expect(bar.locator('img.sb-mascot')).toBeVisible();
+	for (const name of ['Minimize', 'Maximize or restore', 'Close'])
+		await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
 });

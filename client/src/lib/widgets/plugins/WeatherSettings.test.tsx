@@ -60,22 +60,20 @@ describe('WeatherSettings', () => {
 	});
 
 	it('prefills the form from weather_config_status and starts the live feed', async () => {
-		const { container, getByText } = renderPanel();
+		const { container, getByLabelText } = renderPanel();
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
 		const lon = container.querySelector('input[placeholder="-0.1276"]') as HTMLInputElement;
 		await waitFor(() => expect(lat.value).toBe('51.5072'));
 		expect(lon.value).toBe('-0.1276');
 		// Units mirror the loaded config; poll seconds are shown as minutes (1800s → 30min).
-		const unit = container.querySelector('select') as HTMLSelectElement;
-		expect(unit.value).toBe('fahrenheit');
+		expect(getByLabelText('Units')).toHaveTextContent('Fahrenheit');
 		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
 		expect(poll.value).toBe('30');
-		expect(getByText('configured')).toBeTruthy();
 		// The studio panel kicks the poll task so the badge has a live status to read.
 		expect(weatherConnect).toHaveBeenCalled();
 	});
 
-	it('shows "not configured" when the status is unconfigured', async () => {
+	it('shows blank coordinates and the default refresh when unconfigured', async () => {
 		vi.mocked(weatherConfigStatus).mockResolvedValue({
 			configured: false,
 			latitude: 0,
@@ -83,8 +81,8 @@ describe('WeatherSettings', () => {
 			unit: 'celsius',
 			pollSeconds: 900
 		});
-		const { findByText, container } = renderPanel();
-		expect(await findByText('not configured')).toBeTruthy();
+		const { container } = renderPanel();
+		await act(async () => {});
 		// Falsy lat/lon (0) round-trip to empty fields; default unit + 900s → 15min.
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
 		expect(lat.value).toBe('');
@@ -106,7 +104,7 @@ describe('WeatherSettings', () => {
 		await waitFor(() => expect(lat.value).toBe('51.5072'));
 		fireEvent.change(lat, { target: { value: '999' } });
 		expect(lat.getAttribute('aria-invalid')).toBe('true');
-		const save = getByRole('button', { name: /Save & fetch/ });
+		const save = getByRole('button', { name: 'Save' });
 		expect(save.hasAttribute('disabled')).toBe(true);
 		// A bad value must not reach the backend.
 		fireEvent.click(save);
@@ -122,15 +120,15 @@ describe('WeatherSettings', () => {
 	});
 
 	it('saves the parsed numeric config (minutes → seconds) then restarts the task in order', async () => {
-		const { container, getByRole } = renderPanel();
+		const { container, getByLabelText, getByRole } = renderPanel();
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
 		await waitFor(() => expect(lat.value).toBe('51.5072'));
-		const unit = container.querySelector('select') as HTMLSelectElement;
-		fireEvent.change(unit, { target: { value: 'celsius' } });
+		fireEvent.click(getByLabelText('Units'));
+		fireEvent.click(getByRole('option', { name: /Celsius/ }));
 		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
 		fireEvent.change(poll, { target: { value: '20' } });
 
-		fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
+		fireEvent.click(getByRole('button', { name: 'Save' }));
 
 		await waitFor(() =>
 			expect(saveWeatherConfig).toHaveBeenCalledWith({
@@ -148,12 +146,12 @@ describe('WeatherSettings', () => {
 		expect(save).toBeLessThan(restart);
 	});
 
-	it('shows the "Saved ✓" confirmation after a successful save', async () => {
+	it('shows the "Saved" confirmation after a successful save', async () => {
 		const { container, getByRole, findByText } = renderPanel();
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
 		await waitFor(() => expect(lat.value).toBe('51.5072'));
-		fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
-		expect(await findByText('Saved ✓')).toBeTruthy();
+		fireEvent.click(getByRole('button', { name: 'Save' }));
+		expect(await findByText('Saved')).toBeTruthy();
 	});
 
 	it('reflects the live weather.status sample in the badge', async () => {
@@ -171,18 +169,18 @@ describe('WeatherSettings', () => {
 		expect(getByText(/Connected/)).toBeTruthy();
 	});
 
-	it('auto-dismisses the "Saved ✓" tick after 2.5s', async () => {
+	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
 		vi.useFakeTimers();
 		try {
 			const { getByRole, getByText, queryByText } = renderPanel();
 			await act(async () => {}); // flush the prefill promises
-			fireEvent.click(getByRole('button', { name: /Save & fetch/ }));
+			fireEvent.click(getByRole('button', { name: 'Save' }));
 			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved ✓')).toBeTruthy();
+			expect(getByText('Saved')).toBeTruthy();
 			act(() => {
 				vi.advanceTimersByTime(2500);
 			});
-			expect(queryByText('Saved ✓')).toBeNull();
+			expect(queryByText('Saved')).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -191,9 +189,9 @@ describe('WeatherSettings', () => {
 	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
 		vi.mocked(weatherConnect).mockRejectedValue(new Error('no backend'));
 		vi.mocked(weatherConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container, findByText } = renderPanel();
+		const { container } = renderPanel();
 		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		expect(await findByText('not configured')).toBeTruthy();
+		await act(async () => {});
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
 		expect(lat.value).toBe('');
 	});
@@ -233,12 +231,11 @@ describe('WeatherSettings', () => {
 			unit: '', // unset → the || 'celsius' fallback
 			pollSeconds: 0 // unset → the || 900 fallback → 15 minutes
 		});
-		const { container } = renderPanel();
+		const { container, getByLabelText } = renderPanel();
 		await waitFor(() => expect(weatherConfigStatus).toHaveBeenCalled());
 		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
 		await waitFor(() => expect(poll.value).toBe('15'));
-		const unit = container.querySelector('select') as HTMLSelectElement;
-		expect(unit.value).toBe('celsius');
+		expect(getByLabelText('Units')).toHaveTextContent('Celsius');
 	});
 });
 

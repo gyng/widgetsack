@@ -36,3 +36,26 @@ it('offers the same preview on pointer and focus, dismisses it, and keeps activa
 	expect(onActivate).toHaveBeenCalledOnce();
 	expect(hidePreview).toHaveBeenCalledTimes(4);
 });
+
+it('opens the row actions under the row, and shows a sample above it', () => {
+	const view = render(
+		<CatalogEntryButton
+			spec={{ label: 'Network', hint: 'Click to add' }}
+			ariaLabel="Network"
+			sample={<i>Sample</i>}
+			more={<button type="button">Rename</button>}
+			showPreview={vi.fn()}
+			hidePreview={vi.fn()}
+			onActivate={vi.fn()}
+		/>
+	);
+	expect(view.getByText('Sample')).toBeVisible();
+	const more = view.getByRole('button', { name: 'More actions for Network' });
+	expect(more).toHaveAttribute('aria-expanded', 'false');
+	fireEvent.click(more);
+	expect(view.getByRole('group', { name: 'Network actions' })).toContainElement(
+		view.getByRole('button', { name: 'Rename' })
+	);
+	fireEvent.click(more);
+	expect(view.queryByRole('group')).toBeNull();
+});

@@ -22,20 +22,18 @@ afterEach(() => {
 
 describe('ControlsPanel', () => {
 	it('lists controls with their formatted bindings + the read-only built-in global shortcuts', () => {
-		const { getByText, getAllByText, queryByText } = render(
+		const { getByText } = render(
 			<ControlsPanel overrides={{}} onRebind={noop} onReset={noop} onResetAll={noop} />
 		);
 		expect(() => getByText(SAVE_LABEL)).not.toThrow();
 		expect(() => getByText('Ctrl+S')).not.toThrow();
-		// Desktop edit + rescue are OS-registered chords: shown, marked "built-in", never "Rebind".
-		const edit = getByText('Ctrl+Alt+E').closest('.cp-row') as HTMLElement;
-		expect(edit.textContent).toContain('Toggle desktop edit mode (global)');
-		const rescue = getByText('Ctrl+Alt+Shift+E').closest('.cp-row') as HTMLElement;
-		expect(rescue.textContent).toContain('Rescue all windows (global)');
-		expect(getAllByText('built-in').length).toBe(2);
-		expect(within(edit).queryByText('Rebind')).toBeNull();
-		expect(within(rescue).queryByText('Rebind')).toBeNull();
-		expect(queryByText('set in app')).toBeNull();
+		// Desktop edit + rescue are OS-registered chords: shown, never with a "Change" action.
+		const edit = getByText('Ctrl+Alt+E').closest('li') as HTMLElement;
+		expect(edit.textContent).toContain('Edit the desktop');
+		const rescue = getByText('Ctrl+Alt+Shift+E').closest('li') as HTMLElement;
+		expect(rescue.textContent).toContain('Rescue all windows');
+		expect(within(edit).queryByText('Change')).toBeNull();
+		expect(within(rescue).queryByText('Change')).toBeNull();
 	});
 
 	it.each([
@@ -46,9 +44,24 @@ describe('ControlsPanel', () => {
 		const { findByText, queryByText } = render(
 			<ControlsPanel overrides={{}} onRebind={noop} onReset={noop} onResetAll={noop} />
 		);
-		const row = (await findByText(keys)).closest('.cp-row') as HTMLElement;
-		expect(row.textContent).toContain('Toggle desktop edit mode (global)');
+		const row = (await findByText(keys)).closest('li') as HTMLElement;
+		expect(row.textContent).toContain('Edit the desktop');
 		expect(queryByText('Ctrl+Alt+E')).toBeNull();
+	});
+
+	it('resets a remapped gesture that cannot be captured here', () => {
+		const gesture = listControls().find((c) => c.triggers.some((t) => t.type !== 'key'))!;
+		const { container } = render(
+			<ControlsPanel
+				overrides={{ [gesture.id]: { triggers: gesture.triggers } }}
+				onRebind={noop}
+				onReset={noop}
+				onResetAll={noop}
+			/>
+		);
+		const row = container.querySelector(`[data-control="${gesture.id}"]`) as HTMLElement;
+		expect(within(row).getByText('Reset')).toBeTruthy();
+		expect(within(row).queryByText('Change')).toBeNull();
 	});
 
 	it('ignores a hotkey read that lands after unmount', async () => {
@@ -61,13 +74,13 @@ describe('ControlsPanel', () => {
 		await act(async () => resolve({ hotkey: 'Off', active: false, error: null }));
 	});
 
-	it('captures the next chord on Rebind and reports the new key trigger', () => {
+	it('captures the next chord on Change and reports the new key trigger', () => {
 		const onRebind = vi.fn();
 		const { getByText } = render(
 			<ControlsPanel overrides={{}} onRebind={onRebind} onReset={noop} onResetAll={noop} />
 		);
-		const row = getByText(SAVE_LABEL).closest('.cp-row') as HTMLElement;
-		fireEvent.click(within(row).getByText('Rebind'));
+		const row = getByText(SAVE_LABEL).closest('li') as HTMLElement;
+		fireEvent.click(within(row).getByText('Change'));
 		act(() => {
 			window.dispatchEvent(
 				new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, shiftKey: true })
@@ -91,21 +104,9 @@ describe('ControlsPanel', () => {
 				onResetAll={noop}
 			/>
 		);
-		const row = getByText(SAVE_LABEL).closest('.cp-row') as HTMLElement;
+		const row = getByText(SAVE_LABEL).closest('li') as HTMLElement;
 		fireEvent.click(within(row).getByTitle('Reset to default'));
 		expect(onReset).toHaveBeenCalledWith('studio.save');
-	});
-
-	// Regression: ControlsPanel renders inside the settings panel's `.pl-detail`. If its root were a
-	// `.rail-panel` (position: fixed, left:nav-w → right:0) it would cover the settings tab list and
-	// trap the user on the Controls tab. Keep the root a plain in-flow `.controls-panel` block.
-	it('renders a plain in-flow root, not a fixed .rail-panel that would cover the settings tabs', () => {
-		const { container } = render(
-			<ControlsPanel overrides={{}} onRebind={noop} onReset={noop} onResetAll={noop} />
-		);
-		const root = container.firstElementChild as HTMLElement;
-		expect(root.classList.contains('controls-panel')).toBe(true);
-		expect(root.classList.contains('rail-panel')).toBe(false);
 	});
 
 	it('Reset all fires the bulk reset', () => {
@@ -122,8 +123,8 @@ describe('ControlsPanel', () => {
 		const { getByText } = render(
 			<ControlsPanel overrides={{}} onRebind={onRebind} onReset={noop} onResetAll={noop} />
 		);
-		const row = getByText(SAVE_LABEL).closest('.cp-row') as HTMLElement;
-		fireEvent.click(within(row).getByText('Rebind'));
+		const row = getByText(SAVE_LABEL).closest('li') as HTMLElement;
+		fireEvent.click(within(row).getByText('Change'));
 		// While capturing, the prompt replaces the binding text.
 		expect(() => within(row).getByText(/Press keys/)).not.toThrow();
 		act(() => {
@@ -139,8 +140,8 @@ describe('ControlsPanel', () => {
 		const { getByText } = render(
 			<ControlsPanel overrides={{}} onRebind={onRebind} onReset={noop} onResetAll={noop} />
 		);
-		const row = getByText(SAVE_LABEL).closest('.cp-row') as HTMLElement;
-		fireEvent.click(within(row).getByText('Rebind'));
+		const row = getByText(SAVE_LABEL).closest('li') as HTMLElement;
+		fireEvent.click(within(row).getByText('Change'));
 		// A bare modifier must not end capture (you'd never be able to bind Ctrl+anything otherwise).
 		act(() => {
 			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', code: 'ControlLeft' }));
@@ -159,8 +160,8 @@ describe('ControlsPanel', () => {
 		const { getByText } = render(
 			<ControlsPanel overrides={{}} onRebind={onRebind} onReset={noop} onResetAll={noop} />
 		);
-		const row = getByText(SAVE_LABEL).closest('.cp-row') as HTMLElement;
-		fireEvent.click(within(row).getByText('Rebind'));
+		const row = getByText(SAVE_LABEL).closest('li') as HTMLElement;
+		fireEvent.click(within(row).getByText('Change'));
 		act(() => {
 			window.dispatchEvent(
 				new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', altKey: true, metaKey: true })
@@ -174,17 +175,16 @@ describe('ControlsPanel', () => {
 		});
 	});
 
-	it('shows the em-dash placeholder for a control whose triggers were cleared to none', () => {
+	it('shows None for a control whose triggers were cleared to none', () => {
 		// An override with an empty triggers array fully replaces the defaults → the row has no binding.
 		const overrides = { 'studio.save': { triggers: [] } };
 		const { getByText } = render(
 			<ControlsPanel overrides={overrides} onRebind={noop} onReset={noop} onResetAll={noop} />
 		);
-		const keys = getByText(SAVE_LABEL).closest('.cp-row')!.querySelector('.cp-keys')!;
-		expect(keys.textContent).toContain('—');
+		expect(getByText(SAVE_LABEL).closest('li')).toHaveTextContent('None');
 	});
 
-	it('flags a conflict on both colliding controls with a warning mark + aria-label', () => {
+	it('flags a conflict on both colliding controls in words', () => {
 		// Rebind Save onto Ctrl+Z, which collides with Undo (same studio scope) → both rows warn.
 		const overrides = {
 			'studio.save': { triggers: [{ type: 'key' as const, key: 'z', ctrl: true }] }
@@ -192,14 +192,8 @@ describe('ControlsPanel', () => {
 		const { getByText } = render(
 			<ControlsPanel overrides={overrides} onRebind={noop} onReset={noop} onResetAll={noop} />
 		);
-		const saveKeys = getByText(SAVE_LABEL).closest('.cp-row')!.querySelector('.cp-keys')!;
-		const undoKeys = getByText('Undo').closest('.cp-row')!.querySelector('.cp-keys')!;
-		// Both the remapped control and the one it shadows are marked.
-		expect(saveKeys.classList.contains('cp-conflict')).toBe(true);
-		expect(undoKeys.classList.contains('cp-conflict')).toBe(true);
-		// The visible warning glyph + the accessible description are both present.
-		expect(saveKeys.querySelector('.cp-conflict-mark')).not.toBeNull();
-		expect(saveKeys.getAttribute('aria-label')).toMatch(/conflicts with another control/);
-		expect(saveKeys.getAttribute('title')).toBe('Conflicts with another control');
+		// Both the remapped control and the one it shadows say so.
+		expect(getByText(SAVE_LABEL).closest('li')).toHaveTextContent('Ctrl+Z, used twice');
+		expect(getByText('Undo').closest('li')).toHaveTextContent('Ctrl+Z, used twice');
 	});
 });

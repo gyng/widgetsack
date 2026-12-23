@@ -50,17 +50,26 @@
 }
 .aq-value {
 	font-size: var(--aq-value-size, 1.7em);
-	font-weight: 700;
 	line-height: 1;
-	color: var(--aq-accent, var(--aq-band-color));
+	color: var(--aq-accent, inherit);
 }
 .aq-band {
 	font-size: var(--aq-band-size, var(--np-text-body, 14px));
 	line-height: var(--np-line-body, 20px);
-	color: var(--aq-accent, var(--aq-band-color));
+	color: var(--aq-accent, inherit);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+/* The band's color is a mark, not the text, so it stays readable on any wallpaper. */
+.aq-band::before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--aq-accent, var(--aq-band-color));
 }
 .aq-detail {
 	display: flex;

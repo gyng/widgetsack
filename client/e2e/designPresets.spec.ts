@@ -1,6 +1,12 @@
-import { test, expect } from '@playwright/test';
-import { gotoStudio, openSection, addWidget } from './helpers';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { addWidget, gotoStudio, openPart, openSection, properties, studioPage } from './helpers';
 import { designPresetTokens, type DesignDensity } from '../src/lib/core/designPresets';
+
+/** Choose `option` in the shared Select called `name`. */
+async function pick(page: Page, scope: Locator, name: string, option: string): Promise<void> {
+	await scope.getByRole('combobox', { name, exact: true }).click();
+	await page.getByRole('option', { name: option, exact: true }).click();
+}
 
 test('inherited widgets and shared tool controls follow every density', async ({ page }) => {
 	await gotoStudio(page);
@@ -58,20 +64,15 @@ test('design presets apply to global or widget tokens in one undoable edit', asy
 			getComputedStyle(document.documentElement).getPropertyValue('--np-text-body').trim()
 		);
 	const original = await rootBody();
-	await page.getByRole('combobox', { name: 'Design style', exact: true }).click();
-	await page.locator('.np-select-menu').getByRole('option', { name: 'Soft', exact: true }).click();
+	await openPart(studioPage(page), 'Edit colors');
+	await pick(page, studioPage(page), 'Design style', 'Soft');
 	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
 	await expect.poll(rootBody).toBe('20px');
 	await page.keyboard.press('Control+z');
 	await expect.poll(rootBody).toBe(original);
 	const widget = await addWidget(page, 'Text');
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
-	await page.locator('.inspector details.tokens > summary').click();
-	await page.getByRole('combobox', { name: 'Design density', exact: true }).click();
-	await page
-		.locator('.np-select-menu')
-		.getByRole('option', { name: 'Comfortable', exact: true })
-		.click();
+	await openPart(properties(page), 'Appearance');
+	await pick(page, properties(page), 'Design density', 'Comfortable');
 	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
 	await expect(widget).toHaveCSS('--np-text-body', '16px');
 	expect(await rootBody()).toBe(original);
@@ -84,22 +85,18 @@ test('presentation presets affect one placement or the layout without changing r
 }) => {
 	await gotoStudio(page);
 	await addWidget(page, 'Clock');
-	await page.getByRole('button', { name: 'Save as custom widget', exact: true }).click();
+	await page.getByRole('button', { name: 'Save to My widgets', exact: true }).click();
 	const group = page.locator('.world .widget.selected[data-group]');
 	const groupId = await group.getAttribute('data-id');
-	await page.locator('.inspector').getByRole('tab', { name: 'Appearance', exact: true }).click();
-	await page.locator('.inspector details.tokens > summary').click();
-	const options = page.getByRole('group', { name: 'Widget presentation' });
-	await options.getByRole('button', { name: /Minimal/ }).click();
+	await openPart(properties(page), 'Appearance');
+	await pick(page, properties(page), 'Widget presentation', 'Minimal');
 	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
 	await expect(group).toHaveCSS('--np-presentation-mode', 'minimal');
 	await page.keyboard.press('Control+z');
 	await expect(group).not.toHaveCSS('--np-presentation-mode', 'minimal');
 	await openSection(page, 'themes');
-	await page
-		.getByRole('group', { name: 'Widget presentation' })
-		.getByRole('button', { name: /Detailed/ })
-		.click();
+	await openPart(studioPage(page), 'Edit colors');
+	await pick(page, studioPage(page), 'Widget presentation', 'Detailed');
 	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
 	await expect(page.locator(`.world [data-id="${groupId}"][data-group]`)).toHaveCSS(
 		'--np-presentation-mode',

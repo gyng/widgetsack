@@ -49,7 +49,6 @@ export type Themes = {
 	setThemeDraft: (css: string) => void;
 	themeDraftName: string;
 	setThemeDraftName: (name: string) => void;
-	themeNameRef: React.RefObject<HTMLInputElement | null>;
 	/** The draft (name or CSS) differs from what the editor opened with — the close paths confirm. */
 	themeEditorDirty: boolean;
 	/** Why the open draft can't be saved (unclosed `{` / comment), or null when it can. */
@@ -155,12 +154,11 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 	});
 	const themeEditorDirty =
 		themeEditorOpen && (themeDraftName !== themeOpened.name || themeDraft !== themeOpened.css);
-	const themeNameRef = useRef<HTMLInputElement | null>(null);
 	const themeTriggerRef = useRef<HTMLElement | null>(null);
 	const themeOpenPrev = useRef(false);
 	useEffect(() => {
-		if (themeEditorOpen && !themeOpenPrev.current) themeNameRef.current?.focus();
-		else if (!themeEditorOpen && themeOpenPrev.current) themeTriggerRef.current?.focus?.();
+		// Opening is the dialog's job (it focuses its name field); closing returns to the control that opened it.
+		if (!themeEditorOpen && themeOpenPrev.current) themeTriggerRef.current?.focus?.();
 		themeOpenPrev.current = themeEditorOpen;
 	}, [themeEditorOpen]);
 	// Open the editor on a SPECIFIC theme (the per-row ✎) or, with no name, the active theme (the
@@ -327,7 +325,6 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		setThemeDraft,
 		themeDraftName,
 		setThemeDraftName,
-		themeNameRef,
 		themeEditorDirty,
 		themeDraftError,
 		openThemeEditor,

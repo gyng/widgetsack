@@ -8,9 +8,8 @@
 /* Placeholder shown while the CodeMirror chunk loads (sized to avoid a layout jump). */
 .css-editor-loading {
 	min-height: 46px;
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-control);
-	background: var(--ui-raised);
+	border: 1px solid var(--ui-control-line);
+	border-radius: 5px;
 }
 
 .css-editor .cm-editor {

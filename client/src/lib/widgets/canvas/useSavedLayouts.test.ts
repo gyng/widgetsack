@@ -31,7 +31,7 @@ function monitorWith(id = 'w1'): MonitorLayout {
 
 // The hook only reads `monitorRef` + the four scalar deps; build a minimal harness.
 type Opts = {
-	navSection?: 'saved-layouts' | 'settings';
+	navSection?: 'sacks' | 'settings';
 	editingDefId?: string | null;
 	monitor?: MonitorLayout;
 };
@@ -41,7 +41,7 @@ function setup(opts: Opts = {}) {
 	const hook = renderHook(() =>
 		useSavedLayouts({
 			studio: true,
-			navSection: opts.navSection ?? 'saved-layouts',
+			navSection: opts.navSection ?? 'sacks',
 			editingDefId: opts.editingDefId ?? null,
 			monitorRef,
 			commitOp
@@ -70,7 +70,7 @@ afterEach(() => {
 describe('section load', () => {
 	it('loads the layout names when the Saved-layouts section is open', async () => {
 		listLayouts.mockResolvedValue(['Home', 'Work']);
-		const { result } = setup({ navSection: 'saved-layouts' });
+		const { result } = setup({ navSection: 'sacks' });
 		await waitFor(() => expect(result.current.layoutNames).toEqual(['Home', 'Work']));
 	});
 

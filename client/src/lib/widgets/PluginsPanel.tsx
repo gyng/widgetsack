@@ -1,9 +1,7 @@
-// Plugins section (extracted from Canvas): the registered-plugin list (with live status dots) +
-// the selected plugin's detail/settings pane. Which plugin is selected stays Canvas state (it
-// survives section switches); everything else — the failed-registration rows, the settings panel
-// behind its ErrorBoundary, the sources/widget-types fallback — renders here. Lazy-loaded like
-// the other studio panels, so the overlay never fetches it.
-import { useMemo, useState } from 'react';
+// The Plugins page: one row per plugin (name, live status) that opens in place to its settings, then
+// the installed packages. Which plugin is open stays Canvas state (it survives page switches).
+// Lazy-loaded like the other studio panels, so the overlay never fetches it.
+import { useId, useState } from 'react';
 import { useStore } from '../../stores/createStore';
 import type { TelemetryHub } from '../core/telemetry';
 import { statusDotFrom, type Plugin } from './plugin';
@@ -21,6 +19,8 @@ import {
 import ErrorBoundary from './ErrorBoundary';
 import SensorList from './SensorList';
 import { useSensor } from './useSensor';
+import { Action, Field, Head, Input, Label, Note, Switch } from '../studio/kit';
+import { Fact, Line, Lines, PageSection, useOpenSection } from './settingsRows';
 
 type Props = {
 	hub: TelemetryHub;
@@ -29,14 +29,16 @@ type Props = {
 	onSelect: (id: string) => void;
 };
 
-// What a package row says under its name: contents when healthy, the failure when not.
+// What a package row says under its name: what it holds and where it came from.
 function packageSubtext(row: PackageRow): string {
-	if (row.error) return 'failed to load';
 	const parts: string[] = [];
 	if (row.templates) parts.push(`${row.templates} template${row.templates === 1 ? '' : 's'}`);
-	if (row.themeName) parts.push(`theme “${row.themeName}”`);
+	if (row.themeName) parts.push(`theme ${row.themeName}`);
 	if (row.sensors) parts.push(`${row.sensors} sensor${row.sensors === 1 ? '' : 's'}`);
-	return parts.length ? parts.join(' · ') : 'empty';
+	if (!parts.length) parts.push('Empty');
+	if (row.hosts.length) parts.push(`uses ${row.hosts.join(', ')}`);
+	if (row.installedFrom) parts.push(`from ${row.installedFrom}`);
+	return parts.join(', ');
 }
 
 // The per-row state of the manual update-check flow (local to the row — closing the panel resets
@@ -48,27 +50,25 @@ type UpdateState =
 	| { kind: 'update'; current: string; latest: string }
 	| { kind: 'error'; message: string };
 
-// One third-party package row: opt-in enable toggle + name/version + a contents line; a parse
-// failure shows as an untoggleable warn row (the reason rides the title), dropped-template
-// warnings keep the toggle but carry a warn dot. Rows installed from a URL also show their
-// source plus manual "Check updates"/Update actions; Remove works for every row (a hand-dropped
-// folder is still just a directory).
+// One third-party package: an opt-in switch, what it holds, and any problem spelled out. A package
+// that failed to parse can't be switched on. Rows installed from a URL can check for updates; every
+// row can be removed (a hand-dropped folder is still just a directory).
 function PackageItem({ row, enabled }: { row: PackageRow; enabled: boolean }) {
-	const warn = row.error ?? (row.warnings.length ? row.warnings.join('\n') : null);
+	const switchId = useId();
 	const [update, setUpdate] = useState<UpdateState>({ kind: 'idle' });
 	const busy = update.kind === 'busy';
 
 	const onCheck = async () => {
-		setUpdate({ kind: 'busy', label: 'checking…' });
+		setUpdate({ kind: 'busy', label: 'Checking…' });
 		const r = await checkPackageUpdate(row.id);
 		if (!r.ok) setUpdate({ kind: 'error', message: r.error });
 		else if (r.updateAvailable) setUpdate({ kind: 'update', current: r.current, latest: r.latest });
 		else setUpdate({ kind: 'current' });
 	};
 	const onUpdate = async () => {
-		setUpdate({ kind: 'busy', label: 'updating…' });
+		setUpdate({ kind: 'busy', label: 'Updating…' });
 		const r = await updatePackage(row.id);
-		if (!r.ok) setUpdate({ kind: 'error', message: r.error ?? 'update failed' });
+		if (!r.ok) setUpdate({ kind: 'error', message: r.error ?? 'Update failed' });
 		else setUpdate({ kind: 'idle' });
 	};
 	// Destructive → still a confirm(); the failure reason shows inline on the row, not in an alert.
@@ -76,74 +76,90 @@ function PackageItem({ row, enabled }: { row: PackageRow; enabled: boolean }) {
 		if (!window.confirm(`Remove the package “${row.name}”? Its folder is deleted from disk.`)) {
 			return;
 		}
-		setUpdate({ kind: 'busy', label: 'removing…' });
+		setUpdate({ kind: 'busy', label: 'Removing…' });
 		const r = await removePackage(row.id);
 		if (!r.ok) setUpdate({ kind: 'error', message: `Remove failed: ${r.error}` });
 		else setUpdate({ kind: 'idle' });
 	};
 
 	return (
-		<div
-			className={['pkg-item', row.error && 'pl-failed'].filter(Boolean).join(' ')}
-			title={warn ?? row.description ?? ''}
-		>
-			<label className="pkg-toggle">
-				<input
-					type="checkbox"
-					checked={enabled}
-					disabled={!!row.error}
-					aria-label={`Enable ${row.name}`}
-					onChange={(e) =>
-						// togglePackage composes the full first-enable consent message (flagged theme
-						// CSS and/or network hosts, one dialog) — the panel just asks it.
-						void togglePackage(row.id, e.currentTarget.checked, (message) =>
-							window.confirm(message)
-						)
+		<div data-package={row.id}>
+			<Lines>
+				<Line
+					controlId={switchId}
+					title={row.description}
+					name={
+						<>
+							{row.name}
+							{row.version && <span className="st-mute"> {row.version}</span>}
+						</>
+					}
+					actions={
+						<>
+							{row.installedFrom && (
+								<Action
+									aria-label={`Check ${row.name} for updates`}
+									disabled={busy}
+									onClick={() => void onCheck()}
+								>
+									Check for updates
+								</Action>
+							)}
+							<Action
+								tone="danger"
+								aria-label={`Remove ${row.name}`}
+								disabled={busy}
+								onClick={() => void onRemove()}
+							>
+								Remove
+							</Action>
+						</>
+					}
+					end={
+						<Switch
+							id={switchId}
+							checked={enabled}
+							disabled={!!row.error}
+							aria-label={`Enable ${row.name}`}
+							onChange={(e) =>
+								// togglePackage composes the full first-enable consent message (flagged theme
+								// CSS and/or network hosts, one dialog) — the panel just asks it.
+								void togglePackage(row.id, e.currentTarget.checked, (message) =>
+									window.confirm(message)
+								)
+							}
+						/>
 					}
 				/>
-				<span className="pkg-name">{row.name}</span>
-				{row.version && <span className="dim">v{row.version}</span>}
-				{warn && <span className="pl-dot pl-dot--warn" aria-label="Package warning" />}
-			</label>
-			<span className="pkg-sub dim">{packageSubtext(row)}</span>
-			{row.hosts.length > 0 && (
-				<span className="pkg-sub pkg-net dim">network: {row.hosts.join(', ')}</span>
+			</Lines>
+			{row.error ? (
+				<Note tone="error">Could not load: {row.error}</Note>
+			) : (
+				<Note>{packageSubtext(row)}</Note>
 			)}
-			{row.installedFrom && <span className="pkg-sub pkg-src dim">from {row.installedFrom}</span>}
-			{/* Enabled, but an update/edit changed what was approved — those parts stay off until
-			    the user re-runs the enable prompt. */}
-			{row.pendingConsent.length > 0 && (
-				<span className="pkg-sub pkg-consent" role="status">
-					Needs re-approval: {row.pendingConsent.join(', ')} — toggle off and on to review
-				</span>
-			)}
-			<div className="pkg-actions">
-				{row.installedFrom && (
-					<button type="button" disabled={busy} onClick={() => void onCheck()}>
-						Check updates
-					</button>
+			{row.warnings.length > 0 && <Note>Skipped: {row.warnings.join('; ')}</Note>}
+			<div role="status">
+				{/* Enabled, but an update/edit changed what was approved — those parts stay off until
+				    the user re-runs the enable prompt. */}
+				{row.pendingConsent.length > 0 && (
+					<Note>
+						Turn off and on again to approve what changed: {row.pendingConsent.join(', ')}
+					</Note>
 				)}
+				{update.kind === 'busy' && <Note>{update.label}</Note>}
+				{update.kind === 'current' && <Note>Up to date</Note>}
 				{update.kind === 'update' && (
-					<button type="button" className="pkg-update" onClick={() => void onUpdate()}>
-						Update
-					</button>
-				)}
-				<button type="button" className="rp-danger" disabled={busy} onClick={() => void onRemove()}>
-					Remove
-				</button>
-				{update.kind === 'busy' && <span className="pkg-status dim">{update.label}</span>}
-				{update.kind === 'current' && <span className="pkg-status dim">up to date</span>}
-				{update.kind === 'update' && (
-					<span className="pkg-status">
-						v{update.current} → v{update.latest} available
-					</span>
-				)}
-				{update.kind === 'error' && (
-					<span className="pkg-status pkg-status--err" title={update.message}>
-						{update.message}
-					</span>
+					<Note>
+						Version {update.latest} is available. You have {update.current}.
+					</Note>
 				)}
 			</div>
+			{update.kind === 'update' && (
+				<Action aria-label={`Update ${row.name}`} onClick={() => void onUpdate()}>
+					Update
+				</Action>
+			)}
+			{update.kind === 'error' && <Note tone="error">{update.message}</Note>}
 		</div>
 	);
 }
@@ -178,188 +194,138 @@ function InstallPackageForm() {
 	};
 	return (
 		<form
-			className="pkg-install"
 			onSubmit={(e) => {
 				e.preventDefault();
 				void onSubmit();
 			}}
 		>
-			<label className="pkg-install-field">
-				<span>Install a package</span>
-				<input
-					type="text"
-					value={source}
-					placeholder="owner/repo or manifest URL"
-					aria-label="Package source"
-					spellCheck={false}
-					disabled={busy}
-					onChange={(e) => setSource(e.currentTarget.value)}
-				/>
-			</label>
-			<button type="submit" disabled={busy || !source.trim()}>
-				{busy ? 'Installing…' : 'Install'}
-			</button>
-			{state.kind === 'error' && (
-				<div className="pkg-status pkg-status--err" role="alert" title={state.message}>
-					Install failed: {state.message}
-				</div>
-			)}
-			{state.kind === 'ok' && (
-				<div className="pkg-status" role="status">
-					Installed “{state.name}” — enable it below to use its templates.
-				</div>
-			)}
+			<Field label="Install a package">
+				<span className="st-with-action">
+					<Input
+						value={source}
+						placeholder="owner/repo or manifest URL"
+						aria-label="Package source"
+						disabled={busy}
+						onChange={(e) => setSource(e.currentTarget.value)}
+					/>
+					<Action type="submit" disabled={busy || !source.trim()}>
+						{busy ? 'Installing…' : 'Install'}
+					</Action>
+				</span>
+			</Field>
+			{state.kind === 'error' && <Note tone="error">Install failed: {state.message}</Note>}
+			<div role="status">
+				{state.kind === 'ok' && (
+					<Note tone="ok">Installed {state.name}. Turn it on below to use it.</Note>
+				)}
+			</div>
 		</form>
 	);
 }
 
-// One Plugins-list status dot: subscribes to the plugin's declared status sensor (the same
-// `*.status` text samples the detail panels read) and renders an ok/warn/off dot. A component
-// (not inline JSX) so the useSensor hook count stays constant per list row.
-function PluginListEntry({
-	hub,
-	sensor,
-	name,
-	id
-}: {
-	hub: TelemetryHub;
-	sensor?: string;
-	name: string;
-	id: string;
-}) {
-	const state = useSensor(hub, sensor ?? '__none__');
-	if (!sensor)
-		return (
-			<>
-				<span className="pl-dot-slot" aria-hidden="true" />
-				<span className="pl-name">{name}</span>
-			</>
-		);
-	const dot = statusDotFrom(state.value?.kind === 'text' ? state.value.value : null);
+// A plugin's live status, from its declared status sensor. A component (not inline) so the useSensor
+// hook count stays constant per row.
+function PluginStatus({ hub, sensor }: { hub: TelemetryHub; sensor: string }) {
+	const { value } = useSensor(hub, sensor);
+	return statusDotFrom(value?.kind === 'text' ? value.value : null).label;
+}
+
+// What a plugin adds, for one that ships no settings of its own.
+function PluginContents({ hub, plugin }: { hub: TelemetryHub; plugin: Plugin }) {
+	const { sources = [], widgets = [] } = plugin;
+	if (!sources.length && !widgets.length) return <Note>This plugin has no settings.</Note>;
 	return (
 		<>
-			<span className={`pl-dot pl-dot--${dot.state}`} title={dot.label} aria-label={dot.label} />
-			<span className="pl-name">
-				<span>{name}</span>
-				<span id={`plugin-status-${id}`} className={`pl-status-text pl-status-text--${dot.state}`}>
-					{dot.label}
-				</span>
-			</span>
+			{sources.map((s) => {
+				const ids = s.catalog?.() ?? [];
+				return (
+					<div key={s.id}>
+						<Fact label={s.id}>
+							<span className="st-mute">
+								{ids.length} sensor{ids.length === 1 ? '' : 's'}
+							</span>
+						</Fact>
+						{ids.length > 0 && <SensorList hub={hub} ids={ids} />}
+					</div>
+				);
+			})}
+			{widgets.length > 0 && (
+				<>
+					<Label>Widgets</Label>
+					<Lines>
+						{widgets.map(({ meta }) => (
+							<Line
+								key={meta.type}
+								name={meta.label ?? meta.type}
+								meta={meta.label ? meta.type : undefined}
+							/>
+						))}
+					</Lines>
+				</>
+			)}
 		</>
 	);
 }
 
 export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Props) {
-	const selectedPlugin = useMemo(
-		() => plugins.find((p) => p.id === selectedId) ?? null,
-		[plugins, selectedId]
-	);
+	const { root, markClicked } = useOpenSection(selectedId ?? '');
 	// Third-party plugin packages (plugins/<id>/plugin.json dirs) + the opt-in enabled allowlist.
 	const packageRows = useStore(packagesStore);
 	const enabledIds = useStore(enabledPackages);
-	// Capitalized so it can be used as a JSX element when the plugin ships a settings panel.
-	const SelectedPluginSettings = selectedPlugin?.settings ?? null;
 	return (
-		<div className="rail-panel plugins-panel">
-			<div className="pl-list">
-				<div className="rp-hd">Plugins</div>
-				{plugins.length ? (
-					plugins.map((p) => (
-						<button
-							key={p.id}
-							type="button"
-							aria-label={p.name}
-							aria-current={p.id === selectedId ? 'page' : undefined}
-							aria-describedby={p.statusSensor ? `plugin-status-${p.id}` : undefined}
-							className={['pl-item', p.id === selectedId && 'cur'].filter(Boolean).join(' ')}
-							onClick={() => onSelect(p.id)}
-						>
-							<PluginListEntry hub={hub} sensor={p.statusSensor} name={p.name} id={p.id} />
-						</button>
-					))
-				) : (
-					<div className="rp-stub">No plugins registered.</div>
-				)}
-				{/* Plugins whose registration threw (registerBuiltinPlugins caught it):
-				    they never reach pluginList, so list them as inert warn rows. */}
-				{pluginLoadErrors().map((e) => (
-					<div key={e.id} className="pl-item pl-failed" title={e.error}>
-						<span className="pl-dot pl-dot--warn" aria-label="Failed to load" />
-						<span className="pl-name">
-							<span>{e.name}</span>
-							<span className="pl-status-text pl-status-text--warn">failed to load</span>
-						</span>
-					</div>
-				))}
-				{/* Third-party packages: declarative template/theme bundles dropped into the app-config
-				    plugins/ dir. Opt-in — discovered packages start disabled. */}
-				<div className="rp-hd">Packages</div>
+		<div ref={root}>
+			<Head title="Plugins" />
+			{plugins.map((p) => {
+				const Settings = p.settings;
+				return (
+					<PageSection
+						key={p.id}
+						id={p.id}
+						title={p.name}
+						meta={p.statusSensor && <PluginStatus hub={hub} sensor={p.statusSensor} />}
+						open={p.id === selectedId}
+						onToggle={(open) => {
+							markClicked(p.id);
+							onSelect(open ? p.id : '');
+						}}
+					>
+						{p.description && (
+							<div className="st-intro">
+								<Note>{p.description}</Note>
+							</div>
+						)}
+						{Settings ? (
+							// A throwing panel degrades to an inline error, not a blank page.
+							<ErrorBoundary label={`${p.name} settings`}>
+								<Settings />
+							</ErrorBoundary>
+						) : (
+							<PluginContents hub={hub} plugin={p} />
+						)}
+					</PageSection>
+				);
+			})}
+			{!plugins.length && <Note>No plugins.</Note>}
+			{/* Plugins whose registration threw (registerBuiltinPlugins caught it): they never reach
+			    pluginList, so they are listed here with the reason. */}
+			{pluginLoadErrors().map((e) => (
+				<Fact key={e.id} label={e.name} help={e.error}>
+					<span className="st-note" data-tone="error">
+						Could not load
+					</span>
+				</Fact>
+			))}
+			{/* Declarative template/theme bundles dropped into the app-config plugins/ dir. Opt-in —
+			    discovered packages start disabled. */}
+			<div className="st-packages">
+				<Label>Packages</Label>
 				<InstallPackageForm />
 				{packageRows.length ? (
 					packageRows.map((r) => (
 						<PackageItem key={r.id} row={r} enabled={enabledIds.includes(r.id)} />
 					))
 				) : (
-					<div className="pkg-empty">
-						<strong>No packages installed</strong>
-						<p>Add a package to get more themes and widgets. Paste its source above to install.</p>
-					</div>
-				)}
-			</div>
-			<div className="pl-detail">
-				{!selectedPlugin ? (
-					<div className="rp-stub">Select a plugin to view its settings.</div>
-				) : (
-					<>
-						<h2 className="pl-title">{selectedPlugin.name}</h2>
-						{selectedPlugin.description && (
-							<div className="pl-desc">{selectedPlugin.description}</div>
-						)}
-						{SelectedPluginSettings ? (
-							// Keyed by plugin so a healthy panel never inherits a stale crash
-							// state; a throwing panel degrades to an inline error, not a blank
-							// studio rail.
-							<ErrorBoundary key={selectedPlugin.id} label={`${selectedPlugin.name} settings`}>
-								<SelectedPluginSettings />
-							</ErrorBoundary>
-						) : (
-							<>
-								{!!selectedPlugin.sources?.length && (
-									<>
-										<div className="rp-hd">Sources</div>
-										{selectedPlugin.sources.map((s) => {
-											const ids = s.catalog?.() ?? [];
-											return (
-												<div key={s.id} className="pl-source">
-													<div className="rp-row">
-														<span>{s.id}</span>
-														<span className="dim">{ids.length} sensors</span>
-													</div>
-													{ids.length > 0 && <SensorList hub={hub} ids={ids} />}
-												</div>
-											);
-										})}
-									</>
-								)}
-								{!!selectedPlugin.widgets?.length && (
-									<>
-										<div className="rp-hd">Widget types</div>
-										<div className="rp-list">
-											{selectedPlugin.widgets.map((w) => (
-												<div key={w.meta.type} className="rp-row">
-													<span>{w.meta.label ?? w.meta.type}</span>
-													<span className="dim">{w.meta.type}</span>
-												</div>
-											))}
-										</div>
-									</>
-								)}
-								{!selectedPlugin.sources?.length && !selectedPlugin.widgets?.length && (
-									<div className="rp-stub">This plugin has no configurable settings.</div>
-								)}
-							</>
-						)}
-					</>
+					<Note>None installed. Packages add themes and widgets.</Note>
 				)}
 			</div>
 		</div>

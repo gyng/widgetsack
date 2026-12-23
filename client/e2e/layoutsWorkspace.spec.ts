@@ -1,22 +1,31 @@
-import { test, expect } from '@playwright/test';
-import { gotoStudio, addWidget, openSection } from './helpers';
+import { test, expect, type Locator } from '@playwright/test';
+import {
+	addWidget,
+	gotoStudio,
+	leftColumn,
+	openCatalog,
+	openPart,
+	openSection,
+	properties
+} from './helpers';
 
 test('Custom templates become named reusable widgets and preserve browsing state', async ({
 	page
 }) => {
 	await gotoStudio(page);
-	await page.locator('[data-section="widget-designer"]').click();
-	const list = page.locator('.designer-list');
-	const templates = list
-		.locator('.palette-section')
-		.filter({ has: page.locator('summary', { hasText: /^Templates/ }) });
-	await templates.locator(':scope > summary').click();
-	await expect(templates).not.toHaveAttribute('open');
+	await openSection(page, 'widget-designer');
+	const list = leftColumn(page);
+	const templates = list.getByRole('button', { name: 'Templates section', exact: true });
+	const network = list.getByRole('button', { name: 'Network', exact: true });
+	await templates.click();
+	await expect(templates).toHaveAttribute('aria-expanded', 'false');
+	await expect(network).toHaveCount(0);
+	// A search looks inside closed groups too.
 	const search = list.getByRole('searchbox');
 	await search.fill('Network');
-	await expect(templates).toHaveAttribute('open');
-	await list.getByRole('button', { name: 'Network', exact: true }).click();
-	await expect(page.locator('.def-banner')).toContainText('read-only');
+	await network.click();
+	await expect(page.locator('.def-banner')).toContainText('Previewing Network');
+	await list.getByRole('button', { name: 'More actions for Network', exact: true }).click();
 	await list.getByRole('button', { name: 'Use Network template', exact: true }).click();
 	const name = list.getByRole('textbox', { name: 'Custom widget name' });
 	await name.fill('Desk traffic');
@@ -24,14 +33,10 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	await expect(page.locator('.def-banner')).toContainText('Desk traffic');
 	await page.locator('.def-banner').getByRole('button', { name: 'Done', exact: true }).click();
 	await search.fill('');
-	await expect(templates).not.toHaveAttribute('open');
+	await expect(templates).toHaveAttribute('aria-expanded', 'false');
 	await expect(list.getByRole('button', { name: 'Desk traffic', exact: true })).toBeVisible();
-	await page.locator('[data-section="layouts"]').click();
-	await page.getByRole('tab', { name: 'My widgets', exact: true }).click();
-	await page
-		.locator('.inspector')
-		.getByRole('button', { name: /^Desk traffic/ })
-		.click();
+	const catalog = await openCatalog(page);
+	await catalog.getByRole('button', { name: 'Desk traffic', exact: true }).click();
 	const meters = page.locator('.widget[data-def]');
 	const beforeUndo = await meters.count();
 	await expect(page.locator('.widget.selected')).toHaveCount(4);
@@ -39,168 +44,176 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	await expect(meters).toHaveCount(beforeUndo - 4);
 });
 
-test('Custom editing hides monitor navigation and keeps the definition banner clear', async ({
+test('Custom editing locks the monitor picker and keeps the definition banner clear', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1024, height: 768 });
 	await gotoStudio(page);
-	await page.locator('[data-section="widget-designer"]').click();
-	await page.getByRole('button', { name: /New custom widget/ }).click();
-	await page.getByRole('dialog').getByText('Advanced', { exact: true }).click();
-	await page.getByRole('button', { name: 'Create blank widget' }).click();
+	const picker = page.getByRole('combobox', { name: 'Monitor', exact: true });
+	await expect(picker).toBeEnabled();
+	await openSection(page, 'widget-designer');
+	await page.getByRole('button', { name: 'New custom widget', exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Create blank widget' }).click();
 	await expect(page.locator('.def-banner')).toContainText('Editing');
-	await expect(page.getByRole('combobox', { name: 'Canvas monitor', exact: true })).toHaveCount(0);
-	const banner = await page.locator('.def-banner').boundingBox();
-	const toolbar = await page.locator('.studio-subbar').boundingBox();
-	expect(banner!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height);
-	expect(banner!.width).toBeLessThan(480);
+	await expect(picker).toBeDisabled();
+	const banner = (await page.locator('.def-banner').boundingBox())!;
+	const top = (await page.locator('.st-top').boundingBox())!;
+	const left = (await leftColumn(page).boundingBox())!;
+	const right = (await properties(page).boundingBox())!;
+	expect(banner.y).toBeGreaterThanOrEqual(top.y + top.height);
+	expect(banner.x).toBeGreaterThanOrEqual(left.x + left.width);
+	expect(banner.x + banner.width).toBeLessThanOrEqual(right.x);
 });
 
-test('compact Layouts keeps canvas tools visible and swaps properties for Assistant', async ({
-	page
-}) => {
+test('compact Layouts keeps canvas tools and properties visible', async ({ page }) => {
 	await page.setViewportSize({ width: 980, height: 680 });
 	await gotoStudio(page);
-	const tools = page.locator('.studio-subbar');
+	const tools = page.locator('.st-bottom');
 	await expect(tools.getByRole('button', { name: 'Fit', exact: true })).toBeVisible();
 	expect(await tools.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-	await page.getByRole('tab', { name: 'Assistant', exact: true }).click();
-	await expect(page.locator('.studio-assistant')).toBeVisible();
-	expect((await page.locator('.canvas.studio').boundingBox())!.width).toBeGreaterThanOrEqual(400);
-	await expect(page.locator('.inspector .detail-tabs')).not.toBeVisible();
+	await expect(properties(page)).toHaveAccessibleName('Properties');
+	const left = (await leftColumn(page).boundingBox())!;
+	expect((await properties(page).boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(
+		380
+	);
 	await tools.getByRole('button', { name: 'Canvas options' }).click();
-	await expect(page.getByLabel('into grids', { exact: true })).toBeVisible();
+	const grids = page.getByRole('checkbox', { name: 'Into grids', exact: true });
+	await expect(grids).toBeVisible();
 	await page.keyboard.press('Escape');
+	await expect(grids).not.toBeVisible();
 });
 
 test('catalog stays docked, remembers collapsed sections and keeps search visible', async ({
 	page
 }) => {
 	await gotoStudio(page);
-	const catalog = page.locator('.inspector .add-panel');
-	await expect(catalog).toHaveAttribute('open', '');
-	const section = catalog.locator('.palette-section').first();
-	const summary = section.locator(':scope > summary');
-	await expect(summary).toHaveText(/.+ \(\d+\)/);
-	const heading = await summary.textContent();
-	await summary.click();
-	await expect(section).not.toHaveAttribute('open');
+	const catalog = await openCatalog(page);
+	const gauge = catalog.getByRole('button', { name: /^Gauge —/ });
+	const heading = catalog
+		.getByRole('region')
+		.filter({ has: page.getByRole('button', { name: /^Gauge —/ }) })
+		.getByRole('button', { name: / section$/ });
+	const label = (await heading.getAttribute('aria-label'))!;
+	const section = catalog.getByRole('button', { name: label, exact: true });
+	await expect(section).toHaveAttribute('aria-expanded', 'true');
+	await section.click();
+	await expect(section).toHaveAttribute('aria-expanded', 'false');
+	await expect(gauge).toHaveCount(0);
 	await page.reload();
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
-	await expect(section).not.toHaveAttribute('open');
-	await catalog.getByLabel('Filter the add palette').fill('Gauge');
-	await expect(section).toHaveAttribute('open', '');
-	await expect(catalog.getByRole('button', { name: /^Gauge —/ })).toBeVisible();
-	await catalog.getByLabel('Filter the add palette').fill('');
-	await expect(summary).toHaveText(heading!);
-	await expect(section).not.toHaveAttribute('open');
-	await summary.click();
-	await expect(section).toHaveAttribute('open', '');
-	await catalog.getByRole('tab', { name: 'Templates', exact: true }).click();
-	await expect(catalog.getByRole('button', { name: /^AI Usage · Compact quotas/ })).toBeVisible();
-	await catalog.getByRole('tab', { name: 'Widgets', exact: true }).click();
-	await page.locator('.inspector').evaluate((el) => {
+	await openCatalog(page);
+	await expect(section).toHaveAttribute('aria-expanded', 'false');
+	const search = catalog.getByLabel('Filter the add palette');
+	await search.fill('Gauge');
+	await expect(gauge).toBeVisible();
+	await search.fill('');
+	await expect(section).toHaveAttribute('aria-expanded', 'false');
+	await expect(gauge).toHaveCount(0);
+	await section.click();
+	await expect(gauge).toBeVisible();
+	// The long template list starts folded here.
+	const compact = catalog.getByRole('button', { name: /^AI Usage · Compact quotas/ });
+	await expect(compact).toHaveCount(0);
+	await catalog.getByRole('button', { name: 'Templates section', exact: true }).click();
+	await expect(compact).toBeVisible();
+	await catalog.locator('.st-scroll').evaluate((el) => {
 		el.scrollTop = 250;
 	});
-	const sticky = await catalog.locator('.catalog-tools').boundingBox();
-	const rail = await page.locator('.inspector').boundingBox();
-	expect(sticky!.y).toBeGreaterThanOrEqual(rail!.y - 1);
-	await expect(catalog.getByLabel('Filter the add palette')).toBeInViewport();
+	expect(await catalog.locator('.st-scroll').evaluate((el) => el.scrollTop)).toBe(250);
+	await expect(search).toBeInViewport({ ratio: 1 });
 });
 
-test('properties separate content, layout and appearance without losing field edits', async ({
+test('properties keep content first and the rest in sections without losing field edits', async ({
 	page
 }) => {
 	await gotoStudio(page);
 	await addWidget(page, 'AI Usage');
-	const inspector = page.locator('.inspector');
-	await expect(inspector.getByRole('tab', { name: 'Content', exact: true })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	await expect(inspector.getByLabel('w', { exact: true })).not.toBeVisible();
-	await expect(
-		inspector.getByText('PowerShell command override', { exact: true }).first()
-	).not.toBeVisible();
-	await inspector.getByRole('tab', { name: 'Appearance', exact: true }).click();
-	await expect(inspector.getByRole('combobox', { name: 'layout', exact: true })).toBeVisible();
-	await inspector.getByRole('tab', { name: 'Layout', exact: true }).click();
-	await expect(inspector.getByLabel('w', { exact: true })).toBeVisible();
-	await inspector.getByRole('tab', { name: 'Advanced', exact: true }).click();
-	await expect(inspector.getByLabel('Node JSON')).toBeVisible();
+	const panel = properties(page);
+	const width = panel.getByLabel('w', { exact: true });
+	const layout = panel.getByRole('combobox', { name: 'layout', exact: true });
+	const json = panel.getByLabel('Node JSON');
+	// The widget's own settings come first; everything rarer waits in a closed section.
+	await expect(panel.getByRole('group', { name: 'Codex', exact: true })).toBeVisible();
+	await expect(panel.getByLabel('Codex usage command')).toHaveCount(0);
+	await expect(layout).toHaveCount(0);
+	await expect(json).toHaveCount(0);
+	await openPart(panel, 'Appearance');
+	await expect(layout).toBeVisible();
+	await width.fill('432');
+	const position = panel.getByRole('button', { name: /^Position\b/ });
+	await position.click();
+	await expect(width).toHaveCount(0);
+	await position.click();
+	await expect(width).toHaveValue('432');
+	await openPart(panel, 'Code');
+	await expect(json).toHaveValue(/"w": 432/);
 });
 
-test('preview tiles adapt from two to three columns, remember their view and keep insertion repeatable', async ({
+test('preview tiles use a wider column, remember their view and keep insertion repeatable', async ({
 	page
 }) => {
-	await gotoStudio(page);
-	const pane = page.locator('.inspector');
-	const grid = pane.locator('.palette:has(>.catalog-widget-item)').first();
-	await pane.getByRole('button', { name: 'Previews', exact: true }).click();
-	await expect(grid.locator('.catalog-preview [data-preview]').first()).toBeVisible();
-	expect(
-		await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
-	).toBe(2);
-	const tiles = grid.locator('>.catalog-widget-item');
-	const first = await tiles.first().boundingBox();
-	const second = await tiles.nth(1).boundingBox();
-	expect(Math.abs(first!.width - second!.width)).toBeLessThan(1);
 	await page.setViewportSize({ width: 1600, height: 1000 });
-	const divider = await page.locator('.pane-resize.right').boundingBox();
-	await page.mouse.move(divider!.x + divider!.width / 2, divider!.y + 100);
+	await gotoStudio(page);
+	// The first-run tip hangs below the monitor picker, where the widened column will be.
+	await page.getByRole('button', { name: 'Dismiss monitor tip', exact: true }).click();
+	const pane = await openCatalog(page);
+	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
+	const clock = pane.getByRole('button', { name: /^Clock —/ });
+	const grid = pane
+		.getByRole('region')
+		.filter({ has: page.getByRole('button', { name: /^Clock —/ }) })
+		.locator('.st-tiles');
+	const columns = () =>
+		grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+	await previews.click();
+	await clock.scrollIntoViewIfNeeded();
+	await expect(grid.locator('.st-specimen [data-preview]').first()).toBeVisible();
+	expect(await columns()).toBe(1);
+	const divider = (await page.locator('.pane-resize.left').boundingBox())!;
+	await page.mouse.move(divider.x + divider.width / 2, divider.y + 100);
 	await page.mouse.down();
-	await page.mouse.move(900, divider!.y + 100, { steps: 8 });
+	await page.mouse.move(700, divider.y + 100, { steps: 8 });
 	await page.mouse.up();
-	await expect
-		.poll(() => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length))
-		.toBe(3);
-	expect((await page.locator('.canvas.studio').boundingBox())!.width).toBeGreaterThanOrEqual(400);
+	await expect.poll(columns).toBeGreaterThan(1);
+	const tiles = grid.locator('> .st-tile');
+	const first = (await tiles.first().boundingBox())!;
+	const second = (await tiles.nth(1).boundingBox())!;
+	expect(second.y).toBe(first.y);
+	expect(Math.abs(first.width - second.width)).toBeLessThan(1);
+	const left = (await pane.boundingBox())!;
+	expect((await properties(page).boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(
+		400
+	);
 	await page.reload();
-	await expect(pane.getByRole('button', { name: 'Previews', exact: true })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
-	await pane.getByRole('tab', { name: 'Templates', exact: true }).click();
-	await expect(pane.locator('.catalog-preview [data-preview]').first()).toBeVisible();
-	const optionCard = pane.locator('.template-options-card').first();
-	const templateGrid = pane.locator('.palette').first();
-	expect((await optionCard.boundingBox())!.width).toBeLessThan(
-		(await templateGrid.boundingBox())!.width * 0.5
-	);
-	const simpleCard = pane.locator('.libitem').filter({ hasText: 'AI Chat' });
-	expect((await simpleCard.boundingBox())!.height).toBeLessThan(230);
-	expect(
-		await pane
-			.locator('.palette')
-			.first()
-			.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
-	).toBe(3);
-	await pane.getByRole('tab', { name: 'My widgets', exact: true }).click();
-	await expect(pane.getByText(/No saved widgets yet/)).toBeVisible();
-	await pane.getByRole('tab', { name: 'Widgets', exact: true }).click();
-	await pane.getByRole('button', { name: /^Clock —/ }).click();
-	await expect(page.getByRole('tab', { name: 'Add', exact: true })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	await expect(pane.getByRole('button', { name: /^Clock —/ })).toBeVisible();
-	await page.locator('.widget.selected button.drag-overlay').click();
-	await expect(page.getByRole('tab', { name: 'Configure', exact: true })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
+	await openCatalog(page);
+	await expect(previews).toHaveAttribute('aria-pressed', 'true');
+	// Templates, with or without a setup form, use the same tiles.
+	await pane.getByRole('button', { name: 'Templates section', exact: true }).click();
+	const templates = pane.getByRole('region', { name: 'Templates', exact: true });
+	await expect(templates.locator('.st-specimen [data-preview]').first()).toBeVisible();
+	const widths = await templates
+		.locator('.st-tile')
+		.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+	expect(new Set(widths).size).toBe(1);
+	expect(widths[0]).toBeLessThan((await templates.boundingBox())!.width * 0.6);
+	const chat = templates.locator('.st-tile').filter({ hasText: 'AI Chat' });
+	expect((await chat.boundingBox())!.height).toBeLessThan(230);
+	// Adding keeps the catalog open, so the same widget can be added again.
+	const clocks = page.locator('.world .widget[data-type="clock"]');
+	const before = await clocks.count();
+	await clock.click();
+	await expect(clocks).toHaveCount(before + 1);
+	await clock.click();
+	await expect(clocks).toHaveCount(before + 2);
+	await expect(properties(page).getByRole('heading', { level: 1 })).toHaveText('Clock');
 });
 
-test('Layout shows one monitor picker and one way into the Assistant', async ({ page }) => {
+test('Layout shows one monitor picker, whose menu fits the window', async ({ page }) => {
 	await page.setViewportSize({ width: 980, height: 680 });
 	await gotoStudio(page);
-	const picker = page.getByRole('combobox', { name: 'Monitor', exact: true });
-	const onCanvas = page.getByRole('combobox', { name: 'Canvas monitor', exact: true });
-	const barButton = page.getByRole('button', { name: 'Studio AI assistant', exact: true });
+	const picker = page.getByRole('combobox', { name: /monitor/i });
+	await expect(picker).toHaveCount(1);
 	await expect(picker).toContainText('Mock-1920');
-	await expect(onCanvas).toHaveCount(0);
-	await expect(barButton).toHaveCount(0);
-	await expect(page.getByRole('tab', { name: 'Assistant', exact: true })).toBeVisible();
 
 	await picker.click();
 	const menu = page.locator('.np-select-menu:visible');
@@ -209,11 +222,6 @@ test('Layout shows one monitor picker and one way into the Assistant', async ({ 
 	expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(980);
 	expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 	await expect(menu.getByRole('option').first()).toContainText('1920×1080');
-	await page.keyboard.press('Escape');
-
-	// Sections without those columns still need a way in.
-	await openSection(page, 'themes');
-	await expect(barButton).toBeVisible();
 });
 
 test('Templates and My widgets share the Widgets card spacing in list and preview views', async ({
@@ -238,31 +246,38 @@ test('Templates and My widgets share the Widgets card spacing in list and previe
 				})
 			)
 	);
-	const pane = page.locator('.inspector');
-	const metrics = (button: import('@playwright/test').Locator) =>
+	const pane = await openCatalog(page);
+	await pane.getByRole('button', { name: 'Templates section', exact: true }).click();
+	const metrics = (button: Locator) =>
 		button.evaluate((el) => {
 			const style = getComputedStyle(el);
 			return {
 				padding: style.padding,
 				font: style.fontSize,
 				line: style.lineHeight,
-				align: style.textAlign
+				align: style.textAlign,
+				width: el.parentElement!.getBoundingClientRect().width
 			};
 		});
-	for (const view of ['List', 'Previews']) {
-		await pane.getByRole('tab', { name: 'Widgets', exact: true }).click();
-		await pane.getByRole('button', { name: view, exact: true }).click();
-		const reference = await metrics(pane.locator('.catalog-widget-item > button').first());
-		await pane.getByRole('tab', { name: 'Templates', exact: true }).click();
-		expect(await metrics(pane.locator('.libitem > button').first())).toEqual(reference);
-		await pane.getByRole('tab', { name: 'My widgets', exact: true }).click();
-		const insert = pane.getByRole('button', { name: def.name, exact: true });
-		expect(await metrics(insert)).toEqual(reference);
-		const item = pane.locator('.libitem');
-		expect(await item.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-		expect((await item.boundingBox())!.width).toBeLessThan((await pane.boundingBox())!.width * 0.6);
+	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
+	for (const pressed of ['false', 'true']) {
+		if (pressed === 'true') await previews.click();
+		await expect(previews).toHaveAttribute('aria-pressed', pressed);
+		const reference = await metrics(pane.getByRole('button', { name: /^Clock —/ }));
+		// One template with a setup form, one without.
+		for (const name of ['Set up Network', /^AI Chat/])
+			expect(await metrics(pane.getByRole('button', { name }).first())).toEqual(reference);
+		const saved = pane.getByRole('region', { name: 'My widgets', exact: true });
+		expect(await metrics(saved.getByRole('button', { name: def.name, exact: true }))).toEqual(
+			reference
+		);
+		// The long name is cut short inside its row instead of widening the column.
+		expect(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+		const more = saved.getByRole('button', { name: `More actions for ${def.name}`, exact: true });
+		await more.click();
 		await expect(
-			pane.getByRole('button', { name: `Delete ${def.name} from My widgets` })
+			saved.getByRole('button', { name: `Delete ${def.name} from My widgets` })
 		).toBeVisible();
+		await more.click();
 	}
 });

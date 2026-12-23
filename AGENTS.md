@@ -156,7 +156,7 @@ client/                     React frontend
       widgets/              REACT layer
         Canvas.tsx                  the organism — studio/overlay root, owns editor state
         WidgetHost.tsx              container — sensor wiring, drag/resize, selection
-        Inspector.tsx / Outline.tsx / NavRail.tsx / SensorList.tsx / StyleLayer.tsx
+        Inspector.tsx / Outline.tsx / WidgetCatalog.tsx / SensorList.tsx / StyleLayer.tsx
         registry.tsx                widget type → component map
         useSensor.ts / telemetryContext.ts / meterProps.ts / ops.ts
         meters/                     presentational widgets (props-only): Gauge, Bar, Sparkline,
@@ -165,6 +165,11 @@ client/                     React frontend
                                     useStudioInit, useCanvasDrag, editorActions, dragIntent, dropPlacement, … (+ *.test.ts)
         plugins/                    plugin registrations + Tauri command adapters:
                                     home-assistant / now-playing / mqtt / stocks / llm (ai-provider)
+      studio/               Studio design system and frame (see docs/dev/design-system.md)
+        studio.css / kit.tsx / Dialog.tsx   shared styles, controls and dialog
+        Frame.tsx                   top line, bottom line and section navigation
+        pages/                      full pages (Themes, Sensors, Saved and shared) + theme editor
+        properties/                 the parts of the properties column (used by Inspector)
       llm/                  LLM stream adapter + reusable useLlmChat hook
       audio/                spectrum Channel adapter for the audio FFT stream
       formula/              QuickJS-WASM sandbox engine for user `expr` fields
@@ -442,7 +447,7 @@ presentational (pure) components**. Current code already models the key split:
 |--------------|--------------|------|
 | **Pages** | [App.tsx](client/src/App.tsx) (studio vs overlay role) | Thin. Just pick the role and mount `<Canvas>`; no business logic. |
 | **Organisms** (containers) | [Canvas.tsx](client/src/lib/widgets/Canvas.tsx) + `canvas/` hooks | Own editor state (`useEditorModel`), wire Tauri events (`useStudioInit`), persist (`usePersistence`), pass plain props down. |
-| **Molecules** (containers) | [WidgetHost.tsx](client/src/lib/widgets/WidgetHost.tsx), `Inspector`, `Outline`, `NavRail` | Wire one widget's sensor (`useSensor`), drag/resize, selection — then render a pure meter. |
+| **Molecules** (containers) | [WidgetHost.tsx](client/src/lib/widgets/WidgetHost.tsx), `Inspector`, `Outline`, `WidgetCatalog` | Wire one widget's sensor (`useSensor`), drag/resize, selection — then render a pure meter. |
 | **Atoms** (presentational) | `meters/*` (`Gauge`, `Bar`, `Sparkline`, `Clock`, `Text`, `Cpu`, `NowPlaying`, `Ha*`) | Driven entirely by props; no store access, no Tauri, no `useSensor`. |
 
 **Guidelines:**

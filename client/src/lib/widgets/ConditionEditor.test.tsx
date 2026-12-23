@@ -3,23 +3,28 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import ConditionEditor from './ConditionEditor';
 import type { Condition } from '../core/condition';
 
+const pick = (name: string, option: string) => {
+	fireEvent.click(screen.getByRole('combobox', { name }));
+	fireEvent.click(screen.getByText(option, { selector: '.np-select-opt-label' }));
+};
+
 describe('ConditionEditor', () => {
-	it('enabling emits a default appOpen condition; disabling clears it', () => {
+	it('starts a condition with an app, and clears it with Always', () => {
 		const onChange = vi.fn();
 		const { rerender } = render(<ConditionEditor onChange={onChange} />);
-		fireEvent.click(screen.getByRole('checkbox', { name: /Conditional/i }));
+		pick('condition type', 'When an app is open');
 		expect(onChange).toHaveBeenCalledWith({ kind: 'appOpen' });
 
 		onChange.mockClear();
 		rerender(<ConditionEditor value={{ kind: 'appOpen' }} onChange={onChange} />);
-		fireEvent.click(screen.getByRole('checkbox', { name: /Conditional/i }));
+		pick('condition type', 'Always');
 		expect(onChange).toHaveBeenCalledWith(undefined);
 	});
 
 	it('commits an exe match on blur (not per keystroke)', () => {
 		const onChange = vi.fn();
 		render(<ConditionEditor value={{ kind: 'appOpen' }} onChange={onChange} />);
-		const exe = screen.getByLabelText(/exe/i);
+		const exe = screen.getByLabelText('App');
 		fireEvent.change(exe, { target: { value: 'spotify.exe' } });
 		expect(onChange).not.toHaveBeenCalled();
 		fireEvent.blur(exe);
@@ -29,7 +34,7 @@ describe('ConditionEditor', () => {
 	it('clears the exe match to undefined when blurred empty', () => {
 		const onChange = vi.fn();
 		render(<ConditionEditor value={{ kind: 'appOpen', matchExe: 'x.exe' }} onChange={onChange} />);
-		const exe = screen.getByLabelText(/exe/i);
+		const exe = screen.getByLabelText('App');
 		fireEvent.change(exe, { target: { value: '   ' } });
 		fireEvent.blur(exe);
 		expect(onChange).toHaveBeenCalledWith({ kind: 'appOpen', matchExe: undefined });
@@ -39,9 +44,7 @@ describe('ConditionEditor', () => {
 		const onChange = vi.fn();
 		const value: Condition = { kind: 'appOpen', matchExe: 'a.exe', negate: true };
 		render(<ConditionEditor value={value} sensors={['cpu.total']} onChange={onChange} />);
-		// The kind picker is a Downshift listbox (a button + menu), not a native <select>: open it, pick.
-		fireEvent.click(screen.getByLabelText('condition type'));
-		fireEvent.click(screen.getByText('a sensor value'));
+		pick('condition type', 'By a sensor value');
 		expect(onChange).toHaveBeenCalledWith({
 			kind: 'sensor',
 			sensorId: 'cpu.total',
@@ -55,7 +58,7 @@ describe('ConditionEditor', () => {
 		const onChange = vi.fn();
 		const value: Condition = { kind: 'sensor', sensorId: 'cpu.total', op: '>', value: '' };
 		render(<ConditionEditor value={value} sensors={['cpu.total']} onChange={onChange} />);
-		const val = screen.getByLabelText('value');
+		const val = screen.getByLabelText('Value');
 		fireEvent.change(val, { target: { value: '80' } });
 		fireEvent.blur(val);
 		expect(onChange).toHaveBeenCalledWith({
@@ -75,8 +78,7 @@ describe('ConditionEditor', () => {
 				onChange={onChange}
 			/>
 		);
-		fireEvent.click(screen.getByLabelText('condition type'));
-		fireEvent.click(screen.getByText('a sensor value'));
+		pick('condition type', 'By a sensor value');
 		// Never emits a sensor condition with an empty sensorId (which would be dropped on reload).
 		for (const call of onChange.mock.calls) expect(call[0]?.kind).not.toBe('sensor');
 	});
@@ -121,13 +123,11 @@ describe('ConditionEditor', () => {
 		render(
 			<ConditionEditor value={value} sensors={['cpu.total', 'gpu.total']} onChange={onChange} />
 		);
-		fireEvent.click(screen.getByLabelText('condition sensor'));
-		fireEvent.click(screen.getByText('gpu.total'));
+		pick('condition sensor', 'gpu.total');
 		expect(onChange).toHaveBeenCalledWith({ ...value, sensorId: 'gpu.total' });
 
 		onChange.mockClear();
-		fireEvent.click(screen.getByLabelText('condition operator'));
-		fireEvent.click(screen.getByText('≥ at least'));
+		pick('condition operator', 'At least');
 		expect(onChange).toHaveBeenCalledWith({ ...value, op: '>=' });
 	});
 
@@ -136,7 +136,7 @@ describe('ConditionEditor', () => {
 		const { rerender } = render(
 			<ConditionEditor value={{ kind: 'appOpen', matchExe: 'a.exe' }} onChange={onChange} />
 		);
-		fireEvent.click(screen.getByRole('checkbox', { name: /Invert/i }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Hide instead' }));
 		expect(onChange).toHaveBeenCalledWith({ kind: 'appOpen', matchExe: 'a.exe', negate: true });
 
 		onChange.mockClear();
@@ -146,7 +146,7 @@ describe('ConditionEditor', () => {
 				onChange={onChange}
 			/>
 		);
-		fireEvent.click(screen.getByRole('checkbox', { name: /Invert/i }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Hide instead' }));
 		expect(onChange).toHaveBeenCalledWith({
 			kind: 'appOpen',
 			matchExe: 'a.exe',
@@ -154,8 +154,8 @@ describe('ConditionEditor', () => {
 		});
 	});
 
-	it('applies the dirty class when dirty is set', () => {
+	it('marks an unsaved change', () => {
 		const { container } = render(<ConditionEditor onChange={() => undefined} dirty />);
-		expect(container.querySelector('.cond-editor')!.classList.contains('dirty')).toBe(true);
+		expect(container.querySelector('[data-dirty="true"]')).toHaveTextContent('Show');
 	});
 });

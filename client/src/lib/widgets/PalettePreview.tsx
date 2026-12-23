@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import WidgetPreview from './WidgetPreview';
 import type { LayoutNode } from '../core/layoutTree';
+import './leftColumn.css';
 
 /** Only visible tiles render live specimens; offscreen meters release their timers. */
 export default function PalettePreview({
@@ -28,7 +29,7 @@ export default function PalettePreview({
 		};
 	}, []);
 	return (
-		<span ref={ref} className="catalog-preview" aria-hidden="true" inert>
+		<span ref={ref} className="st-specimen" aria-hidden="true" inert>
 			{visible && <WidgetPreview type={type} node={node} size={size} w={width} h={100} />}
 		</span>
 	);

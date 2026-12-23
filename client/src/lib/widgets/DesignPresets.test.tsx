@@ -40,9 +40,10 @@ it('applies presentation, style and density in a single callback', () => {
 		<DesignPresets values={{}} onApply={onApply} onApplyPresentation={onApplyPresentation} />
 	);
 	for (const mode of ['Minimal', 'Detailed', 'Compact']) {
-		const choice = view.getByRole('button', { name: new RegExp(mode) });
+		const choice = view.getByRole('combobox', { name: 'Widget presentation' });
 		fireEvent.click(choice);
-		expect(choice).toHaveAttribute('aria-pressed', 'true');
+		fireEvent.click(screen.getByText(mode, { selector: '.np-select-opt-label' }));
+		expect(choice).toHaveTextContent(mode);
 		fireEvent.click(view.getByRole('button', { name: 'Apply design preset' }));
 		expect(onApplyPresentation).toHaveBeenLastCalledWith(
 			mode.toLowerCase(),

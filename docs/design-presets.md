@@ -1,8 +1,12 @@
 # Widget design presets
 
-Choose a **Minimal / Compact / Detailed** presentation, a **Style** and a **Density** in **Themes → Tokens**, then select **Apply design preset**.
-The same picker is available under a selected widget or group's **Override theme** controls.
-Layout-wide presets update presentation and inherited tokens; a widget or group preset affects its own placement. Shared groups retain their source link.
+1. Open **Themes**, then open **Edit colors**.
+2. Under **Preset**, choose the **Detail**: Minimal, Compact, or Detailed.
+3. Choose a **Style** and a **Density**.
+4. Select **Apply preset**.
+
+To change one widget or group only, select it and open **Appearance** in the right column. It has the same choices.
+Layout-wide presets update detail and inherited tokens; a widget or group preset affects its own placement. Shared groups retain their source link.
 Each application is one undoable edit. Save to keep it.
 
 | Style       | Use                                                        |
@@ -17,11 +21,11 @@ Each application is one undoable edit. Save to keep it.
 | Comfortable | 16 px    | 14 px    | 24 px     | 32 px          |
 | Large       | 20 px    | 18 px    | 32 px     | 44 px          |
 
-Presentation controls supported labels, charts and secondary readings. Style and density are independent of presentation and the colour theme. Clock time formats retain their 12/24-hour convention; date-only formats keep their purpose.
+**Detail** controls supported labels, charts and secondary readings. Style and density are independent of detail and the colour theme. Clock time formats retain their 12/24-hour convention; date-only formats keep their purpose.
 Use Transparent + Large for readable, unframed meter rows. A clock or other display reading can keep its larger size.
 
 Manual token overrides are kept by default. Values managed by a previous preset update when you choose another preset.
-Enable **Replace matching token overrides** to replace manually set values for the selected style and density.
+Turn on **Overwrite** to replace manually set values for the selected style and density.
 Unrelated tokens, including your accent colour, remain unchanged.
 
 Presets do not resize existing widget boxes or replace explicit widget CSS. Some older meters have their own size settings.

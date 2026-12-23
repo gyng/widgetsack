@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, previewTemplate, watchConsole, openSection } from './helpers';
+import {
+	addWidget,
+	gotoStudio,
+	openCatalog,
+	openSection,
+	previewTemplate,
+	properties,
+	watchConsole
+} from './helpers';
 test('preset screenshots have matching dimensions without stretching shorter dashboards', async ({
 	page
 }) => {
@@ -69,14 +77,9 @@ test('all dashboard sacks import and insert as a styled group', async ({ page })
 		await openSection(page, 'sacks');
 		await page.getByRole('button', { name: new RegExp(`Built-in: ${name}`) }).click();
 		await expect(page.getByText(/Imported 1 widget/)).toBeVisible();
-		await openSection(page, 'layouts');
-		await page.getByRole('tab', { name: 'Add', exact: true }).click();
-		await expect(page.locator('.inspector .add-panel')).toHaveAttribute('open', '');
-		await page.locator('.inspector').getByRole('tab', { name: 'My widgets', exact: true }).click();
-		await page
-			.locator('.inspector')
-			.getByRole('button', { name: `${name} dashboard`, exact: true })
-			.click();
+		const catalog = await openCatalog(page);
+		await catalog.getByRole('button', { name: `${name} dashboard`, exact: true }).click();
+		await catalog.getByRole('button', { name: 'Done', exact: true }).click();
 		await page.getByRole('button', { name: 'Zoom to content', exact: true }).click();
 		const group = page
 			.locator(`[data-group=""][data-def="dashboard-${name.toLowerCase()}"]`)
@@ -120,16 +123,8 @@ test('service warnings use theme colors and long errors stay inside the widget',
 			return invoke(command, args);
 		};
 	});
-	await page.getByRole('tab', { name: 'Add', exact: true }).click();
-	await expect(page.locator('.inspector .add-panel')).toHaveAttribute('open', '');
-	await page
-		.locator('.palette')
-		.getByRole('button', { name: /^Service Health —/ })
-		.click();
-	await page.getByRole('tab', { name: 'Configure', exact: true }).click();
-	const endpoint = page
-		.locator('.inspector')
-		.getByRole('textbox', { name: 'endpoint URL', exact: true });
+	await addWidget(page, 'Service Health');
+	const endpoint = properties(page).getByRole('textbox', { name: 'endpoint URL', exact: true });
 	await endpoint.fill('https://home.example/health');
 	const health = page.locator('.world [data-type="servicehealth"] .np-dashboard');
 	await expect(health).toHaveAttribute('data-state', 'warning');

@@ -26,19 +26,19 @@ describe('SensorList — flat (no filter)', () => {
 		// Both ids render as rows (title carries the id); value shows the em-dash placeholder until a sample.
 		expect(getByTitle('mqtt.alpha')).toBeTruthy();
 		expect(getByTitle('mqtt.beta')).toBeTruthy();
-		expect(container.querySelectorAll('.rp-row').length).toBe(2);
+		expect(container.querySelectorAll('.st-sensor').length).toBe(2);
 
 		ingest(hub, 'mqtt.alpha', 42);
 		// The row's value cell now reflects the ingested sample (integer id → plain number).
-		const alphaRow = getByTitle('mqtt.alpha').closest('.rp-row') as HTMLElement;
-		expect(alphaRow.querySelector('.dim')?.textContent).toBe('42');
+		const alphaRow = getByTitle('mqtt.alpha').closest('.st-sensor') as HTMLElement;
+		expect(alphaRow.querySelector('.st-sensor-value')?.textContent).toBe('42');
 	});
 
 	it('shows an empty stub when there are no ids', () => {
 		const hub = createTelemetryHub();
 		const { getByText, container } = render(<SensorList hub={hub} ids={[]} />);
 		expect(() => getByText('No sensors yet.')).not.toThrow();
-		expect(container.querySelector('.rp-row')).toBeNull();
+		expect(container.querySelector('.st-sensor')).toBeNull();
 	});
 
 	it('renders a per-row badge from badgeFor in the ungrouped list', () => {
@@ -46,8 +46,7 @@ describe('SensorList — flat (no filter)', () => {
 		const { getByText } = render(
 			<SensorList hub={hub} ids={['mqtt.alpha']} badgeFor={() => 'mqtt'} />
 		);
-		const badge = getByText('mqtt');
-		expect(badge.className).toContain('rp-badge');
+		expect(getByText('mqtt').title).toBe('from the mqtt plugin');
 	});
 });
 
@@ -59,14 +58,14 @@ describe('SensorList — filter box', () => {
 			<SensorList hub={hub} ids={ids} filter />
 		);
 		// Count starts as the full total.
-		expect(() => getByText('3')).not.toThrow();
+		expect(() => getByText('3 sensors')).not.toThrow();
 
-		fireEvent.input(getByLabelText('Filter sensors'), { target: { value: 'CPU' } });
+		fireEvent.change(getByLabelText('Filter sensors'), { target: { value: 'CPU' } });
 		expect(queryByTitle('cpu.total.pct')).toBeTruthy();
 		expect(queryByTitle('mem.used.pct')).toBeNull();
-		expect(container.querySelectorAll('.rp-row').length).toBe(1);
+		expect(container.querySelectorAll('.st-sensor').length).toBe(1);
 		// Count switches to "shown / total" while filtered.
-		expect(() => getByText('1 / 3')).not.toThrow();
+		expect(() => getByText('1 / 3 sensors')).not.toThrow();
 	});
 
 	it('shows a "no match" stub when the filter excludes everything (ids present)', () => {
@@ -74,7 +73,7 @@ describe('SensorList — filter box', () => {
 		const { getByLabelText, getByText } = render(
 			<SensorList hub={hub} ids={['cpu.total.pct']} filter />
 		);
-		fireEvent.input(getByLabelText('Filter sensors'), { target: { value: 'zzz' } });
+		fireEvent.change(getByLabelText('Filter sensors'), { target: { value: 'zzz' } });
 		expect(() => getByText('No sensors match.')).not.toThrow();
 	});
 
@@ -136,12 +135,12 @@ describe('SensorList — grouped', () => {
 				badgeFor={() => 'mqtt'}
 			/>
 		);
-		// The MQTT group header exists, but no per-row .rp-badge "mqtt" pill.
+		// The MQTT group header exists, but no per-row "mqtt" name.
 		expect(queryByText('mqtt')).toBeNull();
 	});
 });
 
-describe('SensorList — activity dots + legend', () => {
+describe('SensorList — activity', () => {
 	const activityFor =
 		(map: Record<string, SensorActivity>) =>
 		(id: string): SensorActivity | null =>
@@ -159,34 +158,32 @@ describe('SensorList — activity dots + legend', () => {
 		reason: 'stops when the studio closes'
 	};
 
-	it('renders a shaped status dot per row reflecting its after-close fate', () => {
-		const hub = createTelemetryHub();
-		const map = { 'a.ref': referenced, 'b.on': alwaysOn, 'c.studio': studioOnly };
+	const map = { 'a.ref': referenced, 'b.on': alwaysOn, 'c.studio': studioOnly };
+
+	it('says per row what happens after the studio closes, with the reason as a tooltip', () => {
 		const { getByTitle } = render(
-			<SensorList hub={hub} ids={Object.keys(map)} activityFor={activityFor(map)} />
+			<SensorList
+				hub={createTelemetryHub()}
+				ids={Object.keys(map)}
+				activityFor={activityFor(map)}
+			/>
 		);
-		// ★ referenced, ● always-on, ○ studio-only (shape, not colour alone — WCAG 1.4.1).
-		const dotFor = (id: string) =>
-			getByTitle(id).closest('.rp-row')?.querySelector('.sensor-dot') as HTMLElement;
-		expect(dotFor('a.ref').textContent).toBe('★');
-		expect(dotFor('a.ref').className).toContain('on');
-		expect(dotFor('b.on').textContent).toBe('●');
-		expect(dotFor('b.on').className).toContain('amb');
-		expect(dotFor('c.studio').textContent).toBe('○');
-		expect(dotFor('c.studio').className).toContain('off');
+		expect(getByTitle('a.ref')).toHaveTextContent('In use');
+		expect(getByTitle('b.on')).toHaveTextContent('Always on');
+		expect(getByTitle('c.studio')).toHaveTextContent('On demand');
+		expect(getByTitle('c.studio: stops when the studio closes')).toBeTruthy();
 	});
 
-	it('summarizes the after-close legend counts in filter mode', () => {
-		const hub = createTelemetryHub();
-		const map = { 'a.ref': referenced, 'b.on': alwaysOn, 'c.studio': studioOnly };
+	it('sums up the states in one line in filter mode', () => {
 		const { getByText } = render(
-			<SensorList hub={hub} ids={Object.keys(map)} filter activityFor={activityFor(map)} />
+			<SensorList
+				hub={createTelemetryHub()}
+				ids={Object.keys(map)}
+				filter
+				activityFor={activityFor(map)}
+			/>
 		);
-		// 1 referenced, (2 active − 1 referenced) = 1 always-on, (3 total − 2 active) = 1 studio-only.
-		expect(() => getByText('1 used by widgets')).not.toThrow();
-		expect(() => getByText('1 always-on')).not.toThrow();
-		expect(() => getByText('1 on demand')).not.toThrow();
-		expect(() => getByText('2/3 stay active after close')).not.toThrow();
+		expect(getByText('3 sensors · 1 in use · 1 always on · 1 on demand')).toBeTruthy();
 	});
 });
 
@@ -197,7 +194,7 @@ it('releases rows filtered out or collapsed, retaining other consumers', () => {
 		<SensorList hub={hub} ids={['recyclebin.items', 'gpu.util']} filter groupFor={() => 'System'} />
 	);
 	expect(hub.activeSensorIds().sort()).toEqual(['gpu.util', 'recyclebin.items']);
-	fireEvent.input(view.getByLabelText('Filter sensors'), { target: { value: 'gpu' } });
+	fireEvent.change(view.getByLabelText('Filter sensors'), { target: { value: 'gpu' } });
 	expect(hub.activeSensorIds().sort()).toEqual(['gpu.util', 'recyclebin.items']);
 	fireEvent.click(view.getByText('System').closest('button')!);
 	expect(hub.activeSensorIds()).toEqual(['recyclebin.items']);
@@ -240,7 +237,9 @@ it('samples only intersecting rows and disconnects observers on disposal', () =>
 	signal(0, true);
 	expect(hub.activeSensorIds()).toEqual(['recyclebin.items']);
 	ingest(hub, 'recyclebin.items', 4);
-	expect(view.getByTitle('recyclebin.items').querySelector('.sensor-value')?.textContent).toBe('4');
+	expect(view.getByTitle('recyclebin.items').querySelector('.st-sensor-value')?.textContent).toBe(
+		'4'
+	);
 	signal(0, false);
 	signal(1, true);
 	expect(hub.activeSensorIds()).toEqual(['gpu.util']);

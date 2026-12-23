@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { WindowDiag } from '../core/diagnostics';
 
 // Mock the cross-window diagnostics bridge (the Tauri adapter): the panel polls these on an
@@ -108,11 +108,16 @@ const flush = () => act(async () => undefined);
 // split across literal + interpolated text nodes inside one span, so match on the element's full
 // textContent instead. Returns the matched element (throws if absent).
 function hasText(container: HTMLElement, text: string): HTMLElement {
-	const el = [...container.querySelectorAll<HTMLElement>('span,div,button')].find(
+	const el = [...container.querySelectorAll<HTMLElement>('h2,span,div,button')].find(
 		(e) => e.textContent === text
 	);
 	if (!el) throw new Error(`no element whose textContent is exactly "${text}"`);
 	return el;
+}
+
+function pickLevel(level: string): void {
+	fireEvent.click(screen.getByLabelText('Minimum log level'));
+	fireEvent.click(screen.getByRole('option', { name: level }));
 }
 
 beforeEach(() => {
@@ -184,9 +189,9 @@ describe('DiagnosticsPanel lifecycle', () => {
 		unmount();
 	});
 
-	it('shows the "Polling windows…" stub when no window has reported and no labels exist', async () => {
+	it('shows the "Checking windows…" stub when no window has reported and no labels exist', async () => {
 		const { getByText } = render(<DiagnosticsPanel />);
-		expect(() => getByText(/Polling windows/)).not.toThrow();
+		expect(() => getByText(/Checking windows/)).not.toThrow();
 		await flush();
 	});
 });
@@ -202,13 +207,15 @@ describe('DiagnosticsPanel native-process row', () => {
 			cpus: 8
 		});
 		const { findByText, container } = render(<DiagnosticsPanel />);
-		expect(await findByText(/pid 1234 · 8 cpus/)).toBeTruthy();
-		expect(hasText(container, 'cpu 7.5%')).toBeTruthy();
-		expect(hasText(container, 'rss 256.0 MiB')).toBeTruthy();
-		expect(hasText(container, 'virt 512.0 MiB')).toBeTruthy();
+		expect(await findByText(/pid 1234/)).toBeTruthy();
+		const usage = hasText(container, '7.5% CPU, 256.0 MiB');
+		expect(usage.querySelector('[title]') ?? usage).toHaveAttribute(
+			'title',
+			'Virtual memory 512.0 MiB, 8 CPUs'
+		);
 		// Uptime uses core/timer's formatDuration ('auto' → hh:mm:ss once over an hour), not the
 		// compact "1h 1m" form: 3661s → 01:01:01.
-		expect(hasText(container, 'up 01:01:01')).toBeTruthy();
+		expect(container.textContent).toContain('up 01:01:01');
 		await flush();
 	});
 });
@@ -225,8 +232,8 @@ describe('DiagnosticsPanel backend subsystem timings', () => {
 		expect(hasText(container, '6.0 ms/s')).toBeTruthy(); // msPerSec.toFixed(1)
 		expect(getByText('ha')).toBeTruthy();
 		// The hot row is flagged; the cold row is not.
-		expect(container.querySelector('.diag-cost-row[data-hot]')).toBeTruthy();
-		expect(container.querySelectorAll('.diag-cost-row[data-hot]').length).toBe(1);
+		expect(container.querySelector('[data-hot]')).toBeTruthy();
+		expect(container.querySelectorAll('[data-hot]').length).toBe(1);
 		await flush();
 	});
 
@@ -257,7 +264,7 @@ describe('DiagnosticsPanel backend subsystem timings', () => {
 describe('DiagnosticsPanel widget render cost', () => {
 	it('shows the no-renders stub when nothing has been profiled', async () => {
 		const { getByText } = render(<DiagnosticsPanel />);
-		expect(() => getByText(/No renders captured yet/)).not.toThrow();
+		expect(() => getByText('None measured yet.')).not.toThrow();
 		await flush();
 	});
 
@@ -269,14 +276,14 @@ describe('DiagnosticsPanel widget render cost', () => {
 		]);
 		const { getByText, queryByText, container } = render(<DiagnosticsPanel />);
 		expect(getByText('clock')).toBeTruthy();
-		expect(hasText(container, '3.2/s')).toBeTruthy();
-		expect(container.querySelectorAll('.diag-cost-row[data-hot]').length).toBe(1); // only the hot one
+		expect(hasText(container, '3.2 per second, 0.80 ms')).toBeTruthy();
+		expect(container.querySelectorAll('[data-hot]').length).toBe(1); // only the hot one
 		// After reset the accumulator is cleared AND the local rows drop to the empty stub.
 		vi.mocked(widgetCosts).mockReturnValue([]);
-		fireEvent.click(getByText('reset'));
+		fireEvent.click(getByText('Reset measurements'));
 		expect(resetWidgetProfile).toHaveBeenCalledTimes(1);
 		expect(queryByText('clock')).toBeNull();
-		expect(getByText(/No renders captured yet/)).toBeTruthy();
+		expect(getByText('None measured yet.')).toBeTruthy();
 		await flush();
 	});
 });
@@ -290,12 +297,15 @@ describe('DiagnosticsPanel window rows', () => {
 		// Push a live report (with a monitor key) through the captured listener callback.
 		act(() => reportCb?.(diag('main', { monitor: '2' })));
 		// heap used/limit + fraction (50/200 MiB → 25%).
-		expect(hasText(container, 'heap 50.0 MiB / 200.0 MiB · 25%')).toBeTruthy();
-		expect(hasText(container, 'sessions 1 · art 2.0 MiB')).toBeTruthy();
-		expect(hasText(container, 'sensors 5/12')).toBeTruthy();
-		expect(hasText(container, 'dom 420')).toBeTruthy();
-		// The monitor key rides the role line ("· mon 2") when the report carries one.
-		expect(container.textContent).toContain('· mon 2');
+		expect(hasText(container, '50.0 MiB of 200.0 MiB (25%)')).toBeTruthy();
+		expect(
+			hasText(
+				container,
+				'420 elements, 5 of 12 sensors active, 1 media sessions, 2.0 MiB of covers'
+			)
+		).toBeTruthy();
+		// The monitor key rides the name ("monitor 2") when the report carries one.
+		expect(container.textContent).toContain('monitor 2');
 		await flush();
 	});
 
@@ -303,21 +313,21 @@ describe('DiagnosticsPanel window rows', () => {
 		vi.mocked(listWindowLabels).mockResolvedValue(['overlay-2']);
 		const { findByText, getByRole } = render(<DiagnosticsPanel />);
 		// No report ever arrives for this label → responding:false (report:null).
-		expect(await findByText('not responding')).toBeTruthy();
+		expect(await findByText('Not responding')).toBeTruthy();
 		// Recovery controls (overlay role) reach the backend by label even with no JS report. Use the
 		// button role to disambiguate from the explanatory note that also mentions Devtools/Reload.
-		fireEvent.click(getByRole('button', { name: /Devtools/ }));
+		fireEvent.click(getByRole('button', { name: /^Open developer tools/ }));
 		expect(openDevtoolsFor).toHaveBeenCalledWith('overlay-2');
 		fireEvent.click(getByRole('button', { name: /Reload/ }));
 		expect(reloadWindow).toHaveBeenCalledWith('overlay-2');
 		await flush();
 	});
 
-	it('toggling "interactive" drops click-through for that window via the backend', async () => {
+	it('making a window clickable drops click-through for that window via the backend', async () => {
 		vi.mocked(listWindowLabels).mockResolvedValue(['overlay-2']);
 		const { findByText, getByLabelText } = render(<DiagnosticsPanel />);
 		await findByText('overlay-2');
-		const box = getByLabelText('interactive') as HTMLInputElement;
+		const box = getByLabelText('Make overlay-2 clickable') as HTMLInputElement;
 		expect(box.checked).toBe(false);
 		fireEvent.click(box);
 		expect(setWindowInteractive).toHaveBeenCalledWith('overlay-2', true);
@@ -330,7 +340,7 @@ describe('DiagnosticsPanel window rows', () => {
 		const { findByText, queryByRole } = render(<DiagnosticsPanel />);
 		await findByText('studio');
 		act(() => reportCb?.(diag('studio')));
-		expect(queryByRole('button', { name: /Devtools/ })).toBeNull();
+		expect(queryByRole('button', { name: /^Open developer tools/ })).toBeNull();
 		expect(queryByRole('button', { name: /Reload/ })).toBeNull();
 		await flush();
 	});
@@ -349,8 +359,7 @@ describe('DiagnosticsPanel window rows', () => {
 				})
 			)
 		);
-		expect(getByText(/cpu×2/)).toBeTruthy();
-		expect(getByText('64')).toBeTruthy();
+		expect(getByText(/cpu ×2 64, clock 8/)).toBeTruthy();
 		await flush();
 	});
 
@@ -370,7 +379,7 @@ describe('DiagnosticsPanel window rows', () => {
 		await findByText('main');
 		act(() => reportCb?.(diag('main', { heap: null })));
 		// The heap branch falls back to 'n/a' and drops the % fraction.
-		expect(hasText(container, 'heap n/a')).toBeTruthy();
+		expect(hasText(container, 'Memory unknown')).toBeTruthy();
 		await flush();
 	});
 });
@@ -390,12 +399,12 @@ describe('DiagnosticsPanel logs pane', () => {
 
 	it('shows warn+ from the backlog by default, and lets the level filter widen it', async () => {
 		vi.mocked(getLogs).mockResolvedValue(backlog);
-		const { findByText, queryByText, getByLabelText, container } = render(<DiagnosticsPanel />);
+		const { findByText, queryByText, container } = render(<DiagnosticsPanel />);
 		expect(await findByText(/ha: ha warned/)).toBeTruthy();
 		expect(queryByText(/debug noise/)).toBeNull();
 		expect(queryByText(/stall 900ms/)).toBeNull();
-		expect(hasText(container, '1 shown · 4 buffered')).toBeTruthy();
-		fireEvent.change(getByLabelText('Minimum log level'), { target: { value: 'debug' } });
+		expect(hasText(container, 'Log, 1 of 4')).toBeTruthy();
+		pickLevel('debug');
 		expect(queryByText(/debug noise/)).toBeTruthy();
 		expect(queryByText(/stall 900ms/)).toBeTruthy();
 		await flush();
@@ -403,9 +412,9 @@ describe('DiagnosticsPanel logs pane', () => {
 
 	it('quick chips narrow to their target (+ component) and toggle off again', async () => {
 		vi.mocked(getLogs).mockResolvedValue(backlog);
-		const { findByText, getByLabelText, getByRole, queryByText } = render(<DiagnosticsPanel />);
+		const { findByText, getByRole, queryByText } = render(<DiagnosticsPanel />);
 		await findByText(/ha warned/);
-		fireEvent.change(getByLabelText('Minimum log level'), { target: { value: 'trace' } });
+		pickLevel('trace');
 		const watchdog = getByRole('button', { name: 'watchdog' });
 		fireEvent.click(watchdog);
 		expect(watchdog.getAttribute('aria-pressed')).toBe('true');
@@ -426,7 +435,7 @@ describe('DiagnosticsPanel logs pane', () => {
 		vi.mocked(getLogs).mockResolvedValue(backlog);
 		const { findByText, getByLabelText, getByRole, queryByText } = render(<DiagnosticsPanel />);
 		await findByText(/ha warned/);
-		fireEvent.change(getByLabelText('Minimum log level'), { target: { value: 'trace' } });
+		pickLevel('trace');
 		fireEvent.click(getByRole('button', { name: 'watchdog' }));
 		fireEvent.change(getByLabelText('Filter by target'), { target: { value: 'ha' } });
 		expect(getByRole('button', { name: 'watchdog' }).getAttribute('aria-pressed')).toBe('false');
@@ -459,7 +468,7 @@ describe('DiagnosticsPanel logs pane', () => {
 			resolveLogs([logRec({ level: 'warn', target: 'old', message: 'backlog only' }), shared]);
 		});
 		expect(await findByText(/panic: after snapshot/)).toBeTruthy();
-		expect(hasText(container, '3 shown · 3 buffered')).toBeTruthy();
+		expect(hasText(container, 'Log, 3 of 3')).toBeTruthy();
 	});
 
 	it('ignores a backlog / log-path read that resolves after unmount (alive guard)', async () => {
@@ -491,9 +500,8 @@ describe('DiagnosticsPanel logs pane', () => {
 
 	it('shows the log file path and opens the folder via the backend', async () => {
 		vi.mocked(getLogFilePath).mockResolvedValue('C:/logs/widgetsack.log');
-		const { findByText, getByRole } = render(<DiagnosticsPanel />);
-		expect(await findByText('C:/logs/widgetsack.log')).toBeTruthy();
-		fireEvent.click(getByRole('button', { name: /Open log folder/ }));
+		const { findByTitle } = render(<DiagnosticsPanel />);
+		fireEvent.click(await findByTitle('C:/logs/widgetsack.log'));
 		expect(revealLogDir).toHaveBeenCalledTimes(1);
 		await flush();
 	});
@@ -516,7 +524,7 @@ describe('DiagnosticsPanel logs pane', () => {
 		await findByText(/ha warned/);
 		await findByText(/pid 7/);
 		fireEvent.click(getByRole('button', { name: /Copy diagnostics/ }));
-		expect(await findByText('copied')).toBeTruthy();
+		expect(await findByText('Diagnostics copied.')).toBeTruthy();
 		const text = vi.mocked(copyToClipboard).mock.calls[0][0];
 		expect(text).toContain('widgetsack diagnostics · v9.9.9');
 		expect(text).toContain('log file: C:/logs/widgetsack.log');
@@ -534,7 +542,7 @@ describe('DiagnosticsPanel logs pane', () => {
 		vi.mocked(copyToClipboard).mockResolvedValue(false);
 		const { findByText, getByRole } = render(<DiagnosticsPanel />);
 		fireEvent.click(getByRole('button', { name: /Copy diagnostics/ }));
-		expect(await findByText('copy failed')).toBeTruthy();
+		expect(await findByText('Could not copy the diagnostics.')).toBeTruthy();
 		expect(vi.mocked(copyToClipboard).mock.calls[0][0]).toContain('(none reported)');
 	});
 });

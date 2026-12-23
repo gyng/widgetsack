@@ -1,21 +1,17 @@
-/* Canvas (organism) styles — ported verbatim from Canvas.svelte's scoped <style>. Every selector
-   is PREFIXED with the `.canvas` root class so bare element / generic class selectors (.world,
-   .marquee, .ctx, .guide, …) do not leak globally now that React has no per-component scoping. The
-   declarations (incl. var(--bar-h)/var(--rail-l)/var(--np-*)) are unchanged. */
+/* The stage: the zoomed world, its guides, drop targets and selection aids. The Studio frame around it
+   is lib/studio/studio.css. Every selector is prefixed with `.canvas` because React has no scoping. */
 
 .canvas {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
-	overflow: hidden; /* clip stray/edge widgets instead of scrolling (overlay + studio) */
+	overflow: hidden;
 }
 
 .canvas.edit {
 	pointer-events: auto;
 }
 
-/* Panning the view: middle-drag or Space+drag. While Space is held (panmode) the cursor shows
-   grab and widgets are click-through, so the press lands on the stage to pan. */
 .canvas.studio.panmode {
 	cursor: grab;
 }
@@ -28,95 +24,57 @@
 	cursor: grabbing;
 }
 
-/* Studio: a normal opaque window (not a transparent desktop overlay). The canvas is the
-   inset STAGE between the tool rails — the top bar, left rail (Outline) and right rail
-   (Inspector) live in the reserved margins (fixed), so the tools never overlap widgets.
-   The rail/bar sizes are shared with the docked panels via these custom properties. */
+/* The stage is what the frame leaves over. The rail widths come from usePaneSizes. */
 .canvas.studio {
-	--bar-h: 44px; /* the always-on primary bar — every side rail / panel / divider offsets from this */
-	/* The contextual canvas subbar (undo/redo·zoom·drop·debug) is a SECOND row that sits above the
-	   STAGE only — not the side rails. So it adds to the stage's top offset alone (below), and is 0
-	   unless a stage is shown (.has-subbar). The rails stay anchored under the primary bar. */
-	--subbar-h: 0px;
-	/* The footer keeps its height across sections; only its contextual contents change. */
-	--bar-b: 24px;
-	--nav-w: 0px; /* navigation sits in the title bar; panels start at the window edge */
-	--tree-w: 200px; /* widget-designer: the def's structure tree, between the list and the canvas */
-	--rail-l: 224px;
-	--rail-r: 360px;
-	--assistant-w: 0px;
-	--pane-gap: 6px; /* empty gutter at each resizable divider — the drag handle lives here */
-	background: var(--ui-bg);
-	top: calc(var(--bar-h) + var(--subbar-h)); /* the stage (only) drops by the subbar row */
+	--bar-h: 56px;
+	--bar-b: 56px;
+	--rail-l: 264px;
+	--rail-r: 336px;
+	top: var(--bar-h);
+	right: var(--rail-r);
+	bottom: var(--bar-b);
 	left: var(--rail-l);
-	right: calc(var(--rail-r) + var(--assistant-w));
-	bottom: var(--bar-b); /* leave room for the bottom powerline hint bar */
-	overflow: hidden; /* clip the zoomed world to the stage (don't spill over the rails) */
-	/* The studio is a design surface, not a document: suppress native text/drag selection so dragging
-	   widgets, panning or marquee-selecting never paints a text highlight over labels / widget text /
-	   tool chrome. Real text-editing controls opt back in below. */
+	overflow: hidden;
+	background: var(--ui-bg);
+	/* A design surface, not a document: dragging must never paint a text highlight. */
 	user-select: none;
 	-webkit-user-select: none;
 }
 
-/* Canvas sections add their contextual toolbar; the footer height stays constant. */
-.canvas.studio.has-subbar {
-	--subbar-h: 36px;
+/* No third column: the space goes to the stage. Beats the inline width. */
+.canvas.studio.no-right {
+	--rail-r: 0px !important;
 }
 
-/* Draggable pane dividers (resizable studio columns; widths persist via usePaneSizes). Each panel is
-   shrunk by --pane-gap on its divider side (see the panel CSS), leaving an EMPTY gutter the handle
-   fills — so the hit-strip never overlaps panel OR stage content (buttons, scrollbar, widgets). The
-   visible divider line sits on the PANEL-facing edge of the gutter (i.e. exactly on the panel's
-   border, where you expect the divider), and brightens on hover. */
 .canvas.studio .pane-resize {
 	position: fixed;
-	top: var(--bar-h, 36px);
-	bottom: var(--bar-b, 24px);
-	width: var(--pane-gap, 6px);
+	top: var(--bar-h);
+	bottom: var(--bar-b);
 	z-index: 8;
+	width: 7px;
 	cursor: ew-resize;
 	pointer-events: auto;
 }
 
-/* No line at rest — the panel's own border IS the divider. The line sits 1px into the
-   panel side so it lands exactly on that border pixel (the panel's last inner column), and
-   only lights up on hover. */
 .canvas.studio .pane-resize::after {
 	content: '';
 	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: -1px;
-	width: 1px;
+	inset: 0 3px;
 	background: transparent;
-	transition:
-		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		box-shadow var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-/* The right divider's panel (the details rail) is to its RIGHT, so its border line is on the right. */
-.canvas.studio .pane-resize.right::after {
-	left: auto;
-	right: -1px;
 }
 
 .canvas.studio .pane-resize:hover::after {
-	background: rgb(var(--ui-accent-rgb));
-	box-shadow: 0 0 4px rgba(var(--ui-accent-rgb), 0.85);
+	background: var(--ui-border-strong);
 }
 
 .canvas.studio .pane-resize.left {
-	left: calc(var(--rail-l) - var(--pane-gap, 6px));
-}
-.canvas.studio .pane-resize.tree {
-	left: calc(var(--rail-l) + var(--tree-w) - var(--pane-gap, 6px));
-}
-.canvas.studio .pane-resize.right {
-	right: calc(var(--rail-r) + var(--assistant-w) - var(--pane-gap, 6px));
+	left: calc(var(--rail-l) - 4px);
 }
 
-/* …except where you actually edit text: Inspector fields, the theme CSS editor, prompts, etc. */
+.canvas.studio .pane-resize.right {
+	right: calc(var(--rail-r) - 4px);
+}
+
 .canvas.studio input,
 .canvas.studio textarea,
 .canvas.studio [contenteditable='true'] {
@@ -124,8 +82,6 @@
 	-webkit-user-select: text;
 }
 
-/* The world layer (zoom-to-fit). Overlay: fills the canvas 1:1. Studio (.scaled): sized to
-   the monitor, transformed from the top-left by the inline transform. */
 .canvas .world {
 	position: absolute;
 	inset: 0;
@@ -138,41 +94,22 @@
 	top: 0;
 }
 
-/* The monitor's work-area frame + nested pane outlines (designer only). */
+/* The monitor is a surface, so its edge shows without an outline; the line marks the usable area. */
+.canvas.studio .world.scaled {
+	border-radius: calc(8px / var(--zoom, 1));
+	background: var(--ui-raised);
+}
+
 .canvas .monitor-frame {
 	position: absolute;
-	border: 1px solid rgba(var(--ui-accent-rgb), 0.55);
+	box-shadow: inset 0 0 0 calc(1px / var(--zoom, 1)) var(--ui-border);
+	border-radius: inherit;
 	pointer-events: none;
-}
-
-/* Design mode (editing a widget def): the stage is a widget-sized canvas, not the monitor — a
-   slightly lifted neutral backdrop, with the work-area frame standing in as the widget bounds.
-   The stage is inset by --tree-w to make room for the def's structure tree to its left. */
-.canvas.studio.designing {
-	--tree-inset: var(--tree-w);
-	left: calc(var(--rail-l) + var(--tree-w));
-	background: var(--ui-raised);
-	background-image: radial-gradient(rgba(var(--ui-accent-rgb), 0.08) 1px, transparent 1px);
-	background-size: 16px 16px;
-}
-
-/* While designing, the Outline (the widget's structure) docks as a column between the widget LIST
-   (in the rail) and the design canvas. */
-.canvas.designing .outline.docked {
-	left: var(--rail-l);
-	width: calc(var(--tree-w) - var(--pane-gap)); /* leave the gutter before the stage */
-}
-
-.canvas.designing .monitor-frame {
-	border-color: rgba(var(--ui-accent-rgb), 0.85);
-	box-shadow: 0 0 0 1px var(--ui-surface);
-	background: var(--ui-surface);
 }
 
 .canvas .cbound {
 	position: absolute;
-	/* A touch stronger at rest (0.45) so container nesting stays traceable over bright meters; hover
-	   (.chl) + selection (.csel) raise it further. Empty grid cells stay faint (quiet until needed). */
+
 	border: 1px dashed rgba(var(--ui-accent-rgb), 0.45);
 	pointer-events: none;
 }
@@ -182,14 +119,11 @@
 	border-style: solid;
 }
 
-/* Cross-highlight from the Outline tree: this container's row is hovered. */
 .canvas .cbound.chl {
 	border-color: rgba(var(--ui-accent-rgb), 0.7);
 	background: rgba(var(--ui-accent-rgb), 0.06);
 }
 
-/* The container tag (row/col/grid) doubles as a SELECT button — the .cbound itself is
-   pointer-events:none, so the tag re-enables clicks to select just this container. */
 .canvas .cbound .ctag {
 	position: absolute;
 	top: 0;
@@ -214,10 +148,10 @@
 	background: var(--ui-bar-bg);
 }
 
-/* Tactile press + a keyboard focus ring for the container tag. */
 .canvas .cbound .ctag:active {
 	transform: scale(0.96);
 }
+
 .canvas .cbound .ctag:focus-visible {
 	outline: 1px solid rgba(var(--ui-accent-rgb), 0.6);
 	outline-offset: 1px;
@@ -227,7 +161,6 @@
 	color: var(--ui-accent-fg);
 }
 
-/* Empty grid cells: faint dashed boxes showing where the next widgets will land. */
 .canvas .grid-cell {
 	position: absolute;
 	box-sizing: border-box;
@@ -236,21 +169,19 @@
 	padding: 0;
 	cursor: pointer;
 	pointer-events: auto;
-	/* Above the flow layer (which has no z-index) so an EMPTY cell catches hover/click/right-click;
-	   placeholders only cover empty cells, so nothing interactive sits beneath them. */
+
 	z-index: 4;
-	/* Ease the empty-cell highlight in so a grid feels receptive, not jumpy, as you sweep over it. */
+
 	transition:
 		border-color var(--motion-fast, 100ms) var(--ease-out, ease-out),
 		background var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
+
 .canvas .grid-cell:hover {
 	border-color: rgba(var(--ui-accent-rgb), 0.7);
 	background: rgba(var(--ui-accent-rgb), 0.08);
 }
 
-/* Draggable boundary between two fr children of a row/col (custom proportions). Above the flow + the
-   grid cells so the thin bar always catches the pointer. */
 .canvas .splitter {
 	position: absolute;
 	background: transparent;
@@ -258,20 +189,20 @@
 	z-index: 5;
 	transition: background var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
+
 .canvas .splitter.v {
 	cursor: col-resize;
 }
+
 .canvas .splitter.h {
 	cursor: row-resize;
 }
+
 .canvas .splitter:hover,
 .canvas .splitter:active {
 	background: rgba(var(--ui-accent-rgb), 0.55);
 }
 
-/* A faint always-on midpoint tick so a draggable boundary is discoverable at rest (no longer purely
-   invisible-until-hover). The hit pad is widened in screen space (Canvas divides its thickness by the
-   zoom), so the tick is centered within that pad. */
 .canvas .splitter::after {
 	content: '';
 	position: absolute;
@@ -281,20 +212,18 @@
 		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
 		box-shadow var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
-/* On hover (or keyboard focus) the midpoint tick brightens + glows, so the boundary reads as
-   "ready to grab". The splitter is tabbable (role=separator, arrow-key resize), so focus must
-   light it up too — otherwise the keyboard path lands on an invisible target. */
+
 .canvas .splitter:hover::after,
 .canvas .splitter:active::after,
 .canvas .splitter:focus-visible::after {
 	background: rgba(var(--ui-accent-rgb), 0.85);
 	box-shadow: 0 0 6px rgba(var(--ui-accent-rgb), 0.5);
 }
-/* The splitter is a thin invisible pad; a normal outline would hug nothing. Drop the default ring
-   (the brightened tick above is the focus affordance) but keep the keyboard cue obvious. */
+
 .canvas .splitter:focus-visible {
 	outline: none;
 }
+
 .canvas .splitter.v::after {
 	left: 50%;
 	transform: translateX(-50%);
@@ -302,6 +231,7 @@
 	bottom: 0;
 	width: 1px;
 }
+
 .canvas .splitter.h::after {
 	top: 50%;
 	transform: translateY(-50%);
@@ -310,7 +240,6 @@
 	height: 1px;
 }
 
-/* Highlight a container the drag will drop INTO (e.g. an empty grid). */
 .canvas .dropzone {
 	position: absolute;
 	box-sizing: border-box;
@@ -318,7 +247,7 @@
 	background: rgba(var(--ui-accent-rgb), 0.12);
 	pointer-events: none;
 	z-index: 3;
-	/* A quick fade as the drop target lights up, so it "announces" itself under the cursor. */
+
 	animation: dropzone-in var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
 
@@ -370,47 +299,10 @@
 	box-shadow: 0 0 4px rgba(var(--ui-accent-rgb), 0.9);
 	pointer-events: none;
 	z-index: 3;
-	/* The insertion line fades in as it appears, giving the landing point a touch of momentum. */
+
 	animation: dropzone-in var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
 
-/* Context-menu HOVER PREVIEW ghosts: shown while a Split / Add item is hovered or keyboard-focused, so
-   the result is visible BEFORE clicking. All non-interactive (pointer-events:none) and above the flow +
-   the grid/splitter overlays; they live in .world so they inherit the stage pan/zoom. Reuse the
-   dropzone fade so they "announce" themselves. */
-.canvas .ctx-preview-cell,
-.canvas .ctx-preview-zone,
-.canvas .ctx-preview-bar {
-	position: absolute;
-	box-sizing: border-box;
-	pointer-events: none;
-	z-index: 6;
-	animation: dropzone-in var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-/* The structure a split creates: a dashed outline per resulting region (the region that keeps the
-   existing content). */
-.canvas .ctx-preview-cell {
-	border: 1px dashed rgba(var(--ui-accent-rgb), 0.6);
-}
-
-/* NEW space the op opens up (a fresh split cell, or the container an "Add inside" targets): a solid
-   outline + faint fill so it reads as "this region will be added". */
-.canvas .ctx-preview-zone {
-	border: 1px solid rgb(var(--ui-accent-rgb));
-	background: rgba(var(--ui-accent-rgb), 0.14);
-}
-
-/* Insertion line for "Add beside" / the trailing edge of an "Add inside": a glowing mint bar. Its
-   full geometry — position AND thickness/orientation — comes from the inline rect (menuPreview's
-   afterBar sizes it per axis), so no orientation rule is needed here. */
-.canvas .ctx-preview-bar {
-	background: rgb(var(--ui-accent-rgb));
-	box-shadow: 0 0 5px rgba(var(--ui-accent-rgb), 0.9);
-	border-radius: 1px;
-}
-
-/* Rubber-band selection rectangle (item 3). Above the world/widgets, below the tool bars. */
 .canvas .marquee {
 	position: absolute;
 	box-sizing: border-box;
@@ -420,653 +312,6 @@
 	z-index: 6;
 }
 
-.canvas .ctx-backdrop {
-	position: fixed;
-	inset: 0;
-	margin: 0;
-	padding: 0;
-	border: none;
-	background: transparent;
-	cursor: default;
-	z-index: 9;
-}
-
-.canvas .ctx {
-	position: fixed;
-	display: flex;
-	flex-direction: column;
-	min-width: 132px;
-	/* Never let a menu taller than the viewport trap items off-screen (clampMenuToViewport can only
-	   pin a too-tall menu to the top, leaving the bottom items unreachable). Cap to the viewport and
-	   scroll instead — the clamp then positions the capped box; items stay reachable on any screen. */
-	max-height: calc(100vh - 8px);
-	overflow-y: auto;
-	padding: var(--space-1);
-	background: var(--ui-bar-bg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-panel);
-	z-index: 10;
-	pointer-events: auto;
-	/* A quick fade + tiny rise so the menu pops up with intent (not a hard cut). */
-	transform-origin: top left;
-	animation: ctx-in var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-@keyframes ctx-in {
-	from {
-		opacity: 0;
-		transform: translateY(-3px);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
-}
-
-.canvas .ctx-sep {
-	height: 1px;
-	margin: var(--space-2);
-	background: var(--ui-border);
-}
-
-.canvas .ctx-hd {
-	padding: var(--space-1) var(--space-4);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	color: rgb(var(--ui-accent-rgb));
-}
-
-.canvas .def-banner {
-	position: absolute;
-	top: 4px;
-	left: 50%;
-	transform: translateX(-50%);
-	display: flex;
-	gap: var(--space-3);
-	flex-wrap: wrap;
-	justify-content: center;
-	width: max-content;
-	max-width: calc(100% - 16px);
-	box-sizing: border-box;
-	align-items: center;
-	padding: var(--space-2) var(--space-5);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	color: var(--ui-fg);
-	background: var(--ui-bg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	pointer-events: auto;
-	z-index: 4;
-}
-
-.canvas .def-banner button {
-	flex: none;
-}
-
-.canvas .def-banner > span {
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-/* Dashed amber framing and explicit text distinguish read-only previews. */
-.canvas .def-banner.preview {
-	border: 1px dashed var(--ui-warn-fg);
-}
-
-/* "Layout changed on disk — Reload / Keep mine": another writer changed widgets.json while this
-   editor holds unsaved work. Same shape/placement family as the def banner, amber like the preview
-   banner (a state that needs a decision), below the studio bar so it never covers the title bar. */
-.canvas .layout-banner {
-	position: absolute;
-	top: calc(var(--bar-h, 36px) + var(--space-2));
-	left: 50%;
-	transform: translateX(-50%);
-	display: flex;
-	gap: var(--space-3);
-	align-items: center;
-	padding: var(--space-2) var(--space-4);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	color: var(--ui-bg);
-	background: var(--ui-warn-fg);
-	border-radius: var(--radius-control);
-	box-shadow: 0 4px 14px var(--ui-scrim);
-	pointer-events: auto;
-	z-index: 31;
-}
-
-/* The studio's full-width top bar (in the reserved margin above the stage). Doubles as the borderless
-   window's TITLE BAR: it carries data-tauri-drag-region (the empty space + label + mascot move the
-   window), and themes via --ui-* so it follows the active theme instead of an OS frame. */
-.canvas .studio-bar {
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: var(--bar-h, 36px);
-	box-sizing: border-box;
-	display: flex;
-	gap: var(--space-4);
-	align-items: center;
-	padding: 0 var(--space-5);
-	background: var(--ui-bar-bg);
-	border-bottom: 1px solid var(--ui-border);
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	pointer-events: auto;
-	z-index: 7;
-}
-
-/* App mascot as the title-bar identity glyph (left). Not an HTML5 drag source — it's part of the
-   window drag region. */
-.canvas .studio-bar .sb-mascot {
-	flex: 0 0 auto;
-	width: 20px;
-	height: 20px;
-	object-fit: contain;
-	user-select: none;
-	-webkit-user-drag: none;
-}
-
-/* Pushes the actions to the right; an empty stretch of title bar to drag the window by. */
-.canvas .studio-bar .bar-space {
-	flex: 1 1 0;
-	min-width: 0;
-	align-self: stretch;
-}
-
-/* The window-control cluster (— ▢ ✕), pushed to the far right; the gap before it is a drag region. */
-/* Dev/extra-instance badge: an amber pill that takes the title bar's free space (margin-left:auto), so
-   it sits immediately left of the window controls (whose own auto-margin then collapses to 0). */
-.canvas .studio-bar .dev-badge {
-	align-self: center;
-	padding: 1px 8px;
-	border-radius: 999px;
-	font-size: var(--text-sm, 0.72rem);
-	font-weight: 700;
-	letter-spacing: 0.05em;
-	color: #1a1a1a;
-	background: rgba(230, 170, 0, 0.92);
-	white-space: nowrap;
-	user-select: none;
-	-webkit-user-select: none;
-}
-
-/* Narrow windows keep every action: labels go first, then the wordmark, then the tabs scroll. */
-@media (max-width: 1150px) {
-	.canvas .studio-bar:not(.studio-subbar) {
-		gap: var(--space-2);
-	}
-	.canvas .studio-bar :is(.sb-mascot, .bar-label, .theme-label) {
-		display: none;
-	}
-	.canvas .studio-bar .np-select.sb-select {
-		max-width: 120px;
-	}
-}
-
-.canvas .studio-bar .win-controls {
-	display: flex;
-	align-items: center;
-	gap: var(--space-1);
-}
-
-/* Borderless square window buttons — override the generic .studio-bar button chrome. */
-.canvas .studio-bar button.winbtn {
-	margin: 0;
-	padding: 0;
-	width: 30px;
-	height: calc(var(--bar-h, 36px) - 8px);
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	background: transparent;
-	border: none;
-	border-radius: var(--radius-control);
-	color: var(--ui-fg-muted);
-	font-size: var(--text-lg);
-	line-height: 1;
-}
-
-.canvas .studio-bar button.winbtn:hover {
-	background: rgba(var(--ui-accent-rgb), 0.16);
-	border-color: transparent;
-	color: var(--ui-fg);
-}
-
-.canvas .studio-bar button.winbtn-close:hover {
-	background: rgba(var(--ui-danger-rgb), 0.9);
-	color: #fff;
-}
-
-/* The contextual subbar shares all .studio-bar styling (labels / checkboxes / buttons / zoom level),
-   but is inset to the STAGE column (between the side rails) and sits just under the primary bar — so
-   it reads as a toolbar for the canvas, and the nav / outline / inspector rails stay full-height
-   beside it. Shown only when a stage is present — see .has-subbar and the JSX `showSubbar` gate. */
-.canvas .studio-bar.studio-subbar {
-	top: var(--bar-h, 36px);
-	left: var(--rail-l, 250px);
-	right: calc(var(--rail-r, 360px) + var(--assistant-w));
-	height: var(--subbar-h, 30px);
-	background: var(--ui-bar-bg);
-	border-bottom-color: var(--ui-border);
-	/* Clip to the stage column so a tight fit (narrow window / widened details rail) can't spill the
-	   controls rightward over the Inspector — it sits at a lower z-index, so the overflow would paint
-	   on top of it. The rightmost (least-essential) controls clip first; undo/redo + toggles survive. */
-	overflow: visible;
-}
-
-.stage-tools {
-	flex: 1 1 auto;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-}
-.stage-tools > button {
-	flex: 0 0 auto;
-	display: inline-flex;
-	gap: var(--space-2);
-	min-width: 30px;
-}
-.stage-tools .tool-divider {
-	height: 18px;
-	border-left: 1px solid var(--ui-border);
-	margin-inline: 2px;
-}
-.stage-tools .zlevel {
-	margin-left: auto;
-	flex: 0 0 4ch;
-	text-align: right;
-}
-.stage-options {
-	position: fixed;
-	inset: auto;
-	box-sizing: border-box;
-	min-width: 210px;
-	margin: 0;
-	padding: 12px;
-	background: var(--ui-surface);
-	color: var(--ui-fg);
-	border: 1px solid var(--ui-border);
-	border-radius: var(--radius-panel);
-	box-shadow: 0 8px 24px var(--ui-scrim);
-}
-.stage-options:popover-open {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 10px;
-}
-
-.canvas .studio-menu-backdrop {
-	position: fixed;
-	inset: 0;
-	z-index: 29;
-}
-.canvas .studio-menu {
-	position: fixed;
-	top: calc(var(--bar-h, 36px) + 2px);
-	left: var(--space-4);
-	z-index: 30;
-	min-width: 184px;
-	padding: var(--space-2);
-	display: flex;
-	flex-direction: column;
-	background: var(--ui-bar-bg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-panel);
-	box-shadow: 0 8px 22px var(--ui-scrim);
-	pointer-events: auto;
-}
-.canvas .studio-menu button {
-	display: block;
-	width: 100%;
-}
-
-.canvas .studio-bar .lbl {
-	color: var(--ui-fg-muted);
-	text-transform: none;
-	letter-spacing: normal;
-	/* Extra leading space before each section label chunks the 16-control bar by proximity (Gestalt),
-	   so File / Edit / Drop / Zoom / Debug read as groups, not one undifferentiated run. */
-	margin-left: var(--space-5);
-}
-
-.canvas .studio-bar .lbl:first-child {
-	margin-left: 0;
-}
-
-/* Theme / Display pickers: a bounded, consistent width so a long theme or monitor name truncates
-   (ellipsis) instead of stretching the bar, while a short one keeps a clickable minimum. Overrides
-   the .np-select width:100% so it sizes to the bar, not its flex slot. */
-.canvas .studio-bar .np-select.sb-select {
-	width: auto;
-	min-width: 104px;
-	max-width: 168px;
-}
-.canvas .studio-bar .monitor-picker .np-select.sb-select {
-	width: clamp(180px, 20vw, 260px);
-	min-width: 150px;
-	max-width: 260px;
-}
-@media (max-width: 1150px) {
-	.canvas.studio {
-		--rail-l: 200px !important;
-	}
-	.stage-tools .tool-label {
-		display: none;
-	}
-}
-
-.canvas .studio-bar .chk {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-	color: var(--ui-fg-muted);
-	cursor: pointer;
-	white-space: nowrap;
-}
-
-.canvas .studio-bar .zlevel {
-	min-width: 34px;
-	text-align: right;
-	color: var(--ui-fg-muted);
-}
-
-/* Which physical monitor this stage is editing (screen-space, top-left of the stage). */
-.canvas .monitor-badge {
-	position: absolute;
-	top: 6px;
-	left: 6px;
-	padding: var(--space-1) var(--space-3);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	letter-spacing: 0.5px;
-	color: rgb(var(--ui-accent-rgb));
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-control);
-	pointer-events: none;
-	z-index: 5;
-}
-
-/* Item 2: the bottom hint bar — a full-width strip of contextual key→action segments
-   in the reserved bottom margin (below the rails, never over the stage). */
-.canvas .powerbar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: var(--bar-b, 24px);
-	box-sizing: border-box;
-	display: flex;
-	align-items: stretch;
-	gap: 0;
-	padding: 0;
-	background: var(--ui-bar-bg);
-	border-top: 1px solid var(--ui-border);
-	color: var(--ui-fg-dim);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	pointer-events: auto;
-	overflow: hidden;
-	white-space: nowrap;
-	z-index: 7;
-	/* Segments pack from the left, so on a window too narrow to fit them all this fade lands on the
-	   clipped right edge and signals "more hints here" instead of silently truncating; when they fit,
-	   it falls on the empty trailing space and is invisible. */
-	-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
-	mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
-}
-
-.canvas .powerbar .seg {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-	padding: 0 var(--space-4);
-}
-
-.canvas .powerbar .seg:first-child {
-	padding-left: var(--space-5);
-}
-
-.canvas .powerbar .seg kbd {
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	color: var(--ui-fg-muted);
-}
-
-.canvas .powerbar .seg .lbl {
-	color: var(--ui-fg-dim);
-	text-transform: lowercase;
-}
-.canvas .powerbar[aria-label='Studio status'] .lbl {
-	text-transform: none;
-}
-
-/* Transient "✓ saved" confirmation segment (after an explicit Save). Calm green, no kbd chip. */
-.canvas .powerbar .seg.flash {
-	background: rgba(var(--ui-success-rgb), 0.16);
-	/* A small one-shot pop so a successful Save is felt, not just seen. */
-	animation: seg-saved var(--motion-slow, 240ms) var(--ease-spring, ease-out);
-}
-
-@keyframes seg-saved {
-	0% {
-		opacity: 0;
-		transform: scale(0.96);
-	}
-	60% {
-		opacity: 1;
-		transform: scale(1.04);
-	}
-	100% {
-		opacity: 1;
-		transform: scale(1);
-	}
-}
-
-.canvas .powerbar .seg.flash .lbl {
-	color: var(--ui-success-fg);
-}
-
-/* Tactile press on toolbar buttons (transform only — no layout shift). */
-.canvas .studio-bar button:not(:disabled):active {
-	transform: translateY(1px);
-}
-
-/* Item 5: the theme editor panel (a floating modal over the stage). */
-.canvas .theme-editor {
-	position: fixed;
-	top: calc(var(--bar-h, 36px) + 16px);
-	right: calc(var(--rail-r, 360px) + 16px);
-	width: 480px;
-	max-width: calc(100vw - 32px);
-	/* A long theme scrolls inside the editor; Save and Cancel stay on screen. */
-	max-height: calc(100vh - var(--bar-h, 36px) - 32px);
-	box-sizing: border-box;
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-3);
-	padding: var(--space-4);
-	background: var(--ui-bar-bg);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-panel);
-	color: var(--ui-fg);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	pointer-events: auto;
-	z-index: 11;
-}
-
-.canvas .theme-editor .te-hd {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	color: rgb(var(--ui-accent-rgb));
-	font-size: var(--text-sm);
-}
-
-.canvas .theme-editor .te-close {
-	background: transparent;
-	border: none;
-	color: var(--ui-fg-muted);
-	cursor: pointer;
-	font-size: var(--text-lg);
-	transition: color var(--motion-fast, 100ms) var(--ease-out, ease-out);
-}
-
-.canvas .theme-editor .te-close:hover {
-	color: var(--ui-fg);
-}
-
-.canvas .theme-editor .te-name {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-}
-
-.canvas .theme-editor .te-css {
-	height: 200px;
-	resize: vertical;
-	white-space: pre;
-}
-
-.canvas .theme-editor .te-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: var(--space-3);
-}
-
-.canvas .theme-editor .te-actions button:active {
-	transform: translateY(1px);
-}
-
-/* Help and empty-state copy share the studio typeface. Code keeps its separate monospace role. */
-.canvas .de-hint,
-.canvas .rp-stub,
-.canvas .pl-desc,
-.canvas .nps-help,
-.canvas .has-help,
-.canvas .multi-note {
-	font-family: var(--ui-font);
-}
-
-/* (The designer empty-state — .designer-empty/.de-title/.de-hint — is styled ONCE in NavRail.css
-   as a fixed, opaque, full-coverage panel. A duplicate block here used to clamp it to
-   max-width:320px, leaving the Layout stage visible behind the strip.) */
-
-.canvas .edit-badge {
-	position: absolute;
-	top: 4px;
-	right: 4px;
-	padding: var(--space-1) var(--space-3);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	color: var(--ui-bg);
-	background: rgba(var(--ui-accent-rgb), 0.85);
-	border-radius: var(--radius-control);
-	pointer-events: none;
-}
-
-/* ---- UX round 1 additions ------------------------------------------------------------------- */
-
-/* Subbar checkboxes ("into grids" / "into cells"): a 16×16 hit box, matching the Inspector's. */
-
-/* The live-preview reminder, first in the footer while dirty: one line, never wraps. */
-.canvas .powerbar .save-hint {
-	align-self: center;
-	padding-left: var(--space-5);
-	font-family: var(--ui-font);
-	font-size: var(--text-sm);
-	color: var(--ui-fg);
-	white-space: nowrap;
-}
-
-/* The onboarding hint follows the monitor picker without covering the stage's widgets. */
-.canvas .monitor-picker {
-	position: relative;
-	display: flex;
-	min-width: 0;
-}
-.canvas .monitor-onboarding {
-	position: absolute;
-	top: calc(100% + 8px);
-	left: 0;
-	width: 240px;
-	display: flex;
-	align-items: flex-start;
-	gap: var(--space-5);
-	padding: var(--space-5);
-	box-sizing: border-box;
-	color: var(--ui-fg);
-	background: var(--ui-raised);
-	border: 1px solid var(--ui-border-strong);
-	border-radius: var(--radius-panel);
-	box-shadow: 0 4px 14px var(--ui-scrim);
-	white-space: normal;
-	line-height: 1.5;
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	z-index: 1;
-}
-.canvas .monitor-onboarding strong {
-	color: var(--ui-accent-fg);
-}
-.canvas .monitor-onboarding button {
-	flex: none;
-}
-
-/* Keep studio list scrollbars quiet and visible in both dark and light themes. */
-.canvas.studio :is(.designer-list, .rail-panel, .outline, .inspector) {
-	scrollbar-width: thin;
-	scrollbar-color: var(--ui-border-strong) transparent;
-	scrollbar-gutter: stable;
-}
-.canvas.studio :is(.designer-list, .rail-panel, .outline, .inspector):hover {
-	scrollbar-color: var(--ui-fg-muted) transparent;
-}
-
-/* Empty-stage card (Layouts, nothing on this monitor): centred over the stage, unscaled. */
-.canvas .stage-empty {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	max-width: 340px;
-	padding: var(--space-5) var(--space-6);
-	font-family: var(--ui-font);
-	font-size: var(--text-md);
-	color: var(--ui-fg);
-	background: var(--ui-surface);
-	border: 1px dashed rgba(var(--ui-accent-rgb), 0.6);
-	border-radius: var(--radius-control);
-	text-align: center;
-	pointer-events: none;
-	z-index: 4;
-}
-
-.canvas .stage-empty .se-title {
-	margin-bottom: var(--space-3);
-	font-size: var(--text-lg);
-	color: rgb(var(--ui-accent-rgb));
-}
-
-.canvas .stage-empty .se-steps {
-	margin: 0 0 var(--space-4);
-	padding-left: 1.4em;
-	text-align: left;
-	color: var(--ui-fg-muted);
-}
-
-.canvas .stage-empty button {
-	pointer-events: auto;
-}
-
-/* Just-added flash: a 1s accent pulse on the new widget / group host so an add is unmissable. */
 @keyframes just-added-pulse {
 	0% {
 		box-shadow: 0 0 0 3px rgba(var(--ui-accent-rgb), 0.9);
@@ -1080,176 +325,6 @@
 	animation: just-added-pulse 1s ease-out;
 }
 
-/* Sacks: the inline export field + outcome line. */
-.canvas .sack-export {
-	display: flex;
-	gap: var(--space-2);
-	margin: var(--space-2) 0;
-}
-
-.canvas .rail-panel .sack-export button {
-	margin: 0;
-}
-
-.canvas .sack-export input {
-	flex: 1;
-	min-width: 0;
-}
-
-.canvas .sack-status code {
-	overflow-wrap: anywhere;
-}
-
-.canvas .sack-status--err {
-	color: var(--ui-warn-fg);
-}
-
-/* Overlay edit mode: the compact shortcut bar + Revert. The overlay canvas is the whole window, so
-   the fixed powerbar sits on its bottom edge like the studio's does. */
-.canvas:not(.studio) .overlay-powerbar {
-	--bar-b: 24px;
-	background: rgba(0, 0, 0, 0.7);
-}
-
-.canvas .studio-bar:not(.studio-subbar) {
-	z-index: 8;
-}
-
-.layout-read-status {
-	position: fixed;
-	bottom: 40px;
-	left: max(16px, var(--rail-l, 16px));
-	right: max(16px, var(--rail-r, 16px));
-	z-index: 60;
-	pointer-events: auto;
-	display: flex;
-	align-items: center;
-	gap: var(--space-4);
-	padding: var(--space-4);
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-warn-fg);
-	border-radius: var(--radius-panel);
-	color: var(--ui-fg);
-	font: var(--text-md)/var(--line-body) var(--ui-font);
-}
-.layout-read-status span {
-	flex: 1;
-}
-
-.canvas .monitor-badge.monitor-switcher {
-	border: 0;
-	background: transparent;
-	pointer-events: auto;
-	padding: 0;
-	width: min(520px, calc(100% - 20px));
-	max-width: calc(100% - 20px);
-	letter-spacing: normal;
-}
-.canvas .monitor-switcher .np-select {
-	width: 100%;
-	min-width: 140px;
-}
-.canvas .monitor-switcher .np-select-trigger {
-	color: var(--ui-fg-muted);
-	min-height: 28px;
-	font-size: var(--text-sm);
-}
-
-.canvas .right-pane-tabs {
-	position: fixed;
-	top: var(--bar-h);
-	right: 0;
-	width: calc(var(--rail-r) - var(--pane-gap));
-	height: 40px;
-	display: flex;
-	align-items: stretch;
-	padding-inline: var(--space-5);
-	box-sizing: border-box;
-	background: var(--ui-surface);
-	border-bottom: 1px solid var(--ui-border);
-	border-left: 1px solid var(--ui-border);
-	z-index: 8;
-	gap: var(--space-5);
-}
-.canvas.studio .inspector.workspace.docked,
-.canvas.studio .inspector.multi.docked {
-	top: calc(var(--bar-h) + 40px);
-}
-.canvas.studio .studio-assistant {
-	top: calc(var(--bar-h) + 40px);
-	width: calc(var(--rail-r) - var(--pane-gap));
-}
-.canvas.studio .studio-assistant[hidden] {
-	display: none;
-}
-
-.canvas .monitor-switcher .np-select-value {
-	white-space: normal;
-	overflow-wrap: anywhere;
-}
-
-.canvas.studio.assistant-open .rail-panel,
-.canvas.studio.assistant-open .designer-empty {
-	right: var(--rail-r);
-}
-.canvas.studio .assistant-loading {
-	position: fixed;
-	top: calc(var(--bar-h) + 40px);
-	right: 0;
-	bottom: var(--bar-b);
-	width: calc(var(--rail-r, 360px) - var(--pane-gap, 6px));
-	box-sizing: border-box;
-	padding: var(--space-5);
-	background: var(--ui-bg);
-	color: var(--ui-fg-muted);
-	font: var(--text-md)/var(--line-body) var(--ui-font);
-	border-left: 1px solid var(--ui-border);
-}
-
-/* Loading stays inside the requested pane; the title bar and navigation remain usable. */
-.canvas .studio-panel-loading {
-	position: fixed;
-	top: var(--bar-h, 44px);
-	left: var(--nav-w, 56px);
-	right: var(--assistant-w, 0px);
-	bottom: var(--bar-b, 0px);
-	box-sizing: border-box;
-	padding: var(--space-5);
-	background: var(--ui-bg);
-	color: var(--ui-fg-muted);
-	font: var(--text-md)/var(--line-body) var(--ui-font);
-	pointer-events: auto;
-	z-index: 7;
-}
-.canvas .studio-panel-loading[hidden] {
-	display: none;
-}
-.canvas .studio-panel-loading:is([data-pane='layouts'], [data-pane='widget-designer']) {
-	right: auto;
-	width: calc(var(--rail-l) - var(--nav-w) - var(--pane-gap));
-	border-right: 1px solid var(--ui-border);
-}
-.canvas .studio-panel-loading[data-pane='details'] {
-	left: auto;
-	right: 0;
-	top: calc(var(--bar-h) + 40px);
-	width: calc(var(--rail-r) - var(--pane-gap));
-	border-left: 1px solid var(--ui-border);
-}
-.canvas:not(.studio) .studio-panel-loading[data-pane='details'] {
-	position: absolute;
-	left: var(--space-4);
-	right: auto;
-	top: auto;
-	bottom: var(--space-4);
-	width: 240px;
-}
-
 .canvas .widget[data-presentation='minimal'] [data-part='label'] {
 	display: none;
-}
-
-/* Native checkboxes, radios and ranges take the foreground, not the browser's blue. */
-.canvas.studio {
-	accent-color: rgb(var(--ui-accent-rgb));
 }
