@@ -7,7 +7,8 @@
 //!
 //! Emitted ids (mirror `KNOWN_SENSORS` in `core/sensors.ts`):
 //! - CPU: `cpu.total` (%), `cpu.core.N` (%), `cpu.freq` (MHz base, sysinfo, gated), `cpu.brand`
-//!   (text), `cpu.cores.logical` / `cpu.cores.physical` (counts). Windows live clock (gated):
+//!   (text), `cpu.cores.logical` / `cpu.cores.physical` (counts), `cpu.cores.map` (series: the
+//!   physical core each `cpu.core.N` thread runs on, when known). Windows live clock (gated):
 //!   `cpu.freq.current` / `cpu.freq.max` (MHz) + per-core `cpu.core.N.freq`.
 //! - Memory: `mem.used` (%), `mem.total` / `mem.used.bytes` / `mem.available` / `mem.free`
 //!   (bytes). Swap mirrors this: `swap.used` (%), `swap.total` / `swap.used.bytes` / `swap.free`.
@@ -60,8 +61,7 @@ pub use crate::bridge::TELEMETRY_EVENT;
 
 /// A single metric value. Mirrors `SensorValue` in `core/telemetry.ts`.
 ///
-/// `Series` / `Json` are part of the bridge contract but not produced here yet (per-core
-/// series, media JSON), hence `dead_code` is allowed.
+/// `Json` is part of the bridge contract but not produced here, hence `dead_code` is allowed.
 #[allow(dead_code)]
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "lowercase")]
@@ -164,6 +164,59 @@ fn rate_per_sec(bytes: u64, interval_ms: u64) -> f64 {
 /// Stable sensor id for a per-core CPU usage reading (zero-indexed).
 fn core_sensor_id(index: usize) -> String {
     format!("cpu.core.{index}")
+}
+
+/// PURE SEAM: the physical core each logical processor belongs to, from one bit mask per core.
+/// `None` unless every processor is covered (more than 64, or a partial answer from the OS).
+fn thread_cores(core_masks: &[usize], logical: usize) -> Option<Vec<f64>> {
+    (0..logical)
+        .map(|thread| {
+            let bit = 1usize.checked_shl(u32::try_from(thread).ok()?)?;
+            core_masks
+                .iter()
+                .position(|mask| mask & bit != 0)
+                .map(|core| core as f64)
+        })
+        .collect()
+}
+
+/// One mask of logical processors per physical core, for the calling thread's processor group.
+#[cfg(target_os = "windows")]
+fn core_masks(_logical: usize, _physical: usize) -> Vec<usize> {
+    use windows::Win32::System::SystemInformation::{
+        GetLogicalProcessorInformation, RelationProcessorCore, SYSTEM_LOGICAL_PROCESSOR_INFORMATION,
+    };
+    let size = std::mem::size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION>();
+    let mut bytes = 0u32;
+    // SAFETY: no buffer: the call only reports the length it needs (and fails, as expected).
+    let _ = unsafe { GetLogicalProcessorInformation(None, &mut bytes) };
+    let mut info =
+        vec![SYSTEM_LOGICAL_PROCESSOR_INFORMATION::default(); (bytes as usize).div_ceil(size)];
+    // SAFETY: `info` holds at least `bytes` bytes of the structure the call fills.
+    if info.is_empty()
+        || unsafe { GetLogicalProcessorInformation(Some(info.as_mut_ptr()), &mut bytes) }.is_err()
+    {
+        return Vec::new();
+    }
+    info.truncate(bytes as usize / size);
+    info.iter()
+        .filter(|entry| entry.Relationship == RelationProcessorCore)
+        .map(|entry| entry.ProcessorMask)
+        .collect()
+}
+
+/// macOS numbers the threads of a core next to each other, and every core has as many.
+#[cfg(not(target_os = "windows"))]
+fn core_masks(logical: usize, physical: usize) -> Vec<usize> {
+    if physical == 0 || logical > usize::BITS as usize || !logical.is_multiple_of(physical) {
+        return Vec::new();
+    }
+    let threads = logical / physical;
+    (0..physical)
+        .map(|core| {
+            (core * threads..(core + 1) * threads).fold(0, |mask, thread| mask | 1 << thread)
+        })
+        .collect()
 }
 
 /// The `(name, value)` with the greatest value (NaN-safe), or `None` when empty. Pure seam for
@@ -998,6 +1051,10 @@ pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
         .filter(|s| !s.is_empty());
     let logical_cores = sys.cpus().len();
     let physical_cores = System::physical_core_count();
+    let core_map = thread_cores(
+        &core_masks(logical_cores, physical_cores.unwrap_or(0)),
+        logical_cores,
+    );
 
     // GPU is best-effort: degrade gracefully on machines without NVML/NVIDIA. The library handle is
     // OWNED by the sampler (not leaked): losing the GPU drops it — `nvmlShutdown` + library unload —
@@ -1026,6 +1083,7 @@ pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
         cpu_brand,
         logical_cores,
         physical_cores,
+        core_map,
         nvml,
         gpu_name,
         gpu_retry_at,
@@ -1098,6 +1156,8 @@ struct Sampler<R: Runtime> {
     cpu_brand: Option<String>,
     logical_cores: usize,
     physical_cores: Option<usize>,
+    /// The physical core of each logical processor, when the OS says.
+    core_map: Option<Vec<f64>>,
     /// The owned NVML library handle, `Some` only while GPU 0 is acquired. `None` until a successful
     /// init, and again after the GPU was lost — dropping it shuts NVML down and unloads the library,
     /// so a recovery never stacks a second live handle on the old one. The `Device` is re-fetched
@@ -1123,6 +1183,7 @@ impl<R: Runtime> Sampler<R> {
             cpu_brand,
             logical_cores,
             physical_cores,
+            core_map,
             nvml,
             gpu_name,
             gpu_retry_at,
@@ -1183,6 +1244,13 @@ impl<R: Runtime> Sampler<R> {
 
         if let Some(p) = physical_cores {
             batch.push(SensorSample::scalar("cpu.cores.physical", ts, p as f64));
+        }
+        if let Some(map) = core_map {
+            batch.push(SensorSample {
+                sensor: "cpu.cores.map".into(),
+                ts_ms: ts,
+                value: SensorValue::Series(map.clone()),
+            });
         }
         if let Some(brand) = &cpu_brand {
             batch.push(SensorSample::text("cpu.brand", ts, brand.clone()));
@@ -1649,6 +1717,24 @@ mod tests {
         assert_eq!(rate_per_sec(1000, 1000), 1000.0);
         assert_eq!(rate_per_sec(2000, 500), 4000.0);
         assert_eq!(rate_per_sec(100, 0), 0.0);
+    }
+
+    #[test]
+    fn thread_cores_maps_each_thread_to_its_core() {
+        // Two cores with two threads each, then two with one (a hybrid CPU).
+        let map = thread_cores(&[0b11, 0b1100, 0b1_0000, 0b10_0000], 6);
+        assert_eq!(map, Some(vec![0.0, 0.0, 1.0, 1.0, 2.0, 3.0]));
+        assert_eq!(thread_cores(&[0b11], 3), None); // one thread unaccounted for
+        assert_eq!(thread_cores(&[usize::MAX], 65), None); // beyond one processor group
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn core_masks_pairs_neighbouring_threads() {
+        assert_eq!(core_masks(4, 2), vec![0b11, 0b1100]);
+        assert_eq!(core_masks(2, 2), vec![0b1, 0b10]);
+        assert!(core_masks(5, 2).is_empty());
+        assert!(core_masks(4, 0).is_empty());
     }
 
     #[test]

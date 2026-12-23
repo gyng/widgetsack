@@ -6,12 +6,14 @@
 // `registerWidget`). Co-located vitest tests in widget.test.ts.
 
 import type { WidgetInstance } from './layout';
+import type { SensorValue } from './telemetry';
 import { topProcessSensors } from './topProcess';
 import { pingSensors } from './ping';
 import { procWatchSensors } from './procWatch';
 import { dashboardMetas } from './dashboardMetas';
 import { aiUsageMeta } from './aiUsageMeta';
 import { customHtmlMeta } from './customHtmlMeta';
+import { SYSTEM_META } from './systemMeta';
 
 // A typed config field, so the inspector can render a real input instead of raw JSON. `help` is a
 // one-line description surfaced in the inspector; `default` is the field's own reset value (falls
@@ -77,6 +79,8 @@ export type ConfigField =
 
 export type SensorKind = 'scalar' | 'series' | 'text' | 'json' | 'none';
 
+export type ReadSensor = (id: string) => SensorValue | null;
+
 export type WidgetMeta = {
 	type: string;
 	binds?: SensorKind; // what sensor kind it reads ('none' = self-sourcing)
@@ -101,6 +105,9 @@ export type WidgetMeta = {
 	// fit their text and sit adjacent). FILL meters (gauge/sparkline/analogclock: width:100% with no
 	// intrinsic size) omit this so 'content' keeps their authored box instead of collapsing to 0.
 	intrinsic?: boolean;
+	// How tall the content is with this config. Changing a setting then changes the box with it.
+	// `read` gives a sensor's current value, for content that depends on the machine.
+	fitHeight?: (config: Record<string, unknown>, read?: ReadSensor) => number;
 	interactive?: boolean; // catches clicks in passive mode (per-widget click-through)
 };
 
@@ -140,7 +147,8 @@ export const NOWPLAYING_DEFAULT_CSS = `.np-nowplaying {
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
-	object-position: left;
+	/* Lines up with the text: against the left edge, and right above the title. */
+	object-position: left bottom;
 	/* Two independent fades: a snappy opacity crossfade (data-loaded) + a slower desaturate-to-grey
 	   that marks the previous track's cover as stale the instant the song changes (data-leaving). */
 	opacity: 0;
@@ -693,7 +701,14 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		label: 'CPU',
 		category: 'Meters',
 		defaultSize: { w: 160, h: 90 },
-		defaultConfig: { mode: 'cores', cols: 8, seconds: 30, smooth: false, smoothDelay: 1.5 },
+		defaultConfig: {
+			mode: 'cores',
+			per: 'thread',
+			cols: 8,
+			seconds: 30,
+			smooth: false,
+			smoothDelay: 1.5
+		},
 		configFields: [
 			{
 				key: 'smooth',
@@ -716,6 +731,15 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				options: ['cores', 'combined'],
 				group: DATA,
 				help: 'per-core sparkline grid vs one combined gauge'
+			},
+			{
+				key: 'per',
+				label: 'one chart per',
+				kind: 'select',
+				options: ['thread', 'core'],
+				group: DATA,
+				showWhen: (config) => config.mode !== 'combined',
+				help: 'chart every thread, or average the threads of each physical core'
 			},
 			num('seconds', 'history (s)', {
 				min: 5,
@@ -745,6 +769,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			color('color', 'color', { group: LOOK, help: 'line / gauge color (blank = theme accent)' })
 		]
 	},
+	SYSTEM_META,
 	{
 		// Battery indicator (laptops). Multi-sensor (binds:'none') — reads the battery.* family via the
 		// `sensors` map; WidgetHost resolves it (useSensorMap) and passes a props-only `sensors` snapshot.
@@ -1541,6 +1566,21 @@ export function listMetas(): WidgetMeta[] {
 }
 
 BUILTIN_METAS.forEach(registerMeta);
+
+/** The widget with new settings. A box that fits its content grows or shrinks by what they change. */
+export function configureWidget(
+	unit: WidgetInstance,
+	config: Record<string, unknown>,
+	read?: ReadSensor
+): WidgetInstance {
+	const fit = getMeta(unit.type)?.fitHeight;
+	const change = fit ? fit(config, read) - fit(unit.config, read) : 0;
+	return {
+		...unit,
+		config,
+		rect: change ? { ...unit.rect, h: Math.max(1, unit.rect.h + change) } : unit.rect
+	};
+}
 
 /**
  * Build a default `WidgetInstance` for `type` from its registered meta (id-explicit, like

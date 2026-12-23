@@ -26,6 +26,8 @@ type Props = {
 	lineWidth: number;
 	fill: boolean;
 	barGap?: number;
+	/** Height of one row of charts; without it the grid fills its container. */
+	rowHeight?: number;
 };
 
 const FALLBACK_COLOR = 'rgb(255, 255, 255)';
@@ -212,6 +214,10 @@ export default function CpuCoresCanvas(props: Props) {
 	// The grid is laid out INSIDE the canvas bitmap (coreCellRects), so the column count isn't otherwise
 	// observable in the DOM — surface it for inspection/tests. Mirrors the draw's colCount (line ~58).
 	const colCount = props.cols && props.cols > 0 ? Math.round(props.cols) : props.cores.length;
+	const rows = Math.max(1, Math.ceil(props.cores.length / Math.max(1, colCount)));
+	const height =
+		props.rowHeight &&
+		`calc(${rows * props.rowHeight}px + ${rows - 1} * var(--np-cpu-core-gap, ${DEFAULT_GAP}px))`;
 	return (
 		<canvas
 			ref={canvasRef}
@@ -219,6 +225,7 @@ export default function CpuCoresCanvas(props: Props) {
 			role="img"
 			aria-label="CPU per-core usage"
 			data-cols={colCount}
+			style={height ? { height } : undefined}
 		/>
 	);
 }

@@ -29,6 +29,11 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Changed
 
+- New **System monitor** widget: CPU, memory, swap, GPU and VRAM, with optional history graphs and a chart
+  for each CPU core or thread. The box resizes as you turn things on. The earlier System monitor templates
+  are now marked **(legacy)**.
+- The **CPU** widget can show one chart per physical core as well as per thread.
+- **Now Playing** has an **Album art** setting, and the cover lines up with the title.
 - New installs start with the **Starter** widgets: time and date, CPU, memory and GPU, network speed, and
   now playing. They are also under **Saved and shared**, where the earlier set is now **Local desktop
   (legacy)**. Layouts you have saved don't change.

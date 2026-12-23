@@ -93,14 +93,16 @@ describe('favourites', () => {
 		expect(
 			screen.getAllByRole('button', { name: 'Remove My Widget from favourites' })
 		).toHaveLength(2);
-		const template = screen.getByRole('button', { name: 'Add System monitor to favourites' });
+		const template = screen.getByRole('button', {
+			name: 'Add System monitor (legacy) to favourites'
+		});
 		fireEvent.click(template);
 		expect(onOp).not.toHaveBeenCalled();
 		const group = within(screen.getByRole('region', { name: 'Favourites' }));
 		expect(group.getByRole('button', { name: /^Clock —/ })).toBeVisible();
-		expect(group.getByRole('button', { name: 'Set up System monitor' })).toBeVisible();
+		expect(group.getByRole('button', { name: 'Set up System monitor (legacy)' })).toBeVisible();
 		expect(group.getByRole('button', { name: 'My Widget' })).toBeVisible();
-		for (const name of ['Clock', 'System monitor', 'My Widget'])
+		for (const name of ['Clock', 'System monitor (legacy)', 'My Widget'])
 			fireEvent.click(group.getByRole('button', { name: `Remove ${name} from favourites` }));
 		expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
 	});
@@ -120,8 +122,8 @@ describe('templates', () => {
 		click('Templates section');
 		click(/^Now playing/);
 		expect(onOp).toHaveBeenCalledWith({ op: 'insertTemplate', templateId: 'nowplaying' });
-		click('More actions for System monitor');
-		click('Preview System monitor in the widget builder');
+		click('More actions for System monitor (legacy)');
+		click('Preview System monitor (legacy) in the widget builder');
 		expect(onPreviewTemplate).toHaveBeenCalledWith('system');
 	});
 	it('asks for a template’s options before adding it', () => {

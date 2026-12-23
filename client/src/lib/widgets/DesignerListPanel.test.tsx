@@ -204,14 +204,14 @@ describe('DesignerListPanel template groups', () => {
 		const { getByRole } = view;
 		expect(view.getByRole('button', { name: 'Templates section' })).toBeVisible();
 		// The built-in template names (core/templates.ts TEMPLATES).
-		expect(getByRole('button', { name: 'System monitor' })).toBeTruthy();
+		expect(getByRole('button', { name: 'System monitor (legacy)' })).toBeTruthy();
 		expect(getByRole('button', { name: 'Now playing' })).toBeTruthy();
 	});
 
 	it('clicking a template name previews it (read-only)', () => {
 		const props = baseProps();
 		const { getByText } = render(<DesignerListPanel {...props} />);
-		fireEvent.click(getByText('System monitor'));
+		fireEvent.click(getByText('System monitor (legacy)'));
 		expect(props.actions.previewTemplate).toHaveBeenCalledWith('system');
 	});
 

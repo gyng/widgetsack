@@ -5,18 +5,22 @@
 import { useContext, useEffect, useState } from 'react';
 import { TelemetryHubContext } from '../telemetryContext';
 import { STALE_AFTER_MS } from '../../core/telemetry';
+import { coreHistories } from '../../core/cpuCores';
 import Gauge from './Gauge';
 import CpuCoresCanvas from './CpuCoresCanvas';
 import './Cpu.css';
 
 type Props = {
 	mode?: 'combined' | 'cores';
+	/** One chart per thread, or per physical core (its threads averaged). */
+	per?: 'thread' | 'core';
 	cols?: number;
 	label?: string;
 	color?: string;
 	seconds?: number;
 	histogram?: boolean;
 	lineWidth?: number;
+	rowHeight?: number;
 	smooth?: boolean;
 	smoothDelay?: number;
 };
@@ -31,6 +35,7 @@ const coreIndex = (id: string): number => Number(id.slice('cpu.core.'.length));
 
 export default function Cpu({
 	mode = 'cores',
+	per = 'thread',
 	cols,
 	label = 'CPU',
 	color,
@@ -38,7 +43,8 @@ export default function Cpu({
 	histogram = false,
 	smooth = false,
 	smoothDelay = 1.5,
-	lineWidth
+	lineWidth,
+	rowHeight
 }: Props) {
 	const hub = useContext(TelemetryHubContext);
 	const [total, setTotal] = useState<number | null>(null);
@@ -57,12 +63,16 @@ export default function Cpu({
 				.sensorIds({ freshWithinMs: STALE_AFTER_MS })
 				.filter((id) => CORE_USAGE_ID.test(id))
 				.sort((a, b) => coreIndex(a) - coreIndex(b));
-			setCores(ids.map((id) => hub.sensor(id).getSnapshot().history));
+			const threads = ids.map((id) => hub.sensor(id).getSnapshot().history);
+			const map = hub.sensor('cpu.cores.map').getSnapshot().value;
+			setCores(
+				per === 'core' ? coreHistories(threads, map?.kind === 'series' ? map.value : null) : threads
+			);
 		};
 		const unsub = hub.sensor('cpu.total').subscribe(readAll);
 		readAll();
 		return unsub;
-	}, [hub]);
+	}, [hub, per]);
 
 	if (mode === 'combined') {
 		return <Gauge value={total} label={label} unit="%" min={0} max={100} color={color} />;
@@ -82,6 +92,7 @@ export default function Cpu({
 			histogram={histogram}
 			lineWidth={lineWidth ?? 1.5}
 			fill={false}
+			rowHeight={rowHeight}
 		/>
 	);
 }

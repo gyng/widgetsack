@@ -62,6 +62,7 @@ describe('meta registry', () => {
 			'analogclock',
 			'button',
 			'cpu',
+			'system',
 			'battery',
 			'gpu',
 			'disks',

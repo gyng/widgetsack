@@ -1,4 +1,5 @@
 import { saveSelectionWidget } from './selectionWidget';
+import type { ReadSensor } from '../../core/widget';
 import { applyWidgetDesign } from './widgetDesign';
 import { makeIndependentCopy } from './widgetReuse';
 import { editorReducer, initialEditorState } from '../../core/editorReducer';
@@ -116,7 +117,11 @@ export const editHelpers = {
 	setGridTracks // grid-track splitter drag: set the two tracks' colFr/rowFr weights
 };
 
-export function useEditorModel(studio: boolean, seedFloating: Leaf[]): EditorModel {
+export function useEditorModel(
+	studio: boolean,
+	seedFloating: Leaf[],
+	readSensor?: ReadSensor
+): EditorModel {
 	const seedMonitor = useMemo<MonitorLayout>(
 		() => ({ root: emptyRoot(), floating: seedFloating }),
 		// seedFloating is computed once by the caller (demo seed); freeze it.
@@ -267,7 +272,10 @@ export function useEditorModel(studio: boolean, seedFloating: Leaf[]): EditorMod
 					commitOp((s) => patchUnit(s, op.id, op.patch), op.coalesce);
 					return;
 				case 'setConfig':
-					commitOp((s) => bulkPatchConfig(s, op.key, op.value, new Set([op.id])), op.coalesce);
+					commitOp(
+						(s) => bulkPatchConfig(s, op.key, op.value, new Set([op.id]), readSensor),
+						op.coalesce
+					);
 					return;
 				case 'setBasis':
 					commitOp((s) => setNodeBasis(s, op.id, op.basis));
@@ -298,7 +306,7 @@ export function useEditorModel(studio: boolean, seedFloating: Leaf[]): EditorMod
 					return;
 			}
 		},
-		[commitOp, dispatch]
+		[commitOp, dispatch, readSensor]
 	);
 
 	return useMemo<EditorModel>(

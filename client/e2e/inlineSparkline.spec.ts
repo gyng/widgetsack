@@ -71,7 +71,7 @@ test('system inline uses fixed number columns even for one and three digit readi
 	page
 }) => {
 	await gotoStudio(page);
-	await previewTemplate(page, 'System monitor · Inline');
+	await previewTemplate(page, 'System monitor · Inline (legacy)');
 	const readings = page.locator('.world .np-text');
 	await expect(readings).toHaveCount(5);
 	await expect(page.locator('.world .text-sparkline')).toHaveCount(5);

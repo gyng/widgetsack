@@ -69,6 +69,27 @@ describe('Cpu (per-core grid)', () => {
 		expect(cap.props?.cols).toBe(8);
 	});
 
+	it('charts physical cores by averaging the threads the backend pairs up', () => {
+		const hub = hubWith(4);
+		hub.ingest({
+			sensor: 'cpu.cores.map',
+			ts_ms: 1,
+			value: { kind: 'series', value: [0, 0, 1, 1] }
+		});
+		render(
+			<TelemetryHubContext.Provider value={hub}>
+				<Cpu per="core" />
+			</TelemetryHubContext.Provider>
+		);
+		expect(cap.props!.cores).toEqual([
+			[10.5, 10.5],
+			[12.5, 12.5]
+		]);
+		// Without a map there is nothing to pair by.
+		renderCpu(<Cpu per="core" />, 4);
+		expect(cap.props!.cores).toHaveLength(4);
+	});
+
 	it('drops a core that stopped reporting once it is older than the staleness window', () => {
 		const hub = createTelemetryHub();
 		const tick = (ts: number, cores: number) =>

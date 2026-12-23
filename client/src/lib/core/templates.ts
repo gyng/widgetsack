@@ -466,7 +466,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'system',
-		name: 'System monitor',
+		name: 'System monitor (legacy)',
 		description: 'CPU, memory, and GPU readings with a chart for each CPU core.',
 		size: { w: 170, h: 140 },
 		params: [
@@ -485,7 +485,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'system-inline',
-		name: 'System monitor · Inline',
+		name: 'System monitor · Inline (legacy)',
 		description:
 			'CPU, memory, GPU and VRAM values with optional inline sparklines and per-core charts.',
 		size: { w: 360, h: 140 },

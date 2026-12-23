@@ -29,7 +29,7 @@ function visitCharts(group: Group, library?: Library, smooth?: boolean) {
 			const unit = visitGroup(node.unit);
 			return unit === node.unit ? node : { ...node, unit };
 		}
-		if (!['cpu', 'sparkline', 'history'].includes(node.unit.type)) return node;
+		if (!['cpu', 'sparkline', 'history', 'system'].includes(node.unit.type)) return node;
 		count++;
 		const current = node.unit.config.smooth === true;
 		if (current) enabled++;

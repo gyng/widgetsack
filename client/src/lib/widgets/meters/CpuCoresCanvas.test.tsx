@@ -109,3 +109,14 @@ it('uses immediate updates by default, with reduced motion, and when core count 
 	);
 	expect(request).toHaveBeenCalledTimes(1);
 });
+
+it('is as tall as its rows of charts when given a row height', () => {
+	const cores = Array.from({ length: 10 }, () => [1, 2]);
+	const { getByRole, rerender } = render(
+		<CpuCoresCanvas {...options} cores={cores} cols={8} rowHeight={14} />
+	);
+	const height = () => getByRole('img').style.height;
+	expect(height()).toContain('28px + 1 * var(--np-cpu-core-gap');
+	rerender(<CpuCoresCanvas {...options} cores={cores} cols={8} />);
+	expect(height()).toBe('');
+});

@@ -9,7 +9,7 @@ test('System monitor: VRAM under RAM, GPU under CPU, rows stacked, 8-column core
 	page
 }) => {
 	await gotoStudio(page);
-	await previewTemplate(page, 'System monitor');
+	await previewTemplate(page, 'System monitor (legacy)');
 	// The per-core grid is a single <canvas> (.np-cpu-cores-canvas) that lays columns out internally;
 	// the old .np-cpu-cores CSS grid is gone (it leaked WebView2 memory — see CpuCoresCanvas).
 	await expect(page.locator('.np-cpu-cores-canvas')).toBeVisible();

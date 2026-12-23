@@ -16,7 +16,7 @@ import coverUrl from './cover.png';
 // A fixed instant the clocks render at (Mon 2026-06-08 13:37:42 local). Picked so HH:mm:ss, the
 // weekday and a two-digit date all read nicely.
 export const FROZEN = new Date(2026, 5, 8, 13, 37, 42);
-const T0 = FROZEN.getTime() - 120_000; // history starts 2 min before "now"
+const T0 = FROZEN.getTime() - 99_000; // 100 samples that end "now"
 
 /** Replace the global Date so Clock/AnalogClock (which call `new Date()` on a timer) render at a
  * fixed time — their interval keeps re-reading the same instant, so nothing animates. */
@@ -87,9 +87,15 @@ export function seedHub(hub: TelemetryHub): void {
 	series(hub, 'cpu.total', wave(46, 22, 0.22, 0.4));
 	for (let c = 0; c < 12; c++)
 		series(hub, `cpu.core.${c}`, wave(40 + (c % 4) * 8, 30, 0.3, c * 1.3));
+	hub.ingest({
+		sensor: 'cpu.cores.map',
+		ts_ms: FROZEN.getTime(),
+		value: { kind: 'series', value: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5] }
+	});
 	scalar(hub, 'cpu.freq', 4480);
 	scalar(hub, 'cpu.freq.current', 4790);
-	scalar(hub, 'cpu.cores.logical', 24);
+	scalar(hub, 'cpu.cores.logical', 12);
+	scalar(hub, 'cpu.cores.physical', 6);
 	text(hub, 'cpu.brand', 'AMD Ryzen 9 7900X');
 
 	// Memory / swap (percent + a couple of byte absolutes for text demos).

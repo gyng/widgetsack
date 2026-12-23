@@ -8,7 +8,7 @@ import { definitionReaches } from '../../core/groupReferences';
 // patches + bulk/selection. `floatNode` needs the live solved map at call time; the Canvas
 // supplies it explicitly with each operation.
 import { type Rect, type WidgetInstance } from '../../core/layout';
-import { createWidget, getMeta } from '../../core/widget';
+import { configureWidget, createWidget, getMeta, type ReadSensor } from '../../core/widget';
 import {
 	container,
 	group,
@@ -1068,13 +1068,12 @@ export function bulkPatchConfig(
 	s: EditorState,
 	key: string,
 	value: unknown,
-	ids: ReadonlySet<string> = new Set(selectionIds(s))
+	ids: ReadonlySet<string> = new Set(selectionIds(s)),
+	read?: ReadSensor
 ): Patch {
 	if (!ids.size) return {};
-	const apply = (u: WidgetInstance): WidgetInstance => ({
-		...u,
-		config: { ...u.config, [key]: value }
-	});
+	const apply = (u: WidgetInstance): WidgetInstance =>
+		configureWidget(u, { ...u.config, [key]: value }, read);
 	const floating = s.monitor.floating.map((l) =>
 		ids.has(l.id) && !isGroup(l.unit) ? { ...l, unit: apply(l.unit as WidgetInstance) } : l
 	);

@@ -35,7 +35,7 @@ import { readNode } from './studioOutline';
 import { cssBraceImbalance } from './style';
 import { freshIds, getTemplate, instantiateTemplate, listTemplateGroups } from './templates';
 import { safeTokenEntry, type Tokens } from './tokens';
-import { createWidget, getMeta, listMetas } from './widget';
+import { configureWidget, createWidget, getMeta, listMetas, type ReadSensor } from './widget';
 
 type Data = Record<string, unknown>;
 /** Everything that places a node: containers and widgets take the parts that apply to them. */
@@ -335,7 +335,8 @@ export function applyStudioOps(
 	monitor: MonitorLayout,
 	ops: StudioOp[],
 	makeId: (type: string) => string,
-	library?: Library
+	library?: Library,
+	read?: ReadSensor
 ): StudioOpsResult {
 	let current = monitor;
 	const result: StudioOpsResult = { monitor, applied: 0, addedIds: [], refs: {}, errors: [] };
@@ -345,7 +346,7 @@ export function applyStudioOps(
 	const configured = (unit: WidgetInstance, config: Data, fail: (why: string) => void) => {
 		const safe = sanitizeAssistantConfig(unit.type, config);
 		safe.errors.forEach(fail);
-		return { ...unit, config: { ...unit.config, ...safe.config } };
+		return configureWidget(unit, { ...unit.config, ...safe.config }, read);
 	};
 
 	const build = (spec: NodeSpec, fail: (why: string) => void): LayoutNode | null => {

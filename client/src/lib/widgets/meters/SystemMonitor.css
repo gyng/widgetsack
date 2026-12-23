@@ -1,0 +1,53 @@
+/* Row and gap sizes are mirrored in core/systemMeta.ts, which sizes the widget's box. */
+.np-system {
+	--system-gap: 12px;
+	--np-cpu-core-gap: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--system-gap);
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	font-family: var(--np-font, 'Bahnschrift', 'Arial Narrow', sans-serif);
+	font-size: var(--np-text-body, 14px);
+	line-height: 18px;
+	color: var(--np-fg, #fff);
+}
+.np-system[data-graphs='true'] {
+	--system-gap: 8px;
+}
+.np-system-part {
+	flex: 0 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: var(--system-gap);
+	min-height: 0;
+}
+.np-system-row {
+	flex: 0 0 auto;
+	display: grid;
+	grid-template: 18px 4px / 1fr auto;
+	row-gap: 4px;
+	align-items: baseline;
+}
+.np-system-label {
+	font-size: var(--np-text-caption, 12px);
+	color: var(--np-label, rgba(255, 255, 255, 0.7));
+}
+.np-system-value {
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.np-system-chart {
+	grid-column: 1 / -1;
+	height: 4px;
+}
+.np-system[data-graphs='true'] .np-system-row {
+	grid-template: 20px / 4em 3em minmax(0, 1fr);
+	column-gap: 12px;
+	align-items: center;
+}
+.np-system[data-graphs='true'] .np-system-chart {
+	grid-column: auto;
+	height: 14px;
+}

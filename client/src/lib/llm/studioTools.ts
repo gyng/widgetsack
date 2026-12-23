@@ -118,7 +118,13 @@ export function createStudioTools(
 			throw new Error(
 				'A template preview cannot be edited. Use studio_open to open something else.'
 			);
-		const result = applyStudioOps(expected.monitor, ops, studio.makeId, expected.library);
+		const result = applyStudioOps(
+			expected.monitor,
+			ops,
+			studio.makeId,
+			expected.library,
+			studio.catalog().readSensor
+		);
 		if (result.errors.length)
 			throw new Error(
 				`Nothing was changed; fix these and send the batch again with the same revision:\n${result.errors.join('\n')}`

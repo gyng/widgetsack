@@ -272,7 +272,8 @@ export default function Canvas({ studio = false }: Props) {
 	// What a new install shows on the primary monitor (nothing on the others). Computed once.
 	const seedFloating = useMemo<Leaf[]>(() => (monitorParam() ? [] : starterWidgets()), []);
 
-	const model = useEditorModel(studio, seedFloating);
+	const readSensor = useCallback((id: string) => hub.sensor(id).getSnapshot().value, [hub]);
+	const model = useEditorModel(studio, seedFloating, readSensor);
 	const { state, dispatch, handleOp: dispatchOp, commitOp, mutateNoSave } = model;
 	const {
 		monitor,
@@ -1364,8 +1365,9 @@ export default function Canvas({ studio = false }: Props) {
 	// --- multi-select bulk edits (one commit → one undo step each) ---
 	const focusOne = useCallback((id: string) => dispatch({ type: 'select', id }), [dispatch]);
 	const patchSelectedConfig = useCallback(
-		(key: string, value: unknown) => commitOp((s) => bulkPatchConfig(s, key, value)),
-		[commitOp]
+		(key: string, value: unknown) =>
+			commitOp((s) => bulkPatchConfig(s, key, value, undefined, readSensor)),
+		[commitOp, readSensor]
 	);
 	const setSelectedBasisAll = useCallback(
 		(mode: 'fixed' | 'content' | 'grow') =>
@@ -1537,7 +1539,7 @@ export default function Canvas({ studio = false }: Props) {
 				types: widgetTypes.map((item) => item.type),
 				library,
 				sensorIds: [...new Set([...hub.sensorIds(), ...sourceCatalogIds()])].sort(),
-				readSensor: (id) => hub.sensor(id).getSnapshot().value,
+				readSensor,
 				userThemes: themeList,
 				docs: async (topic) =>
 					topic === 'effects'

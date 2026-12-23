@@ -201,12 +201,32 @@ Show CPU usage as per-core charts or one combined gauge.
 | `smooth` | toggle | false |  | Play buffered per-core samples smoothly; respects reduced motion. |
 | `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
 | `mode` | select | "cores" | `cores`, `combined` | per-core sparkline grid vs one combined gauge |
+| `per` | select | "thread" | `thread`, `core` | chart every thread, or average the threads of each physical core |
 | `seconds` | number | 30 | min 5, step 5 | seconds of history to show |
 | `label` | text |  |  | caption for the combined gauge |
 | `cols` | number | 8 | min 1 | columns in the per-core grid (blank = 8; clamped to the core count) |
 | `histogram` | toggle |  |  | draw bars instead of lines |
 | `lineWidth` | number |  | min 0.5, step 0.5 | per-core stroke thickness |
 | `color` | color |  |  | line / gauge color (blank = theme accent) |
+
+### System monitor — `system`
+
+![System monitor widget](img/widgets/system.png)
+
+Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread.
+
+- **Default size:** 240×102
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `cpu` | select | "total" | `total`, `per core`, `per thread` | Add a chart for each physical core, or for each thread. They are the same on CPUs with one thread per core. |
+| `graphs` | toggle | false |  | Show recent history beside each reading instead of a bar. |
+| `showSwap` | toggle | false |  | Show swap use. |
+| `showGpu` | toggle | true |  | Show GPU load. |
+| `showVram` | toggle | false |  | Show graphics memory use. NVIDIA only. |
+| `smooth` | toggle | false |  | Scroll charts smoothly between samples; respects reduced motion. |
+| `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
+| `cols` | number | 8 | min 1 | How many core charts to put side by side. |
 
 ### Battery — `battery`
 
@@ -774,6 +794,7 @@ Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and se
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
+| `showArt` | toggle | true |  | show the cover above the title |
 | `label` | text |  |  | text shown while nothing is playing |
 
 ### Stock Ticker — `ticker`

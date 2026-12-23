@@ -17,15 +17,20 @@ const ids = (node: LayoutNode): string[] => [
 const types = (node: LayoutNode): string[] =>
 	isContainer(node) ? node.children.flatMap(types) : isGroup(node.unit) ? [] : [node.unit.type];
 
-it('stacks its widgets without overlap, each a group that stands alone', () => {
+it('stacks its widgets without overlap, each standing alone', () => {
 	const boxes = starterWidgets().map(({ unit }) => {
-		if (!isGroup(unit)) throw new Error('expected a group');
+		if (!isGroup(unit)) return { y: unit.rect.y, h: unit.rect.h };
 		expect(unit.def).toBeUndefined();
 		return { y: Number(unit.config!.y), h: unit.size.h };
 	});
 	boxes.slice(1).forEach((box, i) => expect(box.y).toBeGreaterThan(boxes[i].y + boxes[i].h));
 	// Everything is on screen on a small laptop.
 	expect(boxes.at(-1)!.y + boxes.at(-1)!.h).toBeLessThan(720);
+});
+
+it('places single widgets as themselves, so one click selects them', () => {
+	const single = starterWidgets().flatMap(({ unit }) => (isGroup(unit) ? [] : unit.type));
+	expect(single).toEqual(['nowplaying', 'system']);
 });
 
 it('gives every copy its own ids', () => {

@@ -55,7 +55,7 @@ test('clock template options: English weekday applies on insert', async ({ page 
 test('System monitor and Network offer smooth charts on insertion', async ({ page }) => {
 	await gotoStudio(page);
 	await addWidget(page, 'Clock');
-	for (const name of ['System monitor', 'Network']) {
+	for (const name of ['System monitor (legacy)', 'Network']) {
 		await setUp(page, name);
 		const option = page.getByRole('combobox', { name: `${name} — Smooth charts`, exact: true });
 		await expect(option).toContainText('Off');

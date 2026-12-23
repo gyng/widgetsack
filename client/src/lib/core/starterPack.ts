@@ -3,14 +3,18 @@ import {
 	container,
 	emptyRoot,
 	group,
+	isGroup,
+	isLeaf,
 	leaf,
 	type LayoutNode,
+	type Container,
 	type Leaf,
 	type MonitorLayout,
 	type WidgetDef
 } from './layoutTree';
 import type { Sack } from './sack';
 import { packLayout } from './savedLayout';
+import { systemHeight } from './systemMeta';
 import { freshIds } from './templates';
 import { createWidget, NOWPLAYING_DEFAULT_CSS } from './widget';
 
@@ -19,6 +23,8 @@ export const STARTER_NAME = 'Built-in: Starter';
 const WIDTH = 240;
 const MARGIN = 48; // from the screen's top left corner
 const GAP = 32;
+const MUSIC_H = WIDTH + 56; // a square cover as wide as the column, a title and an artist
+const SYSTEM_H = systemHeight({});
 
 type Look = { sensor?: string; css?: string; h: number };
 function part(id: string, type: string, config: Record<string, unknown>, look: Look): Leaf {
@@ -36,22 +42,6 @@ function part(id: string, type: string, config: Record<string, unknown>, look: L
 	};
 }
 
-/** A name and its percentage over a thin bar. */
-const meter = (id: string, label: string, sensor: string) =>
-	container(
-		`starter-${id}-meter`,
-		'col',
-		[
-			part(
-				`${id}-value`,
-				'text',
-				{ label, format: 'percent' },
-				{ sensor, h: 18, css: '.np-text { justify-content: space-between; }' }
-			),
-			part(`${id}-bar`, 'bar', { label: '' }, { sensor, h: 4 })
-		],
-		{ gap: 4, align: 'stretch', basis: 26 }
-	);
 const rate = (id: string, label: string, sensor: string) =>
 	part(
 		id,
@@ -84,16 +74,6 @@ const defs: WidgetDef[] = [
 		])
 	},
 	{
-		id: 'starter-system',
-		name: 'System',
-		size: { w: WIDTH, h: 102 },
-		child: column('system', 12, [
-			meter('cpu', 'CPU', 'cpu.total'),
-			meter('memory', 'Memory', 'mem.used'),
-			meter('gpu', 'GPU', 'gpu.util')
-		])
-	},
-	{
 		id: 'starter-network',
 		name: 'Network speed',
 		size: { w: WIDTH, h: 48 },
@@ -102,20 +82,27 @@ const defs: WidgetDef[] = [
 	{
 		id: 'starter-music',
 		name: 'Now playing',
-		size: { w: WIDTH, h: 200 },
+		size: { w: WIDTH, h: MUSIC_H },
 		child: column('music', 0, [
 			part(
 				'music',
 				'nowplaying',
 				{},
 				{
-					h: 200,
+					h: MUSIC_H,
 					css: `${NOWPLAYING_DEFAULT_CSS}
 .np-title { font-size: 16px; line-height: 1.3; margin-top: 8px; }
 .np-artist { font-size: 14px; line-height: 1.3; margin-bottom: 0; opacity: 0.7; }`
 				}
 			)
 		])
+	},
+	// Last, so turning on more readings has room to grow downwards.
+	{
+		id: 'starter-system',
+		name: 'System',
+		size: { w: WIDTH, h: SYSTEM_H },
+		child: column('system', 0, [part('system', 'system', {}, { h: SYSTEM_H })])
 	}
 ];
 
@@ -126,21 +113,20 @@ export const STARTER_SACK: Sack = {
 	library: { version: 1, defs }
 };
 
-/** The starter widgets in a column at the top left, each its own group. Fresh ids per call. */
+/** The starter widgets in a column at the top left. Fresh ids per call. */
 export function starterWidgets(): Leaf[] {
 	let y = MARGIN;
 	return defs.map((def) => {
-		const unit = group(
-			`${def.id}-${crypto.randomUUID().slice(0, 8)}`,
-			def.size,
-			freshIds(def.child),
-			{
-				name: def.name,
-				config: { x: MARGIN, y }
-			}
-		);
-		y += def.size.h + GAP;
-		return leaf(unit);
+		const child = freshIds(def.child) as Container;
+		const [only] = child.children;
+		const { w, h } = def.size;
+		const at = { x: MARGIN, y };
+		y += h + GAP;
+		// A lone widget goes in as itself, so it can be selected and resized directly.
+		if (child.children.length === 1 && isLeaf(only) && !isGroup(only.unit))
+			return leaf({ ...only.unit, rect: { ...at, w, h } });
+		const id = `${def.id}-${crypto.randomUUID().slice(0, 8)}`;
+		return leaf(group(id, def.size, child, { name: def.name, config: at }));
 	});
 }
 
