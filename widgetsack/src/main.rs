@@ -137,8 +137,38 @@ fn build_studio_window(app: &tauri::AppHandle) {
 /// installer's "Run widgetsack" checkbox pass `--studio`, so starting the app manually shows the
 /// studio window instead of just the silent (and, on a fresh install, empty) overlay. Autostart at
 /// login passes no flag and stays silent.
-fn launched_with_studio_flag() -> bool {
-    std::env::args().any(|arg| arg == "--studio")
+///
+/// A macOS app opened from Finder gets no arguments at all, so there it works the other way round: the
+/// bundled app shows the studio unless the login item (which does pass a flag) started it.
+fn launched_for_studio() -> bool {
+    let bundled = cfg!(target_os = "macos")
+        && std::env::current_exe()
+            .is_ok_and(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS/"));
+    wants_studio(std::env::args(), bundled)
+}
+
+/// Passed by the macOS login item.
+const AUTOSTART_FLAG: &str = "--autostart";
+
+/// PURE SEAM behind `launched_for_studio`.
+fn wants_studio(args: impl Iterator<Item = String>, bundled_mac_app: bool) -> bool {
+    let args: Vec<String> = args.collect();
+    let has = |flag: &str| args.iter().any(|arg| arg == flag);
+    has("--studio") || (bundled_mac_app && !has(AUTOSTART_FLAG))
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_manual_launch_opens_the_studio() {
+        let wants = |args: &[&str], mac| wants_studio(args.iter().map(|a| a.to_string()), mac);
+        assert!(wants(&["app", "--studio"], false));
+        assert!(!wants(&["app"], false));
+        assert!(wants(&["app"], true));
+        assert!(!wants(&["app", AUTOSTART_FLAG], true));
+    }
 }
 
 /// Whether this process should run as an independent EXTRA instance — typically a dev/debug build run
@@ -240,7 +270,7 @@ async fn main() -> Result<(), ()> {
         // autostart:* commands (overlay.json capability); registering it here just makes them work.
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None::<Vec<&str>>,
+            cfg!(target_os = "macos").then(|| vec![AUTOSTART_FLAG]),
         ))
         // Persist window size/position, but DO NOT let the plugin manage DECORATIONS or VISIBLE:
         // - DECORATIONS: our overlays are intentionally borderless (config `decorations:false`),
@@ -511,7 +541,7 @@ async fn main() -> Result<(), ()> {
 
             // `--studio` (shortcuts + installer "Run") opens the designer on a manual launch, so the
             // app shows a window instead of just the silent overlay.
-            if launched_with_studio_flag() {
+            if launched_for_studio() {
                 build_studio_window(app.handle());
             }
 
