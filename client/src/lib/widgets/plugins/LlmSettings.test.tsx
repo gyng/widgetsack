@@ -146,7 +146,7 @@ describe('LlmSettings', () => {
 	it('prefills the active provider + base URL from llm_config_status, never showing the key', async () => {
 		const { container } = renderPanel();
 		await waitFor(() => expect(providerSelect(container).value).toBe('openai'));
-		expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1');
+		await waitFor(() => expect(baseUrlInput(container).value).toBe('https://my-proxy.test/v1'));
 		// The API key is write-only: the field stays empty even though OpenAI is configured.
 		expect(apiKeyInput(container).value).toBe('');
 		// The placeholder signals a saved key without revealing it.
