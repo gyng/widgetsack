@@ -913,26 +913,30 @@ export default function Inspector({
 				/>
 			</AddPaletteFrame>
 
-			{workspace && contextLabels.length > 0 && (
-				<nav className="editing-context" aria-label="Editing context">
-					{contextLabels.map((entry, index) => (
-						<span key={`${index}:${entry.id}`}>
-							{index > 0 && <span aria-hidden="true"> › </span>}
-							{entry.id ? (
-								<button type="button" onClick={() => op({ op: 'select', id: entry.id })}>
-									{entry.label}
-								</button>
-							) : (
-								entry.label
-							)}
-						</span>
-					))}
-				</nav>
-			)}
-			{workspace && node && onArrange && (
-				<button type="button" className="arrange-selection" onClick={onArrange}>
-					Arrange…
-				</button>
+			{workspace && (contextLabels.length > 0 || (node && onArrange)) && (
+				<div className="inspector-head">
+					{contextLabels.length > 0 && (
+						<nav className="editing-context" aria-label="Editing context">
+							{contextLabels.map((entry, index) => (
+								<span key={`${index}:${entry.id}`}>
+									{index > 0 && <span aria-hidden="true"> › </span>}
+									{entry.id ? (
+										<button type="button" onClick={() => op({ op: 'select', id: entry.id })}>
+											{entry.label}
+										</button>
+									) : (
+										entry.label
+									)}
+								</span>
+							))}
+						</nav>
+					)}
+					{node && onArrange && (
+						<button type="button" className="arrange-selection" onClick={onArrange}>
+							Arrange…
+						</button>
+					)}
+				</div>
 			)}
 			{workspace && node && (
 				<InspectorViewTabs

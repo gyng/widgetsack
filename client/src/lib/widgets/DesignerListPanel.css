@@ -288,3 +288,27 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
+
+/* Names need this narrow column's width; the row's actions overlay it while the row is in use. */
+.canvas .designer-list .palette-section:not(.preview-tiles) .libitem > .catalog-action {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	right: 0;
+	opacity: 0;
+	background: var(--ui-raised);
+}
+.canvas
+	.designer-list
+	.palette-section:not(.preview-tiles)
+	.libitem:has(> .dl-use)
+	> .catalog-favourite {
+	right: 28px;
+}
+.canvas
+	.designer-list
+	.palette-section:not(.preview-tiles)
+	.libitem:is(:hover, :focus-within)
+	> .catalog-action {
+	opacity: 1;
+}

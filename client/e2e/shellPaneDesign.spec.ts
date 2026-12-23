@@ -37,7 +37,7 @@ test('MCP setup uses the same tabs, cards and controls in Settings and Your agen
 	await settings.getByRole('tab', { name: 'Setup prompt', exact: true }).click();
 	await expect(settings.getByRole('tab', { name: 'Setup prompt', exact: true })).toHaveCSS(
 		'border-bottom-width',
-		'2px'
+		'1px'
 	);
 	await expect(settings.locator('.mcp-setup')).toHaveCSS('border-radius', '6px');
 	await expect(settings.getByRole('button', { name: 'Copy setup prompt' })).toHaveCSS(

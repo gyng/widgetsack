@@ -23,7 +23,7 @@
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
 	line-height: var(--line-body);
-	padding: var(--space-1) var(--space-2);
+	padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
 	min-height: var(--control-h);
 	text-align: left;
 	cursor: pointer;

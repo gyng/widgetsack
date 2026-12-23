@@ -466,7 +466,6 @@
 .canvas .ctx button {
 	background: transparent;
 	border: none;
-	border-left: 2px solid transparent;
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
 	font-size: var(--text-lg);
@@ -474,15 +473,12 @@
 	padding: var(--space-2) var(--space-4);
 	border-radius: var(--radius-control);
 	cursor: pointer;
-	transition:
-		background var(--motion-fast, 100ms) var(--ease-out, ease-out),
-		border-left-color var(--motion-fast, 100ms) var(--ease-out, ease-out);
+	transition: background var(--motion-fast, 100ms) var(--ease-out, ease-out);
 }
 
 .canvas .ctx button:hover,
 .canvas .ctx button:focus-visible {
 	background: rgba(var(--ui-accent-rgb), 0.25);
-	border-left-color: rgb(var(--ui-accent-rgb));
 	outline: none;
 }
 
@@ -1277,6 +1273,10 @@
 	display: flex;
 	gap: var(--space-2);
 	margin: var(--space-2) 0;
+}
+
+.canvas .rail-panel .sack-export button {
+	margin: 0;
 }
 
 .canvas .sack-export input {

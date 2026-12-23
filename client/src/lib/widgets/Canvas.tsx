@@ -2712,6 +2712,19 @@ export default function Canvas({ studio = false }: Props) {
 										<NavRail active={navSection} onSelect={navToSection} />
 									</Suspense>
 									<div className="bar-space" data-tauri-drag-region />
+									{/* Layout and Build have an Assistant tab in the right column instead. */}
+									{navSection !== 'layouts' && !designing && (
+										<button
+											type="button"
+											aria-label="Studio AI assistant"
+											aria-pressed={assistantOpen}
+											onClick={() => {
+												setAssistantOpen((open) => !open);
+											}}
+										>
+											<Icon name="chat" /> <span className="bar-label">Assistant</span>
+										</button>
+									)}
 									{/* Quick theme switch, mirroring the Themes section's picker — global, so it stays
 										    enabled while designing a widget; the full editor lives in the Themes section. */}
 									<span className="lbl theme-label" data-tauri-drag-region>
@@ -2763,19 +2776,6 @@ export default function Canvas({ studio = false }: Props) {
 											onClick={cancelEdits}
 										>
 											Cancel
-										</button>
-									)}
-									{/* Layout and Build have an Assistant tab in the right column instead. */}
-									{navSection !== 'layouts' && !designing && (
-										<button
-											type="button"
-											aria-label="Studio AI assistant"
-											aria-pressed={assistantOpen}
-											onClick={() => {
-												setAssistantOpen((open) => !open);
-											}}
-										>
-											<Icon name="chat" /> <span className="bar-label">Assistant</span>
 										</button>
 									)}
 									{/* Dev/extra-instance badge (main.rs is_dev_instance): a --multi or debug build run
@@ -3492,7 +3492,7 @@ export default function Canvas({ studio = false }: Props) {
 																title="Merge this sack's widgets + theme into the studio"
 																onClick={() => importSack(s.name)}
 															>
-																<span className="sack-name">⤒ {s.name}</span>
+																<span className="sack-name">{s.name}</span>
 																<span className="sack-sub">{sackSummary(s)}</span>
 															</button>
 														))}

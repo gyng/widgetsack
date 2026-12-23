@@ -176,7 +176,7 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		expect(container.textContent).toContain('1920×1040');
 		expect(queryByText(/Move a widget to another monitor/)).toBeNull();
 		// Fit button shows the zoom percentage.
-		expect(() => getByText('⤢ Fit to window (50%)')).not.toThrow();
+		expect(() => getByText('Fit to window (50%)')).not.toThrow();
 	});
 
 	it('falls back to an em-dash for an unnamed monitor and shows the multi-monitor move hint', () => {
@@ -201,7 +201,7 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		expect(() => getByText(/One theme styles every monitor/)).not.toThrow();
 		// Lock checkbox is on; unchecking it reports false. The <label> wraps the span + checkbox, so
 		// reach the checkbox via the label that carries the copy.
-		const lockLabel = getByText('apply theme to all monitors').closest('label') as HTMLElement;
+		const lockLabel = getByText('Apply theme to all monitors').closest('label') as HTMLElement;
 		const lockBox = lockLabel.querySelector('input[type="checkbox"]') as HTMLInputElement;
 		expect(lockBox.checked).toBe(true);
 		fireEvent.click(lockBox);
@@ -218,7 +218,7 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		props.theme.lock = false;
 		const { getByText, getByLabelText } = render(<StudioSettingsPanel {...props} />);
 		expect(() => getByText(/Each monitor keeps its own theme/)).not.toThrow();
-		expect(() => getByText('theme · DELL U2720Q')).not.toThrow();
+		expect(() => getByText('Theme · DELL U2720Q')).not.toThrow();
 		expect(getByLabelText('Theme for this monitor')).toBeTruthy();
 	});
 
@@ -227,7 +227,7 @@ describe('StudioSettingsPanel — Monitor section', () => {
 		props.theme.lock = false;
 		props.display.monName = '';
 		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText('theme · this monitor')).not.toThrow();
+		expect(() => getByText('Theme · this monitor')).not.toThrow();
 	});
 });
 

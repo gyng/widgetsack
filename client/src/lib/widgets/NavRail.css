@@ -111,7 +111,7 @@
 	width: calc(var(--rail-l, 250px) - var(--nav-w, 56px) - var(--pane-gap, 6px));
 	box-sizing: border-box;
 	overflow-y: auto;
-	padding: var(--space-4); /* same panel inset as the Outline / Inspector rails */
+	padding: var(--space-5); /* same panel inset as the Outline / Inspector rails */
 	background: var(--ui-surface);
 	border-right: 1px solid var(--ui-border);
 	color: var(--ui-fg);
@@ -326,7 +326,8 @@
 
 .canvas .rail-panel .rp-hd:not(:first-child) {
 	border-top: 1px solid var(--ui-border);
-	padding-top: var(--space-3);
+	margin-top: var(--space-6);
+	padding-top: var(--space-5);
 }
 
 .canvas .rail-panel button {
@@ -614,6 +615,25 @@
 	gap: var(--space-2);
 }
 
+/* One hairline per entry; the row itself is the button. */
+.canvas .rail-panel .rp-list {
+	gap: 0;
+}
+.canvas .rail-panel .rp-list :is(.sack-item, .rp-list-row > button) {
+	min-height: 44px;
+	margin: 0;
+	padding-inline: 0;
+	border: 0 solid var(--ui-border);
+	border-radius: 0;
+	background: transparent;
+}
+.canvas .rail-panel .rp-list > :is(button.sack-item, div.rp-list-row) {
+	border-bottom: 1px solid var(--ui-border);
+}
+.canvas .rail-panel .rp-list :is(.sack-item, .rp-list-row > button):hover {
+	background: rgba(var(--ui-accent-rgb), 0.08);
+}
+
 .canvas .rail-panel .rp-list-row > button:first-child {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -721,14 +741,15 @@
 .canvas .rail-panel .theme-list {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-	gap: var(--space-2);
-	margin-bottom: var(--space-3);
+	gap: var(--space-4);
+	margin-bottom: 0;
 }
 
 /* One picker section (a built-in group like "Dark", or "Your themes"): its .rp-hd header + .theme-list
    cards. Tightens the first header's top margin so groups read as a stack of labelled bands. */
-.canvas .rail-panel .theme-group:first-of-type .rp-hd {
-	margin-top: 0;
+.canvas .rail-panel .theme-group,
+.canvas .rail-panel .theme-group ~ button {
+	margin-top: var(--space-6);
 }
 
 .canvas .rail-panel button.theme-row {
@@ -807,8 +828,10 @@
 	right: var(--space-2);
 	display: flex;
 	gap: 0;
-	background: color-mix(in srgb, var(--ui-bg) 70%, transparent);
 	border-radius: var(--radius-control);
+}
+.canvas .rail-panel .theme-item:is(:hover, .cur, :focus-within) .theme-acts {
+	background: color-mix(in srgb, var(--ui-bg) 70%, transparent);
 }
 
 .canvas .rail-panel .theme-item .dl-icon {
@@ -925,7 +948,7 @@
 
 .canvas .rail-panel .rp-stub {
 	color: var(--ui-fg-dim);
-	padding: var(--space-4) var(--space-1);
+	padding: var(--space-2) 0 var(--space-4);
 }
 
 /* The Plugins section: a clickable plugin list (left) + the selected plugin's settings/summary
@@ -955,7 +978,7 @@
 	padding: var(--space-3);
 	background: transparent;
 	border: none;
-	border-left: 2px solid transparent;
+	border-radius: 0;
 	color: var(--ui-fg);
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
@@ -1132,7 +1155,6 @@
 
 .canvas .plugins-panel .pl-item.cur {
 	background: rgba(var(--ui-accent-rgb), 0.16);
-	border-left-color: rgb(var(--ui-accent-rgb));
 	color: var(--ui-accent-fg);
 }
 
@@ -1181,7 +1203,6 @@
 }
 
 .canvas .settings-panel .pl-item.set-danger.cur {
-	border-left-color: rgb(var(--ui-danger-rgb));
 	background: rgba(var(--ui-danger-rgb), 0.14);
 	color: var(--ui-danger-fg);
 }

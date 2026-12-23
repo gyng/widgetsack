@@ -26,7 +26,8 @@
 .widget-catalog .detail-tabs button {
 	min-height: 32px;
 	border: 0;
-	border-bottom: 2px solid transparent;
+	border-bottom: 1px solid transparent;
+	border-radius: 0;
 	background: transparent;
 	color: var(--ui-fg-muted);
 	font: inherit;
@@ -77,9 +78,11 @@
 	flex: 1 1 auto;
 	min-width: 0;
 }
+.widget-catalog .catalog-tab-row .detail-tabs {
+	gap: var(--space-3);
+}
 .widget-catalog .catalog-tab-row .detail-tabs button {
-	flex: 1;
-	padding-inline: var(--space-2);
+	padding-inline: 0;
 	white-space: nowrap;
 }
 .widget-catalog .catalog-view-row {
@@ -248,7 +251,6 @@
 		flex-wrap: nowrap;
 	}
 	.widget-catalog .catalog-tab-row .detail-tabs button {
-		padding-inline: var(--space-1);
 		font-size: var(--text-sm);
 	}
 }
@@ -280,16 +282,18 @@
 .widget-catalog .catalog-widget-item > .catalog-favourite {
 	position: absolute;
 	right: 0;
-	top: 0;
+	top: 50%;
+	transform: translateY(-50%);
 	z-index: 1;
 }
 .widget-catalog .catalog-widget-item > button:first-of-type {
-	padding-right: 30px;
+	padding-right: 32px;
 }
 .widget-catalog .preview-tiles .catalog-favourite {
 	position: absolute;
 	top: 2px;
 	right: 2px;
+	transform: none;
 	z-index: 1;
 	background: var(--ui-surface);
 }
@@ -315,4 +319,13 @@
 }
 .widget-catalog .catalog-favourite[aria-pressed='true'] {
 	color: var(--ui-accent-fg);
+}
+
+/* A star per row is noise: show it for the row in use, and wherever it is already set. */
+.widget-catalog .catalog-widget-item > .catalog-favourite {
+	opacity: 0;
+}
+.widget-catalog .catalog-widget-item:is(:hover, :focus-within) > .catalog-favourite,
+.widget-catalog .catalog-widget-item > .catalog-favourite[aria-pressed='true'] {
+	opacity: 1;
 }

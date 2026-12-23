@@ -54,18 +54,18 @@
 .outline .add {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-2);
+	gap: var(--space-2) var(--space-5);
 }
 
 .outline .hd2 {
 	border-top: 1px solid var(--ui-border);
-	padding-top: var(--space-2);
+	margin-top: var(--space-5);
+	padding-top: var(--space-5);
 }
 
 .outline .add button {
-	flex: 1;
 	white-space: nowrap;
-	padding: var(--space-1) var(--space-2);
+	padding: var(--space-1) 0;
 	min-height: 28px;
 }
 
@@ -159,10 +159,8 @@
 }
 
 .outline .row.sel {
-	background: rgba(var(--ui-accent-rgb), 0.12);
-	/* A full-opacity bar on the leading edge so selection reads by SHAPE, not only the tint
-	   (WCAG 1.4.1), and stays distinct from the dashed drop states. */
-	box-shadow: inset 2px 0 0 rgb(var(--ui-accent-rgb));
+	background: rgba(var(--ui-accent-rgb), 0.16);
+	border-radius: 0;
 }
 
 /* Cross-highlight: this row's widget/container is hovered on the stage (or this row is hovered). */
@@ -209,6 +207,11 @@
 
 /* The dim disambiguator after the type (user label / bound sensor / group name) — what tells five
    "sparkline" rows apart. Inherits the label's ellipsis. */
+.outline .label .ui-icon,
+.outline .label .widget-icon {
+	vertical-align: -3px;
+}
+
 .outline .label .hint {
 	margin-left: var(--space-3);
 	color: var(--ui-fg-dim);

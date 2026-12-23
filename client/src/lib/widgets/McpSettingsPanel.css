@@ -92,7 +92,7 @@
 	flex: 1;
 	margin: 0;
 	border: 0;
-	border-bottom: 2px solid transparent;
+	border-bottom: 1px solid transparent;
 	border-radius: 0;
 	background: transparent;
 	color: var(--ui-fg-muted);

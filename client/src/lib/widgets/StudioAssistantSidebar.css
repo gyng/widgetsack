@@ -231,7 +231,7 @@
 	flex: 1;
 	background: transparent;
 	border: 0;
-	border-bottom: 2px solid transparent;
+	border-bottom: 1px solid transparent;
 	border-radius: 0;
 	color: var(--ui-fg-muted);
 }

@@ -143,7 +143,7 @@ The app applies and saves the selection automatically.
 For an existing custom theme, select its **Edit CSS** button to open the dialog.
 Built-in themes are read-only.
 
-To set a different theme for each monitor, clear **apply theme to all monitors** in **Settings → Monitor**.
+To set a different theme for each monitor, clear **Apply theme to all monitors** in **Settings → Monitor**.
 Select a monitor in **Layout**, then choose its theme.
 
 A theme is a CSS file. It can change widget styles and the Studio interface.

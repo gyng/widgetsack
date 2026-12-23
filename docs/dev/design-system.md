@@ -13,7 +13,8 @@ Use [Fluent 2 typography](https://fluent2.microsoft.design/typography) and
 - Panel titles use Geist Pixel Square through `--ui-font-display`.
 - Code, expressions, and identifiers use a separate monospace token.
 - Widget readings retain Bahnschrift and the existing `--np-font` / `--np-font-display` overrides.
-- The default accent is the text color. Show selection with an underline, a leading bar, or a quiet fill.
+- The default accent is the text color. Show a selected tab with a straight 1px
+  underline and a selected row with a flat, square fill. Do not add a leading bar or a rounded accent.
 - Reserve color for state. A selected theme can still give Studio its own accent.
 - Prefer spacing to boxes. Separate columns and sections with a 1px `--ui-border` line.
 - Navigation is a row of text labels in the title bar. Do not add icons to it.

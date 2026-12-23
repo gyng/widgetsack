@@ -15,6 +15,9 @@ Notable changes per release. Older releases are described by their auto-generate
 - Studio has a simpler monochrome look. Sections are text tabs in the title bar, and **Add widget**
   is above the canvas. In Layout and Build, the monitor picker is only in the left column and the
   Assistant is only a tab in the right column.
+- Selected tabs and rows in Studio use a straight underline or a flat fill, without the curved accent.
+- Studio columns share the same edges and spacing. Build shows full template names, and stars and copy
+  buttons appear on the row in use.
 - Widgets have a new default look, Hairline: thin bars and arcs, sentence-case labels, one text color
   and the Geist font. It applies to any layout with no theme selected. To get the previous look back,
   choose **Themes → Original** (formerly **App**). Layouts with a selected theme keep it, and CSS

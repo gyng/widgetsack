@@ -349,7 +349,7 @@ export default function StudioSettingsPanel({
 								{monName || '—'} · {monSize.w}×{monSize.h}
 							</div>
 							<div className="set-row">
-								<span className="set-label">work area</span>
+								<span className="set-label">Work area</span>
 								<span className="dim">
 									{Math.round(workArea.w)}×{Math.round(workArea.h)}
 								</span>
@@ -366,11 +366,11 @@ export default function StudioSettingsPanel({
 									checked={theme.lock}
 									onChange={(e) => theme.setLock(e.currentTarget.checked)}
 								/>
-								<span>apply theme to all monitors</span>
+								<span>Apply theme to all monitors</span>
 							</label>
 							<div className="set-row">
 								<span className="set-label" id="set-theme-label">
-									{theme.lock ? 'theme (all monitors)' : `theme · ${monName || 'this monitor'}`}
+									{theme.lock ? 'Theme (all monitors)' : `Theme · ${monName || 'this monitor'}`}
 								</span>
 								<Select
 									value={theme.selected}
@@ -387,7 +387,7 @@ export default function StudioSettingsPanel({
 							</div>
 							<div className="rp-hd">View</div>
 							<button type="button" onClick={fit}>
-								⤢ Fit to window ({Math.round(zoom * 100)}%)
+								Fit to window ({Math.round(zoom * 100)}%)
 							</button>
 						</>
 					)}

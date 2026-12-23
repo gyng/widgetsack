@@ -651,18 +651,19 @@
 /* --- "Data" tab: Form / Data switcher + the JSON/YAML representation of the selected node --- */
 .inspector .detail-tabs {
 	display: flex;
-	gap: var(--space-1);
+	gap: var(--space-6);
 	border-bottom: 1px solid var(--ui-border);
 }
 
 .inspector .detail-tabs button {
 	background: transparent;
 	border: none;
-	border-bottom: 2px solid transparent;
+	border-bottom: 1px solid transparent;
+	border-radius: 0;
 	color: var(--ui-fg-muted);
 	font-family: var(--ui-font);
 	font-size: var(--text-md);
-	padding: var(--space-1) var(--space-4);
+	padding: var(--space-2) 0;
 	cursor: pointer;
 	/* The active underline slides in + the label brightens when the tab changes. */
 	transition:
@@ -778,9 +779,12 @@
 	flex: 1 1 auto;
 	min-width: 0;
 }
+.inspector .catalog-tab-row .detail-tabs {
+	gap: var(--space-3);
+	justify-content: space-between;
+}
 .inspector .catalog-tab-row .detail-tabs button {
-	flex: 1;
-	padding-inline: var(--space-2);
+	padding-inline: 0;
 	white-space: nowrap;
 }
 .inspector .catalog-view-row {
@@ -949,7 +953,6 @@
 		flex-wrap: nowrap;
 	}
 	.inspector .catalog-tab-row .detail-tabs button {
-		padding-inline: var(--space-1);
 		font-size: var(--text-sm);
 	}
 }
@@ -1020,7 +1023,20 @@
 	color: var(--ui-bg);
 }
 
+/* Where you are on the left, the one action for it on the right. */
+.inspector .inspector-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+}
+.inspector .arrange-selection {
+	flex: none;
+	margin-left: auto;
+	min-height: 28px;
+}
 .inspector .editing-context {
+	min-width: 0;
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-1);
