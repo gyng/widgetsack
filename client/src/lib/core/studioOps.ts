@@ -351,6 +351,9 @@ const renamed = (node: LayoutNode, names: Map<string, string>): LayoutNode => {
 		: { ...node, id, unit: { ...node.unit, id } };
 };
 
+/** A change to one node, given the kind of container it is in; null takes it out. */
+type Change = (node: LayoutNode, within?: Container['kind']) => LayoutNode | null;
+
 /** Set variables; an empty value goes back to the theme's. */
 const mergeTokens = (tokens: Tokens | undefined, changes: Tokens): Tokens =>
 	Object.fromEntries(Object.entries({ ...tokens, ...changes }).filter(([, value]) => value !== ''));
@@ -458,11 +461,16 @@ export function applyStudioOps(
 				...(spec.params ? { params: spec.params } : {})
 			});
 		}
+		const reject = (problem: string | null) => problem && fail(`an option ${problem}`);
 		// What the user saved stays; options must not add to it.
 		const before = made.def ? widgetsIn(leaf({ ...made, params: undefined }), library) : new Map();
 		for (const [id, unit] of widgetsIn(leaf(made), library)) {
 			const refusal = agentUnitRefusal(unit, before.get(id));
 			if (refusal) fail(refusal);
+			const { css, tokens } = before.get(id) ?? {};
+			if (unit.css && unit.css !== css) reject(cssProblem(unit.css));
+			if (unit.tokens && JSON.stringify(unit.tokens) !== JSON.stringify(tokens))
+				reject(tokenProblem(unit.tokens));
 		}
 		const size = { w: spec.w ?? made.size.w, h: spec.h ?? made.size.h };
 		return place(leaf({ ...made, ...look, size }));
@@ -474,12 +482,13 @@ export function applyStudioOps(
 		node: LayoutNode,
 		id: string,
 		prefix: string,
-		change: (node: LayoutNode) => LayoutNode | null
+		change: Change,
+		within?: Container['kind']
 	): LayoutNode | null => {
 		const fullId = prefix + node.id;
-		if (fullId === id) return change(node);
+		if (fullId === id) return change(node, within);
 		if (isContainer(node)) {
-			const children = node.children.map((child) => edit(child, id, prefix, change));
+			const children = node.children.map((child) => edit(child, id, prefix, change, node.kind));
 			return children.some((child, i) => child !== node.children[i])
 				? { ...node, children: children.filter((child) => child !== null) }
 				: node;
@@ -527,7 +536,8 @@ export function applyStudioOps(
 	const change = (
 		op: Extract<StudioOp, { id: string }>,
 		node: LayoutNode,
-		fail: (why: string) => void
+		fail: (why: string) => void,
+		within?: Container['kind']
 	): LayoutNode => {
 		if (op.op === 'setLayout') {
 			// A placed container is a group around it: its container fields are meant for the content.
@@ -590,15 +600,15 @@ export function applyStudioOps(
 			fail(refusal);
 			return node;
 		}
-		return withUnit(node, next);
+		return withUnit(node, next, within);
 	};
 
 	/** Change one node wherever it is; false when there is no such node. */
-	const update = (id: string, how: (node: LayoutNode) => LayoutNode | null): boolean => {
+	const update = (id: string, how: Change): boolean => {
 		let found = false;
-		const visit = (node: LayoutNode) => {
+		const visit: Change = (node, within) => {
 			found = true;
-			return how(node);
+			return how(node, within);
 		};
 		current = {
 			...current,
@@ -742,7 +752,7 @@ export function applyStudioOps(
 				break;
 			}
 			default:
-				if (!update(op.id, (node) => change(op, node, fail)))
+				if (!update(op.id, (node, within) => change(op, node, fail, within)))
 					fail(`there is no node "${op.id}"; ids are in studio_read`);
 		}
 		if (result.errors.length === before) result.applied++;

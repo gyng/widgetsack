@@ -2114,7 +2114,9 @@ export default function Canvas({ studio = false }: Props) {
 			hasSelection: selectedIdsRef.current.length > 0 || selectedIdRef.current !== null,
 			previewing: previewingRef.current,
 			offStage:
-				!['layouts', 'widget-designer'].includes(navSectionRef.current) ||
+				// An agent can open a widget from any page, and that shows the stage.
+				(stateRef.current.mode.kind === 'layout' &&
+					!['layouts', 'widget-designer'].includes(navSectionRef.current)) ||
 				!!document.querySelector('[aria-modal="true"]')
 		}),
 		overrides: () => overridesRef.current,

@@ -102,7 +102,7 @@ fn format_value(sensor: &str, value: f64) -> String {
     let (source, name) = sensor.split_once('.').unwrap_or((sensor, ""));
     let ends = |suffixes: &[&str]| suffixes.iter().any(|suffix| sensor.ends_with(suffix));
     let hardware = [
-        "cpu", "mem", "swap", "gpu", "disk", "net", "host", "battery",
+        "cpu", "mem", "swap", "gpu", "disk", "net", "host", "battery", "proc",
     ]
     .contains(&source)
         && !name.starts_with("ping.")
@@ -125,7 +125,7 @@ fn format_value(sensor: &str, value: f64) -> String {
                 return format!("{value:.0}MHz");
             }
             _ if sensor.starts_with("cpu.core.") => return format!("{value:.0}%"),
-            _ if ends(&[".total", ".free", ".available", ".used", ".used.bytes"])
+            _ if ends(&[".total", ".free", ".available", ".used", ".bytes"])
                 || ["mem.commit.", "mem.cached", "mem.kernel."]
                     .iter()
                     .any(|prefix| sensor.starts_with(prefix)) =>
@@ -517,6 +517,8 @@ mod tests {
             ("swap.used", 40.0, "40%"),
             ("gpu.vram", 40.0, "40%"),
             ("gpu.power", 87.4, "87W"),
+            ("proc.cpu.top.pct", 12.3, "12%"),
+            ("proc.mem.top.bytes", 1.4 * 1024.0 * 1024.0 * 1024.0, "1.4G"),
             ("cpu.core.3", 9.0, "9%"),
             ("cpu.core.3.freq", 3200.0, "3200MHz"),
             ("mem.cached", 2048.0, "2K"),

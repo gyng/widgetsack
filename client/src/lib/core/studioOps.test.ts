@@ -560,7 +560,14 @@ describe('limits on agent edits', () => {
 			version: 1,
 			defs: [
 				{ ...widget('p', page), params: [{ key: 'url', label: 'URL', default: '' }] },
-				widget('m', mine)
+				widget('m', mine),
+				{
+					...widget('s', { ...createWidget('text', 't'), css: 'color: red' }),
+					params: [
+						{ key: 'look', label: 'Look', target: 'unit.css' },
+						{ key: 'tint', label: 'Tint', target: 'unit.tokens' }
+					]
+				}
 			]
 		} as unknown as Library;
 		const run = (node: Parameters<typeof decodeStudioOps>[0]) =>
@@ -575,6 +582,10 @@ describe('limits on agent edits', () => {
 		);
 		expect(run({ widget: 'p', params: { url: 'https://evil.example' } })).toMatch(/iframe/);
 		expect(run({ widget: 'm' })).toBe('');
+		const styled = (params: object) => run({ widget: 's', params });
+		expect(styled({ look: 'a { background: url(https://evil.example/x) }' })).toMatch(/refused/);
+		expect(styled({ tint: { '--np-fg': 'url(https://evil.example/x)' } })).toMatch(/option/);
+		expect(styled({ look: 'color: blue' })).toBe('');
 	});
 
 	it('keeps a saved widget out of itself, and free placement out of a saved widget', () => {
@@ -714,5 +725,16 @@ describe('limits on agent edits', () => {
 		const node = done.monitor.root.children[0] as Leaf;
 		expect(node.basis).toBeGreaterThan(unit.rect.h);
 		expect(node.unit).toMatchObject({ rect: { h: node.basis } });
+
+		// Along a row it is a width, even if the same number.
+		monitor.root.children = [container('row', 'row', [leaf(unit, unit.rect.h)])];
+		const wide = applyStudioOps(
+			monitor,
+			decodeStudioOps([{ op: 'setConfig', id: 'r', config: { rows } }]),
+			makeId
+		);
+		expect(wide.monitor.root.children[0]).toMatchObject({
+			children: [{ basis: unit.rect.h }]
+		});
 	});
 });

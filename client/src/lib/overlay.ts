@@ -487,11 +487,10 @@ let ownRevealed = false;
  * Best-effort: failures are logged, never thrown. */
 export async function fillOwnMonitor(key: string): Promise<void> {
 	try {
-		const [monitors, ids] = await displayIdsCache.snapshot(() =>
-			Promise.all([connectedMonitors(), displayIds()])
-		);
+		const { monitors, ids, settled } = await displayIdsCache.snapshot(identifiedMonitors);
 		const m = monitorByKey(monitors, key, ids.stable);
 		const win = getCurrentWindow();
+		if (!m && !settled) return; // displays are still moving; the next pass places it
 		if (!m) {
 			logClient('warn', 'overlay', `fillOwnMonitor(${key}): no connected monitor matches; hiding`);
 			await win.hide().catch(() => undefined);
@@ -543,9 +542,7 @@ export async function overlayDrift(key: string | null): Promise<string | null> {
 		if (readOverlayPrefs().debugWindowed) return null;
 		let m: Monitor | null;
 		if (key) {
-			const [monitors, ids] = await displayIdsCache.snapshot(() =>
-				Promise.all([connectedMonitors(), displayIds()])
-			);
+			const { monitors, ids } = await displayIdsCache.snapshot(identifiedMonitors);
 			m = monitorByKey(monitors, key, ids.stable);
 		} else {
 			m = (await primaryMonitor()) ?? (await currentMonitor());
@@ -751,8 +748,8 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 export async function studioMonitorOptions(): Promise<
 	{ key: string; label: string; name: string; friendly?: string; w: number; h: number }[]
 > {
-	const [all, primary, ids] = await displayIdsCache.snapshot(() =>
-		Promise.all([connectedMonitors(), primaryMonitor(), displayIds()])
+	const [{ monitors: all, ids }, primary] = await displayIdsCache.snapshot(() =>
+		Promise.all([identifiedMonitors(), primaryMonitor()])
 	);
 	const options = all.map((m, i) => {
 		const isPrimary =
@@ -831,6 +828,19 @@ async function fetchDisplayIds(): Promise<{ friendly: Map<string, string>; stabl
 	return { friendly, stable };
 }
 
+/** The connected monitors with their identities. On macOS a name says where its display is, so names
+ * kept from before a rearrangement match nothing: then both are read again. `settled` is false while
+ * they still disagree. */
+async function identifiedMonitors() {
+	const read = async (identities: typeof displayIds) => {
+		const [monitors, ids] = await Promise.all([connectedMonitors(), identities()]);
+		const settled = !inPoints() || monitors.every((m) => ids.stable.has(gdiTag(m.name)));
+		return { monitors, ids, settled };
+	};
+	const known = await read(displayIds);
+	return known.settled ? known : read(fetchDisplayIds);
+}
+
 /** Last saved physical size per app window (backend `window_state_hints`), the tie-breaker the
  * layout-key migration uses when Windows has re-numbered displays. Empty on any failure. */
 async function windowStateHints(): Promise<WindowGeometryHint[]> {
@@ -854,15 +864,20 @@ async function windowStateHints(): Promise<WindowGeometryHint[]> {
  * (the loser errors). Wrapped in {@link singleFlight} below so overlapping calls collapse into the
  * in-flight pass plus at most one trailing rerun that picks up whatever changed meanwhile. */
 async function reconcileOverlaysOnce(): Promise<void> {
-	const [monitors, primary, existing, ids, hints] = await displayIdsCache.snapshot(() =>
-		Promise.all([
-			connectedMonitors(),
-			primaryMonitor(),
-			getAllWebviewWindows(),
-			displayIds(),
-			windowStateHints()
-		])
+	const [{ monitors, ids, settled }, primary, existing, hints] = await displayIdsCache.snapshot(
+		() =>
+			Promise.all([
+				identifiedMonitors(),
+				primaryMonitor(),
+				getAllWebviewWindows(),
+				windowStateHints()
+			])
 	);
+	// Without every display's identity, a layout could be filed under the wrong one.
+	if (!settled) {
+		logClient('warn', 'overlay', 'reconcileOverlays: unidentified display; skipping pass');
+		return;
+	}
 	const isPrimaryMon = (m: Monitor): boolean =>
 		!!primary && m.position.x === primary.position.x && m.position.y === primary.position.y;
 	// Legacy key → stable identity key (core/monitorMigration.ts): the old enumeration index AND the

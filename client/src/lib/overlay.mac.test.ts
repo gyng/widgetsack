@@ -38,7 +38,7 @@ it('gives same-model displays their own keys and measures windows in points', as
 		{ gdi: 'Monitor #7@1500,0', friendly: 'Desk', stable: 'B' },
 		{ gdi: 'Monitor #7@-2000,0', friendly: 'Desk', stable: 'C' }
 	]);
-	const { studioMonitorOptions, overlayDrift } = await import('./overlay');
+	const { studioMonitorOptions, overlayDrift, fillOwnMonitor } = await import('./overlay');
 	const options = await studioMonitorOptions();
 	expect(options.map((o) => o.key).sort()).toEqual(['B', 'C', 'default']);
 	expect(options.every((o) => !o.name.includes('@') && o.friendly)).toBe(true);
@@ -53,5 +53,20 @@ it('gives same-model displays their own keys and measures windows in points', as
 		isMinimized: async () => false
 	};
 	expect(await overlayDrift('B')).toBeNull();
+
+	// Rearranged, before anything noticed: B keeps its identity, and is never hidden for a stale name.
+	const hide = vi.fn(async () => undefined);
+	Object.assign(fixture.window, { hide });
+	fixture.monitors[1] = at('Monitor #7', 1700, 2000, 1);
+	const moved = [
+		{ gdi: 'Monitor #1@0,0', friendly: 'Built-in', stable: 'A' },
+		{ gdi: 'Monitor #7@1700,0', friendly: 'Desk', stable: 'B' },
+		{ gdi: 'Monitor #7@-2000,0', friendly: 'Desk', stable: 'C' }
+	];
+	await fillOwnMonitor('B'); // the system has not caught up yet
+	expect(hide).not.toHaveBeenCalled();
+	fixture.invoke.mockResolvedValue(moved);
+	expect(await overlayDrift('B')).toContain('x 1500≠1700');
+	expect((await studioMonitorOptions()).map((o) => o.key).sort()).toEqual(['B', 'C', 'default']);
 	expect(await overlayDrift('C')).toContain('x 1500');
 });

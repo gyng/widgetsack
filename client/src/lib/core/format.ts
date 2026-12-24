@@ -184,7 +184,8 @@ export function guessSensorFormat(id: string): string {
 	if (PERCENT_SENSOR_IDS.has(id) || id.startsWith('cpu.core.')) return 'percent';
 	if (BYTE_SENSOR_IDS.has(id)) return 'bytes';
 	// byte-valued absolutes: *.total, *.free, *.available, *.used, *.used.bytes (disk/mem/swap/vram).
-	if (/\.(total|free|available|used)$/.test(id) || id.endsWith('.used.bytes')) return 'bytes';
+	if (/\.(total|free|available|used)$/.test(id) || /^proc\..+\.bytes$|\.used\.bytes$/.test(id))
+		return 'bytes';
 	return 'integer';
 }
 

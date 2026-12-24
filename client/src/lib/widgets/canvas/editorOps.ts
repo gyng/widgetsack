@@ -1113,8 +1113,9 @@ export function bulkPatchConfig(
 	);
 	let root = s.monitor.root;
 	for (const id of ids) {
+		const within = findParent(root, id)?.kind;
 		root = updateNode(root, id, (n) =>
-			isLeaf(n) && !isGroup(n.unit) ? withUnit(n, apply(n.unit as WidgetInstance)) : n
+			isLeaf(n) && !isGroup(n.unit) ? withUnit(n, apply(n.unit as WidgetInstance), within) : n
 		);
 	}
 	return { monitor: { ...s.monitor, root, floating } };
