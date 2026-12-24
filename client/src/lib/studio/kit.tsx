@@ -38,9 +38,13 @@ export function Head({ title, children }: { title: ReactNode; children?: ReactNo
 	);
 }
 
-/** Muted name above a run of rows. */
-export function Label({ children }: { children: ReactNode }) {
-	return <h2 className="st-label">{children}</h2>;
+/** Bold name above a run of rows. `large` when the rows are sections with names of their own. */
+export function Label({ size, children }: { size?: 'large'; children: ReactNode }) {
+	return (
+		<h2 className="st-label" data-size={size}>
+			{children}
+		</h2>
+	);
 }
 
 /** Quiet text. Errors interrupt a screen reader; `live` results are announced politely. */

@@ -4,7 +4,9 @@
 // registered by core/widget on load; this attaches their components.
 
 import type { ComponentType } from 'react';
+import { desktopTemplates } from '../core/desktopPack';
 import { isMacWebview, MAC_UNSUPPORTED_WIDGETS } from '../core/platform';
+import { registerTemplates } from '../core/templates';
 import { getMeta, listMetas, registerMeta, type WidgetMeta } from '../core/widget';
 import { asMeter, type MeterComponent, type MeterProps } from './meterProps';
 import Gauge from './meters/Gauge';
@@ -116,5 +118,8 @@ export function paletteItems(
 		.filter((m) => components[m.type] && !(mac && MAC_UNSUPPORTED_WIDGETS.has(m.type)))
 		.map((m) => ({ type: m.type, label: m.label ?? m.type, category: m.category }));
 }
+
+// The Desktop groups, ready to add. Here because this layer knows the platform.
+registerTemplates('desktop', desktopTemplates(isMacWebview(navigator.userAgent)), 'Desktop');
 
 export { getMeta };

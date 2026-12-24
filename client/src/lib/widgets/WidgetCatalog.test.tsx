@@ -87,7 +87,7 @@ describe('favourites', () => {
 		const { onOp } = show({ defs: [def('d1', 'My Widget')] });
 		expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
 		click('Add Clock to favourites');
-		click('Templates section');
+		click('Legacy section');
 		click('More actions for My Widget');
 		click('Add My Widget to favourites');
 		expect(
@@ -119,16 +119,21 @@ describe('templates', () => {
 		const onPreviewTemplate = vi.fn();
 		const { onOp } = show({ onPreviewTemplate });
 		expect(screen.queryByRole('button', { name: /^Now playing/ })).toBeNull();
-		click('Templates section');
+		expect(screen.getByRole('button', { name: 'Clock and media section' })).toHaveTextContent(
+			'2 +'
+		);
+		click('Clock and media section');
 		click(/^Now playing/);
 		expect(onOp).toHaveBeenCalledWith({ op: 'insertTemplate', templateId: 'nowplaying' });
-		click('More actions for System monitor (legacy)');
+		// Its group already says it is a legacy template.
+		click('Legacy section');
+		click('More actions for System monitor');
 		click('Preview System monitor (legacy) in the widget builder');
 		expect(onPreviewTemplate).toHaveBeenCalledWith('system');
 	});
 	it('asks for a template’s options before adding it', () => {
 		const { onOp } = show();
-		click('Templates section');
+		click('Clock and media section');
 		click('Set up Clock (JP weekday)');
 		const dialog = within(screen.getByRole('dialog', { name: 'Set up Clock (JP weekday)' }));
 		fireEvent.click(dialog.getByLabelText('Clock (JP weekday) — Weekday'));
@@ -145,7 +150,7 @@ describe('templates', () => {
 	});
 	it('keeps the draft on Cancel and Escape, and returns focus to the row', () => {
 		const { onOp } = show();
-		click('Templates section');
+		click('Tools section');
 		const row = screen.getByRole('button', { name: 'Set up CLI Command' });
 		fireEvent.click(row);
 		const input = screen.getByLabelText('CLI Command — Shell command');
@@ -184,7 +189,7 @@ describe('templates', () => {
 		]);
 		try {
 			const { view } = show();
-			click('Templates · Pack section');
+			click('Pack section');
 			click('Set up Packed');
 			expect(screen.getByLabelText('Packed — city')).toBeVisible();
 			view.unmount();

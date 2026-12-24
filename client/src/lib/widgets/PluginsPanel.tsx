@@ -137,6 +137,7 @@ function PackageItem({ row, enabled }: { row: PackageRow; enabled: boolean }) {
 			) : (
 				<Note>{packageSubtext(row)}</Note>
 			)}
+			{enabled && row.templates > 0 && <Note>Listed under {row.name} in the Add list.</Note>}
 			{row.warnings.length > 0 && <Note>Skipped: {row.warnings.join('; ')}</Note>}
 			<div role="status">
 				{/* Enabled, but an update/edit changed what was approved — those parts stay off until
@@ -275,6 +276,7 @@ export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Pro
 	return (
 		<div ref={root}>
 			<Head title="Plugins" />
+			<Label size="large">Built in</Label>
 			{plugins.map((p) => {
 				const Settings = p.settings;
 				return (
@@ -318,7 +320,7 @@ export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Pro
 			{/* Declarative template/theme bundles dropped into the app-config plugins/ dir. Opt-in —
 			    discovered packages start disabled. */}
 			<div className="st-packages">
-				<Label>Packages</Label>
+				<Label size="large">Packages</Label>
 				<InstallPackageForm />
 				{packageRows.length ? (
 					packageRows.map((r) => (

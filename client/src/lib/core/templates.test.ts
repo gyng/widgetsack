@@ -3,6 +3,8 @@ import type { UsageProvider } from './aiUsage';
 import {
 	BUILTIN_TEMPLATE_GROUP,
 	TEMPLATES,
+	nameInSection,
+	templateSections,
 	freshIds,
 	getTemplate,
 	instantiateTemplate,
@@ -465,4 +467,31 @@ it('applies Smooth charts to every chart in System monitor and Network, includin
 		}
 		expect(resolveTemplateOptions(template).smooth).toBe('false');
 	}
+});
+
+describe('templateSections', () => {
+	const t = (id: string, category?: string) => ({ ...TEMPLATES[0], id, category });
+	it('puts registered groups first, then the built-ins by subject, legacy last', () => {
+		const sections = templateSections([
+			{ group: BUILTIN_TEMPLATE_GROUP, templates: [t('a', 'Legacy'), t('b', 'Tools'), t('c')] },
+			{ group: 'Tools', templates: [t('d')] }
+		]);
+		expect(sections.map((s) => [s.name, s.templates.map(({ id }) => id).join()])).toEqual([
+			['Tools', 'd'],
+			['Tools', 'b'],
+			['Other', 'c'],
+			['Legacy', 'a']
+		]);
+		expect(new Set(sections.map((s) => s.id)).size).toBe(4);
+	});
+
+	it('gives every built-in template a subject', () => {
+		expect(TEMPLATES.filter(({ category }) => !category)).toEqual([]);
+	});
+
+	it('drops from a name what its group says', () => {
+		expect(nameInSection('AI Usage · Compact quotas', 'AI usage')).toBe('Compact quotas');
+		expect(nameInSection('Local desktop (legacy)', 'Legacy')).toBe('Local desktop');
+		expect(nameInSection('Network · Inline', 'Tools')).toBe('Network · Inline');
+	});
 });

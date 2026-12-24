@@ -41,7 +41,10 @@ All sizes below are CSS pixels before the user's display scaling.
 | Caption | 12 / 16            | One-line help under a setting    |
 | Body    | 14 / 20            | Everything else in Studio        |
 | Heading | 16 / 20            | Sections and group labels        |
+| Part    | 18 / 24            | A page part made of sections     |
 | Title   | 22 / 28            | The one title of a column or page |
+
+In a long list, a group inside a section is body text at weight 700 (see the Add list).
 
 Do not use size alone to show importance. Combine placement, spacing, and weight. Avoid reducing
 normal content to 10–11px to fit a fixed box. Allow controls to wrap or panels to scroll instead.

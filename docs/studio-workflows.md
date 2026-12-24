@@ -44,7 +44,7 @@ Select the new widget on the canvas to change its source, content, position, or 
 Select **Favourite** on a widget to add it to **Favourites**. For a template or a saved widget, select **More** first.
 Favourites appear in Layout and My widgets, and stay after a restart. This does not add the widget to your layout.
 
-Templates are working starting points. Select a template to add a separate copy. A template with options opens a short form first.
+Templates are working starting points, grouped by subject. A plugin package's templates are in a group with its name. Select a template to add a separate copy. A template with options opens a short form first.
 To look at a template without adding it, select **More**, then **Preview**.
 Items under **My widgets** add a copy that stays linked to the saved widget.
 

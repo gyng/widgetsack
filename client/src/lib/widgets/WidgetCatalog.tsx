@@ -11,8 +11,13 @@ import type { CatalogItem } from './canvas/editorOps';
 import { startCatalogDrag } from './canvas/catalogDrag';
 import { getMeta } from '../core/widget';
 import type { WidgetDef } from '../core/layoutTree';
-import { BUILTIN_TEMPLATE_GROUP, resolveTemplateOptions, type Template } from '../core/templates';
-import { Action, Actions, Field, Input, Note } from '../studio/kit';
+import {
+	nameInSection,
+	resolveTemplateOptions,
+	templateSections,
+	type Template
+} from '../core/templates';
+import { Action, Actions, Field, Input, Label, Note } from '../studio/kit';
 import { useCatalogFavourites } from './useCatalogFavourites';
 import { useTemplateGroups } from './useTemplateGroups';
 import { usePalettePreview } from './usePalettePreview';
@@ -212,7 +217,7 @@ export default function WidgetCatalog({
 			matches(d.name) &&
 			!(!build && editingDefId && definitionReaches({ version: 1, defs }, d.id, editingDefId))
 	);
-	const shownTemplates = templateGroups
+	const shownTemplates = templateSections(templateGroups)
 		.map((g) => ({ ...g, templates: g.templates.filter((t) => matches(t.name, t.description)) }))
 		.filter((g) => g.templates.length);
 
@@ -280,14 +285,14 @@ export default function WidgetCatalog({
 			/>
 		);
 	};
-	const templateEntry = (t: Template, copy = false) => {
+	const templateEntry = (t: Template, copy = false, label = t.name) => {
 		const star = favourite(`template:${t.id}`, t.name);
 		const setup = !build && !!t.params?.length;
 		const entry = {
 			...hover,
 			on: previewName === t.name,
 			spec: {
-				label: t.name,
+				label,
 				desc: t.description,
 				hint: build
 					? 'Click to preview'
@@ -421,12 +426,13 @@ export default function WidgetCatalog({
 			)}
 			<div className="st-scroll" onWheel={hidePreview}>
 				{starred.length > 0 && (
-					<PaletteSection id="favourites" label="Favourites" tiles={tiles}>
+					<PaletteSection top id="favourites" label="Favourites" tiles={tiles}>
 						{starred}
 					</PaletteSection>
 				)}
 				{(shownDefs.length > 0 || (build && !searching)) && (
 					<PaletteSection
+						top
 						id="my-widgets"
 						label={build ? 'Saved' : 'My widgets'}
 						tiles={tiles && shownDefs.length > 0}
@@ -440,33 +446,43 @@ export default function WidgetCatalog({
 						)}
 					</PaletteSection>
 				)}
-				{/* In Layout the long template lists start folded, one line each, above the widgets. */}
-				{shownTemplates.map((g, index) => (
-					<PaletteSection
-						key={g.group}
-						id={build ? `templates:${g.group}` : `add-templates:${g.group}`}
-						folded={!build}
-						label={g.group === BUILTIN_TEMPLATE_GROUP ? 'Templates' : `Templates · ${g.group}`}
-						tiles={tiles}
-						searching={searching}
-						onReveal={revealing('Templates', index)}
-					>
-						{g.templates.map((t) => templateEntry(t))}
-					</PaletteSection>
-				))}
-				{groupPalette(shownTypes).map((g, index) => (
-					<PaletteSection
-						key={g.category}
-						id={`widgets:${g.category}`}
-						label={g.category}
-						tiles={tiles}
-						searching={searching}
-						setup={paletteSetup[g.category]}
-						onReveal={revealing('Widgets', index)}
-					>
-						{g.items.map(typeEntry)}
-					</PaletteSection>
-				))}
+				{/* In Layout each template group starts as one line, so the widgets stay near. */}
+				{shownTemplates.length > 0 && (
+					<section aria-label="Templates">
+						<Label>Templates</Label>
+						{shownTemplates.map((g, index) => (
+							<PaletteSection
+								key={g.id}
+								id={build ? `templates:${g.id}` : `add-templates:${g.id}`}
+								folded={!build}
+								label={g.name}
+								tiles={tiles}
+								searching={searching}
+								onReveal={revealing('Templates', index)}
+							>
+								{g.templates.map((t) => templateEntry(t, false, nameInSection(t.name, g.name)))}
+							</PaletteSection>
+						))}
+					</section>
+				)}
+				{shownTypes.length > 0 && (
+					<section aria-label="Widgets">
+						<Label>Widgets</Label>
+						{groupPalette(shownTypes).map((g, index) => (
+							<PaletteSection
+								key={g.category}
+								id={`widgets:${g.category}`}
+								label={g.category}
+								tiles={tiles}
+								searching={searching}
+								setup={paletteSetup[g.category]}
+								onReveal={revealing('Widgets', index)}
+							>
+								{g.items.map(typeEntry)}
+							</PaletteSection>
+						))}
+					</section>
+				)}
 				{searching && !shownTypes.length && !shownDefs.length && !shownTemplates.length && (
 					<p className="st-note" role="status">
 						No matches for “{filter}”.

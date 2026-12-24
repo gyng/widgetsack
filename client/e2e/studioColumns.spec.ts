@@ -29,7 +29,7 @@ test('a section shortcut closes the catalog, as the navigation does', async ({ p
 test('a template preview offers nothing that edits it', async ({ page }) => {
 	await gotoStudio(page);
 	const catalog = await openCatalog(page);
-	await catalog.getByRole('button', { name: /^Templates/ }).click();
+	await catalog.getByRole('button', { name: 'AI usage section' }).click();
 	await catalog
 		.getByRole('button', { name: /^(More|Options)/ })
 		.first()

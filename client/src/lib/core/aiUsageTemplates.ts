@@ -71,6 +71,7 @@ const variants = [
 export const aiUsageTemplates: Template[] = variants.map((v) => ({
 	id: `ai-usage-${v.id}`,
 	name: `AI Usage · ${v.name}`,
+	category: 'AI usage',
 	description: `Claude and Codex: ${v.name.toLowerCase()}.`,
 	size: { w: v.w, h: v.h },
 	tree: () =>

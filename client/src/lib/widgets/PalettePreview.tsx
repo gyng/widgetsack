@@ -28,9 +28,13 @@ export default function PalettePreview({
 			resize.disconnect();
 		};
 	}, []);
+	// As tall as the content turns out, so a wide, low widget leaves no gap below it.
+	const h = size
+		? Math.max(24, Math.min(120, Math.ceil(size.h * Math.min(1, width / size.w))))
+		: 72;
 	return (
-		<span ref={ref} className="st-specimen" aria-hidden="true" inert>
-			{visible && <WidgetPreview type={type} node={node} size={size} w={width} h={72} />}
+		<span ref={ref} className="st-specimen" aria-hidden="true" inert style={{ height: h + 8 }}>
+			{visible && <WidgetPreview type={type} node={node} size={size} w={width} h={h} />}
 		</span>
 	);
 }

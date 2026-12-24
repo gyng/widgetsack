@@ -15,7 +15,9 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	await gotoStudio(page);
 	await openSection(page, 'widget-designer');
 	const list = leftColumn(page);
-	const templates = list.getByRole('button', { name: 'Templates section', exact: true });
+	const templates = list
+		.getByRole('region', { name: 'Templates' })
+		.getByRole('button', { name: 'Network section', exact: true });
 	const network = list.getByRole('button', { name: 'Network', exact: true });
 	await templates.click();
 	await expect(templates).toHaveAttribute('aria-expanded', 'false');
@@ -85,6 +87,7 @@ test('catalog stays docked, remembers collapsed sections and keeps search visibl
 	const catalog = await openCatalog(page);
 	const gauge = catalog.getByRole('button', { name: /^Gauge —/ });
 	const heading = catalog
+		.getByRole('region', { name: 'Widgets', exact: true })
 		.getByRole('region')
 		.filter({ has: page.getByRole('button', { name: /^Gauge —/ }) })
 		.getByRole('button', { name: / section$/ });
@@ -106,10 +109,10 @@ test('catalog stays docked, remembers collapsed sections and keeps search visibl
 	await expect(gauge).toHaveCount(0);
 	await section.click();
 	await expect(gauge).toBeVisible();
-	// The long template list starts folded here.
+	// Template groups start folded here.
 	const compact = catalog.getByRole('button', { name: /^AI Usage · Compact quotas/ });
 	await expect(compact).toHaveCount(0);
-	await catalog.getByRole('button', { name: 'Templates section', exact: true }).click();
+	await catalog.getByRole('button', { name: 'AI usage section', exact: true }).click();
 	await expect(compact).toBeVisible();
 	await catalog.locator('.st-scroll').evaluate((el) => {
 		el.scrollTop = 250;
@@ -153,6 +156,7 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
 	const clock = pane.getByRole('button', { name: /^Clock —/ });
 	const grid = pane
+		.getByRole('region', { name: 'Widgets', exact: true })
 		.getByRole('region')
 		.filter({ has: page.getByRole('button', { name: /^Clock —/ }) })
 		.locator('.st-tiles');
@@ -181,8 +185,8 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	await openCatalog(page);
 	await expect(previews).toHaveAttribute('aria-pressed', 'true');
 	// Templates, with or without a setup form, use the same tiles.
-	await pane.getByRole('button', { name: 'Templates section', exact: true }).click();
 	const templates = pane.getByRole('region', { name: 'Templates', exact: true });
+	await templates.getByRole('button', { name: 'Tools section', exact: true }).click();
 	await expect(templates.locator('.st-specimen [data-preview]').first()).toBeVisible();
 	const widths = await templates
 		.locator('.st-tile')
@@ -240,7 +244,9 @@ test('Templates and My widgets share the Widgets card spacing in list and previe
 			)
 	);
 	const pane = await openCatalog(page);
-	await pane.getByRole('button', { name: 'Templates section', exact: true }).click();
+	const templates = pane.getByRole('region', { name: 'Templates', exact: true });
+	for (const name of ['Tools section', 'Network section'])
+		await templates.getByRole('button', { name, exact: true }).click();
 	const metrics = (button: Locator) =>
 		button.evaluate((el) => {
 			const style = getComputedStyle(el);

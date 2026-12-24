@@ -180,6 +180,9 @@
 	font: 700 16px/20px var(--ui-font-display);
 	color: var(--st-fg);
 }
+.st-label[data-size='large'] {
+	font: 700 18px/24px var(--ui-font-display);
+}
 
 /* --- Actions ----------------------------------------------------------------------------------- */
 .st .st-action {

@@ -15,11 +15,28 @@
 	justify-content: space-between;
 	gap: 0 16px;
 }
-.st-group {
-	margin-top: 8px;
+/* Groups sit one level deeper than the kit expects; their rows keep the overhang all the same. */
+.st-group > .st-item {
+	margin-inline: -8px;
 }
-.st-group:first-child {
-	margin-top: 0;
+/* An open group ends with a gap; closed ones stay together as a list. */
+.st-group:not(:last-child):has(> :nth-child(2)) {
+	margin-bottom: 12px;
+}
+/* A group stands out from its rows by weight; a section above it by size and the display font. */
+.st-group-name {
+	padding: 6px 0;
+	font: 700 14px/20px var(--ui-font);
+}
+.st-group > .st-item[data-quiet='true']:first-child {
+	color: var(--st-fg);
+}
+.st-group > .st-item[data-quiet='true']:first-child .st-item-name {
+	font-weight: 700;
+}
+.st-group[data-top] > .st-item:first-child .st-item-name,
+.st-group[data-top] > .st-group-name {
+	font: 700 16px/20px var(--ui-font-display);
 }
 /* Rows nested one level deeper than the kit expects keep their overhang. */
 .st-outdent {

@@ -117,6 +117,9 @@ The app disables animation when reduced motion is enabled.
 | Home    | Clock, weather, agenda, service health, and tasks |
 | Minimal | Clock, network rate, CPU history, and alerts      |
 
+The Desktop widgets are also in the **Add** list, under **Desktop**: all of them as one widget, or each on its own.
+Nothing needs importing first. Monitor inputs is left out on a Mac.
+
 Configure Agenda and Weather in **Plugins**.
 Enter your own endpoint for Service Health.
 Use **Undo** to reverse an import.

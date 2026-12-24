@@ -11,9 +11,12 @@ Notable changes per release. Older releases are described by their auto-generate
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
   widgets are unchanged; **Edit rows** on a System monitor turns that one into rows you can change.
 - **Desktop**, a built-in set: a large date, readings over core charts, network, AI usage and monitor
-  inputs, each a widget of its own. **Numbers per line** in Readings puts numbers side by side.
+  inputs, each a widget of its own. They are ready to add under **Desktop** in the Add list, together or
+  one at a time. **Numbers per line** in Readings puts numbers side by side.
 - Ten **Minimal** widget styles in Themes: Hairline and Type Only (each in dark and light), Pixel
   Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
+- The Add list has two parts, **Templates** and **Widgets**, with bold group names and a count on closed
+  groups. Built-in templates are grouped by subject. **Plugins** separates built-in plugins from packages.
 - **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget
   under **Appearance**. Variable fonts installed for one user can now use their whole range.
 - Theme options: change any theme's font, colors, style and text size at the top of **Themes**, without

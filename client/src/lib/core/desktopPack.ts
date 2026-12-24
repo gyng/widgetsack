@@ -6,6 +6,7 @@ import { readingsHeight, type ReadingRow } from './readings';
 import type { Sack } from './sack';
 import { packLayout } from './savedLayout';
 import { part, stackWidgets } from './starterPack';
+import type { Template } from './templates';
 
 export const DESKTOP_NAME = 'Built-in: Desktop';
 
@@ -105,7 +106,7 @@ const defs: WidgetDef[] = [
 	single('readings', 'System readings', 'readings', READINGS_H, READINGS),
 	group(
 		'network',
-		'Network',
+		'Network speed',
 		20,
 		container(
 			'desktop-network-root',
@@ -114,7 +115,7 @@ const defs: WidgetDef[] = [
 			{ gap: 24, align: 'stretch' }
 		)
 	),
-	single('usage', usage.name, 'aiusage', 72, usageUnit.config, usageUnit.css),
+	single('usage', 'AI quotas', 'aiusage', 72, usageUnit.config, usageUnit.css),
 	single('inputs', 'Monitor inputs', 'monitorswitch', 56, { showStats: true })
 ];
 
@@ -125,8 +126,50 @@ export const DESKTOP_SACK: Sack = {
 	library: { version: 1, defs }
 };
 
-/** The set as a layout. A Mac can't switch monitor inputs, so it goes without. */
+const SUMMARIES: Record<string, string> = {
+	'desktop-date': 'Time with a small dial, weekday and date in large type',
+	'desktop-readings': 'CPU, memory, swap and GPU over a chart for each thread',
+	'desktop-network': 'Download and upload side by side, each with a graph',
+	'desktop-usage': 'Codex and Claude quotas, one line each',
+	'desktop-inputs': 'Display name, resolution and input buttons'
+};
+const GAP = 28;
+
+/** What this computer can run: a Mac can't switch monitor inputs. */
+const available = (mac: boolean) => defs.filter(({ id }) => !mac || id !== 'desktop-inputs');
+
+/** The groups for the Add list: all of them as one widget, then each on its own. */
+export function desktopTemplates(mac: boolean): Template[] {
+	const shown = available(mac);
+	const all: Template = {
+		id: 'desktop-all',
+		name: 'Whole desktop',
+		description: 'All the Desktop widgets in one column',
+		size: {
+			w: WIDTH,
+			h: shown.reduce((h, { size }) => h + size.h, (shown.length - 1) * GAP)
+		},
+		tree: () =>
+			container(
+				'desktop-all-root',
+				'col',
+				shown.map(({ child, size }) => ({ ...structuredClone(child), basis: size.h })),
+				{ gap: GAP, align: 'stretch' }
+			)
+	};
+	return [
+		all,
+		...shown.map(({ id, name, size, child }) => ({
+			id,
+			name,
+			description: SUMMARIES[id],
+			size,
+			tree: () => structuredClone(child)
+		}))
+	];
+}
+
+/** The set as a layout. */
 export function desktopPreset(mac = false) {
-	const shown = defs.filter(({ id }) => !mac || id !== 'desktop-inputs');
-	return packLayout({ root: emptyRoot(), floating: stackWidgets(shown) }, DESKTOP_NAME);
+	return packLayout({ root: emptyRoot(), floating: stackWidgets(available(mac)) }, DESKTOP_NAME);
 }

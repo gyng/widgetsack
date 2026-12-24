@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Item, Label } from '../studio/kit';
+import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Item } from '../studio/kit';
 import './leftColumn.css';
 
 // Ids of the sections the user switched away from their default (which is open for most).
@@ -15,13 +15,14 @@ function readFlipped(): string[] {
 	}
 }
 
-/** A muted name above its rows; click the name to fold them away. Stable ids keep that choice. */
+/** A bold name above its rows; click the name to fold them away. Stable ids keep that choice. */
 export default function PaletteSection({
 	id,
 	label,
 	searching = false,
 	tiles = false,
 	folded = false,
+	top = false,
 	setup,
 	onReveal,
 	children
@@ -32,6 +33,8 @@ export default function PaletteSection({
 	tiles?: boolean;
 	/** Starts closed. */
 	folded?: boolean;
+	/** Stands on its own, not inside Templates or Widgets. */
+	top?: boolean;
 	setup?: ReactNode;
 	/** Given: open, scroll here and take focus, then report back. Must be stable. */
 	onReveal?: () => void;
@@ -59,15 +62,15 @@ export default function PaletteSection({
 		}
 	};
 	return (
-		<section className="st-group" aria-label={label}>
+		<section className="st-group" data-top={top || undefined} aria-label={label}>
 			{searching ? (
-				<Label>{label}</Label>
+				<h3 className="st-group-name">{label}</h3>
 			) : (
 				<Item
 					ref={button}
 					quiet
 					name={label}
-					meta={open ? undefined : '+'}
+					meta={open ? '–' : `${Children.count(children)} +`}
 					// Apart from a widget or template of the same name in the list.
 					aria-label={`${label} section`}
 					aria-expanded={open}

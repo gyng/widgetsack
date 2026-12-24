@@ -339,6 +339,8 @@ export type Template = {
 	id: string;
 	name: string;
 	description: string;
+	/** Which built-in group it is listed under. A registered group is one list, so it needs none. */
+	category?: string;
 	size: { w: number; h: number }; // the group def's canvas size
 	/** The template's configurable options as library ParamSpecs (select specs carry
 	 * `choices` + a `default` + a dotted `target`/`targets` path into the tree). ONE spec drives both
@@ -405,6 +407,7 @@ export const TEMPLATES: Template[] = [
 	...aiUsageTemplates,
 	{
 		id: 'local-desktop',
+		category: 'Legacy',
 		name: 'Local desktop (legacy)',
 		description: 'Clock, media, network, dynamic CPU core charts, and automatic monitor inputs',
 		size: LOCAL_DESKTOP_DEF.size,
@@ -413,12 +416,14 @@ export const TEMPLATES: Template[] = [
 	...dashboardMetas.map((meta) => ({
 		id: `dashboard-widget-${meta.type}`,
 		name: meta.label!,
+		category: 'Tools',
 		description: meta.description!,
 		size: meta.defaultSize!,
 		tree: () => leaf(createWidget(meta.type, `template-${meta.type}`))
 	})),
 	{
 		id: 'ai-assistant',
+		category: 'Tools',
 		name: 'AI Chat',
 		description: 'Chat with your configured AI provider',
 		size: { w: 360, h: 300 },
@@ -426,6 +431,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'ai-prompt',
+		category: 'Tools',
 		name: 'AI Prompt',
 		description: 'A saved sensor prompt refreshed every 10 minutes; supports cron or manual runs',
 		size: { w: 280, h: 96 },
@@ -447,6 +453,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'cli-command',
+		category: 'Tools',
 		name: 'CLI Command',
 		description: 'Run a shell command and see its output',
 		size: { w: 360, h: 220 },
@@ -458,6 +465,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'clock-jp',
+		category: 'Clock and media',
 		name: 'Clock (JP weekday)',
 		description: 'Analog icon · time · weekday · date (configurable)',
 		size: { w: 170, h: 150 },
@@ -466,6 +474,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'system',
+		category: 'Legacy',
 		name: 'System monitor (legacy)',
 		description: 'CPU, memory, and GPU readings with a chart for each CPU core.',
 		size: { w: 170, h: 140 },
@@ -485,6 +494,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'system-inline',
+		category: 'Legacy',
 		name: 'System monitor · Inline (legacy)',
 		description:
 			'CPU, memory, GPU and VRAM values with optional inline sparklines and per-core charts.',
@@ -528,6 +538,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'network',
+		category: 'Network',
 		name: 'Network',
 		description: 'Upload and download charts with current transfer rates.',
 		size: { w: 170, h: NETWORK_H },
@@ -547,6 +558,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'network-inline',
+		category: 'Network',
 		name: 'Network · Inline',
 		description: 'Download and upload rates with optional inline sparklines on one row.',
 		size: { w: 360, h: 28 },
@@ -579,6 +591,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'nowplaying',
+		category: 'Clock and media',
 		name: 'Now playing',
 		description: 'Compact media widget',
 		size: { w: 180, h: 200 },
@@ -636,6 +649,36 @@ export function listTemplateGroups(): TemplateGroup[] {
 		}));
 	}
 	return templateSnapshot;
+}
+
+export type TemplateSection = { id: string; name: string; templates: Template[] };
+
+/** The groups as they are listed: registered ones first, then the built-ins by subject, legacy last. */
+export function templateSections(groups: readonly TemplateGroup[]): TemplateSection[] {
+	const own: TemplateSection[] = [];
+	const builtin = new Map<string, TemplateSection>();
+	for (const { group, templates } of groups) {
+		if (group !== BUILTIN_TEMPLATE_GROUP) {
+			own.push({ id: group, name: group, templates });
+			continue;
+		}
+		for (const t of templates) {
+			const name = t.category ?? 'Other';
+			const section = builtin.get(name) ?? { id: `${group}:${name}`, name, templates: [] };
+			section.templates.push(t);
+			builtin.set(name, section);
+		}
+	}
+	const last = (s: TemplateSection) => Number(s.name === 'Legacy');
+	return [...own, ...[...builtin.values()].sort((a, b) => last(a) - last(b))];
+}
+
+/** A template's name without what its group already says: "Compact quotas" under "AI usage". */
+export function nameInSection(name: string, section: string): string {
+	const [prefix, suffix] = [`${section} · `, ` (${section})`].map((s) => s.toLowerCase());
+	const lower = name.toLowerCase();
+	if (lower.startsWith(prefix)) return name.slice(prefix.length);
+	return lower.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
 }
 
 /** Subscribe to registry changes (register/unregister); returns the unsubscribe. */

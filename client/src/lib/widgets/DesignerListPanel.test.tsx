@@ -1,6 +1,6 @@
 import { getMeta, registerMeta } from '../core/widget';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 
 // copyToClipboard is a Tauri/clipboard adapter (outer ring) — mock it so the "Copy widget reference"
 // button can be exercised without a backend. The outcome shows inline (no alert()).
@@ -202,7 +202,7 @@ describe('DesignerListPanel template groups', () => {
 	it('renders the built-in Templates group with the preset rows', () => {
 		const view = render(<DesignerListPanel {...baseProps()} />);
 		const { getByRole } = view;
-		expect(view.getByRole('button', { name: 'Templates section' })).toBeVisible();
+		expect(view.getByRole('heading', { name: 'Templates' })).toBeVisible();
 		// The built-in template names (core/templates.ts TEMPLATES).
 		expect(getByRole('button', { name: 'System monitor (legacy)' })).toBeTruthy();
 		expect(getByRole('button', { name: 'Now playing' })).toBeTruthy();
@@ -210,8 +210,8 @@ describe('DesignerListPanel template groups', () => {
 
 	it('clicking a template name previews it (read-only)', () => {
 		const props = baseProps();
-		const { getByText } = render(<DesignerListPanel {...props} />);
-		fireEvent.click(getByText('System monitor (legacy)'));
+		const { getByRole } = render(<DesignerListPanel {...props} />);
+		fireEvent.click(getByRole('button', { name: 'System monitor (legacy)' }));
 		expect(props.actions.previewTemplate).toHaveBeenCalledWith('system');
 	});
 
@@ -228,17 +228,17 @@ describe('DesignerListPanel template groups', () => {
 		expect(view.getByRole('button', { name: 'Network' })).toHaveAttribute('aria-current', 'true');
 	});
 
-	it('labels a plugin template group "Templates · <group>" (built-ins stay plain "Templates")', () => {
-		// A plugin package contributes its own group; the built-in group keeps the unqualified header.
+	it('lists a plugin package as a group of its own, above the built-in ones', () => {
 		registerTemplates('My Pack', [{ ...TEMPLATES[1], id: 'pack-system', name: 'Pack System' }]);
 		let unmount: () => void = () => undefined;
 		try {
 			const view = render(<DesignerListPanel {...baseProps()} />);
 			unmount = view.unmount;
-			const { getByText } = view;
-			expect(view.getByRole('button', { name: 'Templates section' })).toBeVisible();
-			expect(getByText('Templates · My Pack')).toBeTruthy();
-			expect(getByText('Pack System')).toBeTruthy();
+			const groups = within(view.getByRole('region', { name: 'Templates' }))
+				.getAllByRole('button', { name: / section$/ })
+				.map((el) => el.getAttribute('aria-label'));
+			expect(groups.indexOf('My Pack section')).toBeLessThan(groups.indexOf('Network section'));
+			expect(view.getByRole('button', { name: 'Pack System' })).toBeVisible();
 		} finally {
 			unmount();
 			unregisterTemplates('My Pack');
@@ -338,7 +338,8 @@ it('goes to the chosen starting group, clears a stale search, and can be cancell
 	fireEvent.change(view.getByRole('searchbox'), { target: { value: 'nothing matches' } });
 	start('Start with a template');
 	expect(view.getByRole('searchbox')).toHaveValue('');
-	expect(view.getByRole('button', { name: 'Templates section' })).toHaveFocus();
+	const templates = within(view.getByRole('region', { name: 'Templates' }));
+	expect(templates.getAllByRole('button')[0]).toHaveFocus();
 	start('Copy from My widgets');
 	expect(view.getByRole('button', { name: 'Saved section' })).toHaveFocus();
 	start('Start with a built-in widget');

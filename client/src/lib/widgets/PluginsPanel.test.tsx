@@ -279,6 +279,15 @@ describe('PluginsPanel packages list', () => {
 		expect(getByText('Empty')).toBeTruthy();
 	});
 
+	it('says where the templates of a package are once it is on', () => {
+		act(() => packagesStore.set([pkgRow({ templates: 2 })]));
+		const view = renderPanel();
+		const where = /^Listed under .+ in the Add list\.$/;
+		expect(view.queryByText(where)).toBeNull();
+		act(() => enabledPackages.set(['demo']));
+		expect(view.getByText(where)).toBeVisible();
+	});
+
 	it('tells the user which capabilities await re-approval after an update', () => {
 		act(() => packagesStore.set([pkgRow({ pendingConsent: ['templates', 'network'] })]));
 		act(() => enabledPackages.set(['demo']));
