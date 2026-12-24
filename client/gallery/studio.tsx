@@ -3,11 +3,12 @@
 // exactly the shipping editor: the two-tier action bar, the left nav + Outline, the stage with the
 // built-in demo layout, and the Inspector. A demo SensorSource seeds Canvas's own telemetry hub so
 // the seeded gauges/bars/sparklines render live-looking values, and the clock is frozen for a
-// deterministic capture. Shot by scripts/screenshots.mjs → docs/img/studio.png. Dev/docs only.
+// deterministic capture. Shot by scripts/readme-shots.mjs and scripts/screenshots.mjs. Dev/docs only.
 import { createRoot } from 'react-dom/client';
 import { installDevMock } from '../src/lib/devMock';
 import { registerSource } from '../src/lib/core/plugin';
-import { freezeClock, seedHub, seedMedia } from './seed';
+import { sceneLayout, sceneSize } from './scenes';
+import { freezeClock, demoSessions, seedHub } from './seed';
 import { studioShotLayout } from './studioLayout';
 import App from '../src/App';
 import '../src/styles.css';
@@ -16,13 +17,18 @@ import '../src/fonts.css';
 // Forces the studio role + serves the showcase layout for load_layout (a full monitor's worth of
 // widgets — the null fallback left the stage nearly empty). Install before the app boots.
 // `?starter` shows what a new install starts with.
-const starter = location.search.includes('starter');
-installDevMock({ layout: starter ? undefined : studioShotLayout() });
+// `?scene=<name>` shows a desktop from the README (scenes.ts).
+const query = new URLSearchParams(location.search);
+const scene = query.get('scene');
+const starter = query.has('starter');
+installDevMock({
+	sessions: demoSessions(),
+	monitorName: 'Desk monitor',
+	monitorSize: scene ? sceneSize(scene) : undefined,
+	layout: scene ? sceneLayout(scene, 'builtin:hairline') : starter ? undefined : studioShotLayout()
+});
 localStorage.setItem('widgetsack.studio.firstRunDismissed', '1');
 freezeClock();
-// Seed one playing session so the now-playing card shows a real track + cover (async; lands well
-// before the capture's settle waits).
-void seedMedia();
 
 // useStudioInit calls startAllSources(hub) on mount → this source's start(hub) runs and fills the hub
 // with the same deterministic snapshot the gallery uses (the live `system` source has no backend here).

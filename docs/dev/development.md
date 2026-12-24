@@ -71,8 +71,13 @@ Run these commands from `client/`:
 | `npm run check:docs`  | Check reference freshness                         |
 | `npm run gen:shots`   | Update widget screenshots                         |
 | `npm run gen:gallery` | Update widget screenshots and references          |
-| `npm run gen:presets` | Update preset screenshots                         |
+| `npm run gen:readme`  | Update the README's pictures and clips            |
 | `npm run audit:ui`    | Photograph and measure the interface              |
+
+The README's pictures and its two clips come from the real overlay and Studio, with sample data, in a
+headless browser. `-- --only=hero` makes only the files whose names start with that. Scenes are in
+`client/gallery/scenes.ts`. Clips are animated WebP, written by `scripts/webp.mjs`.
+If Playwright's own browser isn't installed, set `AUDIT_BROWSER` to a Chromium executable.
 
 Edit generators or registry metadata before regenerating references.
 See [Documentation](documentation.md) for writing and review rules.

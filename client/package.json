@@ -17,7 +17,7 @@
 		"check:docs": "vite-node scripts/gen-widget-docs.ts --check",
 		"audit:ui": "node scripts/ui-audit.mjs",
 		"gen:shots": "node scripts/screenshots.mjs",
-		"gen:presets": "node scripts/screenshots.mjs --presets",
+		"gen:readme": "node scripts/readme-shots.mjs",
 		"gen:gallery": "npm run gen:shots && npm run gen:docs"
 	},
 	"devDependencies": {

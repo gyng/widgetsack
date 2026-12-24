@@ -17,22 +17,22 @@ import coverUrl from './cover.png';
 // weekday and a two-digit date all read nicely.
 export const FROZEN = new Date(2026, 5, 8, 13, 37, 42);
 const T0 = FROZEN.getTime() - 99_000; // 100 samples that end "now"
+let now = FROZEN.getTime();
 
 /** Replace the global Date so Clock/AnalogClock (which call `new Date()` on a timer) render at a
  * fixed time — their interval keeps re-reading the same instant, so nothing animates. */
 export function freezeClock(): void {
-	const fixed = FROZEN.getTime();
 	const Real = Date;
 	class FrozenDate extends Real {
 		// Only the zero-arg form (`new Date()`, the live "now" a clock re-reads) is pinned to the frozen
 		// instant. ANY explicit argument(s) construct a real date — the Calendar widget does month-grid
 		// date math (`new Date(y, m, d)`) that must NOT collapse onto the frozen instant.
 		constructor(...args: unknown[]) {
-			if (args.length === 0) super(fixed);
+			if (args.length === 0) super(now);
 			else super(...(args as ConstructorParameters<typeof Date>));
 		}
 		static now(): number {
-			return fixed;
+			return now;
 		}
 	}
 	globalThis.Date = FrozenDate as unknown as DateConstructor;
@@ -53,7 +53,24 @@ function wave(base: number, amp: number, freq: number, phase: number, lo = 0, hi
 /** Ingest `n` per-second scalar samples for one sensor so its ring-buffer history fills (sparklines
  * and the per-core CPU grid read `.history`, not a single value). The LAST value is what gauges/bars
  * /text show. */
+const moving = new Map<string, (i: number) => number>();
+let sample = 100;
+
+/** One second later: every series gets its next reading, and the clock moves on. For the README's clips. */
+export function advance(hub: TelemetryHub): void {
+	now += 1000;
+	const i = sample++;
+	hub.ingestBatch(
+		[...moving].map(([sensor, gen]) => ({
+			sensor,
+			ts_ms: now,
+			value: { kind: 'scalar', value: gen(i) }
+		}))
+	);
+}
+
 function series(hub: TelemetryHub, sensor: string, gen: (i: number) => number, n = 100): void {
+	moving.set(sensor, gen);
 	const batch: SensorSample[] = [];
 	for (let i = 0; i < n; i++) {
 		batch.push({ sensor, ts_ms: T0 + i * 1000, value: { kind: 'scalar', value: gen(i) } });
@@ -332,7 +349,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Seed the module-level media store with one playing session (so NowPlaying renders a real track). */
-export async function seedMedia(): Promise<void> {
+export async function demoSession(): Promise<SessionRecord> {
 	const url = await coverDataUrl();
 	const model: SessionModel = {
 		source: 'foobar2000',
@@ -356,5 +373,11 @@ export async function seedMedia(): Promise<void> {
 		last_media_update: { Media: [model, { content_type: 'image/png', url }] },
 		last_model_update: { Model: model }
 	};
-	handleUpdate({ sessionRecord: record });
+	return record;
 }
+/** For pages without the app, which has no source to ask. */
+export async function seedMedia(): Promise<void> {
+	handleUpdate({ sessionRecord: await demoSession() });
+}
+/** What the app is told is playing when it starts. */
+export const demoSessions = async () => ({ 1: await demoSession() });

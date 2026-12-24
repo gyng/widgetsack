@@ -1,0 +1,51 @@
+:root {
+	--np-accent: #ededed;
+	--np-fg: #ededed;
+	--np-muted: rgba(255, 255, 255, 0.6);
+	--np-label: rgba(255, 255, 255, 0.62);
+	--np-track: rgba(255, 255, 255, 0.2);
+	--np-bg: rgba(10, 10, 12, 0.6);
+	--np-danger: #e5484d;
+	--np-warn: #e2a03f;
+	--np-success: #7fc29b;
+	--np-accent-up: #7fc29b;
+	--np-accent-down: #e5484d;
+	--np-font: 'Geist', 'Helvetica Neue', sans-serif;
+	--np-font-display: 'Geist', 'Helvetica Neue', sans-serif;
+	--np-radius: 4px;
+	--np-border: var(--np-track);
+
+	--np-shader: custom;
+	--np-effect: moving;
+	--np-effect-sensors: cpu.total;
+	--fx-fps: 20;
+	--fx-stars: 1;
+}
+/* @setting --fx-stars "Stars" Off=0 | On=1 */
+/* @effect
+// Stars in the sky and fireflies near the ground. A busy CPU wakes more of them.
+vec2 pick(vec2 at) { return vec2(hash(at), hash(at + 17.3)); }
+float star(vec2 px) {
+	vec2 g = px / (46.0 * unit), id = floor(g), r = pick(id);
+	float d = length(fract(g) - 0.15 - 0.7 * r) * 46.0;
+	float bright = pow(hash(id + 5.1), 6.0), twinkle = 0.75 + 0.25 * sin(time * (0.3 + r.x) + r.y * 40.0);
+	return smoothstep(0.5 + 1.1 * bright, 0.0, d) * (0.15 + 0.85 * bright) * step(0.45, r.y) * twinkle;
+}
+// Each lives in its own cell, wanders slowly, and glows for a few seconds at a time.
+vec2 firefly(vec2 p, float cells, float n) {
+	vec2 g = p * cells + n * 9.0, id = floor(g), r = pick(id + n);
+	vec2 at = 0.5 + 0.28 * vec2(sin(time * 0.11 + r.x * 60.0), sin(time * 0.083 + r.y * 60.0));
+	float d = length(fract(g) - at) / cells;
+	float glow = pow(0.5 + 0.5 * sin(time * (0.25 + 0.2 * r.y) + r.x * 30.0), 3.0);
+	float awake = step(0.72 - 0.45 * s_cpu_total, hash(id + 3.7 + n));
+	return vec2(smoothstep(0.0021, 0.0008, d), exp(-d * d * 9000.0) * 0.3) * glow * awake;
+}
+vec4 overlay(vec2 uv, vec2 p) {
+	float clear = smoothstep(0.0, 24.0 * unit, widgetDistance(uv * size));
+	float sky = star(uv * size) * smoothstep(0.52, 0.85, uv.y) * fx_stars * clear * (1.0 - light);
+	vec2 fly = (firefly(p, 9.0, 1.0) + firefly(p, 13.0, 2.0) * 0.7) * smoothstep(0.42, 0.22, uv.y) * mix(0.35, 1.0, clear);
+	float a = clamp(sky + fly.x + fly.y, 0.0, 1.0);
+	vec3 c = vec3(0.86, 0.92, 1.0) * sky + vec3(1.0, 0.97, 0.7) * fly.x + vec3(0.8, 0.9, 0.35) * fly.y;
+	return vec4(min(c, vec3(a)), a);
+}
+@end */

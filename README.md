@@ -1,175 +1,105 @@
 # <img src="branding/icon-transparent.png" alt="" width="40" align="top"> widgetsack
 
-<p align="center">
-  <img src="docs/img/demo.png" alt="Widget overlay with clocks, system meters, media controls, weather, and Home Assistant tiles." width="900">
-</p>
-
-[**Download the latest installer**](https://github.com/gyng/widgetsack/releases/latest)
-
-Widgetsack displays desktop widgets on transparent overlays across Windows monitors.
-Widgets show system measurements, clocks, media information, and data from Home Assistant,
-MQTT, and stock services.
-
-Use Studio to arrange widgets and configure their data sources. CSS and design tokens
-control their appearance. Clicks pass through the overlay to the desktop, except on widget
-buttons and controls.
-
-## Features
-
-- **System monitoring:** CPU load and frequency, memory, GPU, disks, network traffic, battery, and process activity.
-- **Widgets:** clocks, calendars, weather, media information, timers, task lists, alerts, and stock quotes.
-- **Controls:** media playback, volume, audio outputs, monitor inputs, and Home Assistant devices.
-- **Layouts:** arrange widgets in rows, columns, grids, or free positions. Each monitor has its own layout.
-- **Themes:** change fonts, colors, and spacing. Apply one theme to all monitors or select a theme for each monitor.
-- **Agent-assisted design:** ask your agent to build and refine widgets from the built-in meters, live sensors, and CSS.
-- **Window zones:** define regions where you can place app windows.
-
-GPU readings currently support NVIDIA GPUs. Media controls work with apps that support Windows media sessions.
-
-A macOS version is in development and has no installer yet. See [macOS notes](docs/dev/development.md#macos-notes).
-
-See the [widget reference](docs/widgets.md) for the full list of widgets and their settings.
-
-## Getting started
-
-For an update, save your Studio changes and exit Widgetsack from the tray before you run the installer.
-
-1. Install Widgetsack with the [latest installer](https://github.com/gyng/widgetsack/releases/latest).
-2. Open **Studio** from the tray icon or Start menu.
-3. Select **Layout** at the top of the left column.
-4. Select a monitor in the top line.
-5. Select **Add** in the left column, then select a widget.
-6. Drag the widget to position it. Drag its handles to resize it.
-7. Change the widget's settings in the right column.
-8. Select **Save** at the bottom right to keep the layout.
-
-Edits appear immediately on the desktop. Select **Revert**, beside **Save**, to restore the saved layout.
-Use **Saved and shared** to save a monitor's layout under a name and load it later.
-
-If widgets go blank, right-click the tray icon and choose **Refresh overlays** to rebuild
-all monitors from the saved layout. Studio stays open. Use **Re-fit overlays to monitors**
-if only the positions are wrong. After a WebView2 renderer or browser crash, Widgetsack
-tries automatic recovery after 1, 3, then 10 seconds. Two minutes without a failure or a
-manual refresh resets the three-attempt limit shared across monitors.
+Live widgets on your desktop: system readings, clocks, music, weather and your home.
 
 <p align="center">
-  <img src="docs/img/studio.png" alt="Studio with the layout list, canvas, and widget settings" width="900">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/desktop.png">
+    <img src="docs/img/readme/hero.webp" width="900" alt="A desktop with a clock, system readings, dials, music and weather, shown in four themes">
+  </picture>
 </p>
 
-## Dashboard presets
+[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md)
 
-The app includes four dashboard presets:
+Widgets sit on your wallpaper and stay out of the way: clicks pass through to the desktop, except on
+buttons and controls. Free and open source.
 
-| Work                                                                                                                          | Gaming                                                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/img/presets/work.png" width="400" alt="Work preset with agenda, checklist, focus timer, and disk-space alert"> | <img src="docs/img/presets/gaming.png" width="400" alt="Gaming preset with CPU/GPU history, GPU metrics, ping, and now playing"> |
-| Agenda, tasks, focus timer, and alerts.                                                                                       | Performance history, GPU stats, latency, and music.                                                                              |
+A macOS version is in development. It has no installer yet.
 
-| Home                                                                                                                                                     | Minimal                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/img/presets/home.png" width="400" alt="Home preset with clock, weather, agenda, Home Assistant endpoint health, and household checklist"> | <img src="docs/img/presets/minimal.png" width="400" alt="Minimal preset with time, download speed, CPU history, and an active alert"> |
-| Weather, upcoming events, service health, and household tasks.                                                                                           | Time, download speed, CPU history, and alerts when needed.                                                                            |
+## Start in a minute
 
-1. Open **Saved and shared** in Studio.
-2. Under **Sacks**, select **Built-in: Starter**, **Built-in: Desktop**, **Built-in: Work**, **Built-in: Gaming**, **Built-in: Home**, or **Built-in: Minimal** to import it.
-3. Open **Layout** and select **Add**.
-4. Select the dashboard under **My widgets**.
-5. Change its settings in the right column.
-6. Select **Save**.
+1. Run the [installer](https://github.com/gyng/widgetsack/releases/latest), then open **Studio** from the tray icon.
+2. Pick a set to start with. It shows on your desktop straight away.
+3. Select **Save and start**.
 
-Configure Weather and Agenda in **Plugins**. For the Home Assistant health card, enter your server's address.
-The screenshots use sample data. New task lists are empty. Alerts appear when their rules match.
+| Starter | Work | Gaming | Minimal |
+| --- | --- | --- | --- |
+| <img src="docs/img/readme/set-starter.png" width="208" alt="Starter set: clock, network speed, music and system readings"> | <img src="docs/img/readme/set-work.png" width="208" alt="Work set: agenda, tasks, focus timer and alerts"> | <img src="docs/img/readme/set-gaming.png" width="208" alt="Gaming set: CPU and GPU history, ping and music"> | <img src="docs/img/readme/set-minimal.png" width="208" alt="Minimal set: time, download speed, CPU history and alerts"> |
 
-## Integrations and plugins
+There are also **Desktop** and **Home** sets, or start empty. The pictures use sample data.
 
-Open **Plugins** to configure Home Assistant, MQTT, weather, calendar feeds, stock quotes, and AI providers.
-Widgets that use these services need a configured connection or data source.
+## Make it yours
 
-Community packages can add templates, themes, and sensor sources:
+Drag widgets where you want them. Add more from the list. Select one to change what it shows.
 
-1. Open **Plugins** and find **Packages**.
-2. Enter a GitHub repository or a package URL in **Install a package**.
-3. Select **Install**.
-4. Turn on the package. Review any access it requests before you accept.
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/studio.png">
+    <img src="docs/img/readme/drag.webp" width="900" alt="Studio: a weather widget is dragged to a corner, then a gauge is added from the list">
+  </picture>
+</p>
 
-Packages start disabled. Install packages from sources you trust.
-Use **Check for updates** to check a package for updates.
+Changes show on your desktop as you make them. **Save** keeps them and **Revert** goes back. Each monitor has
+its own layout. To edit right on the desktop, press **Ctrl+Alt+E**.
 
-## Customization
+## Change the look
 
-Use **Themes** to select or edit a theme. To add CSS to one widget, select it and open **Appearance** in the right column.
-Use formulas to calculate values or combine sensor readings.
-Use **Layout** to arrange your desktop. Use **My widgets** to create reusable widgets. Both show the same catalog and favourites.
-See [Layout and My widgets](docs/studio-workflows.md) for starting points, shared edits, and arrangement previews.
+The same widgets in four of the built-in themes:
 
-See the [theme guide](docs/theming.md) and [templates and formulas](docs/templating.md) for examples.
+| Hairline | Pixel Square | Vectorscope | Synthwave |
+| --- | --- | --- | --- |
+| <img src="docs/img/readme/theme-hairline.png" width="208" alt="Hairline theme: thin white lines"> | <img src="docs/img/readme/theme-pixel-square.png" width="208" alt="Pixel Square theme: pixel lettering and thick dials"> | <img src="docs/img/readme/theme-vectorscope.png" width="208" alt="Vectorscope theme: glowing green lines"> | <img src="docs/img/readme/theme-synthwave.png" width="208" alt="Synthwave theme: pink dials and green labels"> |
 
-## Build widgets with your agent
+Change any theme's font, colors and size, or write your own CSS. See [Themes](docs/theming.md).
 
-Describe the widget you want in plain language. Your agent can combine built-in meters,
-bind available sensors, and adjust layout, labels, and CSS in Studio.
+## Show off
 
-1. Select **MCP** in the top line of Studio, then turn on **Enable MCP**.
-2. Select **Copy setup prompt** and paste it into your agent's chat. The agent connects itself. See [Agent connection](docs/mcp.md).
-3. Keep Studio open and describe the content, size, and appearance you want. For example:
+Glass that bends your wallpaper, readings that throw sparks, fireflies that wake when your CPU is busy.
 
-   > Build a compact CPU and memory row with percentages and sparklines. Match my theme,
-   > use readable text, and keep it within a 360 px sidebar. Check for clipping afterward.
+[<img src="docs/img/showcase/overdrive.webp" width="900" alt="An aurora drifts behind the widgets while sparks fly off the dials">](docs/showcase.md)
 
-4. Review the result. Use **Undo** to reverse a batch or **Save** to keep it. Layout edits stay unsaved until then.
+See the [showcase](docs/showcase.md) for these and how to turn them on.
 
-To create a reusable widget, use **My widgets**, or select items in **Layout** and choose **Save to My widgets**.
-Agents can configure Home Assistant, AI providers and other integrations through MCP after you request setup. Saved credentials remain write-only; integration settings save immediately outside layout Undo. Commands still require local activation. The layout tools work with
-existing widget types. For a fully custom renderer, add **Custom HTML** and let your agent
-write portable HTML/CSS/JavaScript with selected sensors, theme tokens and responsive sizing.
-See the [Custom HTML guide](docs/custom-html.md). Adding a new sensor source requires development.
+## What it can show
 
-For scheduled prompts and interactive chat widgets, see [AI widgets](docs/ai-widgets.md).
+- **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps. GPU readings need an NVIDIA card.
+- **Your day:** clocks, calendar, weather, agenda, tasks, timers and news.
+- **Your music:** what is playing, with controls, volume and audio outputs.
+- **Your home:** Home Assistant sensors, lights and climate, and MQTT.
+- **Anything else:** stocks, AI usage, web pages, or [your own HTML](docs/custom-html.md).
 
-Choose reusable [widget design presets](docs/design-presets.md): Transparent, Instrument, or Soft, with Compact, Comfortable, or Large typography. Apply them globally or to one widget/group; manual overrides are preserved by default.
+Connect services under **Plugins** in Studio. Passwords and keys are stored encrypted on your computer.
 
-## Settings and troubleshooting
+## Let your AI agent build it
 
-- **Open at login:** turn on this option in **Settings**.
-- **Update checks:** turn on automatic checks in **Settings → About**. Open the release page to download an update.
-- **Widget layer:** use this option in **Settings** to place widgets below windows, above windows, or behind desktop icons. Choose **On desktop** to keep widgets visible and clickable during Show Desktop / Win+D.
-- **Media priority:** use **Plugins → Now Playing** to choose which media source the widget shows.
+Describe what you want, and your own agent builds it in Studio while you watch:
 
-Press **Ctrl+Alt+E** to turn desktop edit mode on or off.
-Use **Ctrl+E** inside a Widgetsack window.
-You can change this shortcut or turn it off under **Edit shortcut** in **Settings**. On some keyboard layouts
-AltGr is the same as Ctrl+Alt, so the default can block typing characters such as ę or €.
+> Put a system panel in the top right: CPU, memory and GPU, with a small clock above it.
 
-If you cannot click a widget window, press **Ctrl+Alt+Shift+E** to bring it forward and enable clicks.
-Open **Settings → Diagnostics** to view logs or copy diagnostics for a bug report.
+Select **MCP** in Studio, turn on **Enable MCP**, then **Copy setup prompt** and paste it into your agent's chat.
+You can undo what it does to your layout, and it is kept only when you save. See [MCP](docs/mcp.md).
 
-See [User guides](docs/README.md) for configuration and usage instructions.
+## Help
 
-## Development
+- [Getting started](docs/getting-started.md): updating, shortcuts, and what to do when widgets don't respond
+- [Guides](docs/README.md): layouts, themes, plugins, formulas and window zones
+- [Report a problem](https://github.com/gyng/widgetsack/issues)
 
-See the [development guide](docs/dev/development.md) for build commands and contribution checks.
-The [design system](docs/dev/design-system.md) covers interface conventions.
-See the [package authoring guide](docs/dev/plugin-packages.md) to create a plugin package.
+## Contribute
 
-## Contributors
+See the [development guide](docs/dev/development.md) to build Widgetsack, or
+[make a package](docs/dev/plugin-packages.md) of themes and widgets to share.
 
-- [Kjell Naessens (@naessenskjell)](https://github.com/naessenskjell) — contributed the **On desktop**
-  overlay layer in [PR #78](https://github.com/gyng/widgetsack/pull/78).
+Thanks to [Kjell Naessens (@naessenskjell)](https://github.com/naessenskjell), who contributed the
+**On desktop** widget layer in [PR #78](https://github.com/gyng/widgetsack/pull/78).
 
 ## License
 
-Licensed under either of
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
-  <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
-
-at your option.
-
-Unless you explicitly state otherwise, any contribution intentionally submitted
-for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
-dual licensed as above, without any additional terms or conditions.
+Licensed under either of the [Apache License 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by
+you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or
+conditions.
 
 <p align="center">
-  <img src="branding/icon-transparent.png" alt="widgetsack logo — a maneki-neko holding a money sack and a little CRT" width="168" height="168">
+  <img src="branding/icon-transparent.png" alt="The widgetsack logo: a maneki-neko with a money sack and a little CRT" width="168" height="168">
 </p>

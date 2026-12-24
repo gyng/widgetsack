@@ -1,11 +1,12 @@
 // Screenshot rig: render the widget gallery (client/gallery) in a headless Chromium and capture one
-// PNG per widget type + the demo layout, into docs/img/. Self-contained — spins up its own Vite
+// PNG per widget type, and Studio's widget editor, into docs/img/. Self-contained — spins up its own Vite
 // server, needs no Tauri, and is deterministic (the gallery freezes the clock and seeds synthetic
 // data). Run from client/:  npm run gen:shots
 //
 // Output:
 //   docs/img/widgets/<type>.png   — one per registered widget ([data-shot="widget-<type>"])
-//   docs/img/demo.png             — the demo sidebar ([data-shot="demo"])
+//   docs/img/build.png            — editing a template in Studio
+// The README has its own pictures: readme-shots.mjs.
 
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +19,6 @@ const outDir = path.resolve(clientRoot, '../docs/img');
 // Optional focused capture avoids regenerating unrelated documentation images.
 const typeArg = process.argv.find((arg) => arg.startsWith('--types='));
 const wanted = typeArg ? new Set(typeArg.slice('--types='.length).split(',')) : null;
-const presetsOnly = process.argv.includes('--presets');
 const studioOnly = process.argv.includes('--studio');
 
 async function main() {
@@ -31,7 +31,7 @@ async function main() {
 	await server.listen();
 	const base = server.resolvedUrls?.local?.[0];
 	if (!base) throw new Error('Vite did not report a local URL');
-	const url = new URL(presetsOnly ? 'gallery/?presets' : 'gallery/', base).href;
+	const url = new URL('gallery/', base).href;
 	console.log(`gallery: ${url}`);
 
 	// deviceScaleFactor 2 → crisp 2× screenshots for the docs.
@@ -64,21 +64,17 @@ async function main() {
 	let n = 0;
 	for (const el of shots) {
 		const name = await el.getAttribute('data-shot');
-		if (!name || studioOnly) continue;
-		if (presetsOnly && !name.startsWith('preset-')) continue;
-		if (wanted && !wanted.has(name.replace(/^widget-/, ''))) continue;
-		const rel = name.startsWith('preset-')
-			? path.join('presets', `${name.slice('preset-'.length)}.png`)
-			: name === 'demo'
-				? 'demo.png'
-				: path.join('widgets', `${name.replace(/^widget-/, '')}.png`);
+		if (studioOnly || !name?.startsWith('widget-')) continue;
+		const type = name.slice('widget-'.length);
+		if (wanted && !wanted.has(type)) continue;
+		const rel = path.join('widgets', `${type}.png`);
 		const file = path.join(outDir, rel);
 		await mkdir(path.dirname(file), { recursive: true });
 		await el.screenshot({ path: file });
 		console.log(`  ${rel}`);
 		n++;
 	}
-	if (wanted || presetsOnly) {
+	if (wanted) {
 		await browser.close();
 		await server.close();
 		if (errors.length) throw new Error(errors.join('\n'));
@@ -104,21 +100,9 @@ async function main() {
 	await studioPage.waitForSelector('.st-nav [data-section]', { timeout: 20000 });
 	await studioPage.locator('.st-tree').waitFor();
 	await studioPage.evaluate(() => document.fonts.ready);
-	// Select the needle gauge so the shot shows a REAL Inspector (sensor/config/style fields)
-	// instead of the empty "select a widget" stub. Click the widget on the stage like a user would.
-	await studioPage.click('[data-w="sg-g-needle"]', { timeout: 5000 }).catch(() => {
-		console.warn('  studio.png: showcase widget not found — capturing unselected');
-	});
-	await studioPage.locator('.st-right .st-head').waitFor();
-	await studioPage.evaluate(() => document.fonts.ready);
-	await studioPage.screenshot({ path: path.join(outDir, 'studio.png') });
-	console.log('  studio.png');
-	n++;
 	// Capture Build with the same catalog, a real template copy and its editing context.
 	await studioPage.locator('[data-section="widget-designer"]').click();
 	const build = studioPage.locator('.st-left');
-	const templates = build.getByRole('button', { name: 'Templates section', exact: true });
-	if ((await templates.getAttribute('aria-expanded')) !== 'true') await templates.click();
 	await build.getByRole('searchbox').fill('clock');
 	await build
 		.getByRole('button', { name: 'More actions for Clock (JP weekday)', exact: true })

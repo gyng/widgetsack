@@ -62,7 +62,7 @@ async function open(browser, url, theme, viewport, scale = 1, css = theme.css) {
 		deviceScaleFactor: scale,
 		reducedMotion: 'reduce'
 	});
-	page.setDefaultTimeout(8000);
+	page.setDefaultTimeout(60_000);
 	page.on('pageerror', (error) => failures.push(`${url} (${theme.id}): ${error}`));
 	// Last in the document, so it wins over the theme the page picks for itself.
 	await page.addInitScript((css) => {
@@ -128,12 +128,22 @@ const STUDIO = [
 	['Menu', (page) => button(page, 'Menu').click()]
 ];
 
+const WELCOME = [
+	['Welcome', (page) => page.getByRole('complementary', { name: 'Welcome' }).waitFor()]
+];
+
 async function studio(browser, base, theme, size) {
-	if (!STUDIO.some(([name]) => wants('studio', name.toLowerCase()))) return;
-	const page = await open(browser, new URL('gallery/studio.html', base).href, theme, size);
+	await scenes(browser, new URL('gallery/studio.html', base).href, STUDIO, theme, size);
+	const welcome = new URL('gallery/studio.html?starter&mockNewInstall', base).href;
+	await scenes(browser, welcome, WELCOME, theme, size);
+}
+
+async function scenes(browser, url, list, theme, size) {
+	if (!list.some(([name]) => wants('studio', name.toLowerCase()))) return;
+	const page = await open(browser, url, theme, size);
 	page.on('dialog', (dialog) => dialog.accept());
 	await page.locator('.st-nav').waitFor();
-	for (const [name, act] of STUDIO) {
+	for (const [name, act] of list) {
 		try {
 			await act(page);
 		} catch (error) {
