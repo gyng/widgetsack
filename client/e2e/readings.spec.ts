@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { addWidget, gotoStudio, openCatalog, properties, watchConsole } from './helpers';
+import { addWidget, gotoStudio, openCatalog, openGroup, properties, watchConsole } from './helpers';
 
 test('readings and sensors are picked from a list, reordered and undone', async ({ page }) => {
 	const log = watchConsole(page);
@@ -36,6 +36,7 @@ test('readings and sensors are picked from a list, reordered and undone', async 
 	});
 	await test.step('Sensor History', async () => {
 		const catalog = await openCatalog(page);
+		await openGroup(catalog, 'System');
 		await catalog.getByRole('button', { name: /^Sensor History —/ }).click();
 		const panel = properties(page);
 		const sensors = panel.getByRole('list', { name: 'Sensors' }).getByRole('listitem');

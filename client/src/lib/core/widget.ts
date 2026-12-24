@@ -93,6 +93,8 @@ export type WidgetMeta = {
 	// The group it is listed under (core/catalogGroups.ts).
 	// Plugin widgets default to the plugin's name at registration (widgets/plugin.ts).
 	category?: string;
+	/** The widget it is another style of: the Add list puts it under that one's row. */
+	styleOf?: string;
 	/** The widget type to use instead. The palette files this one under Legacy; layouts keep it. */
 	replacedBy?: string;
 	description?: string; // one-line "what it is / what it's for" (palette tooltip + generated docs)
@@ -328,6 +330,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	},
 	{
 		type: 'bar',
+		replacedBy: 'readings',
 		description: 'Show one numeric sensor as a horizontal or vertical bar.',
 		binds: 'scalar',
 		label: 'Bar',
@@ -367,6 +370,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	},
 	{
 		type: 'sparkline',
+		replacedBy: 'readings',
 		description: 'Show sensor history as a line, area chart, or histogram.',
 		binds: 'series',
 		label: 'Sparkline',
@@ -617,6 +621,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	{
 		// Self-sourcing analog clock (classic face + hands). binds:none; ticks internally.
 		type: 'analogclock',
+		styleOf: 'clock',
 		description: 'Show the time on an analog clock with hour, minute, and second hands.',
 		binds: 'none',
 		label: 'Analog Clock',

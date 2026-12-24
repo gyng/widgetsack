@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addWidget, gotoStudio, openSection, previewTemplate, watchConsole } from './helpers';
+import { addWidget, gotoStudio, previewTemplate, watchConsole } from './helpers';
 
 // Built-in template geometry, asserted as relations between boxes so that it holds under any zoom. The
 // previews share one page: a preview replaces the last one.
@@ -8,8 +8,7 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	await test.step('Clock: the dial has a box, and day and month share a row', async () => {
-		await openSection(page, 'widget-designer');
-		await page.getByRole('button', { name: 'Clock (JP weekday)', exact: true }).click();
+		await previewTemplate(page, 'Clock (JP weekday)');
 
 		// The analog clock is a FILL meter; this guards the regression where halign:'left' collapsed its
 		// width to 0 and it vanished — it must render with a real box.

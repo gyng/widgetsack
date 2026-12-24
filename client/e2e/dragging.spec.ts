@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addWidget, gotoStudio, leftColumn, openCatalog } from './helpers';
+import { addWidget, gotoStudio, leftColumn, openCatalog, openGroup } from './helpers';
 
 const middle = async (locator: Locator) => {
 	const box = (await locator.boundingBox())!;
@@ -36,6 +36,7 @@ test('dragging says where it lands: Escape puts it back, a grid cell takes it', 
 		const gauge = page.locator('.canvas .widget[data-type="gauge"]');
 		const count = await gauge.count();
 		const entry = catalog.getByRole('button', { name: /^Gauge —/ });
+		await openGroup(catalog, 'Basics');
 		await entry.scrollIntoViewIfNeeded();
 		const from = await middle(entry);
 		await page.mouse.move(from.x, from.y);

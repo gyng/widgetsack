@@ -1,10 +1,14 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import WidgetCatalog, { type WidgetCatalogProps } from './WidgetCatalog';
+import { openCatalogGroups } from './openCatalogGroups';
 import { registerTemplates, unregisterTemplates } from '../core/templates';
 import { leaf, type WidgetDef } from '../core/layoutTree';
 vi.mock('./WidgetPreview', () => ({ default: () => <span>Sample widget</span> }));
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+	localStorage.clear();
+	openCatalogGroups();
+});
 
 const widgetTypes = [
 	{ type: 'gauge', label: 'Gauge', category: 'Basics' },
@@ -52,7 +56,34 @@ describe('built-in widgets', () => {
 		click('Clear add target');
 		expect(onClearAddTarget).toHaveBeenCalledOnce();
 	});
-	it('keeps Home Assistant closed, and shows a plugin’s setup in its group', () => {
+	it('starts with every group closed, except saved widgets', () => {
+		localStorage.clear();
+		show({ defs: [def('d1', 'My Widget')] });
+		expect(screen.getByRole('button', { name: 'My Widget' })).toBeVisible();
+		const groups = screen.getAllByRole('button', { name: / section$/ });
+		expect(groups.filter((g) => g.getAttribute('aria-expanded') === 'true')).toHaveLength(1);
+		expect(screen.queryByRole('button', { name: /^Gauge —/ })).toBeNull();
+		click('Basics section');
+		expect(screen.getByRole('button', { name: /^Gauge —/ })).toBeVisible();
+	});
+	it('keeps the other styles of a widget under its row, each ready to add', () => {
+		const types = [
+			...widgetTypes,
+			{ type: 'analogclock', label: 'Analog', category: 'Time and tasks', styleOf: 'clock' }
+		];
+		const { onOp } = show({ widgetTypes: types });
+		expect(screen.queryByRole('button', { name: /^Analog —/ })).toBeNull();
+		click('2 more like Clock');
+		const styles = within(screen.getByRole('group', { name: 'More like Clock' }));
+		expect(styles.getByRole('button', { name: 'Set up Clock (JP weekday)' })).toBeVisible();
+		fireEvent.click(styles.getByRole('button', { name: /^Analog —/ }));
+		expect(onOp).toHaveBeenCalledWith({ op: 'addWidget', widgetType: 'analogclock' });
+		// A search shows them as rows of their own.
+		search('analog');
+		expect(screen.getByRole('button', { name: /^Analog —/ })).toBeVisible();
+		expect(screen.queryByRole('button', { name: /more like/ })).toBeNull();
+	});
+	it('shows a plugin’s setup in its group', () => {
 		show({
 			widgetTypes: [
 				...widgetTypes,
@@ -161,6 +192,7 @@ describe('templates', () => {
 	});
 	it('asks for a template’s options before adding it', () => {
 		const { onOp } = show();
+		click('1 more like Clock');
 		click('Set up Clock (JP weekday)');
 		const dialog = within(screen.getByRole('dialog', { name: 'Set up Clock (JP weekday)' }));
 		fireEvent.click(dialog.getByLabelText('Clock (JP weekday) — Weekday'));

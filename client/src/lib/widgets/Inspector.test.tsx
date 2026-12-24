@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Inspector from './Inspector';
+import { openCatalogGroups } from './openCatalogGroups';
 import { container, group, leaf, type WidgetDef } from '../core/layoutTree';
 import { createWidget } from '../core/widget';
 
@@ -10,7 +11,10 @@ const clock = createWidget('clock', 'w1');
 const panel = () => screen.getByRole('region', { name: 'Properties' });
 const catalog = () => document.querySelector<HTMLElement>('.st-props-add')!;
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+	localStorage.clear();
+	openCatalogGroups();
+});
 
 describe('Edit readings', () => {
 	const system = createWidget('system', 's1');
@@ -90,7 +94,7 @@ describe('without panes, on an overlay', () => {
 	});
 
 	it('names the selected container as the target, then the pinned one, by name or id', () => {
-		const types = [{ type: 'gauge', label: 'Gauge', category: 'Meters' }];
+		const types = [{ type: 'gauge', label: 'Gauge', category: 'Basics' }];
 		const target = () =>
 			screen.getByRole('button', { name: /^Gauge/, hidden: true }).getAttribute('aria-description');
 		const props = { widgetTypes: types, addTarget: 'c9' };

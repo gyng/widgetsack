@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { catalogGroups, groupWidgets, templateLabel } from './catalogGroups';
+import {
+	catalogGroups,
+	catalogRows,
+	groupWidgets,
+	paletteEntry,
+	templateLabel
+} from './catalogGroups';
 import { BUILTIN_TEMPLATE_GROUP, TEMPLATES, getTemplate } from './templates';
 import { getMeta, listMetas, metaCategory } from './widget';
 
@@ -81,6 +87,35 @@ describe('catalogGroups', () => {
 			expect(unit?.type, id).toBe(sameAs);
 		}
 		expect(getMeta('checklist')).toBeDefined();
+	});
+
+	it('puts other styles under what they are a style of, in the same group', () => {
+		const names = (rows: ReturnType<typeof catalogRows>): string[] =>
+			rows.map((row) => {
+				const name = row.type?.type ?? row.template!.id;
+				return row.styles.length ? `${name}(${names(row.styles).join()})` : name;
+			});
+		const types = ['clock', 'analogclock', 'aiusage', 'bar'].map((t) => paletteEntry(getMeta(t)!));
+		const builtin = { group: BUILTIN_TEMPLATE_GROUP, templates: TEMPLATES };
+		const rows = (name: string, flat?: boolean) =>
+			names(
+				catalogRows(
+					catalogGroups(types, [builtin]).find((g) => g.name === name)!,
+					flat
+				)
+			);
+		expect(rows('Time and tasks')).toEqual(['clock(clock-jp,analogclock)']);
+		expect(rows('AI')).toEqual(['aiusage(ai-usage-minimal,ai-usage-compact,ai-usage-detailed)']);
+		expect(rows('Network')).toEqual(['network(network-inline)']);
+		expect(rows('Time and tasks', true)).toEqual(['clock-jp', 'clock', 'analogclock']);
+		expect(rows('Legacy')[0]).toBe('bar');
+		// Without the widget it is a style of, it is a row.
+		const [group] = catalogGroups([types[1]], []);
+		expect(names(catalogRows(group))).toEqual(['analogclock']);
+	});
+
+	it('names a widget without a label by its type', () => {
+		expect(paletteEntry({ type: 'plain' })).toEqual({ type: 'plain', label: 'plain' });
 	});
 
 	it('drops from a template’s name what its group says', () => {

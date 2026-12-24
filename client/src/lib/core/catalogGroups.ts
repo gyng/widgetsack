@@ -1,5 +1,6 @@
 // How widgets and templates are listed: by what they are about. The Add list, the widget guide and
 // the MCP catalog all use these groups, in this order.
+import { metaCategory, type WidgetMeta } from './widget';
 import {
 	BUILTIN_TEMPLATE_GROUP,
 	nameInSection,
@@ -34,14 +35,20 @@ const TYPES = (
 	'nowplaying volume audioswitch audiomixer spectrum weather airquality rss ticker ' +
 	'netconn ping wifi servicehealth aiusage aichat assistant transcribe ' +
 	'button command monitorswitch keepawake ' +
-	'text image gauge bar sparkline iframe customhtml zone spacer'
+	'text image gauge iframe customhtml zone spacer bar sparkline'
 ).split(' ');
 const typeRank = (type: string): number => {
 	const index = TYPES.indexOf(type);
 	return index < 0 ? TYPES.length : index;
 };
 
-export type PaletteEntry = { type: string; label: string; category?: string };
+export type PaletteEntry = { type: string; label: string; category?: string; styleOf?: string };
+export const paletteEntry = (m: WidgetMeta): PaletteEntry => ({
+	type: m.type,
+	label: m.label ?? m.type,
+	category: metaCategory(m),
+	...(m.styleOf ? { styleOf: m.styleOf } : {})
+});
 
 /** Widgets by group, both in list order. */
 export function groupWidgets<T extends { type: string; category?: string }>(
@@ -90,6 +97,27 @@ export function catalogGroups(
 		else own.push({ id: `templates:${group}`, name: group, own: true, types: [], templates });
 	}
 	return [...own, ...[...subjects.values()].sort((a, b) => groupRank(a.name) - groupRank(b.name))];
+}
+
+/** One row of a group: a widget or a template, with its other styles under it. */
+export type CatalogRow = { styles: CatalogRow[] } & (
+	| { type: PaletteEntry; template?: undefined }
+	| { template: Template; type?: undefined }
+);
+
+/** The rows of a group. `flat` gives each style a row of its own, as while searching; so does a
+ * group that doesn't list what it is a style of. */
+export function catalogRows({ name, types, templates }: CatalogGroup, flat = false): CatalogRow[] {
+	const widgets = types.map((type): CatalogRow => ({ type, styles: [] }));
+	const ready = templates.map((template): CatalogRow => ({ template, styles: [] }));
+	const rows = name === LEGACY_GROUP ? [...widgets, ...ready] : [...ready, ...widgets];
+	if (flat) return rows;
+	const hosts = new Map(rows.map((row) => [row.type?.type ?? row.template!.id, row]));
+	return rows.filter((row) => {
+		const host = hosts.get((row.type ?? row.template!).styleOf ?? '');
+		host?.styles.push(row);
+		return !host;
+	});
 }
 
 /** What a template is called inside its group, which already says part of the name. */

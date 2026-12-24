@@ -50,8 +50,23 @@
 	min-width: 0;
 	padding: 0 8px 4px 24px;
 }
-.st-group > .st-more {
+.st-group .st-more {
 	margin-inline: -8px;
+}
+/* Other styles of the widget above them. */
+.st-styles {
+	padding-left: 16px;
+}
+.st-styles > .st-item {
+	margin-inline: -8px;
+}
+/* An action that says how much more there is stays in view, in line with the column's edge. */
+.st-item:not(:hover, :focus-within, [data-on='true']) > .st-item-actions:has([data-keep]) {
+	position: static;
+	opacity: 1;
+}
+.st-item:not(:hover, :focus-within, [data-on='true']) > .st-item-actions > :has(+ [data-keep]) {
+	display: none;
 }
 
 /* --- Layout tree --------------------------------------------------------------------------------- */

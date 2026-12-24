@@ -831,48 +831,6 @@ Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. T
 | `pips` | number | 10 | min 3, max 40, step 1 | pips style only: number of segments |
 | `sweep` | number | 270 | min 90, max 360, step 15 | arc/pips/needle styles: arc span in degrees (180 = semicircle); the gap stays centred at the bottom |
 
-### Bar — `bar`
-
-![Bar widget](img/widgets/bar.png)
-
-Show one numeric sensor as a horizontal or vertical bar.
-
-- **Data:** Numeric sensor. Default: `mem.used`.
-- **Default size:** 140×16
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "MEM" |  | caption shown beside the bar |
-| `min` | number | 0 |  | value mapped to an empty bar |
-| `max` | number | 100 |  | value mapped to a full bar |
-| `value` | expr |  | → number | overrides the sensor, e.g. clamp(cpu.total, 0, 100) |
-| `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-bar value (overrides min) |
-| `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-bar value (overrides max) |
-| `orientation` | select |  | `horizontal`, `vertical` | fill direction |
-| `color` | color |  |  | fill color (blank = theme accent) |
-| `track` | color |  |  | color of the unfilled track |
-
-### Sparkline — `sparkline`
-
-![Sparkline widget](img/widgets/sparkline.png)
-
-Show sensor history as a line, area chart, or histogram.
-
-- **Data:** Sensor history. Default: `cpu.total`.
-- **Default size:** 140×30
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `smooth` | toggle | false |  | Play buffered recorded samples smoothly. Respects reduced motion; recorded values stay unchanged. |
-| `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
-| `seconds` | number | 60 | min 5, step 5 | seconds of history to show |
-| `color` | color |  |  | line / bar color (blank = theme accent) |
-| `fill` | toggle |  |  | fill the area under the line |
-| `histogram` | toggle |  |  | draw bars instead of a line |
-| `axis` | toggle | true |  | show a baseline axis line under the bars (histogram mode) |
-| `barGap` | number | 0.2 | min 0, max 0.9, step 0.05 | gap between histogram bars, 0–0.9 of a slot (0 = touching) |
-| `lineWidth` | number |  | min 0.5, step 0.5 | stroke thickness (line mode) |
-
 ### Web Frame — `iframe`
 
 ![Web Frame widget](img/widgets/iframe.png)
@@ -937,6 +895,48 @@ _No configurable fields._
 
 
 ## Legacy
+
+### Bar — `bar`
+
+![Bar widget](img/widgets/bar.png)
+
+Show one numeric sensor as a horizontal or vertical bar.
+
+- **Data:** Numeric sensor. Default: `mem.used`.
+- **Default size:** 140×16
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "MEM" |  | caption shown beside the bar |
+| `min` | number | 0 |  | value mapped to an empty bar |
+| `max` | number | 100 |  | value mapped to a full bar |
+| `value` | expr |  | → number | overrides the sensor, e.g. clamp(cpu.total, 0, 100) |
+| `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-bar value (overrides min) |
+| `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-bar value (overrides max) |
+| `orientation` | select |  | `horizontal`, `vertical` | fill direction |
+| `color` | color |  |  | fill color (blank = theme accent) |
+| `track` | color |  |  | color of the unfilled track |
+
+### Sparkline — `sparkline`
+
+![Sparkline widget](img/widgets/sparkline.png)
+
+Show sensor history as a line, area chart, or histogram.
+
+- **Data:** Sensor history. Default: `cpu.total`.
+- **Default size:** 140×30
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `smooth` | toggle | false |  | Play buffered recorded samples smoothly. Respects reduced motion; recorded values stay unchanged. |
+| `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
+| `seconds` | number | 60 | min 5, step 5 | seconds of history to show |
+| `color` | color |  |  | line / bar color (blank = theme accent) |
+| `fill` | toggle |  |  | fill the area under the line |
+| `histogram` | toggle |  |  | draw bars instead of a line |
+| `axis` | toggle | true |  | show a baseline axis line under the bars (histogram mode) |
+| `barGap` | number | 0.2 | min 0, max 0.9, step 0.05 | gap between histogram bars, 0–0.9 of a slot (0 = touching) |
+| `lineWidth` | number |  | min 0.5, step 0.5 | stroke thickness (line mode) |
 
 ### CPU — `cpu`
 

@@ -4,6 +4,7 @@ import {
 	gotoStudio,
 	leftColumn,
 	openCatalog,
+	openGroup,
 	openPart,
 	openSection,
 	watchConsole
@@ -26,7 +27,8 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 
 	const catalog = await openCatalog(page);
 	const entries = catalog.locator('button[draggable="true"]');
-	expect(await entries.count()).toBeGreaterThan(30);
+	await openGroup(catalog, 'System');
+	expect(await entries.count()).toBeGreaterThan(5);
 	await entries.first().hover();
 	const tooltip = page.getByRole('tooltip');
 	await expect(tooltip).toBeVisible();

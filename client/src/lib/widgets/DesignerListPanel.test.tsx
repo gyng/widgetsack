@@ -9,6 +9,7 @@ vi.mock('./WidgetPreview', () => ({ default: () => <span>Sample meter</span> }))
 
 import DesignerListPanel from './DesignerListPanel';
 import { copyToClipboard } from '../overlay';
+import { openCatalogGroups } from './openCatalogGroups';
 import { registerTemplates, unregisterTemplates, TEMPLATES } from '../core/templates';
 import type { Library } from '../core/layoutTree';
 import type { DefEditor } from './canvas/useDefEditor';
@@ -109,6 +110,8 @@ const more = (
 let alertSpy: ReturnType<typeof vi.spyOn>;
 let promptSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
+	localStorage.clear();
+	openCatalogGroups();
 	vi.clearAllMocks();
 	// Neither dialog may fire: rename is inline, the copy outcome is an inline status line.
 	alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
@@ -201,6 +204,7 @@ describe('DesignerListPanel library list', () => {
 describe('DesignerListPanel template groups', () => {
 	it('lists a built-in template with the widgets about the same', () => {
 		const view = render(<DesignerListPanel {...baseProps()} />);
+		fireEvent.click(view.getByRole('button', { name: '2 more like Clock' }));
 		const group = within(view.getByRole('region', { name: 'Time and tasks' }));
 		expect(group.getByRole('button', { name: 'Clock (JP weekday)' })).toHaveTextContent('template');
 		expect(group.getByRole('button', { name: /^Clock —/ })).toBeVisible();
@@ -209,6 +213,7 @@ describe('DesignerListPanel template groups', () => {
 	it('clicking a template name previews it (read-only)', () => {
 		const props = baseProps();
 		const { getByRole } = render(<DesignerListPanel {...props} />);
+		fireEvent.click(getByRole('button', { name: '2 more like Clock' }));
 		fireEvent.click(getByRole('button', { name: 'Clock (JP weekday)' }));
 		expect(props.actions.previewTemplate).toHaveBeenCalledWith('clock-jp');
 	});
@@ -216,7 +221,7 @@ describe('DesignerListPanel template groups', () => {
 	it('Use clones a template into a new library widget', () => {
 		const props = baseProps();
 		const view = render(<DesignerListPanel {...props} />);
-		more(view, 'Network speed');
+		fireEvent.click(view.getByRole('button', { name: '1 more like Network speed' }));
 		fireEvent.click(view.getByRole('button', { name: 'Use Network speed template' }));
 		expect(props.actions.newFromTemplate).toHaveBeenCalledWith('network');
 	});

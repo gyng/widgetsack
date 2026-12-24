@@ -5,6 +5,7 @@ test('My widgets shows samples in a tooltip or as cards, and remembers which', a
 	await gotoStudio(page);
 	await test.step('tooltip', async () => {
 		await openSection(page, 'widget-designer');
+		await leftColumn(page).getByRole('button', { name: 'Network section', exact: true }).click();
 		const create = page.getByRole('button', { name: 'New custom widget', exact: true });
 		const network = leftColumn(page).getByRole('button', { name: 'Network speed', exact: true });
 		await expect(network).not.toHaveAttribute('title');
@@ -32,7 +33,7 @@ test('My widgets shows samples in a tooltip or as cards, and remembers which', a
 	await test.step('cards', async () => {
 		await previewTemplate(page, 'Network speed');
 		const list = leftColumn(page);
-		await list.getByRole('button', { name: 'More actions for Network speed', exact: true }).click();
+		await list.getByRole('button', { name: '1 more like Network speed', exact: true }).click();
 		await list.getByRole('button', { name: 'Use Network speed template', exact: true }).click();
 		await list.getByRole('textbox', { name: 'Custom widget name' }).fill('Desk traffic');
 		await page.keyboard.press('Tab');

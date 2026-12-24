@@ -19,7 +19,6 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	// Desktop has a widget of this name too.
 	const group = list.getByRole('region', { name: 'Network', exact: true });
 	const network = group.getByRole('button', { name: 'Network speed', exact: true });
-	await templates.click();
 	await expect(templates).toHaveAttribute('aria-expanded', 'false');
 	await expect(network).toHaveCount(0);
 	// A search looks inside closed groups too.
@@ -27,6 +26,7 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	await search.fill('Network');
 	await network.click();
 	await expect(page.locator('.def-banner')).toContainText('Previewing Network speed');
+	// The group is still showing what the search found: each row has its own actions.
 	await group.getByRole('button', { name: 'More actions for Network speed', exact: true }).click();
 	await group.getByRole('button', { name: 'Use Network speed template', exact: true }).click();
 	const name = list.getByRole('textbox', { name: 'Custom widget name' });
@@ -73,20 +73,18 @@ test('catalog stays docked, remembers collapsed sections and keeps search visibl
 	await gotoStudio(page);
 	const catalog = await openCatalog(page);
 	const gauge = catalog.getByRole('button', { name: /^Gauge —/ });
-	const heading = catalog
-		.getByRole('region')
-		.filter({ has: page.getByRole('button', { name: /^Gauge —/ }) })
-		.getByRole('button', { name: / section$/ });
-	const label = (await heading.getAttribute('aria-label'))!;
-	const section = catalog.getByRole('button', { name: label, exact: true });
+	// Every group starts closed.
+	await expect(gauge).toHaveCount(0);
+	await catalog.getByRole('button', { name: 'Basics section', exact: true }).click();
+	const section = catalog.getByRole('button', { name: 'Basics section', exact: true });
+	await expect(section).toHaveAttribute('aria-expanded', 'true');
+	await page.reload();
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	await openCatalog(page);
 	await expect(section).toHaveAttribute('aria-expanded', 'true');
 	await section.click();
 	await expect(section).toHaveAttribute('aria-expanded', 'false');
 	await expect(gauge).toHaveCount(0);
-	await page.reload();
-	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
-	await openCatalog(page);
-	await expect(section).toHaveAttribute('aria-expanded', 'false');
 	const search = catalog.getByLabel('Filter the add palette');
 	await search.fill('Gauge');
 	await expect(gauge).toBeVisible();
@@ -141,6 +139,8 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	const pane = await openCatalog(page);
 	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
 	const clock = pane.getByRole('button', { name: /^Clock —/ });
+	for (const name of ['Time and tasks section', 'AI section', '3 more like AI Usage'])
+		await pane.getByRole('button', { name, exact: true }).click();
 	const grid = pane
 		.getByRole('region')
 		.filter({ has: page.getByRole('button', { name: /^Clock —/ }) })
@@ -226,12 +226,14 @@ test('Templates and My widgets share the widgets’ card spacing in list and pre
 			};
 		});
 	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
+	for (const name of ['Time and tasks', 'Network', 'AI'])
+		await pane.getByRole('button', { name: `${name} section`, exact: true }).click();
 	for (const pressed of ['false', 'true']) {
 		if (pressed === 'true') await previews.click();
 		await expect(previews).toHaveAttribute('aria-pressed', pressed);
 		const reference = await metrics(pane.getByRole('button', { name: /^Clock —/ }));
-		// One template with a setup form, one without.
-		for (const name of ['Set up Network speed', /^AI Usage · Compact/])
+		// A template with a setup form, and a plugin's widget.
+		for (const name of ['Set up Network speed', /^AI Chat —/])
 			expect(await metrics(pane.getByRole('button', { name }).first())).toEqual(reference);
 		const saved = pane.getByRole('region', { name: 'My widgets', exact: true });
 		expect(await metrics(saved.getByRole('button', { name: def.name, exact: true }))).toEqual(

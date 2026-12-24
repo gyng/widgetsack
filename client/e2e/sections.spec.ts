@@ -108,11 +108,8 @@ test('a section change leaves the catalog and a read-only preview', async ({ pag
 
 	// A template preview from the catalog offers nothing that edits it.
 	await openCatalog(page);
-	await left
-		.getByRole('region', { name: 'AI', exact: true })
-		.getByRole('button', { name: /^(More|Options)/ })
-		.first()
-		.click();
+	await left.getByRole('button', { name: 'Network section', exact: true }).click();
+	await left.getByRole('button', { name: '1 more like Network speed', exact: true }).click();
 	await page
 		.getByRole('button', { name: /Preview/ })
 		.last()

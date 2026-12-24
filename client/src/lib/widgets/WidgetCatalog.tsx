@@ -13,9 +13,11 @@ import { getMeta } from '../core/widget';
 import type { WidgetDef } from '../core/layoutTree';
 import {
 	catalogGroups,
+	catalogRows,
 	LEGACY_GROUP,
 	templateLabel,
 	type CatalogGroup,
+	type CatalogRow,
 	type PaletteEntry
 } from '../core/catalogGroups';
 import { resolveTemplateOptions, type Template } from '../core/templates';
@@ -31,9 +33,6 @@ import PaletteSection from './PaletteSection';
 import Select from './Select';
 import type { LayoutOp } from './ops';
 import './leftColumn.css';
-
-/** These start closed, as few people need them. So do ready-made groups, to keep the widgets near. */
-const CLOSED = ['Home Assistant', LEGACY_GROUP];
 
 // A template with options: its row opens a short form. The draft survives Cancel, and adding uses the
 // same params as a cloned definition.
@@ -278,7 +277,12 @@ export default function WidgetCatalog({
 	};
 	const templateEntry = (
 		t: Template,
-		{ copy = false, label = t.name, meta }: { copy?: boolean; label?: string; meta?: string } = {}
+		{
+			copy = false,
+			label = t.name,
+			meta,
+			styles
+		}: { copy?: boolean; label?: string; meta?: string; styles?: ReactNode[] } = {}
 	) => {
 		const star = favourite(`template:${t.id}`, t.name);
 		const setup = !build && !!t.params?.length;
@@ -286,6 +290,7 @@ export default function WidgetCatalog({
 			...hover,
 			on: previewName === t.name,
 			meta,
+			styles,
 			spec: {
 				label,
 				desc: t.description,
@@ -342,7 +347,7 @@ export default function WidgetCatalog({
 			/>
 		);
 	};
-	const typeEntry = (w: PaletteEntry) => {
+	const typeEntry = (w: PaletteEntry, styles?: ReactNode[]) => {
 		const desc = getMeta(w.type)?.description;
 		return (
 			<CatalogEntryButton
@@ -360,6 +365,7 @@ export default function WidgetCatalog({
 					type: w.type
 				}}
 				sample={tiles && <PalettePreview type={w.type} />}
+				styles={styles}
 				onActivate={() =>
 					build ? onNewFromWidget?.(w.type) : op({ op: 'addWidget', widgetType: w.type })
 				}
@@ -368,17 +374,20 @@ export default function WidgetCatalog({
 			/>
 		);
 	};
-	const groupEntries = ({ name, own, types, templates }: CatalogGroup) => {
-		const widgets = types.map(typeEntry);
-		const label = (t: Template) => templateLabel(t, name);
-		// Widgets and templates of one name can both be here, so the name tells them apart.
-		if (name === LEGACY_GROUP)
-			return [
-				...widgets,
-				...templates.map((t) => templateEntry(t, { label: `${label(t)} template` }))
-			];
-		const meta = own ? undefined : 'template';
-		return [...templates.map((t) => templateEntry(t, { label: label(t), meta })), ...widgets];
+	const groupEntries = (group: CatalogGroup) => {
+		const legacy = group.name === LEGACY_GROUP;
+		const entry = ({ type, template, styles }: CatalogRow): ReactNode => {
+			const under = styles.map(entry);
+			if (type) return typeEntry(type, under);
+			const label = templateLabel(template, group.name);
+			return templateEntry(template, {
+				// Legacy has widgets and templates of one name, so the name tells them apart.
+				label: legacy ? `${label} template` : label,
+				meta: legacy || group.own || under.length ? undefined : 'template',
+				styles: under
+			});
+		};
+		return catalogRows(group, searching).map(entry);
 	};
 	const starred = searching
 		? []
@@ -393,7 +402,7 @@ export default function WidgetCatalog({
 				...groups
 					.flatMap((g) => g.types)
 					.filter((w) => favourites.includes(`widget:${w.type}`))
-					.map(typeEntry)
+					.map((w) => typeEntry(w))
 			];
 
 	return (
@@ -459,11 +468,8 @@ export default function WidgetCatalog({
 				{groups.map((g, index) => (
 					<PaletteSection
 						key={g.id}
-						// Its own id where it starts closed: an older choice for `widgets:` meant the reverse.
-						id={
-							g.own ? `add-${g.id}` : `${CLOSED.includes(g.name) ? 'setup' : 'widgets'}:${g.name}`
-						}
-						folded={g.own || CLOSED.includes(g.name)}
+						id={`group:${g.id}`}
+						folded
 						label={g.name}
 						tiles={tiles}
 						searching={searching}

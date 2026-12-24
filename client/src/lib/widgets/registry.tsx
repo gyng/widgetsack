@@ -7,7 +7,8 @@ import type { ComponentType } from 'react';
 import { desktopTemplates } from '../core/desktopPack';
 import { isMacWebview, MAC_UNSUPPORTED_WIDGETS } from '../core/platform';
 import { registerTemplates } from '../core/templates';
-import { getMeta, listMetas, metaCategory, registerMeta, type WidgetMeta } from '../core/widget';
+import { paletteEntry, type PaletteEntry } from '../core/catalogGroups';
+import { getMeta, listMetas, registerMeta, type WidgetMeta } from '../core/widget';
 import { asMeter, type MeterComponent, type MeterProps } from './meterProps';
 import Gauge from './meters/Gauge';
 import AlertsHost from './AlertsHost';
@@ -113,12 +114,10 @@ export function registerWidget<P extends MeterProps>(
 /** Palette items (registered metas that have a component), in registration order. `category` is
  * the palette group header (builtins declare one; plugin widgets default to the plugin name).
  * Widgets that can't work on this platform are left out. */
-export function paletteItems(
-	mac: boolean = isMacWebview(navigator.userAgent)
-): { type: string; label: string; category?: string }[] {
+export function paletteItems(mac: boolean = isMacWebview(navigator.userAgent)): PaletteEntry[] {
 	return listMetas()
 		.filter((m) => components[m.type] && !(mac && MAC_UNSUPPORTED_WIDGETS.has(m.type)))
-		.map((m) => ({ type: m.type, label: m.label ?? m.type, category: metaCategory(m) }));
+		.map(paletteEntry);
 }
 
 // The Desktop groups, ready to add. Here because this layer knows the platform.

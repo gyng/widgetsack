@@ -19,6 +19,7 @@ test('CLI Command takes a command without running it', async ({ page }) => {
 test('a template’s setup form keeps focus inside and gives it back', async ({ page }) => {
 	await gotoStudio(page);
 	const catalog = await openCatalog(page);
+	await catalog.getByRole('button', { name: 'Network section', exact: true }).click();
 	const setup = catalog.getByRole('button', { name: 'Set up Network speed', exact: true });
 	await setup.click();
 	const dialog = page.getByRole('dialog', { name: 'Set up Network speed' });

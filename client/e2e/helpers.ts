@@ -68,6 +68,12 @@ export async function openPart(scope: Locator, title: string | RegExp): Promise<
 	if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
 }
 
+/** Open a group of the widget catalog; they start closed. */
+export async function openGroup(catalog: Locator, name: string): Promise<void> {
+	const heading = catalog.getByRole('button', { name: `${name} section`, exact: true });
+	if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
+}
+
 /** Open the widget catalog in the left column (Layout section) and return the column. */
 export async function openCatalog(page: Page): Promise<Locator> {
 	await openSection(page, 'layouts');
@@ -80,8 +86,7 @@ export async function openCatalog(page: Page): Promise<Locator> {
 export async function previewTemplate(page: Page, name: string): Promise<void> {
 	await openSection(page, 'widget-designer');
 	const entry = page.getByRole('button', { name, exact: true });
-	await openLegacyFor(page, entry);
-	await entry.click();
+	await clickEntry(page, name, entry);
 }
 
 /**
@@ -101,8 +106,7 @@ export async function addWidget(page: Page, type: string): Promise<Locator> {
 	const selected = page.locator('.widget.selected');
 	const before = (await selected.count()) ? await selected.first().getAttribute('data-w') : null;
 	const entry = catalog.getByRole('button', { name: new RegExp(`^${label}( — |$)`) });
-	await openLegacyFor(page, entry);
-	await entry.click();
+	await clickEntry(page, type, entry);
 	await expect(selected.first()).toBeVisible();
 	await expect(selected.first()).not.toHaveAttribute('data-w', before ?? '');
 	const id = await selected.first().getAttribute('data-w');
@@ -193,10 +197,11 @@ export async function mcpClient(page: Page) {
 	};
 }
 
-/** Replaced widgets and templates are in a group that starts closed: open it if `entry` is not listed. */
-async function openLegacyFor(page: Page, entry: Locator): Promise<void> {
-	const legacy = page.getByRole('button', { name: 'Legacy section', exact: true });
-	await expect(legacy).toBeVisible();
-	if (!(await entry.count()) && (await legacy.getAttribute('aria-expanded')) === 'false')
-		await legacy.click();
+/** Click a catalog entry. Its group may be closed, so search for it, then leave the search empty. */
+async function clickEntry(page: Page, name: string, entry: Locator): Promise<void> {
+	const search = leftColumn(page).getByRole('searchbox');
+	await search.fill(name);
+	// Desktop, the first group, can have a widget of the same name.
+	await entry.last().click();
+	await search.fill('');
 }

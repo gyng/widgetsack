@@ -14,6 +14,7 @@ export default function CatalogEntryButton({
 	sample,
 	action,
 	more,
+	styles = [],
 	buttonRef,
 	hasPopup,
 	onActivate,
@@ -32,6 +33,8 @@ export default function CatalogEntryButton({
 	sample?: ReactNode;
 	action?: ReactNode;
 	more?: ReactNode;
+	/** Rows for its other styles, opened under it. */
+	styles?: ReactNode[];
 	buttonRef?: Ref<HTMLButtonElement>;
 	hasPopup?: 'dialog';
 	onActivate: () => void;
@@ -41,6 +44,7 @@ export default function CatalogEntryButton({
 }) {
 	const [open, setOpen] = useState(false);
 	const moreId = useId();
+	const expands = !!more || styles.length > 0;
 	const row = (
 		<>
 			<Item
@@ -70,31 +74,40 @@ export default function CatalogEntryButton({
 					}
 				}}
 				actions={
-					more ? (
-						<Action
-							tone="quiet"
-							aria-label={`More actions for ${spec.label}`}
-							aria-expanded={open}
-							aria-controls={open ? moreId : undefined}
-							onClick={() => setOpen(!open)}
-						>
-							More
-						</Action>
+					expands ? (
+						<>
+							{!more && action}
+							<Action
+								tone="quiet"
+								// Stays in view: it says there is more than the row shows.
+								data-keep={styles.length > 0 || undefined}
+								aria-label={
+									styles.length
+										? `${styles.length} more like ${spec.label}`
+										: `More actions for ${spec.label}`
+								}
+								aria-expanded={open}
+								aria-controls={open ? moreId : undefined}
+								onClick={() => setOpen(!open)}
+							>
+								{styles.length ? `${styles.length} more` : 'More'}
+							</Action>
+						</>
 					) : (
 						action
 					)
 				}
 			/>
 			{sample}
-			{more && open && (
+			{expands && open && (
 				<div
 					ref={keepInView}
 					id={moreId}
-					className="st-more"
 					role="group"
-					aria-label={`${spec.label} actions`}
+					aria-label={styles.length ? `More like ${spec.label}` : `${spec.label} actions`}
 				>
-					{more}
+					{more && <div className="st-more">{more}</div>}
+					{styles.length > 0 && <div className="st-styles">{styles}</div>}
 				</div>
 			)}
 		</>

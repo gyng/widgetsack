@@ -341,6 +341,8 @@ export type Template = {
 	description: string;
 	/** The name inside its group, when that says part of `name`. */
 	short?: string;
+	/** The widget type or template it is another style of: listed under that one's row. */
+	styleOf?: string;
 	/** The widget type this only wraps: not listed, as the widget is. Its id keeps working. */
 	sameAs?: string;
 	/** The group it is listed under (core/catalogGroups.ts). A registered group is one list, so it needs none. */
@@ -473,6 +475,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'clock-jp',
+		styleOf: 'clock',
 		category: 'Time and tasks',
 		name: 'Clock (JP weekday)',
 		description: 'Analog icon · time · weekday · date (configurable)',
@@ -566,6 +569,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'network-inline',
+		styleOf: 'network',
 		category: 'Network',
 		name: 'Network speed, one line',
 		short: 'Speed, one line',
