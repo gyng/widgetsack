@@ -5,10 +5,10 @@
 // registerMeta/createWidget path as the built-ins, and the data rides the existing
 // `telemetry` event (see ha-source.ts).
 
+import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
 import { haSource } from './ha-source';
 import { haCallService } from './ha-commands';
-import HaSettings from './HaSettings';
 import HaSensor from '../meters/HaSensor';
 import HaLight from '../meters/HaLight';
 import HaClimate from '../meters/HaClimate';
@@ -31,7 +31,7 @@ export const registerHomeAssistantPlugin = (): void =>
 		name: 'Home Assistant',
 		description: 'Show sensors and control lights, climate and other Home Assistant devices.',
 		sources: [haSource],
-		settings: HaSettings,
+		settings: lazy(() => import('./HaSettings')),
 		statusSensor: 'ha.status',
 		// The catch-all control handler: any non-media {domain, service} bang is an HA service call
 		// (light.turn_on, climate.set_temperature, …), targeting the action's explicit `data.entity_id`
