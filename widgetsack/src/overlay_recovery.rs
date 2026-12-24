@@ -235,11 +235,19 @@ pub fn watch(webview: tauri::Webview) {
     subscribe(&webview, label);
 }
 
-/// WebKit's renderer-exit hook. There is no shared browser process to lose, so a reload is enough.
+/// WebKit's renderer-exit hook. There is no shared browser process to lose, so a reload is enough. It
+/// replaces Tauri's own, which reloads: Studio and the menu bar panel still need that.
 #[cfg(target_os = "macos")]
 pub fn renderer_exited(webview: &tauri::Webview) {
     let label = webview.label();
-    if !overlay(label) || RECOVERY.lock().unwrap().ignore_exit(Instant::now()) {
+    if !overlay(label) {
+        widgetsack_core::log::warn("window", "WebKit content process exited; reloading")
+            .field("window", label)
+            .emit();
+        let _ = webview.reload();
+        return;
+    }
+    if RECOVERY.lock().unwrap().ignore_exit(Instant::now()) {
         return;
     }
     schedule(

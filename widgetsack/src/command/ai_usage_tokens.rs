@@ -10,6 +10,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// The most read from one log at a time.
+const CHUNK: u64 = 8 * 1024 * 1024;
+
 #[derive(Default)]
 struct Tracker {
     initialized: bool,
@@ -106,7 +109,7 @@ impl Tracker {
             file.seek(SeekFrom::Start(offset))
                 .map_err(|_| "Cannot seek Claude activity")?;
             let mut bytes = Vec::new();
-            file.take(budget.min(8 * 1024 * 1024))
+            file.take(budget.min(CHUNK))
                 .read_to_end(&mut bytes)
                 .map_err(|_| "Cannot read Claude activity")?;
             budget -= bytes.len() as u64;
@@ -117,6 +120,10 @@ impl Tracker {
                     }
                 }
                 self.offsets.insert(path, offset + end as u64 + 1);
+            } else if bytes.len() as u64 == CHUNK {
+                // One record longer than a chunk (pasted images): step over it, or it is read again on
+                // every poll and nothing after it is counted. What is left of it is not valid JSON.
+                self.offsets.insert(path, offset + CHUNK);
             }
         }
         Ok((self.total, self.since))
@@ -162,6 +169,30 @@ mod tests {
             .fold(&json!({"type":"user","message":{"id":"copied","usage":{"input_tokens":500}}}));
         tracker.fold(&json!({"type":"assistant"}));
         assert_eq!(tracker.total, 35);
+    }
+    #[test]
+    fn a_record_longer_than_a_chunk_does_not_stop_the_count() {
+        use std::io::Write;
+        let dir =
+            std::env::temp_dir().join(format!("widgetsack-token-long-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("session.jsonl");
+        fs::write(&path, "").unwrap();
+        let mut tracker = Tracker::default();
+        tracker.read(&dir).unwrap();
+        let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+        let image = "x".repeat(CHUNK as usize);
+        writeln!(file, "{}", json!({"type":"user","message":image})).unwrap();
+        writeln!(
+            file,
+            "{}",
+            json!({"type":"assistant","message":{"id":"next","usage":{"input_tokens":7}}})
+        )
+        .unwrap();
+        tracker.read(&dir).unwrap();
+        let total = tracker.read(&dir).unwrap().0;
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(total, 7);
     }
     #[test]
     fn starts_at_eof_and_only_counts_complete_new_records() {

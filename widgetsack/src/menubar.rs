@@ -392,10 +392,18 @@ fn apply(app: &AppHandle, config: Config) {
     } else {
         HashSet::new()
     };
-    app.state::<Telemetry>()
+    let known = app
+        .state::<Telemetry>()
         .set_demand("menubar-text", demand, || true);
     let look = config.look.clone();
-    app.state::<MenuBar>().lock().config = config;
+    {
+        let menubar = app.state::<MenuBar>();
+        let mut state = menubar.lock();
+        state.config = config;
+        // A new reading may not change for hours: start from what its source last said.
+        let State { config, values, .. } = &mut *state;
+        absorb(&config.items, values, &known);
+    }
     if let Some(tray) = app.tray_by_id(TRAY) {
         let _ = tray.with_inner_tray_icon(move |tray| {
             if let Some(item) = tray.ns_status_item() {

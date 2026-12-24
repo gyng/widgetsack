@@ -434,6 +434,8 @@ async fn run_control_server<R: Runtime>(app: AppHandle<R>, listener: TcpListener
                 log::warn("control", "accept failed")
                     .field("error", e.to_string())
                     .emit();
+                // Out of file handles, say: it fails again at once.
+                tokio::time::sleep(Duration::from_secs(1)).await;
             }
         }
     }

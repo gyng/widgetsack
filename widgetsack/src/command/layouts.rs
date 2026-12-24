@@ -33,13 +33,24 @@ pub struct LayoutIoState {
 const SELF_WRITES_KEPT: usize = 8;
 
 /// Content hashes of the last few layout documents this process wrote. Pure seam (tested):
-/// `record` after a write, `contains` when the watcher fires with the file's current bytes.
+/// `begin` and `finish` around a write, `contains` when the watcher fires with the file's current bytes.
 #[derive(Default)]
 struct SelfWrites {
     hashes: VecDeque<u64>,
+    /// The write under way. Someone else's content seen before it lands doesn't make it theirs.
+    writing: Option<u64>,
 }
 
 impl SelfWrites {
+    fn begin(&mut self, hash: u64) {
+        self.writing = Some(hash);
+    }
+    /// The write is over: from now on it is one of the recent ones.
+    fn finish(&mut self) {
+        if let Some(hash) = self.writing.take() {
+            self.record(hash);
+        }
+    }
     fn record(&mut self, hash: u64) {
         self.hashes.push_back(hash);
         while self.hashes.len() > SELF_WRITES_KEPT {
@@ -47,7 +58,7 @@ impl SelfWrites {
         }
     }
     fn contains(&self, hash: u64) -> bool {
-        self.hashes.contains(&hash)
+        self.writing == Some(hash) || self.hashes.contains(&hash)
     }
 }
 
@@ -240,9 +251,13 @@ pub async fn save_layout(
     // Remember the exact bytes BEFORE they land so the watcher, however quickly it fires, can
     // recognise this write as ours (see `watch_layout`)…
     if let Ok(mut recent) = state.self_writes.lock() {
-        recent.record(content_hash(rendered.as_bytes()));
+        recent.begin(content_hash(rendered.as_bytes()));
     }
-    atomic_write(&path, &rendered)?;
+    let written = atomic_write(&path, &rendered);
+    if let Ok(mut recent) = state.self_writes.lock() {
+        recent.finish();
+    }
+    written?;
     // …and tell the other windows ourselves — exactly once, instead of the 1–3 watcher events a
     // save used to fan out (each of which also ran the external-edit respawn hook). The payload
     // names the WRITER (this webview's window label) so the studio can tell its own preview
@@ -572,6 +587,20 @@ mod tests {
         assert_eq!(
             classify_change(Some(b"saved"), &mut recent),
             ChangeOrigin::External
+        );
+    }
+
+    #[test]
+    fn an_outside_edit_seen_during_a_save_does_not_disown_the_save() {
+        let mut recent = SelfWrites::default();
+        recent.begin(content_hash(b"ours"));
+        let mut origin = |text: &[u8]| classify_change(Some(text), &mut recent);
+        assert_eq!(origin(b"theirs"), ChangeOrigin::External);
+        assert_eq!(origin(b"ours"), ChangeOrigin::SelfWrite);
+        recent.finish();
+        assert_eq!(
+            classify_change(Some(b"ours"), &mut recent),
+            ChangeOrigin::SelfWrite
         );
     }
 
