@@ -26,6 +26,7 @@ describe('ConditionEditor', () => {
 		const onChange = vi.fn();
 		render(<ConditionEditor value={{ kind: 'appOpen' }} onChange={onChange} />);
 		const exe = screen.getByLabelText('App');
+		fireEvent.blur(exe); // left as it was: no undo step
 		fireEvent.change(exe, { target: { value: 'spotify.exe' } });
 		expect(onChange).not.toHaveBeenCalled();
 		fireEvent.blur(exe);
@@ -53,6 +54,20 @@ describe('ConditionEditor', () => {
 			value: '',
 			negate: true
 		});
+	});
+
+	it('switches from a sensor back to an app, keeping negate', () => {
+		const onChange = vi.fn();
+		const value: Condition = {
+			kind: 'sensor',
+			sensorId: 'cpu.total',
+			op: '>',
+			value: '80',
+			negate: true
+		};
+		render(<ConditionEditor value={value} sensors={[CPU]} onChange={onChange} />);
+		pick('condition type', 'When an app is open');
+		expect(onChange).toHaveBeenCalledWith({ kind: 'appOpen', negate: true });
 	});
 
 	it('renders sensor fields and commits the value on blur', () => {

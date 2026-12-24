@@ -316,8 +316,7 @@ export default function LlmSettings() {
 					allowCustom
 					value={model}
 					options={modelOptions}
-					/* v8 ignore next -- provider metadata always declares a sample model. */
-					placeholder={meta.sampleModels[0] ?? 'model id'}
+					placeholder={meta.sampleModels[0]}
 					aria-label="Model"
 					onChange={(v) => {
 						setModel(v);
