@@ -22,8 +22,7 @@
 	.np-ha-input input,
 	.np-ha-input select,
 	.np-ha-media button,
-	.np-ha-media input,
-	.np-note textarea
+	.np-ha-media input
 ):focus-visible {
 	outline: 2px solid var(--np-accent, rgb(119, 196, 211));
 	outline-offset: 2px;
