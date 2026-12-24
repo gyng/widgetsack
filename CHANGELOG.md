@@ -105,6 +105,20 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Fixed
 
+- The warning before importing a sack or package now finds web addresses hidden behind comment marks, widgets
+  hidden in a group's settings, and hosts it would keep pinging.
+- MQTT: a large retained message (such as Zigbee2MQTT's device list) no longer drops the connection over and
+  over, one mistyped topic no longer stops the others, two computers no longer disconnect each other, and a
+  broker without a password can replace one that had one.
+- Weather, RSS and Agenda try again within seconds when the computer starts or wakes before the network does.
+- Only the part of a list that shows takes clicks on the desktop, also after it is scrolled.
+- Headlines show curly quotes and dashes instead of codes such as `&#8220;`.
+- A mistyped stock symbol no longer delays the corrected one.
+- **Top process by disk** shows a true rate from the start.
+- Formulas can call a method on a sensor directly, as in `{cpu.total.toFixed(1)}`.
+- Putting an earlier `widgets.json` back by hand shows on the desktop.
+- Renewing a Claude login for AI Usage is always saved, however slow the connection.
+- Floating groups can be selected with the keyboard, and Studio's columns resized with it.
 - Changing a theme's text size no longer removes its widget backgrounds and rounded corners.
 - The buttons in the theme CSS editor no longer go off-screen when a theme is long.
 - Bars in the Disks widget, and counts in Connections, line up from row to row.
