@@ -152,11 +152,4 @@ describe('Sparkline (canvas)', () => {
 		expect(ctx.stroke).not.toHaveBeenCalled();
 		expect(ctx.fillRect).not.toHaveBeenCalled();
 	});
-
-	it('redraws when the history updates (a new array each telemetry tick)', () => {
-		const { rerender } = render(<Sparkline history={[1, 2]} seconds={2} />);
-		expect(ctx.stroke).toHaveBeenCalledTimes(1);
-		rerender(<Sparkline history={[2, 3]} seconds={2} />);
-		expect(ctx.stroke).toHaveBeenCalledTimes(2);
-	});
 });

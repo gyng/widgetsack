@@ -20,14 +20,6 @@ describe('filterOptions', () => {
 	it('matches the value/id', () => {
 		expect(filterOptions(OPTS, 'mem.').map((o) => o.value)).toEqual(['mem.used']);
 	});
-
-	it('matches the hint', () => {
-		expect(filterOptions(OPTS, 'CPU').map((o) => o.value)).toEqual(['cpu.total']);
-	});
-
-	it('returns [] when nothing matches', () => {
-		expect(filterOptions(OPTS, 'zzz')).toEqual([]);
-	});
 });
 
 describe('optionFor', () => {

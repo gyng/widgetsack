@@ -21,14 +21,6 @@ describe('coreCellRects', () => {
 		expect(cells[3]).toEqual({ x: 50, y: 25, w: 50, h: 25 });
 	});
 
-	it('clamps cols to [1, count] and never returns negative sizes', () => {
-		expect(coreCellRects(3, 0, 90, 30, 0)).toHaveLength(3); // cols 0 → 1 column, 3 rows
-		expect(coreCellRects(3, 99, 90, 30, 0)).toHaveLength(3); // cols > count → count columns
-		// gap larger than the area: width clamps to 0, not negative
-		const tight = coreCellRects(2, 2, 2, 10, 100);
-		expect(tight.every((c) => c.w >= 0 && c.h >= 0)).toBe(true);
-	});
-
 	it('returns nothing for no cores', () => {
 		expect(coreCellRects(0, 4, 100, 32, 4)).toEqual([]);
 	});

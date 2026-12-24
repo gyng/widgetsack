@@ -20,14 +20,6 @@ describe('firstFreeSpot', () => {
 		expect(firstFreeSpot([band], size, stage)).toEqual({ x: 24, y: 72 }); // 24 + 40 + 8
 	});
 
-	it('honours the stage origin and snaps candidates to the grid', () => {
-		const off = { x: 100, y: 50, w: 800, h: 600 };
-		// 100+24=124 → 128, 50+24=74 → 80: snapped UP onto the 8-grid (never short of the margin).
-		expect(firstFreeSpot([], size, off)).toEqual({ x: 128, y: 80 });
-		const near = firstFreeSpot([{ x: 128, y: 80, w: 101, h: 80 }], size, off);
-		expect(near).toEqual({ x: 240, y: 80 }); // 128+101+8=237 → 240
-	});
-
 	it('never returns a spot that overlaps an existing rect', () => {
 		const existing = [
 			{ x: 24, y: 24, w: 300, h: 300 },

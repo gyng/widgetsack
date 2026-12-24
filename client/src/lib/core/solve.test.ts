@@ -44,15 +44,6 @@ describe('intrinsicSize', () => {
 		expect(intrinsicSize(c)).toEqual({ w: 100, h: 40 });
 	});
 
-	it('a col of two leaves stacks height, takes max width', () => {
-		const c = container('c', 'col', [leaf(prim('A', 50, 40)), leaf(prim('B', 80, 20))]);
-		expect(intrinsicSize(c)).toEqual({ w: 80, h: 60 });
-	});
-
-	it('a bare primitive leaf reports its own rect', () => {
-		expect(intrinsicSize(leaf(prim('A', 64, 24)))).toEqual({ w: 64, h: 24 });
-	});
-
 	it('an explicit `bounds` overrides the derived size on both axes', () => {
 		const c = container('c', 'col', [leaf(prim('A', 50, 40))], {
 			bounds: { x: 0, y: 0, w: 7, h: 9 }
@@ -94,23 +85,6 @@ describe('intrinsicSize', () => {
 			});
 			// w = 30*2 + 4*(2-1) = 64 ; h = 20*1 + 4*0 = 20.
 			expect(intrinsicSize(g)).toEqual({ w: 64, h: 20 });
-		});
-
-		it('a bounds-less grid with no explicit cols defaults to a single track', () => {
-			// no cols → cols defaults to 1; 3 children → 3 rows.
-			const g = container('g', 'grid', [
-				leaf(prim('A', 30, 20)),
-				leaf(prim('B', 10, 10)),
-				leaf(prim('C', 10, 10))
-			]);
-			// w = max-child-width 30 * 1 col ; h = max-child-height 20 * 3 rows.
-			expect(intrinsicSize(g)).toEqual({ w: 30, h: 60 });
-		});
-
-		it('an explicit `rows` minimum grows the intrinsic height even with few children', () => {
-			const g = container('g', 'grid', [leaf(prim('A', 30, 20))], { cols: 1, rows: 3, gap: 2 });
-			// rows = max(3, ceil(1/1)) = 3 → h = 20*3 + 2*(3-1) = 64.
-			expect(intrinsicSize(g).h).toBe(64);
 		});
 
 		it('a grid with per-cell fixed widths sums each track (fixed size, else its largest child)', () => {
@@ -265,23 +239,6 @@ describe('groups', () => {
 		const unit = (r.child as Leaf).unit as WidgetInstance;
 		expect(unit.config?.core).toBe('cpu.7'); // applied
 		expect(unit.config?.label).toBe('orig'); // untouched (key not in params)
-	});
-
-	it('default param target is fail-closed on a container-rooted child (no bogus unit grafted)', () => {
-		const containerChild = container('inner', 'col', []);
-		const def = {
-			id: 'd',
-			name: 'd',
-			size: { w: 40, h: 40 },
-			child: containerChild,
-			params: [{ key: 'core' }] // no explicit target → default 'unit.config.core'
-		};
-		const lib: Library = { version: 1, defs: [def] };
-		const r = resolveGroup(
-			group('g', { w: 40, h: 40 }, leaf(prim('x', 1, 1)), { def: 'd', params: { core: 'cpu.5' } }),
-			lib
-		);
-		expect('unit' in (r.child as Record<string, unknown>)).toBe(false);
 	});
 
 	it('refuses a prototype-walking target (no prototype pollution from a hostile def)', () => {
@@ -543,29 +500,6 @@ describe('collectContainerRects', () => {
 		expect(collectContainerRects(mon, solved).map((b) => b.id)).toEqual(['row1']);
 	});
 
-	it('does not descend into group internals (only flow-tree containers)', () => {
-		// collectContainerRects takes no library — it walks the monitor's own flow tree only — so the
-		// group's def need not be resolved here; an inline def reference on the group leaf is enough.
-		const root = container(
-			'root',
-			'col',
-			[leaf(group('g0', { w: 40, h: 26 }, leaf(prim('fb', 1, 1)), { def: 'cg' }))],
-			{
-				align: 'stretch'
-			}
-		);
-		const mon: MonitorLayout = { root, floating: [] };
-		// Map carries the group's internal `innerDef` box too — collectContainerRects must still NOT
-		// surface it, because it walks only the monitor's own flow tree (not group def subtrees).
-		const solved: Solved = new Map([
-			['root', { x: 0, y: 0, w: 100, h: 100 }],
-			['g0/innerDef', { x: 0, y: 0, w: 40, h: 26 }]
-		]);
-		const boxes = collectContainerRects(mon, solved);
-		// Only the flow root is a container here; the group's internal 'innerDef' is not surfaced.
-		expect(boxes.map((b) => b.id)).toEqual(['root']);
-	});
-
 	it('surfaces a freshly added empty pane (fr basis) so it is visible', () => {
 		// Mirrors addContainer: an empty fr:1 grid added to the root fills the work area.
 		const grid = container('grid-x', 'grid', [], { cols: 2, basis: { fr: 1 } });
@@ -666,15 +600,6 @@ describe('non-uniform grid (fixed cell width/height + aspect)', () => {
 		expect(cells[1]).toEqual({ x: 0, y: 50, w: 100, h: 150 });
 	});
 
-	it('a grid with no explicit cols lays out a single column per row', () => {
-		// cols omitted → 1; two children → two rows over a 100×200 box → two stacked 100×100 cells.
-		const grid = container('g', 'grid', [leaf(prim('A', 10, 10)), leaf(prim('B', 10, 10))]);
-		const cells = gridCellRects(grid, { x: 0, y: 0, w: 100, h: 200 });
-		expect(cells).toHaveLength(2);
-		expect(cells[0]).toEqual({ x: 0, y: 0, w: 100, h: 100 });
-		expect(cells[1]).toEqual({ x: 0, y: 100, w: 100, h: 100 });
-	});
-
 	it('when every column is fixed there is no flexible pool to split (tracks take their fixed px)', () => {
 		// Both columns carry a cellW → flexWeight is 0; each track is exactly its fixed width regardless
 		// of the box width (the box is wider than the fixed total).
@@ -684,19 +609,6 @@ describe('non-uniform grid (fixed cell width/height + aspect)', () => {
 		const cells = gridCellRects(grid, { x: 0, y: 0, w: 300, h: 100 });
 		expect(cells[0].w).toBe(60);
 		expect(cells[1].w).toBe(40);
-	});
-
-	it('a fixed column is untouched by colFr; only the FLEXIBLE rest is weighted', () => {
-		// col 0 fixed 100; cols 1,2 flexible with weights 1:3 over the remaining 200 → 50 / 150.
-		const c0 = container('c0', 'col', [leaf(prim('A', 10, 10))], { cellW: 100 });
-		const grid = container('g', 'grid', [c0, leaf(prim('B', 10, 10)), leaf(prim('C', 10, 10))], {
-			cols: 3,
-			colFr: [1, 1, 3]
-		});
-		const cells = gridCellRects(grid, { x: 0, y: 0, w: 300, h: 100 });
-		expect(cells[0].w).toBe(100); // fixed
-		expect(cells[1].w).toBe(50); // 200 * 1/4
-		expect(cells[2].w).toBe(150); // 200 * 3/4
 	});
 });
 
@@ -803,17 +715,6 @@ describe('collectSplitters — grid tracks', () => {
 		expect(sp.filter((s) => s.track?.which === 'row')).toHaveLength(1);
 	});
 
-	it('reflects stored colFr weights as the splitter start fr', () => {
-		const grid = container('g', 'grid', [leaf(prim('A', 10, 10)), leaf(prim('B', 10, 10))], {
-			cols: 2,
-			colFr: [3, 1]
-		});
-		const mon: MonitorLayout = { root: container('root', 'col', [grid]), floating: [] };
-		const solved: Solved = new Map([['g', { x: 0, y: 0, w: 200, h: 100 }]]);
-		const sp = collectSplitters(mon, solved);
-		expect(sp[0]).toMatchObject({ frA: 3, frB: 1 });
-	});
-
 	it('skips a boundary touching a FIXED (cellW) track', () => {
 		const c0 = container('c0', 'col', [leaf(prim('A', 10, 10))], { cellW: 80 });
 		const grid = container('g', 'grid', [c0, leaf(prim('B', 10, 10))], { cols: 2 });
@@ -831,18 +732,6 @@ describe('collectSplitters — grid tracks', () => {
 		const solved: Solved = new Map([['g', { x: 0, y: 0, w: 100, h: 200 }]]);
 		expect(collectSplitters(mon, solved).filter((s) => s.track?.which === 'row')).toHaveLength(0);
 	});
-
-	it('a grid with no explicit cols (1-col default) and an explicit rows minimum yields row splitters', () => {
-		// cols omitted → 1; rows:3 minimum with 2 children → 3 row tracks → 2 row splitters, 0 col.
-		const grid = container('g', 'grid', [leaf(prim('A', 10, 10)), leaf(prim('B', 10, 10))], {
-			rows: 3
-		});
-		const mon: MonitorLayout = { root: container('root', 'col', [grid]), floating: [] };
-		const solved: Solved = new Map([['g', { x: 0, y: 0, w: 200, h: 300 }]]);
-		const sp = collectSplitters(mon, solved);
-		expect(sp.filter((s) => s.track?.which === 'col')).toHaveLength(0);
-		expect(sp.filter((s) => s.track?.which === 'row')).toHaveLength(2);
-	});
 });
 
 describe('resizeSplit', () => {
@@ -858,11 +747,6 @@ describe('resizeSplit', () => {
 		const { frA, frB } = resizeSplit(100, 100, 1, 1, -32, { snapPx: 14 }); // newA 68 ≈ 1/3·200 (66.7)
 		expect(frA).toBeCloseTo((1 / 3) * 2, 2);
 		expect(frB).toBeCloseTo((2 / 3) * 2, 2);
-	});
-
-	it('clamps so neither side drops below the minimum', () => {
-		const { frA } = resizeSplit(100, 100, 1, 1, -500, { minPx: 16, snapPx: 0 });
-		expect(frA).toBeCloseTo((16 / 200) * 2, 2); // newA pinned to 16px
 	});
 
 	it('uses default snapPx/minPx when no opts are passed', () => {

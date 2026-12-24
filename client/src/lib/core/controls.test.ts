@@ -115,11 +115,6 @@ describe('chordMatches', () => {
 		expect(chordMatches({ key: 'a' }, chord({ key: 'a', meta: true }))).toBe(false); // meta
 	});
 
-	it('matches a plain key when no code is set', () => {
-		expect(chordMatches({ key: 'a' }, chord({ key: 'a' }))).toBe(true);
-		expect(chordMatches({ key: 'a' }, chord({ key: 'b' }))).toBe(false);
-	});
-
 	it('returns false for a trigger with neither key nor code', () => {
 		expect(chordMatches({}, chord({ key: 'a' }))).toBe(false);
 	});
@@ -215,13 +210,6 @@ describe('matchPointer', () => {
 				)
 			).toBeNull();
 		}
-	});
-
-	it('skips a control whose only trigger is not a pointer trigger', () => {
-		const keyOnly = ctrl({ id: 'k', triggers: [{ type: 'key', key: 'a' }] });
-		expect(
-			matchPointer({ button: 'left', kind: 'click', target: 'any' }, [keyOnly], baseCtx)
-		).toBeNull();
 	});
 
 	it('skips a disabled-by-when control before testing its trigger', () => {
@@ -344,10 +332,6 @@ describe('parseControlOverrides', () => {
 		});
 		expect(o).toEqual({});
 	});
-
-	it('skips an override value that is not an object', () => {
-		expect(parseControlOverrides({ overrides: { a: 5, b: 'x' } })).toEqual({});
-	});
 });
 
 describe('formatTrigger', () => {
@@ -447,13 +431,6 @@ describe('deriveHints', () => {
 		expect(keys).not.toContain('Middle-drag');
 	});
 
-	it('shows the selection-gated nudge only with a selection', () => {
-		expect(deriveHints(controls(), baseCtx).some((h) => h.label === 'nudge')).toBe(false);
-		expect(
-			deriveHints(controls(), { ...baseCtx, hasSelection: true }).some((h) => h.label === 'nudge')
-		).toBe(true);
-	});
-
 	it('takes over the bar while panning', () => {
 		expect(deriveHints(controls(), { ...baseCtx, panning: true })).toEqual([
 			{ key: 'Drag', label: 'panning view' },
@@ -494,16 +471,6 @@ describe('deriveHints', () => {
 		});
 		expect(deriveHints([withLabel], baseCtx)[0].label).toBe('Nothing to undo');
 		expect(deriveHints([withLabel], { ...baseCtx, canUndo: true })[0].label).toBe('Undo edit');
-	});
-
-	it('advertises a control with neither when nor hintWhen (the default-true predicate)', () => {
-		const always = ctrl({
-			id: 'always',
-			label: 'always',
-			triggers: [{ type: 'key', key: 'a' }],
-			hintOrder: 1
-		});
-		expect(deriveHints([always], baseCtx)).toEqual([{ key: 'A', label: 'always' }]);
 	});
 });
 

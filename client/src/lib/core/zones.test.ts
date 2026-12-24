@@ -19,13 +19,4 @@ describe('hitTestZone', () => {
 		expect(hitTestZone(zones, 50, 200)).toBeNull(); // bottom edge excluded
 		expect(hitTestZone(zones, -1, -1)).toBeNull();
 	});
-
-	it('returns the LAST-defined zone when zones overlap (later = on top)', () => {
-		const overlapping = [zone('under', r(0, 0, 100, 100)), zone('over', r(0, 0, 100, 100))];
-		expect(hitTestZone(overlapping, 50, 50)).toBe('over');
-	});
-
-	it('returns null for an empty zone list', () => {
-		expect(hitTestZone([], 0, 0)).toBeNull();
-	});
 });

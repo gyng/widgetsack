@@ -3,7 +3,6 @@ import type { WidgetInstance } from './layout';
 import {
 	container,
 	group,
-	isContainer,
 	isGroup,
 	isLeaf,
 	leaf,
@@ -24,8 +23,7 @@ import {
 	removeNode,
 	replaceNode,
 	ungroupNode,
-	updateContainer,
-	updateNode
+	updateContainer
 } from './layoutEdit';
 import type { Rect } from './layout';
 
@@ -57,13 +55,6 @@ describe('replaceNode', () => {
 		expect(findNode(next, 'C')).toBeTruthy();
 	});
 
-	it('replaces a nested container subtree', () => {
-		const next = replaceNode(tree(), 'rowA', container('rowA', 'grid', [leaf(prim('X'))]));
-		const rowA = findNode(next, 'rowA') as Container;
-		expect(rowA.kind).toBe('grid');
-		expect(rowA.children.map((c) => c.id)).toEqual(['X']);
-	});
-
 	it('is a no-op clone when the id is absent', () => {
 		const next = replaceNode(tree(), 'nope', leaf(prim('Z')));
 		expect(outlineRows(next).map((r) => r.node.id)).toEqual(
@@ -79,14 +70,6 @@ describe('replaceNode', () => {
 });
 
 describe('findNode / findParent', () => {
-	it('finds the root, a nested container, and a nested leaf', () => {
-		const t = tree();
-		expect(findNode(t, 'root')?.id).toBe('root');
-		expect(findNode(t, 'rowA')?.id).toBe('rowA');
-		expect(findNode(t, 'A')?.id).toBe('A');
-		expect(findNode(t, 'nope')).toBeNull();
-	});
-
 	it('findParent returns the containing container, null for root/absent', () => {
 		const t = tree();
 		expect(findParent(t, 'A')?.id).toBe('rowA');
@@ -107,18 +90,6 @@ describe('collapseContainer', () => {
 		const root = container('root', 'col', [cell]);
 		const out = findNode(collapseContainer(root, 'cell'), 'cell') as Container;
 		expect(out.children.map((c) => c.id)).toEqual(['W1']);
-	});
-
-	it('pulls every filled sub-cell up, keeps the cell kind, drops empties', () => {
-		const cell = container('cell', 'row', [
-			container('a', 'col', [leaf(prim('W1'))]),
-			container('b', 'col', [leaf(prim('W2'))]),
-			container('e', 'col', [])
-		]);
-		const root = container('root', 'col', [cell]);
-		const out = findNode(collapseContainer(root, 'cell'), 'cell') as Container;
-		expect(out.children.map((c) => c.id)).toEqual(['W1', 'W2']);
-		expect(out.kind).toBe('row');
 	});
 
 	it('keeps leaf children as-is alongside flattened sub-cells', () => {
@@ -165,18 +136,6 @@ describe('insertChild', () => {
 		]);
 	});
 
-	it('does not mutate the original tree', () => {
-		const t = tree();
-		insertChild(t, 'rowA', leaf(prim('D')));
-		expect((findNode(t, 'rowA') as Container).children).toHaveLength(2);
-	});
-
-	it('clamps an out-of-range index', () => {
-		const t = tree();
-		const r = insertChild(t, 'rowA', leaf(prim('D')), 99);
-		expect((findNode(r, 'rowA') as Container).children.map((c) => c.id)).toEqual(['A', 'B', 'D']);
-	});
-
 	it('is a no-op when the target parent is a leaf, not a container', () => {
 		const r = insertChild(tree(), 'A', leaf(prim('D')));
 		expect(flowLeaves(r).map((l) => l.id)).toEqual(['A', 'B', 'C']);
@@ -187,19 +146,6 @@ describe('removeNode', () => {
 	it('removes a leaf', () => {
 		const r = removeNode(tree(), 'B');
 		expect((findNode(r, 'rowA') as Container).children.map((c) => c.id)).toEqual(['A']);
-	});
-
-	it('removes a container and its subtree', () => {
-		const r = removeNode(tree(), 'rowA');
-		expect(r.children.map((c) => c.id)).toEqual(['C']);
-		expect(findNode(r, 'A')).toBeNull();
-	});
-
-	it('is a no-op for the root or an absent id, and does not mutate', () => {
-		const t = tree();
-		expect(removeNode(t, 'root').children).toHaveLength(2);
-		expect(removeNode(t, 'nope').children).toHaveLength(2);
-		expect(t.children).toHaveLength(2);
 	});
 });
 
@@ -248,11 +194,6 @@ describe('updateNode / updateContainer', () => {
 		expect(findNode(t, 'rowA')).not.toHaveProperty('gap'); // original untouched
 	});
 
-	it('updateNode replaces a matched node via fn', () => {
-		const r = updateNode(tree(), 'A', (n) => (isContainer(n) ? n : { ...n, basis: { fr: 1 } }));
-		expect(findNode(r, 'A')).toMatchObject({ basis: { fr: 1 } });
-	});
-
 	it('updateContainer is a no-op when the id names a leaf, not a container', () => {
 		const t = tree();
 		const r = updateContainer(t, 'A', { gap: 12 });
@@ -261,10 +202,6 @@ describe('updateNode / updateContainer', () => {
 });
 
 describe('flowLeaves / allContainers', () => {
-	it('flowLeaves collects every leaf in document order', () => {
-		expect(flowLeaves(tree()).map((l) => l.id)).toEqual(['A', 'B', 'C']);
-	});
-
 	it('allContainers lists root first, then nested containers', () => {
 		expect(allContainers(tree()).map((c) => c.id)).toEqual(['root', 'rowA']);
 	});

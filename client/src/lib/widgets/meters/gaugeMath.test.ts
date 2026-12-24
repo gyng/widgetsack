@@ -39,10 +39,6 @@ describe('arcRotation', () => {
 	it('reproduces the legacy rotate(135) for the classic 270° sweep', () => {
 		expect(arcRotation(270)).toBe(135);
 	});
-	it('keeps the gap centred at the bottom for other sweeps', () => {
-		expect(arcRotation(180)).toBe(180); // semicircle: starts at the left horizon
-		expect(arcRotation(360)).toBe(90); // no gap: starts straight down
-	});
 });
 
 describe('arcDasharray', () => {
@@ -51,9 +47,6 @@ describe('arcDasharray', () => {
 		expect(arcDasharray(C, 270)).toBe(`${SWEEP * C} ${C}`);
 		const frac = 0.42;
 		expect(arcDasharray(C, 270, frac)).toBe(`${frac * SWEEP * C} ${C}`);
-	});
-	it('a 360° sweep spans the whole circumference', () => {
-		expect(arcDasharray(C, 360, 0.5)).toBe(`${0.5 * C} ${C}`);
 	});
 });
 

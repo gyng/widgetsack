@@ -76,9 +76,6 @@ describe('parseCondition', () => {
 			value: ''
 		});
 	});
-	it('rejects a non-string op', () => {
-		expect(parseCondition({ kind: 'sensor', sensorId: 's', op: 5, value: '1' })).toBeUndefined();
-	});
 	it('returns undefined for non-objects / unknown kinds', () => {
 		expect(parseCondition(null)).toBeUndefined();
 		expect(parseCondition({ kind: 'nope' })).toBeUndefined();

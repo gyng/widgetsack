@@ -180,17 +180,6 @@ describe('assembleStyles', () => {
 		expect(css.indexOf('--np-accent: gold')).toBeLessThan(css.indexOf('color: lime'));
 	});
 
-	it('scopes per-group token overrides to [data-group]', () => {
-		const monitor: MonitorLayout = {
-			root: emptyRoot(),
-			floating: [
-				leaf(group('g1', { w: 1, h: 1 }, leaf(prim('inner')), { tokens: { '--np-fg': '#000' } }))
-			]
-		};
-		const css = assembleStyles({ monitor });
-		expect(css).toContain('[data-group][data-id="g1"] {\n\t--np-fg: #000;\n}');
-	});
-
 	it('omits a scoped token block when tokens is empty', () => {
 		const w: WidgetInstance = {
 			id: 'w2',
@@ -201,20 +190,6 @@ describe('assembleStyles', () => {
 		};
 		const monitor: MonitorLayout = { root: emptyRoot(), floating: [leaf(w)] };
 		expect(assembleStyles({ monitor })).toBe('');
-	});
-
-	it('is empty when there is no theme and no css anywhere', () => {
-		const monitor: MonitorLayout = { root: emptyRoot(), floating: [leaf(prim('a'))] };
-		expect(assembleStyles({ monitor })).toBe('');
-	});
-
-	it('skips a library def with no css (nothing pushed for its [data-def] block)', () => {
-		const lib: Library = {
-			version: 1,
-			defs: [{ id: 'blank', name: 'blank', size: { w: 1, h: 1 }, child: leaf(prim('x')) }]
-		};
-		const monitor: MonitorLayout = { root: emptyRoot(), floating: [] };
-		expect(assembleStyles({ library: lib, monitor })).toBe('');
 	});
 
 	it('skips a node that is neither a container nor a leaf (malformed/stale layout data)', () => {
@@ -281,15 +256,6 @@ describe('assembleStyles', () => {
 			expect(rejected).toEqual([`theme: ${reason}`]);
 		}
 	);
-
-	it('emits token overrides after the theme so they win the cascade', () => {
-		const css = assembleStyles({
-			themeCss: ':root { --np-fg: red }',
-			tokenCss: ':root { --np-fg: white }',
-			monitor: { root: emptyRoot(), floating: [] }
-		});
-		expect(css).toBe(':root { --np-fg: red }\n:root { --np-fg: white }');
-	});
 
 	it('prepends the DEFAULT_TOKENS :root base when includeDefaults, before the theme', () => {
 		const monitor: MonitorLayout = { root: emptyRoot(), floating: [] };

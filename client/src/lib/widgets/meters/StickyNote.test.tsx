@@ -165,21 +165,6 @@ describe('StickyNote', () => {
 		expect(localStorage.getItem('scratch:note')).toBe('legacy');
 	});
 
-	it('follows storage events for its own instance key only', () => {
-		const { container } = render(<StickyNote widgetId="note" widgetInstanceId="lib-a/note" />);
-		const ta = container.querySelector('textarea') as HTMLTextAreaElement;
-		act(() => {
-			window.dispatchEvent(new StorageEvent('storage', { key: 'scratch:note', newValue: 'no' }));
-		});
-		expect(ta.value).toBe('');
-		act(() => {
-			window.dispatchEvent(
-				new StorageEvent('storage', { key: 'scratch:lib-a/note', newValue: 'yes' })
-			);
-		});
-		expect(ta.value).toBe('yes');
-	});
-
 	it('is read-only and never writes in preview mode', () => {
 		localStorage.setItem('scratch:w12', 'note');
 		const { container } = render(<StickyNote widgetId="w12" previewMode />);

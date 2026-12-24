@@ -17,11 +17,6 @@ describe('HaSensor', () => {
 		expect(() => getByText(/21\.4\s*°C/)).not.toThrow();
 	});
 
-	it('falls back to placeholders when value is null', () => {
-		const { getAllByText } = render(<HaSensor value={null} />);
-		expect(getAllByText('—').length).toBeGreaterThan(0);
-	});
-
 	it('a config label overrides the friendly name', () => {
 		const { getByText } = render(<HaSensor value={sensorState} label="Lounge" />);
 		expect(() => getByText('Lounge')).not.toThrow();

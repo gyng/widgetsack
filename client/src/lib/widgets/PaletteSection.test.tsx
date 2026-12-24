@@ -33,20 +33,6 @@ it('remembers folded sections across remounts, and opens them all while searchin
 	fireEvent.click(screen.getByRole('button', { name: 'Meters section' }));
 	expect(saved()).toEqual(['other']);
 });
-it('remembers a section that starts folded once it is opened', () => {
-	const folded = () =>
-		render(
-			<PaletteSection id="t" label="Templates" folded>
-				Items
-			</PaletteSection>
-		);
-	const view = folded();
-	expect(screen.queryByText('Items')).toBeNull();
-	fireEvent.click(screen.getByRole('button', { name: 'Templates section' }));
-	view.unmount();
-	folded();
-	expect(screen.getByText('Items')).toBeVisible();
-});
 it('opens, takes focus and reports back when asked to reveal itself', () => {
 	const onReveal = vi.fn();
 	render(

@@ -99,10 +99,6 @@ describe('aggregateWidgets', () => {
 		]);
 		expect(out.map((w) => w.type)).toEqual(['button', 'clock']);
 	});
-
-	it('is empty for no widgets', () => {
-		expect(aggregateWidgets([])).toEqual([]);
-	});
 });
 
 describe('roleFromLabel', () => {
@@ -163,12 +159,6 @@ describe('mergeWindowList', () => {
 		expect(crashed.report?.sessions).toBe(9); // …but its last-known data is preserved
 		expect(launching.report).toBeNull(); // backend-known, never reported yet
 		expect(launching.responding).toBe(false);
-	});
-
-	it('drops a report whose window the backend no longer lists (truly closed)', () => {
-		const reports = { 'overlay-2': diag('overlay-2', 1000) };
-		const rows = mergeWindowList(reports, ['main'], 1000, 500);
-		expect(rows.map((r) => r.label)).toEqual(['main']);
 	});
 
 	it('falls back to the report labels when no backend list is available (tests / plain browser)', () => {

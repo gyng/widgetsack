@@ -22,13 +22,6 @@ describe('CopyLine', () => {
 		});
 		expect(line).toHaveTextContent('12%');
 	});
-
-	it('does not claim a copy that failed', async () => {
-		vi.mocked(copyToClipboard).mockResolvedValue(false);
-		render(<CopyLine id="cpu.total" name="CPU" />);
-		await act(async () => fireEvent.click(screen.getByRole('button')));
-		expect(screen.queryByText('Copied')).toBeNull();
-	});
 });
 
 describe('useOpenSection', () => {

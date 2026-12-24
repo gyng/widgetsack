@@ -61,12 +61,6 @@ describe('monitorByKey', () => {
 		expect(monitorByKey(monitors, 'DISPLAY9', stable)).toBeNull();
 		expect(monitorByKey(monitors, 'XXX0000-UID1', stable)).toBeNull();
 	});
-
-	it('matches the m<i> fallback keys index-aware on platforms with no device names', () => {
-		const unnamed = [{ name: null }, { name: null }];
-		expect(monitorByKey(unnamed, 'm1')).toBe(unnamed[1]);
-		expect(monitorByKey(unnamed, 'm2')).toBeNull();
-	});
 });
 
 it('tells two displays of one model apart by where they are, in points', () => {

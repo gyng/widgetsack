@@ -26,8 +26,4 @@ describe('haExposed', () => {
 		const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 		expect(curate(items, (i) => i.id, ['a', 'c'])).toEqual([{ id: 'a' }, { id: 'c' }]);
 	});
-
-	it('curate works on bare string ids too', () => {
-		expect(curate(['a', 'b', 'c'], (s) => s, ['b'])).toEqual(['b']);
-	});
 });

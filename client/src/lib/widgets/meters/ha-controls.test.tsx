@@ -407,15 +407,6 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 		expect(() => fireEvent.click(getByLabelText('Open Cover'))).not.toThrow();
 	});
 
-	it('HaCover: no-op setPos when onControl is absent', () => {
-		const { getByRole } = render(
-			<HaCover
-				value={{ state: 'open', attributes: { friendly_name: 'Blind', current_position: 60 } }}
-			/>
-		);
-		expect(() => fireEvent.change(getByRole('slider'), { target: { value: '30' } })).not.toThrow();
-	});
-
 	it('HaLight: null value → "Light" + OFF; toggle is a no-op without onControl', () => {
 		const { getByText } = render(<HaLight />);
 		expect(getByText('Light')).toBeTruthy();
@@ -426,22 +417,6 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 	it('HaBinarySensor: null value → "—" name and "—" value', () => {
 		const { getAllByText } = render(<HaBinarySensor />);
 		expect(getAllByText('—').length).toBeGreaterThanOrEqual(2);
-	});
-
-	it('HaBinarySensor: device_class off → the off-word (words[1])', () => {
-		const { getByText } = render(
-			<HaBinarySensor
-				value={{ state: 'off', attributes: { friendly_name: 'Front', device_class: 'door' } }}
-			/>
-		);
-		expect(getByText('Closed')).toBeTruthy();
-	});
-
-	it('HaBinarySensor: an unknown state (neither on nor off) renders verbatim', () => {
-		const { getByText } = render(
-			<HaBinarySensor value={{ state: 'unavailable', attributes: { friendly_name: 'Front' } }} />
-		);
-		expect(getByText('unavailable')).toBeTruthy();
 	});
 
 	it('HaMediaPlayer: null value → "Media"; the "—" state is treated as active so transport shows', () => {

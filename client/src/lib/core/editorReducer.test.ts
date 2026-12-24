@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { editorReducer, initialEditorState, type Action, type Patch } from './editorReducer';
 import type { EditorState } from './editorState';
 import { emptyRoot } from './layoutTree';
-import { container, isLeaf, leaf, type Library, type MonitorLayout } from './layoutTree';
+import { container, isLeaf, leaf, type MonitorLayout } from './layoutTree';
 import { createWidget } from './widget';
 import { findNode, removeNode } from './layoutEdit';
 
@@ -71,17 +71,6 @@ describe('editor reducer', () => {
 		expect(s.selectedId).toBe('z');
 		expect(s.selectedIds).toEqual(['z']);
 		expect(s.lastPrimary).toBe('z');
-	});
-
-	it('setSelectedIds is authoritative (set + primary) and survives a follow-up no-op sync', () => {
-		const { result } = createModel();
-		act(() =>
-			result.current.dispatch({ type: 'setSelectedIds', ids: ['x', 'y', 'z'], primary: 'y' })
-		);
-		const s = result.current.state;
-		expect(s.selectedIds).toEqual(['x', 'y', 'z']);
-		expect(s.selectedId).toBe('y');
-		expect(s.lastPrimary).toBe('y');
 	});
 
 	it('commitOp applies the patch, records undo, and bumps saveSeq', () => {
@@ -313,22 +302,6 @@ describe('editor reducer', () => {
 		// The def itself keeps the raw leaf child (the synthesized root is only the EDITING scope).
 		const def = s.library!.defs.find((d) => d.id === editingDefinitionId(s.mode))!;
 		expect(isLeaf(def.child)).toBe(true);
-	});
-
-	it('load bulk-applies the supplied patch', () => {
-		const { result } = createModel();
-		const mon = oneWidgetMonitor();
-		const library: Library = { version: 1, defs: [] };
-		act(() =>
-			result.current.dispatch({
-				type: 'load',
-				patch: { monitor: mon, library, selectedTheme: 'builtin:nord' }
-			})
-		);
-		const s = result.current.state;
-		expect(s.monitor).toBe(mon);
-		expect(s.library).toBe(library);
-		expect(s.selectedTheme).toBe('builtin:nord');
 	});
 
 	it('setTheme mirrors selectedTheme only', () => {

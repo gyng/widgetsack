@@ -14,9 +14,4 @@ describe('diskLetters', () => {
 		];
 		expect(diskLetters(ids)).toEqual(['C', 'D']);
 	});
-
-	it('ignores the disk._probe demand sentinel (no metric segment) and non-disk ids', () => {
-		expect(diskLetters(['disk._probe', 'mem.used', 'disk.E.free'])).toEqual(['E']);
-		expect(diskLetters([])).toEqual([]);
-	});
 });

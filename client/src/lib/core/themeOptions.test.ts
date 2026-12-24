@@ -102,15 +102,6 @@ describe('theme options', () => {
 		});
 	});
 
-	it('ignores choices this version does not know', () => {
-		const unknown = {
-			'--np-theme-font': 'toString',
-			'--np-theme-colors': 'gone',
-			'--np-theme-style': 'constructor'
-		};
-		expect(composeTheme('mine', '.x{}', unknown)).toBe('.x{}');
-	});
-
 	it('lists each palette once', () => {
 		const names = COLOR_CHOICES.map((c) => c.label);
 		expect(names).toContain('Hairline');

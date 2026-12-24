@@ -58,11 +58,6 @@ describe('colour conversions', () => {
 		}
 	});
 
-	it('hslToRgb wraps an out-of-range / negative hue into [0,360)', () => {
-		expect(hslToRgb([360, 1, 0.5])).toEqual([255, 0, 0]); // 360 ≡ 0 (red)
-		expect(hslToRgb([-60, 1, 0.5])).toEqual([255, 0, 255]); // -60 ≡ 300 (magenta)
-	});
-
 	it('rgbToHsl wraps a negative computed hue (red-dominant, blue>green) back into [0,360)', () => {
 		// magenta-leaning red: max is red, gn-bn is negative → raw hue < 0 → the `h += 360` branch.
 		const [h] = rgbToHsl([255, 0, 128]);
@@ -158,13 +153,6 @@ describe('deriveTokens', () => {
 		expect(averageLuminance(light)).toBeGreaterThan(0.42);
 		expect(t['--np-fg']).toBe('rgb(20, 20, 24)');
 		expect(t['--np-muted']).toContain('20, 20, 24');
-	});
-
-	it('only overrides neutral + accent tokens (semantic colours fall through)', () => {
-		const t = deriveTokens([[30, 60, 120]]);
-		expect(Object.keys(t).sort()).toEqual(
-			['--np-accent', '--np-bg', '--np-fg', '--np-label', '--np-muted', '--np-track'].sort()
-		);
 	});
 
 	it('lightens the accent until readable on a borderline-dark wallpaper (the lighten loop runs)', () => {

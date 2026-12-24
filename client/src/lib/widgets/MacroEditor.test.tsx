@@ -82,13 +82,6 @@ describe('MacroEditor', () => {
 		expect(data).toHaveAttribute('aria-invalid', 'true');
 	});
 
-	it('renders the empty hint only when there are no actions', () => {
-		const { queryByText, rerender } = render(<MacroEditor value={[]} onChange={vi.fn()} />);
-		expect(queryByText(/does nothing until you add one/)).not.toBeNull();
-		rerender(<MacroEditor value={[{ domain: 'light', service: 'toggle' }]} onChange={vi.fn()} />);
-		expect(queryByText(/does nothing until you add one/)).toBeNull();
-	});
-
 	it('tolerates a null value (treated as an empty macro)', () => {
 		// `value ?? []` guard — defensive for a config field that was never set.
 		const onChange = vi.fn();

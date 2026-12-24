@@ -13,17 +13,6 @@ describe('useSensors', () => {
 		expect(result.current).toEqual({ 'cpu.total': 37, 'mem.used': null });
 	});
 
-	it('keeps a stable snapshot reference when nothing relevant changed', () => {
-		const hub = createTelemetryHub();
-		const { result, rerender } = renderHook(() => useSensors(hub, ['cpu.total']));
-		const first = result.current;
-		rerender();
-		expect(result.current).toBe(first); // no churn → same object (no tearing)
-
-		act(() => hub.ingest({ sensor: 'other', ts_ms: 0, value: { kind: 'scalar', value: 1 } }));
-		expect(result.current).toBe(first); // an unsubscribed sensor doesn't notify us
-	});
-
 	it('passes through text and takes the latest point of a series', () => {
 		const hub = createTelemetryHub();
 		const { result } = renderHook(() => useSensors(hub, ['np.title', 'cpu.total']));

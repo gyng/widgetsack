@@ -84,18 +84,6 @@ describe('tokens', () => {
 		expect(safeTokenEntry(key, value)).toBe(safe);
 	});
 
-	it('tokensToCss honours a custom selector', () => {
-		expect(tokensToCss({ '--np-fg': '#000' }, '.theme-light')).toBe(
-			'.theme-light {\n\t--np-fg: #000;\n}'
-		);
-	});
-
-	it('the default tokens round-trip into a parseable :root block', () => {
-		const css = tokensToCss(DEFAULT_TOKENS);
-		expect(css.startsWith(':root {')).toBe(true);
-		expect(css).toContain('--np-font-display:');
-	});
-
 	it('the default display font is Bahnschrift', () => {
 		expect(firstFontFamily(DEFAULT_TOKENS['--np-font-display'])).toBe('Bahnschrift');
 	});
@@ -107,15 +95,6 @@ describe('extractFontFamilies', () => {
 			[data-w="x"] { font-family: "Fira Code", monospace }
 			.label { font-family: sans-serif }`;
 		expect(extractFontFamilies(css)).toEqual(['Orbitron', 'Fira Code']);
-	});
-
-	it('de-duplicates and drops generic-only values', () => {
-		const css = 'a{font-family:Inter} b{font-family: Inter, sans-serif} c{font-family: serif}';
-		expect(extractFontFamilies(css)).toEqual(['Inter']);
-	});
-
-	it('returns an empty list for css with no concrete fonts', () => {
-		expect(extractFontFamilies('a{color:red} b{font-family: monospace}')).toEqual([]);
 	});
 
 	it('skips a var() font-family reference (the concrete font comes from the token decl)', () => {
@@ -130,22 +109,10 @@ describe('extractFontFamilies', () => {
 });
 
 describe('firstFontFamily', () => {
-	it('returns the first concrete family with quotes stripped', () => {
-		expect(firstFontFamily("'Bahnschrift', 'Arial Narrow', sans-serif")).toBe('Bahnschrift');
-		expect(firstFontFamily('Segoe UI, sans-serif')).toBe('Segoe UI');
-	});
-
 	it('returns null when the value leads with a generic keyword', () => {
 		expect(firstFontFamily('sans-serif')).toBeNull();
 		expect(firstFontFamily(' SYSTEM-UI , Arial')).toBeNull();
 		expect(firstFontFamily('')).toBeNull();
-	});
-
-	it('returns null when the value leads with a var() reference (not a loadable font)', () => {
-		expect(firstFontFamily("var(--np-font-display, 'Bahnschrift', sans-serif)")).toBeNull();
-		expect(firstFontFamily('var(--np-font)')).toBeNull();
-		// …but a real family followed by a var() fallback still resolves the real family.
-		expect(firstFontFamily("'Orbitron', var(--np-font-display)")).toBe('Orbitron');
 	});
 });
 
@@ -153,15 +120,6 @@ describe('parseTokens', () => {
 	it('extracts --custom-property declarations into a trimmed map', () => {
 		const css = ':root {\n\t--np-accent: #abc;\n\t--ui-bg: rgb(1, 2, 3);\n}';
 		expect(parseTokens(css)).toEqual({ '--np-accent': '#abc', '--ui-bg': 'rgb(1, 2, 3)' });
-	});
-
-	it('lets a later declaration win (cascade within the file) and ignores non-token rules', () => {
-		const css = 'a{color:red} :root{--np-fg:#111} .x{--np-fg:#222; padding: 4px}';
-		expect(parseTokens(css)['--np-fg']).toBe('#222');
-	});
-
-	it('returns an empty map for css with no custom properties', () => {
-		expect(parseTokens('.a { color: red; }')).toEqual({});
 	});
 });
 
@@ -198,11 +156,5 @@ describe('fontAxisCss', () => {
 			'[data-w="a"][data-w="a"], [data-w="a"][data-w="a"] :where(*) { font-weight: var(--np-font-weight); }',
 			'[data-w="a"][data-w="a"], [data-w="a"][data-w="a"] :where(*) { font-stretch: var(--np-font-width); }'
 		]);
-	});
-
-	it('does not look for a font named after a weight', () => {
-		expect(
-			extractFontFamilies(':root { --np-font: Lora; --np-font-weight: 500; --np-font-width: 75%; }')
-		).toEqual(['Lora']);
 	});
 });

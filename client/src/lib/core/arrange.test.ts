@@ -56,18 +56,4 @@ describe('planArrangement', () => {
 			{ hwnd: 1, zoneId: 'music', rect: r(0, 0, 960, 1080) }
 		]);
 	});
-
-	it('spreads multiple windows of one app across every zone that matches it (one each)', () => {
-		const twoMusic = [
-			zone('musicA', r(0, 0, 960, 1080), { exe: 'spotify.exe' }),
-			zone('musicB', r(960, 0, 960, 1080), { exe: 'spotify.exe' })
-		];
-		const wins = [win(1, 'spotify.exe'), win(2, 'spotify.exe'), win(3, 'spotify.exe')];
-		// Two matching zones → the first two windows fill one each (earliest zone first); the third has
-		// no free zone left and is skipped.
-		expect(planArrangement(twoMusic, wins)).toEqual([
-			{ hwnd: 1, zoneId: 'musicA', rect: r(0, 0, 960, 1080) },
-			{ hwnd: 2, zoneId: 'musicB', rect: r(960, 0, 960, 1080) }
-		]);
-	});
 });

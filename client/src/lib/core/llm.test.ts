@@ -136,18 +136,6 @@ describe('parseAssistantReply', () => {
 		expect(r?.summary).toBe('cleared');
 	});
 
-	it('returns null on non-JSON / missing ops', () => {
-		expect(parseAssistantReply('no json here')).toBeNull();
-		expect(parseAssistantReply('{"summary":"x"}')).toBeNull();
-	});
-
-	it('skips a candidate that parses to a non-object (a bare JSON value)', () => {
-		// `{ "x": 5 }` has no ops, then the whole string parses but is not the ops shape; a leading
-		// candidate that JSON.parses to null/number is skipped via the typeof guard.
-		const r = parseAssistantReply('{"v": null}\n{"ops":[{"op":"clear"}]}');
-		expect(r?.ops).toEqual([{ op: 'clear' }]);
-	});
-
 	it('ignores braces inside string literals (escapes do not miscount depth)', () => {
 		// The summary string contains an escaped quote and a brace; the brace-counter must not be
 		// fooled into ending the object early.

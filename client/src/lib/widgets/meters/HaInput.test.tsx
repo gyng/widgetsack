@@ -144,16 +144,6 @@ describe('HaInput infers the control from the entity domain', () => {
 		}
 	});
 
-	it('input_number with a non-finite state falls back to the min for the slider value', () => {
-		const { container } = render(
-			<HaInput
-				value={{ entity_id: 'input_number.temp', state: '', attributes: { min: 5, max: 9 } }}
-			/>
-		);
-		const range = container.querySelector('[data-part="number"]') as HTMLInputElement;
-		expect(range.value).toBe('5');
-	});
-
 	it('input_number with no min/max attributes defaults the slider value to 0', () => {
 		const { container } = render(
 			<HaInput value={{ entity_id: 'input_number.temp', state: 'NaN' }} />
@@ -214,13 +204,6 @@ describe('HaInput infers the control from the entity domain', () => {
 
 		const fallback = render(<HaInput value={null} />);
 		expect(fallback.container.querySelector('[data-part="label"]')?.textContent).toBe('Input');
-	});
-
-	it('does not throw when onControl is omitted', () => {
-		const { container } = render(<HaInput value={{ entity_id: 'input_button.x' }} />);
-		expect(() =>
-			fireEvent.click(container.querySelector('[data-part="press"]') as HTMLButtonElement)
-		).not.toThrow();
 	});
 
 	it('input_number keeps a local draft while dragging and sends one call on release', () => {

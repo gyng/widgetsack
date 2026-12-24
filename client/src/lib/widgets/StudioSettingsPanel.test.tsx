@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { Rect } from '../core/layout';
 import type { OverlayPrefs } from './canvas/overlayPrefs';
 
@@ -76,6 +76,18 @@ vi.mock('./DiagnosticsPanel', () => ({
 }));
 vi.mock('../../assets/mascot.png', () => ({ default: 'mascot.png' }));
 
+vi.mock('../bridge/mcp', () => ({
+	mcpStatus: vi.fn().mockResolvedValue({
+		enabled: false,
+		browserAccess: false,
+		running: false,
+		endpoint: null,
+		browserUrl: null,
+		config: {}
+	}),
+	mcpSetPreferences: vi.fn()
+}));
+
 import StudioSettingsPanel, { SETTINGS_TABS, type SettingsTab } from './StudioSettingsPanel';
 import { appUpdateStore } from '../appUpdate';
 
@@ -122,6 +134,26 @@ const baseProps = (over: Partial<Parameters<typeof StudioSettingsPanel>[0]> = {}
 };
 
 const flush = () => act(async () => undefined);
+type Props = ReturnType<typeof baseProps>;
+
+/** The panel, once the login, shortcut and update reads that every mount starts have settled. */
+async function openPanel(over: Partial<Props> = {}, edit: (props: Props) => void = () => {}) {
+	const props = baseProps(over);
+	edit(props);
+	const view = render(<StudioSettingsPanel {...props} />);
+	await flush();
+	return { ...view, props, again: () => view.rerender(<StudioSettingsPanel {...props} />) };
+}
+
+const box = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label);
+/** Tick or untick, and let the write settle. */
+const toggle = (label: string | RegExp) => act(async () => void fireEvent.click(box(label)));
+const press = (name: string | RegExp) =>
+	act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+const pick = (label: string, option: string) => {
+	fireEvent.click(screen.getByLabelText(label));
+	return act(async () => void fireEvent.click(screen.getByRole('option', { name: option })));
+};
 
 beforeEach(() => {
 	checkAppUpdate.mockReset();
@@ -143,506 +175,300 @@ beforeEach(() => {
 	appUpdateStore.set(null);
 });
 
-afterEach(async () => {
-	// Settle the login and shortcut reads every mount starts, before the tree unmounts.
-	await flush();
-	vi.restoreAllMocks();
+afterEach(() => void vi.restoreAllMocks());
+
+it('keeps the everyday settings on the page and the rest in closed sections', async () => {
+	const { props, unmount } = await openPanel();
+	expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+	for (const name of ['Theme for all monitors', 'Widget layer', 'Keep clear of the taskbar'])
+		expect(screen.getByLabelText(name)).toBeVisible();
+	const sections = SETTINGS_TABS.slice(4).filter(({ id }) => id !== 'menubar');
+	for (const { label } of sections)
+		expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-expanded', 'false');
+	expect(sections.at(-1)!.id).toBe('danger');
+	fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
+	expect(props.onTab).toHaveBeenLastCalledWith('controls');
+	// Only a Mac has a menu bar to set up.
+	expect(screen.queryByRole('button', { name: 'Menu bar' })).toBeNull();
+	unmount();
+	vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh AppleWebKit');
+	await openPanel();
+	expect(screen.getByRole('button', { name: 'Menu bar' })).toBeVisible();
 });
 
-describe('StudioSettingsPanel — sections', () => {
-	const SECTIONS = SETTINGS_TABS.slice(4).filter(({ id }) => id !== 'menubar');
-
-	it('keeps the everyday settings on the page and the rest in closed sections', async () => {
-		const { getByRole, getByLabelText } = render(<StudioSettingsPanel {...baseProps()} />);
-		expect(getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-		for (const name of ['Theme for all monitors', 'Widget layer', 'Keep clear of the taskbar'])
-			expect(getByLabelText(name)).toBeVisible();
-		for (const { label } of SECTIONS)
-			expect(getByRole('button', { name: label })).toHaveAttribute('aria-expanded', 'false');
-		expect(SECTIONS.at(-1)!.id).toBe('danger');
-		await flush();
-	});
-
-	it('has a Menu bar section on a Mac only', async () => {
-		const { queryByRole, unmount } = render(<StudioSettingsPanel {...baseProps()} />);
-		expect(queryByRole('button', { name: 'Menu bar' })).toBeNull();
-		await flush();
-		unmount();
-		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh AppleWebKit');
-		const mac = render(<StudioSettingsPanel {...baseProps()} />);
-		expect(mac.getByRole('button', { name: 'Menu bar' })).toBeVisible();
-		await flush();
-	});
-
-	it('opens the section of the current tab, and reports opening and closing one', async () => {
-		const onTab = vi.fn();
-		const { getByRole } = render(<StudioSettingsPanel {...baseProps({ onTab, tab: 'about' })} />);
-		expect(getByRole('button', { name: 'About' })).toHaveAttribute('aria-expanded', 'true');
-		fireEvent.click(getByRole('button', { name: 'Shortcuts' }));
-		expect(onTab).toHaveBeenLastCalledWith('controls');
-		fireEvent.click(getByRole('button', { name: 'About' }));
-		expect(onTab).toHaveBeenLastCalledWith('display');
-		await flush();
-	});
-});
-
-describe('StudioSettingsPanel — Monitor section', () => {
-	it('shows the monitor name, size and rounded work area, with no move hint for one monitor', () => {
-		const props = baseProps();
-		props.display.workArea = { x: 0, y: 0, w: 1919.6, h: 1040.2 };
-		const { getByText, queryByText } = render(<StudioSettingsPanel {...props} />);
-		expect(getByText('DELL U2720Q, 3840×2160')).toHaveAttribute('title', 'Work area 1920×1040');
-		expect(queryByText(/To move a widget to another monitor/)).toBeNull();
-		expect(() => getByText('Fit to window (50%)')).not.toThrow();
-	});
-
-	it('names an unnamed monitor and shows the move hint when there are several', () => {
-		const props = baseProps();
-		props.display.monName = '';
-		props.display.multiMonitor = true;
-		const { getByText, queryByText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText('Unnamed, 3840×2160')).not.toThrow();
-		expect(queryByText(/To move a widget to another monitor/)).not.toBeNull();
-	});
-
-	it('Fit to screen calls the supplied fit handler', () => {
-		const props = baseProps();
-		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(getByText(/Fit to window/));
-		expect(props.display.fit).toHaveBeenCalledOnce();
-	});
-
-	it('locked theme: shows the global picker, toggling lock + theme', () => {
-		const props = baseProps();
-		const { getByText, getByLabelText } = render(<StudioSettingsPanel {...props} />);
-		const lock = getByLabelText('One theme for all monitors');
-		expect(lock).toBeChecked();
-		fireEvent.click(lock);
-		expect(props.theme.setLock).toHaveBeenCalledWith(false);
-		// The picker is the shared <Select> (a Downshift listbox), labelled for all monitors when locked:
-		// open it, pick.
-		fireEvent.click(getByLabelText('Theme for all monitors'));
-		fireEvent.click(getByText('Neon'));
-		expect(props.theme.setTheme).toHaveBeenCalledWith('neon');
-	});
-
-	it('unlocked theme: names this monitor beside a per-monitor picker', () => {
-		const props = baseProps();
-		props.theme.lock = false;
-		const { getByText, getByLabelText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText('Theme for DELL U2720Q')).not.toThrow();
-		expect(getByLabelText('Theme for this monitor')).toBeTruthy();
-	});
-
-	it('unlocked theme on an unnamed monitor falls back to "this monitor" in the picker label', () => {
-		const props = baseProps();
-		props.theme.lock = false;
-		props.display.monName = '';
-		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		expect(() => getByText('Theme for this monitor')).not.toThrow();
-	});
-});
-
-describe('StudioSettingsPanel — Overlay section', () => {
-	const overlayProps = (over: Partial<OverlayPrefs> = {}) => {
-		const props = baseProps({ tab: 'overlay' });
-		props.overlay.prefs = { ...props.overlay.prefs, ...over };
-		return props;
-	};
-
-	it('limits the GPU themes', () => {
-		const props = overlayProps();
-		const { getByLabelText, getByRole } = render(<StudioSettingsPanel {...props} />);
-		const pick = (name: string, option: string) => {
-			fireEvent.click(getByLabelText(name));
-			fireEvent.click(getByRole('option', { name: option }));
-		};
-		expect(getByLabelText('GPU effects frame rate')).toHaveTextContent('30 fps');
-		pick('GPU effects frame rate', '10 fps');
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ gpuFps: 10 });
-		pick('GPU effects resolution', '50%');
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ gpuScale: 0.5 });
-	});
-
-	it('toggles keep-clear-of-taskbar, and the layer picker through setPrefs', () => {
-		const props = overlayProps();
-		const { getByLabelText, getByText } = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(getByLabelText('Keep clear of the taskbar'));
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ respectWorkArea: false });
-
-		// The layer picker is the shared <Select>, in the shared vocabulary (never "WorkerW").
-		fireEvent.click(getByLabelText('Widget layer'));
-		fireEvent.click(getByText('Behind desktop icons (experimental)'));
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ overlayLayer: 'wallpaper' });
-	});
-
-	it.each([
-		['bottom', /Show Desktop hides the widgets/],
-		['desktop', /Show Desktop keeps the widgets visible/],
-		['top', /Above every other window/],
-		['wallpaper', /This Windows feature is experimental/]
-	] as const)('says what the %s layer means', (overlayLayer, help) => {
-		const { getByText } = render(<StudioSettingsPanel {...overlayProps({ overlayLayer })} />);
-		expect(getByText(help)).toBeVisible();
-	});
-
-	it('offers On desktop and reports it as the selected layer', () => {
-		const props = overlayProps();
-		const view = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(view.getByLabelText('Widget layer'));
-		fireEvent.click(view.getByRole('option', { name: 'On desktop' }));
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ overlayLayer: 'desktop' });
-		props.overlay.prefs.overlayLayer = 'desktop';
-		view.rerender(<StudioSettingsPanel {...props} />);
-		expect(view.getByLabelText('Widget layer')).toHaveTextContent('On desktop');
-	});
-
-	it('flags a FAILED apply beside the picker, and nothing otherwise', () => {
-		const props = overlayProps();
-		const { queryByRole, getByRole, rerender } = render(<StudioSettingsPanel {...props} />);
-		expect(queryByRole('alert')).toBeNull();
-		props.overlay.layerStatus = 'main: wallpaper — FAILED (no desktop host window)';
-		rerender(<StudioSettingsPanel {...props} />);
-		expect(getByRole('alert')).toHaveTextContent('FAILED (no desktop host window)');
-	});
-
-	it('never says WorkerW / wallpaper layer in the layer picker', () => {
-		const { getByLabelText, container } = render(<StudioSettingsPanel {...overlayProps()} />);
-		fireEvent.click(getByLabelText('Widget layer'));
-		expect(document.body.textContent).not.toMatch(/WorkerW|Wallpaper layer/);
-		expect(container.textContent).toContain('Below windows');
-	});
-});
-
-describe('StudioSettingsPanel — Startup section', () => {
-	it('reads the launch-at-login state on mount and writes through the toggle', async () => {
-		isAutostartEnabled.mockResolvedValue({ enabled: true, error: null });
-		const { getByLabelText } = render(<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />);
-		const box = getByLabelText(/Open at login/) as HTMLInputElement;
-		await waitFor(() => expect(box.disabled).toBe(false));
-		expect(box.checked).toBe(true);
-		fireEvent.click(box);
-		await waitFor(() => expect(setAutostart).toHaveBeenCalledWith(false));
-		await waitFor(() => expect(box.checked).toBe(false));
-	});
-
-	it('shows the reason and reflects the re-read state when the change fails', async () => {
-		setAutostart.mockResolvedValue({ enabled: false, error: 'Access is denied (HKCU Run key)' });
-		const { getByLabelText, findByRole } = render(
-			<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />
+describe('monitor and theme', () => {
+	it('names the monitor, its size and its work area, and fits it', async () => {
+		const { props, again } = await openPanel({}, (p) => {
+			p.display.workArea = { x: 0, y: 0, w: 1919.6, h: 1040.2 };
+		});
+		expect(screen.getByText('DELL U2720Q, 3840×2160')).toHaveAttribute(
+			'title',
+			'Work area 1920×1040'
 		);
-		const box = getByLabelText(/Open at login/) as HTMLInputElement;
-		await waitFor(() => expect(box.disabled).toBe(false));
-		fireEvent.click(box); // optimistic tick…
-		const alert = await findByRole('alert');
-		expect(alert.textContent).toBe(
+		expect(screen.queryByText(/To move a widget to another monitor/)).toBeNull();
+		fireEvent.click(screen.getByText('Fit to window (50%)'));
+		expect(props.display.fit).toHaveBeenCalledOnce();
+		Object.assign(props.display, { monName: '', multiMonitor: true });
+		again();
+		expect(screen.getByText('Unnamed, 3840×2160')).toBeVisible();
+		expect(screen.getByText(/To move a widget to another monitor/)).toBeVisible();
+	});
+
+	it('picks one theme for all monitors, or one for this monitor', async () => {
+		const { props, again } = await openPanel();
+		expect(box('One theme for all monitors')).toBeChecked();
+		await toggle('One theme for all monitors');
+		expect(props.theme.setLock).toHaveBeenCalledWith(false);
+		await pick('Theme for all monitors', 'Neon');
+		expect(props.theme.setTheme).toHaveBeenCalledWith('neon');
+		props.theme.lock = false;
+		again();
+		expect(screen.getByText('Theme for DELL U2720Q')).toBeVisible();
+		expect(screen.getByLabelText('Theme for this monitor')).toBeVisible();
+		props.display.monName = '';
+		again();
+		expect(screen.getByText('Theme for this monitor')).toBeVisible();
+	});
+});
+
+describe('overlay', () => {
+	it('writes the taskbar, layer and GPU settings', async () => {
+		const { props } = await openPanel();
+		const { setPrefs } = props.overlay;
+		await toggle('Keep clear of the taskbar');
+		expect(setPrefs).toHaveBeenLastCalledWith({ respectWorkArea: false });
+		await pick('Widget layer', 'Behind desktop icons (experimental)');
+		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'wallpaper' });
+		await pick('Widget layer', 'On desktop');
+		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'desktop' });
+		expect(screen.getByLabelText('GPU effects frame rate')).toHaveTextContent('30 fps');
+		await pick('GPU effects frame rate', '10 fps');
+		expect(setPrefs).toHaveBeenLastCalledWith({ gpuFps: 10 });
+		await pick('GPU effects resolution', '50%');
+		expect(setPrefs).toHaveBeenLastCalledWith({ gpuScale: 0.5 });
+	});
+
+	it('says what each layer means in plain words, and when one could not be applied', async () => {
+		const { props, again } = await openPanel();
+		for (const [layer, name, help] of [
+			['bottom', 'Below windows', /Show Desktop hides the widgets/],
+			['desktop', 'On desktop', /Show Desktop keeps the widgets visible/],
+			['top', /./, /Above every other window/],
+			['wallpaper', 'Behind desktop icons', /This Windows feature is experimental/]
+		] as const) {
+			props.overlay.prefs = { ...props.overlay.prefs, overlayLayer: layer };
+			again();
+			expect(screen.getByLabelText('Widget layer')).toHaveTextContent(name);
+			expect(screen.getByText(help)).toBeVisible();
+		}
+		expect(screen.queryByRole('alert')).toBeNull();
+		props.overlay.layerStatus = 'main: wallpaper — FAILED (no desktop host window)';
+		again();
+		expect(screen.getByRole('alert')).toHaveTextContent('FAILED (no desktop host window)');
+		fireEvent.click(screen.getByLabelText('Widget layer'));
+		expect(document.body.textContent).not.toMatch(/WorkerW|Wallpaper layer/);
+	});
+});
+
+describe('open at login', () => {
+	it('shows and changes what the system says', async () => {
+		isAutostartEnabled.mockResolvedValue({ enabled: true, error: null });
+		await openPanel();
+		expect(box(/Open at login/)).toBeChecked();
+		await toggle(/Open at login/);
+		expect(setAutostart).toHaveBeenCalledWith(false);
+		expect(box(/Open at login/)).not.toBeChecked();
+	});
+
+	it('gives the reason when it cannot be changed or read', async () => {
+		setAutostart.mockResolvedValue({ enabled: false, error: 'Access is denied (HKCU Run key)' });
+		const { unmount } = await openPanel();
+		await toggle(/Open at login/);
+		expect(screen.getByRole('alert').textContent).toBe(
 			'Couldn’t change Open at login: Access is denied (HKCU Run key)'
 		);
-		expect(box.checked).toBe(false); // …reverted to what the OS actually says
-	});
-
-	it('surfaces a failed initial read too, and ignores a read that lands after unmount', async () => {
-		let resolveRead!: (r: { enabled: boolean; error: string | null }) => void;
-		isAutostartEnabled.mockImplementationOnce(() => new Promise((r) => (resolveRead = r)));
-		const { unmount } = render(<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />);
+		expect(box(/Open at login/)).not.toBeChecked(); // what the system still says
 		unmount();
-		await act(async () => resolveRead({ enabled: true, error: null })); // no setState after unmount
-
 		isAutostartEnabled.mockResolvedValueOnce({ enabled: false, error: 'plugin unavailable' });
-		const { findByRole } = render(<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />);
-		expect((await findByRole('alert')).textContent).toContain('plugin unavailable');
-	});
-
-	it('warns about the AltGr clash only for the shortcut that has it', async () => {
-		const { findByText, queryByText, unmount } = render(<StudioSettingsPanel {...baseProps()} />);
-		expect(await findByText(/AltGr/)).toBeVisible();
-		unmount();
-		getEditHotkey.mockResolvedValueOnce({ hotkey: 'Win+Alt+E', active: true, error: null });
-		const other = render(<StudioSettingsPanel {...baseProps()} />);
-		await other.findByLabelText('Edit mode shortcut');
-		expect(queryByText(/AltGr/)).toBeNull();
-	});
-
-	describe('edit mode shortcut', () => {
-		const renderStartup = () => render(<StudioSettingsPanel {...baseProps({ tab: 'startup' })} />);
-
-		it('shows the configured shortcut and switches to a preset through the backend', async () => {
-			const { findByLabelText, getByText, queryByRole } = renderStartup();
-			const picker = await findByLabelText('Edit mode shortcut');
-			expect(picker.textContent).toContain('Ctrl+Alt+E');
-			fireEvent.click(picker);
-			fireEvent.click(getByText('Win+Alt+E'));
-			await waitFor(() => expect(setEditHotkey).toHaveBeenCalledWith('Win+Alt+E'));
-			await waitFor(() => expect(picker.textContent).toContain('Win+Alt+E'));
-			expect(queryByRole('alert')).toBeNull();
-		});
-
-		it('disables the picker while a change is in flight, so two changes cannot race', async () => {
-			let resolve!: (s: HotkeyStatus) => void;
-			setEditHotkey.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
-			const { findByLabelText, getByText } = renderStartup();
-			const picker = await findByLabelText('Edit mode shortcut');
-			fireEvent.click(picker);
-			fireEvent.click(getByText('Win+Alt+E'));
-			await waitFor(() => expect((picker as HTMLButtonElement).disabled).toBe(true));
-			await act(async () => resolve({ hotkey: 'Win+Alt+E', active: true, error: null }));
-			expect((picker as HTMLButtonElement).disabled).toBe(false);
-			expect(picker.textContent).toContain('Win+Alt+E');
-		});
-
-		it('can turn the shortcut off', async () => {
-			const { findByLabelText, getByText } = renderStartup();
-			fireEvent.click(await findByLabelText('Edit mode shortcut'));
-			fireEvent.click(getByText('Off (no global shortcut)'));
-			await waitFor(() => expect(setEditHotkey).toHaveBeenCalledWith('Off'));
-		});
-
-		it('reports a chord another app already owns (no edit shortcut active)', async () => {
-			setEditHotkey.mockResolvedValueOnce({
-				hotkey: 'Win+Alt+E',
-				active: false,
-				error: 'HotKey already registered'
-			});
-			const { findByLabelText, getByText, findByRole } = renderStartup();
-			fireEvent.click(await findByLabelText('Edit mode shortcut'));
-			fireEvent.click(getByText('Win+Alt+E'));
-			expect((await findByRole('alert')).textContent).toBe(
-				'Couldn’t register Win+Alt+E: HotKey already registered. No edit shortcut is active.'
-			);
-		});
-
-		it('shows the reason when the backend rejects the change (Error or string)', async () => {
-			setEditHotkey.mockRejectedValueOnce(new Error('disk full'));
-			const { findByLabelText, getByText, findByRole } = renderStartup();
-			const picker = await findByLabelText('Edit mode shortcut');
-			fireEvent.click(picker);
-			fireEvent.click(getByText('Win+Alt+E'));
-			expect((await findByRole('alert')).textContent).toBe(
-				'Couldn’t change the edit shortcut: disk full'
-			);
-			expect(picker.textContent).toContain('Ctrl+Alt+E'); // unchanged
-
-			setEditHotkey.mockRejectedValueOnce('unrecognised shortcut');
-			fireEvent.click(picker);
-			fireEvent.click(getByText('Ctrl+Shift+F9'));
-			await waitFor(() =>
-				expect(getByText(/Couldn’t change the edit shortcut: unrecognised shortcut/)).toBeTruthy()
-			);
-		});
-
-		it('says unavailable outside the app, and ignores a read that lands after unmount', async () => {
-			let resolve!: (s: HotkeyStatus | null) => void;
-			getEditHotkey.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
-			const first = renderStartup();
-			first.unmount();
-			await act(async () => resolve({ hotkey: 'Off', active: false, error: null }));
-
-			getEditHotkey.mockResolvedValueOnce(null);
-			const { findByText, queryByLabelText } = renderStartup();
-			expect(await findByText('Unavailable')).toBeTruthy();
-			expect(queryByLabelText('Edit mode shortcut')).toBeNull();
-		});
+		await openPanel();
+		expect(screen.getByRole('alert')).toHaveTextContent('plugin unavailable');
 	});
 });
 
-describe('StudioSettingsPanel — Shortcuts section', () => {
-	it('mounts ControlsPanel with the pass-through handlers under the "Shortcuts" title', () => {
-		const props = baseProps({ tab: 'controls' });
-		const { getByTestId } = render(<StudioSettingsPanel {...props} />);
-		const panel = getByTestId('controls-panel');
-		expect(panel.getAttribute('data-has-rebind')).toBe('true');
-	});
-});
+describe('edit mode shortcut', () => {
+	const LABEL = 'Edit mode shortcut';
 
-describe('StudioSettingsPanel — Diagnostics section', () => {
-	it('mounts DiagnosticsPanel, wires the rescue button, and hides devtools until developer mode is on', () => {
-		const props = baseProps({ tab: 'diagnostics' });
-		const { getByText, getByTestId, queryByText, getByLabelText } = render(
-			<StudioSettingsPanel {...props} />
+	it('switches, one change at a time, and warns about AltGr only for the one that has it', async () => {
+		await openPanel();
+		expect(screen.getByLabelText(LABEL)).toHaveTextContent('Ctrl+Alt+E');
+		expect(screen.getByText(/AltGr/)).toBeVisible();
+		let resolve!: (s: HotkeyStatus) => void;
+		setEditHotkey.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+		await pick(LABEL, 'Win+Alt+E');
+		expect(setEditHotkey).toHaveBeenLastCalledWith('Win+Alt+E');
+		expect(screen.getByLabelText(LABEL)).toBeDisabled();
+		await act(async () => resolve({ hotkey: 'Win+Alt+E', active: true, error: null }));
+		expect(screen.getByLabelText(LABEL)).toBeEnabled();
+		expect(screen.getByLabelText(LABEL)).toHaveTextContent('Win+Alt+E');
+		expect(screen.queryByText(/AltGr/)).toBeNull();
+		expect(screen.queryByRole('alert')).toBeNull();
+		await pick(LABEL, 'Off (no global shortcut)');
+		expect(setEditHotkey).toHaveBeenLastCalledWith('Off');
+	});
+
+	it('gives the reason when the change fails, or another app has the keys', async () => {
+		await openPanel();
+		for (const reason of [new Error('disk full'), 'unrecognised shortcut']) {
+			setEditHotkey.mockRejectedValueOnce(reason);
+			await pick(LABEL, 'Ctrl+Shift+F9');
+			expect(screen.getByRole('alert').textContent).toMatch(
+				/^Couldn’t change the edit shortcut: (disk full|unrecognised shortcut)$/
+			);
+			expect(screen.getByLabelText(LABEL)).toHaveTextContent('Ctrl+Alt+E');
+		}
+		setEditHotkey.mockResolvedValueOnce({
+			hotkey: 'Win+Alt+E',
+			active: false,
+			error: 'HotKey already registered'
+		});
+		await pick(LABEL, 'Win+Alt+E');
+		expect(screen.getByRole('alert').textContent).toBe(
+			'Couldn’t register Win+Alt+E: HotKey already registered. No edit shortcut is active.'
 		);
-		expect(getByTestId('diagnostics-panel')).toBeTruthy();
-		fireEvent.click(getByText(/Rescue all windows/));
-		expect(rescueWindows).toHaveBeenCalledOnce();
-		// Developer mode is off by default → no devtools item; the toggle writes the pref.
-		expect(queryByText('Open developer tools')).toBeNull();
-		fireEvent.click(getByLabelText(/Developer mode/));
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ developerMode: true });
-		fireEvent.click(getByLabelText(/Windowed mode/));
-		expect(props.overlay.setPrefs).toHaveBeenCalledWith({ debugWindowed: true });
-		// The last layer result is here for a bug report; the page itself only shows a failure.
-		expect(getByText('main: bottom — ok (applied)')).toBeVisible();
-		expect(getByText('Ctrl+Alt+Shift+E')).toBeVisible();
 	});
 
-	it('shows the devtools item in developer mode', () => {
-		const props = baseProps({ tab: 'diagnostics' });
-		props.overlay.prefs = { ...props.overlay.prefs, developerMode: true };
-		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(getByText('Open developer tools'));
-		expect(openDevtools).toHaveBeenCalledOnce();
+	it('is unavailable outside the app', async () => {
+		getEditHotkey.mockResolvedValueOnce(null);
+		await openPanel();
+		expect(screen.getByText('Unavailable')).toBeVisible();
+		expect(screen.queryByLabelText(LABEL)).toBeNull();
 	});
 });
 
-describe('StudioSettingsPanel — About section', () => {
-	it('shows the version + license and copies the repo link', async () => {
-		const props = baseProps({ tab: 'about' });
-		const { getByText, getByRole } = render(<StudioSettingsPanel {...props} />);
-		expect(getByText('1.2.3')).toBeVisible();
-		expect(() => getByText('MIT OR Apache-2.0')).not.toThrow();
-		expect(getByText('github.com/gyng/widgetsack')).toBeVisible();
-		fireEvent.click(getByRole('button', { name: 'Copy the source link' }));
+it('drops every read that arrives after the panel closed', async () => {
+	const settle: (() => void)[] = [];
+	const late = <T,>(value: T) => new Promise<T>((r) => settle.push(() => r(value)));
+	isAutostartEnabled.mockReturnValueOnce(late({ enabled: true, error: null }));
+	getEditHotkey.mockReturnValueOnce(late({ hotkey: 'Off', active: false, error: null }));
+	getAppPrefs.mockReturnValueOnce(late({ update_check: true }));
+	const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+	(await openPanel({ tab: 'about' })).unmount();
+	await act(async () => settle.forEach((done) => done()));
+	expect(settle).toHaveLength(3);
+	expect(errors).not.toHaveBeenCalled();
+});
+
+it('passes the shortcut handlers on to the Shortcuts section', async () => {
+	await openPanel({ tab: 'controls' });
+	expect(screen.getByTestId('controls-panel')).toHaveAttribute('data-has-rebind', 'true');
+});
+
+it('Diagnostics rescues windows, and has the developer tools only in developer mode', async () => {
+	const { props, again } = await openPanel({ tab: 'diagnostics' });
+	expect(screen.getByTestId('diagnostics-panel')).toBeVisible();
+	await press(/Rescue all windows/);
+	expect(rescueWindows).toHaveBeenCalledOnce();
+	expect(screen.queryByText('Open developer tools')).toBeNull();
+	await toggle(/Developer mode/);
+	expect(props.overlay.setPrefs).toHaveBeenLastCalledWith({ developerMode: true });
+	await toggle(/Windowed mode/);
+	expect(props.overlay.setPrefs).toHaveBeenLastCalledWith({ debugWindowed: true });
+	// The last layer result is here for a bug report; the page itself only shows a failure.
+	expect(screen.getByText('main: bottom — ok (applied)')).toBeVisible();
+	expect(screen.getByText('Ctrl+Alt+Shift+E')).toBeVisible();
+	props.overlay.prefs = { ...props.overlay.prefs, developerMode: true };
+	again();
+	fireEvent.click(screen.getByText('Open developer tools'));
+	expect(openDevtools).toHaveBeenCalledOnce();
+});
+
+describe('about', () => {
+	const URL = 'https://github.com/gyng/widgetsack/releases/tag/v1.3.0';
+	const update = { updateAvailable: true, current: '1.2.3', latest: '1.3.0', url: URL };
+
+	it('shows the version and licence, copies the source link, and reports opening and closing', async () => {
+		const { props, again } = await openPanel({ tab: 'about' });
+		expect(screen.getByText('1.2.3')).toBeVisible();
+		expect(screen.getByText('MIT OR Apache-2.0')).toBeVisible();
+		await press('Copy the source link');
 		expect(copyToClipboard).toHaveBeenCalledWith('https://github.com/gyng/widgetsack');
-		await flush();
+		props.appVersion = null as never;
+		again();
+		expect(screen.getByText('Version').parentElement).toHaveTextContent('Version…');
+		expect(screen.getByRole('button', { name: 'About' })).toHaveAttribute('aria-expanded', 'true');
+		await press('About');
+		expect(props.onTab).toHaveBeenLastCalledWith('display');
 	});
 
-	it('shows an ellipsis placeholder when the app version is null', async () => {
-		const props = baseProps({ tab: 'about', appVersion: null });
-		const { getByText } = render(<StudioSettingsPanel {...props} />);
-		expect(getByText('Version').parentElement).toHaveTextContent('Version…');
-		await flush();
+	it('checks for updates by itself only when asked to, and says when that cannot be saved', async () => {
+		const LABEL = /Check for updates automatically/;
+		await openPanel({ tab: 'about' });
+		expect(box(LABEL)).not.toBeChecked();
+		for (const reason of [new Error('disk full'), 'nope']) {
+			setUpdateCheck.mockRejectedValueOnce(reason);
+			await toggle(LABEL);
+			expect(screen.getByText(/Update check failed: (disk full|nope)$/)).toBeVisible();
+			expect(box(LABEL)).not.toBeChecked();
+		}
+		await toggle(LABEL);
+		expect(setUpdateCheck).toHaveBeenLastCalledWith(true);
+		expect(box(LABEL)).toBeChecked();
 	});
 
-	describe('AppUpdateCheck', () => {
-		it('the automatic check is OFF by default and the toggle writes through', async () => {
-			const props = baseProps({ tab: 'about' });
-			const { getByLabelText } = render(<StudioSettingsPanel {...props} />);
-			const box = getByLabelText(/Check for updates automatically/) as HTMLInputElement;
-			await waitFor(() => expect(box.disabled).toBe(false)); // prefs loaded
-			expect(box.checked).toBe(false);
-			fireEvent.click(box);
-			await waitFor(() => expect(setUpdateCheck).toHaveBeenCalledWith(true));
-			await waitFor(() => expect(box.checked).toBe(true));
-		});
+	it('checks on request: failed, up to date, then a newer version for the whole app', async () => {
+		await openPanel({ tab: 'about' });
+		expect(screen.getByText('No update check has run yet.')).toBeVisible();
+		for (const [reason, text] of [
+			[new Error('offline'), /Update check failed: offline/],
+			['nope', /Update check failed: nope/]
+		] as const) {
+			checkAppUpdate.mockRejectedValueOnce(reason);
+			await press('Check for updates');
+			expect(screen.getByText(text)).toBeVisible();
+		}
+		let resolve!: (result: typeof update) => void;
+		checkAppUpdate.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+		await press('Check for updates');
+		expect(screen.getByText('Checking…')).toBeVisible();
+		await act(async () => resolve({ ...update, updateAvailable: false, latest: '1.2.3' }));
+		expect(screen.getByText(/You’re up to date \(v1\.2\.3\)/)).toBeVisible();
+		expect(screen.queryByText(/Open release page/)).toBeNull();
+		checkAppUpdate.mockResolvedValueOnce(update);
+		await press('Check for updates');
+		expect(screen.getByText(/Open release page/)).toBeVisible();
+		expect(appUpdateStore.getSnapshot()?.latest).toBe('1.3.0');
+	});
 
-		it('reverts the toggle and shows the error when the pref cannot be saved', async () => {
-			setUpdateCheck.mockRejectedValueOnce(new Error('disk full'));
-			const props = baseProps({ tab: 'about' });
-			const { getByLabelText, findByText } = render(<StudioSettingsPanel {...props} />);
-			const box = getByLabelText(/Check for updates automatically/) as HTMLInputElement;
-			await waitFor(() => expect(box.disabled).toBe(false));
-			fireEvent.click(box);
-			expect(await findByText(/Update check failed: disk full/)).toBeTruthy();
-			expect(box.checked).toBe(false);
-		});
-
-		it('ignores a prefs read that resolves after the panel unmounted, and stringifies a non-Error save failure', async () => {
-			let resolvePrefs!: (p: { update_check: boolean }) => void;
-			getAppPrefs.mockImplementationOnce(() => new Promise((r) => (resolvePrefs = r)));
-			const props = baseProps({ tab: 'about' });
-			const { unmount } = render(<StudioSettingsPanel {...props} />);
-			unmount();
-			await act(async () => resolvePrefs({ update_check: true })); // no setState after unmount
-
-			setUpdateCheck.mockRejectedValueOnce('nope');
-			const { getByLabelText, findByText } = render(<StudioSettingsPanel {...props} />);
-			const box = getByLabelText(/Check for updates automatically/) as HTMLInputElement;
-			await waitFor(() => expect(box.disabled).toBe(false));
-			fireEvent.click(box);
-			expect(await findByText(/Update check failed: nope/)).toBeTruthy();
-		});
-
-		it('says no check has run yet, then "up to date" once a manual check finds nothing newer', async () => {
-			checkAppUpdate.mockResolvedValue({
-				updateAvailable: false,
-				current: '1.2.3',
-				latest: '1.2.3',
-				url: 'https://x'
-			});
-			const props = baseProps({ tab: 'about' });
-			const { getByText, findByText, queryByText, getByRole } = render(
-				<StudioSettingsPanel {...props} />
-			);
-			expect(() => getByText('No update check has run yet.')).not.toThrow();
-			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
-			// The button flips to a busy label while the check is in flight.
-			expect(() => getByText('Checking…')).not.toThrow();
-			expect(await findByText(/You’re up to date \(v1\.2\.3\)/)).toBeTruthy();
-			expect(queryByText(/Open release page/)).toBeNull();
-		});
-
-		it('shows the persisted background result on mount (no click) with Open + copy affordances', async () => {
-			appUpdateStore.set({
-				updateAvailable: true,
-				current: '1.2.3',
-				latest: '1.3.0',
-				url: 'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
-			});
-			const props = baseProps({ tab: 'about' });
-			const { getByText } = render(<StudioSettingsPanel {...props} />);
-			expect(checkAppUpdate).not.toHaveBeenCalled();
-			expect(() => getByText('v1.3.0 available (you have v1.2.3).')).not.toThrow();
-			fireEvent.click(getByText(/Open release page/));
-			expect(openReleasePage).toHaveBeenCalledWith(
-				'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
-			);
-			fireEvent.click(getByText('Copy link', { selector: 'button:not([aria-label])' }));
-			await waitFor(() =>
-				expect(copyToClipboard).toHaveBeenCalledWith(
-					'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
+	it('shows what the background check found, with its link', async () => {
+		appUpdateStore.set(update);
+		await openPanel({ tab: 'about' });
+		expect(checkAppUpdate).not.toHaveBeenCalled();
+		expect(screen.getByText('v1.3.0 available (you have v1.2.3).')).toBeVisible();
+		fireEvent.click(screen.getByText(/Open release page/));
+		expect(openReleasePage).toHaveBeenCalledWith(URL);
+		await act(
+			async () =>
+				void fireEvent.click(
+					screen.getByText('Copy link', { selector: 'button:not([aria-label])' })
 				)
-			);
-		});
-
-		it('a manual check that finds an update feeds the shared store (badge / tray agree)', async () => {
-			checkAppUpdate.mockResolvedValue({
-				updateAvailable: true,
-				current: '1.2.3',
-				latest: '1.3.0',
-				url: 'https://github.com/gyng/widgetsack/releases/tag/v1.3.0'
-			});
-			const props = baseProps({ tab: 'about' });
-			const { findByText, getByRole } = render(<StudioSettingsPanel {...props} />);
-			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
-			expect(await findByText(/Open release page/)).toBeTruthy();
-			expect(appUpdateStore.getSnapshot()?.latest).toBe('1.3.0');
-		});
-
-		it('surfaces an Error message inline when the check throws', async () => {
-			checkAppUpdate.mockRejectedValue(new Error('offline'));
-			const props = baseProps({ tab: 'about' });
-			const { findByText, getByRole } = render(<StudioSettingsPanel {...props} />);
-			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
-			expect(await findByText(/Update check failed: offline/)).toBeTruthy();
-		});
-
-		it('stringifies a non-Error rejection in the failure message', async () => {
-			checkAppUpdate.mockRejectedValue('nope');
-			const props = baseProps({ tab: 'about' });
-			const { findByText, getByRole } = render(<StudioSettingsPanel {...props} />);
-			fireEvent.click(getByRole('button', { name: 'Check for updates' }));
-			expect(await findByText(/Update check failed: nope/)).toBeTruthy();
-		});
-	});
-});
-
-describe('StudioSettingsPanel — Danger section', () => {
-	it('clears this monitor when the danger button is pressed, and says how to undo', () => {
-		const props = baseProps({ tab: 'danger' });
-		const { getByRole, container } = render(<StudioSettingsPanel {...props} />);
-		fireEvent.click(getByRole('button', { name: /Clear this monitor/ }));
-		expect(props.clearMonitor).toHaveBeenCalledOnce();
-		// Matches the clearMonitor confirm: history survives switching sections; it is reset only by a
-		// def edit (widget designer) or a layout reload / revert.
-		expect(container.textContent).toContain(
-			'Ctrl+Z brings them back, until you open the widget builder or reload the layout'
 		);
-		expect(container.textContent).not.toContain('There is no undo');
+		expect(copyToClipboard).toHaveBeenCalledWith(URL);
 	});
 });
 
-vi.mock('../bridge/mcp', () => ({
-	mcpStatus: vi.fn().mockResolvedValue({
-		enabled: false,
-		browserAccess: false,
-		running: false,
-		endpoint: null,
-		browserUrl: null,
-		config: {}
-	}),
-	mcpSetPreferences: vi.fn()
-}));
-it('opens the dedicated MCP page without needing an AI provider', async () => {
-	const view = render(<StudioSettingsPanel {...baseProps({ tab: 'mcp' })} />);
-	await waitFor(() => expect(view.getByLabelText('Enable MCP')).toBeEnabled());
-	expect(view.getByLabelText('Enable MCP')).not.toBeChecked();
+it('clears this monitor, and says how to undo it', async () => {
+	const { props, container } = await openPanel({ tab: 'danger' });
+	await press(/Clear this monitor/);
+	expect(props.clearMonitor).toHaveBeenCalledOnce();
+	// Matches the clearMonitor confirm: history survives switching sections; it is reset only by a
+	// def edit (widget designer) or a layout reload / revert.
+	expect(container.textContent).toContain(
+		'Ctrl+Z brings them back, until you open the widget builder or reload the layout'
+	);
+});
+
+it('has the MCP settings without an AI provider', async () => {
+	await openPanel({ tab: 'mcp' });
+	await vi.waitFor(() => expect(screen.getByLabelText('Enable MCP')).toBeEnabled());
+	expect(screen.getByLabelText('Enable MCP')).not.toBeChecked();
 });

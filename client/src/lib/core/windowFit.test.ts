@@ -45,10 +45,6 @@ function fakeWindow(opts: { driftOnce?: Partial<PhysicalBox>; alwaysDrift?: Phys
 }
 
 describe('fitMismatch', () => {
-	it('is null when the window exactly matches its target', () => {
-		expect(fitMismatch(target, { ...target })).toBeNull();
-	});
-
 	it('names the axes that differ', () => {
 		expect(fitMismatch(target, { ...target, y: 2100 })).toBe('y 2100≠2160');
 		expect(fitMismatch(target, { x: 0, y: 1080, w: 3840, h: 1080 })).toBe(

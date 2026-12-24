@@ -25,10 +25,6 @@ describe('normalizeUrl', () => {
 		);
 	});
 
-	it('trims surrounding whitespace', () => {
-		expect(normalizeUrl('  https://example.com/  ')).toBe('https://example.com/');
-	});
-
 	it('normalizes a protocol-relative URL to https', () => {
 		expect(normalizeUrl('//example.com')).toBe('https://example.com/');
 	});

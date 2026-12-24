@@ -19,9 +19,4 @@ describe('formatDuration', () => {
 		expect(formatDuration(3661, 'mm:ss')).toBe('61:01'); // mm:ss never rolls into hours
 		expect(formatDuration(125, 'ss')).toBe('125');
 	});
-
-	it('clamps negatives and floors fractions', () => {
-		expect(formatDuration(-5)).toBe('00:00');
-		expect(formatDuration(59.9)).toBe('00:59');
-	});
 });

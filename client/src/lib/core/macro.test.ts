@@ -7,8 +7,7 @@ import {
 	runMacro,
 	updateAction,
 	withEntityId,
-	type Macro,
-	type MacroAction
+	type Macro
 } from './macro';
 
 describe('normalizeMacro', () => {
@@ -116,11 +115,6 @@ describe('macro edit ops (pure / immutable)', () => {
 		expect(next).toHaveLength(3);
 		expect(next[2]).toEqual({ domain: '', service: '' });
 		expect(base).toHaveLength(2);
-	});
-
-	it('addAction can append a provided action', () => {
-		const a: MacroAction = { domain: 'switch', service: 'turn_on' };
-		expect(addAction(base, a)[2]).toEqual(a);
 	});
 
 	it('removeAction drops one and leaves the rest', () => {

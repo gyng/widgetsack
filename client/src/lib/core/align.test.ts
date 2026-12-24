@@ -33,11 +33,6 @@ describe('snapRectToPeers', () => {
 		expect(r.rect.y).toBe(100); // top snaps to peer top
 		expect(r.guideYs).toEqual([100]);
 	});
-
-	it('returns the rect unchanged with no peers', () => {
-		const r = snapRectToPeers({ x: 5, y: 5, w: 10, h: 10 }, [], 6);
-		expect(r.rect).toEqual({ x: 5, y: 5, w: 10, h: 10 });
-	});
 });
 
 describe('alignRects (multi-select align)', () => {

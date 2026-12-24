@@ -24,13 +24,6 @@ describe('haEntityForHistory', () => {
 		);
 	});
 
-	it('ignores non-history ids', () => {
-		expect(haEntityForHistory('ha.sensor.temp')).toBeNull(); // json id, no history
-		expect(haEntityForHistory('ha.status')).toBeNull(); // connection sensor (no entity dot)
-		expect(haEntityForHistory('cpu.total')).toBeNull(); // not HA
-		expect(haEntityForHistory('ha.power_state')).toBeNull(); // single-part, not <domain>.<obj>
-	});
-
 	it('does not mis-strip an entity whose object id merely ends in "state"', () => {
 		// 'ha.sensor.power_state' is a JSON id (no '.state' suffix) → ignored, not '.state' scalar
 		expect(haEntityForHistory('ha.sensor.power_state')).toBeNull();

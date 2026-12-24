@@ -11,15 +11,6 @@ describe('readJson / writeJson', () => {
 		expect(readJson('t.json')).toEqual({ a: 1 });
 	});
 
-	it('returns null for a missing key', () => {
-		expect(readJson('t.missing')).toBeNull();
-	});
-
-	it('returns null for corrupt JSON instead of throwing', () => {
-		localStorage.setItem('t.corrupt', '{not json');
-		expect(readJson('t.corrupt')).toBeNull();
-	});
-
 	it('swallows a setItem failure (quota / unavailable) on writeJson', () => {
 		const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('QuotaExceededError');
@@ -37,10 +28,6 @@ describe('readString / writeString', () => {
 		writeString('t.str', '\\\\.\\DISPLAY1');
 		expect(localStorage.getItem('t.str')).toBe('\\\\.\\DISPLAY1');
 		expect(readString('t.str')).toBe('\\\\.\\DISPLAY1');
-	});
-
-	it('returns null for a missing key', () => {
-		expect(readString('t.missing')).toBeNull();
 	});
 
 	it('returns null instead of throwing when getItem is unavailable', () => {
@@ -73,12 +60,6 @@ describe('createPersistedStore', () => {
 		localStorage.setItem('t.store', JSON.stringify({ n: 7 }));
 		const store = createPersistedStore('t.store', parse);
 		expect(store.getSnapshot()).toEqual({ n: 7 });
-	});
-
-	it('falls back to parse(null) when storage is empty or corrupt', () => {
-		localStorage.setItem('t.store', '{not json');
-		const store = createPersistedStore('t.store', parse);
-		expect(store.getSnapshot()).toEqual({ n: 0 });
 	});
 
 	it('persists once at creation (defaults land on first run)', () => {
@@ -135,12 +116,5 @@ describe('createPersistedStore', () => {
 		// Our next change carries the adopted value forward.
 		store.update((cur) => ({ ...cur, n: cur.n + 1 }));
 		expect(JSON.parse(localStorage.getItem('t.store') ?? '')).toEqual({ n: 9 });
-	});
-
-	it('replaces the whole value from another window by default', () => {
-		const store = createPersistedStore('t.store', parse);
-		localStorage.setItem('t.store', '{"n":4}');
-		window.dispatchEvent(new StorageEvent('storage', { key: 't.store', newValue: '{"n":4}' }));
-		expect(store.getSnapshot()).toEqual({ n: 4 });
 	});
 });

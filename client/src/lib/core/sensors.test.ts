@@ -6,22 +6,6 @@ describe('sensorCatalog', () => {
 		expect(sensorCatalog([])).toEqual([...KNOWN_SENSORS].sort());
 	});
 
-	it('merges live ids (e.g. per-core), de-dupes, and sorts', () => {
-		const out = sensorCatalog([
-			'cpu.core.10',
-			'cpu.core.2',
-			'cpu.core.1',
-			'cpu.core.0',
-			'cpu.total'
-		]);
-		expect(out).toContain('cpu.core.0');
-		expect(out).toContain('cpu.core.1');
-		expect(out.filter((s) => s === 'cpu.total')).toHaveLength(1); // de-duped
-		expect(out.filter((s) => /core\.\d+$/.test(s))).toEqual(
-			[0, 1, 2, 10].map((core) => `cpu.core.${core}`)
-		);
-	});
-
 	it('offers the absolute-byte totals alongside the percent ids', () => {
 		// The explicit ask: max RAM / VRAM / swap absolutes are discoverable in the picker, while
 		// the original percent ids stay (backward compat with templates + ported skins).

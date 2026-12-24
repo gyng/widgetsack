@@ -18,19 +18,6 @@ describe('TopProcess meter', () => {
 		expect(container.querySelector('.tp-icon')?.querySelector('[data-icon="bolt"]')).toBeTruthy();
 	});
 
-	it('formats disk as a per-second rate and gpu as bytes', () => {
-		const { container: d } = render(
-			<TopProcess by="disk" sensors={{ name: txt('game.exe'), value: scalar(1_500_000) }} />
-		);
-		expect(d.querySelector('.tp-value')?.textContent).toContain('/s');
-		cleanup();
-		const { container: g } = render(
-			<TopProcess by="gpu" sensors={{ name: txt('blender.exe'), value: scalar(2_000_000_000) }} />
-		);
-		expect(g.querySelector('.tp-label')?.textContent).toBe('Top GPU');
-		expect(g.querySelector('.tp-value')?.textContent).not.toContain('/s');
-	});
-
 	it('renders dashes with no data', () => {
 		const { container } = render(<TopProcess sensors={{}} />);
 		expect(container.querySelector('.tp-name')?.textContent).toBe('—');

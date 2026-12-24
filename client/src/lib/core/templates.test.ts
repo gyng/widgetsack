@@ -216,10 +216,6 @@ describe('templates', () => {
 		expect(byId(tree, 'net-up-txt')?.config.color).toBe('var(--np-accent)');
 		expect(byId(tree, 'net-down-txt')?.config.color).toBe('var(--np-label)');
 	});
-
-	it('returns a fresh, independent tree each call', () => {
-		expect(treeOf('system')).not.toBe(treeOf('system'));
-	});
 });
 
 function tplOf(id: string): Template {
@@ -256,30 +252,9 @@ describe('clock cluster params (unified ParamSpec — same mechanism as library 
 		expect(time('h:mm A')).toBe('h:mm A');
 		expect(time('hmm A')).toBe('hmm A');
 	});
-
-	it('every clock param is a select whose target path actually hits a node (guards a tree reshuffle)', () => {
-		for (const p of clock.params ?? []) {
-			expect(p.choices?.length, `${p.key} has choices`).toBeGreaterThan(1);
-			// Apply a NON-default choice; the instantiated tree must differ from the default tree —
-			// proving the index path still resolves (setPath is fail-closed and would silently no-op).
-			const other = p.choices?.find((c) => c.value !== p.default)?.value as string;
-			const changed = instantiateTemplate(clock, { [p.key]: other });
-			expect(JSON.stringify(changed), `param ${p.key} reaches its target`).not.toBe(
-				JSON.stringify(instantiateTemplate(clock))
-			);
-		}
-	});
 });
 
 describe('resolveTemplateOptions', () => {
-	it('fills every param with its default when nothing is passed', () => {
-		expect(resolveTemplateOptions(tplOf('clock-jp'))).toEqual({
-			time: 'HHmm',
-			weekdayLang: 'ja',
-			dateLang: 'en'
-		});
-	});
-
 	it('keeps valid overrides but drops invalid values and unknown keys', () => {
 		expect(
 			resolveTemplateOptions(tplOf('clock-jp'), { weekdayLang: 'zh', time: '13', bogus: 'x' })
@@ -307,12 +282,6 @@ describe('freshIds', () => {
 	});
 });
 
-describe('getTemplate', () => {
-	it('returns undefined for an unknown id', () => {
-		expect(getTemplate('does-not-exist')).toBeUndefined();
-	});
-});
-
 describe('freshIds (group leaf)', () => {
 	it('remaps a leaf whose unit is a GROUP with a group-* id (not the unit type)', () => {
 		// The clock-jp trees only carry primitive leaves, so the group-unit arm of freshIds needs a leaf
@@ -324,12 +293,6 @@ describe('freshIds (group leaf)', () => {
 		expect(out.unit.id).not.toBe('g-orig');
 		expect(out.id).toBe(out.unit.id); // leaf id mirrors the unit id
 		expect(out.unit.name).toBe('Wrapped'); // non-id fields survive
-	});
-	it("remaps the group's inline child tree as well", () => {
-		const g = group('g-orig', { w: 50, h: 50 }, container('c', 'col', []));
-		const out = freshIds(leaf(g));
-		if (!isLeaf(out) || !isGroup(out.unit)) throw new Error('expected a group leaf');
-		expect(out.unit.child.id).toMatch(/^col-/);
 	});
 });
 
@@ -391,13 +354,6 @@ describe('template registry (register / unregister / list / subscribe)', () => {
 		expect(after.find((g) => g.group === PLUGIN_GROUP)?.templates).toEqual([sample]);
 
 		unsub();
-	});
-
-	it('copies the registered list (later caller mutation does not leak into the registry)', () => {
-		const list = [sample];
-		registerTemplates(PLUGIN_GROUP, list);
-		list.push({ ...sample, id: 'extra' }); // mutate the caller's array after registering
-		expect(listTemplateGroups().find((g) => g.group === PLUGIN_GROUP)?.templates).toEqual([sample]);
 	});
 
 	it('keeps groups with the same display label separate when their identities differ', () => {

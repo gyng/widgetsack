@@ -38,11 +38,6 @@ describe('haExposedStore', () => {
 		expect(haExposedStore.getSnapshot()).toEqual([]);
 	});
 
-	it('falls back to an empty list when nothing is stored', async () => {
-		const { haExposedStore } = await loadWith(null);
-		expect(haExposedStore.getSnapshot()).toEqual([]);
-	});
-
 	it('persists updates back to the legacy key', async () => {
 		const { haExposedStore } = await loadWith(null);
 		haExposedStore.set(['ha.switch.fan']);

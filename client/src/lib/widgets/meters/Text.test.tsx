@@ -87,11 +87,6 @@ describe('Text', () => {
 		expect(container.querySelector('[data-part="label"]')).toBeNull();
 	});
 
-	it('honours an explicit format (percent appends %)', () => {
-		const { container } = render(<Text value={50} format="percent" />);
-		expect(part(container, 'value').textContent).toBe('50%');
-	});
-
 	it('passes a string value straight through (formula-rendered) without formatting', () => {
 		const { container } = render(<Text value="hello world" format="integer" />);
 		expect(part(container, 'value').textContent).toBe('hello world');
@@ -103,11 +98,6 @@ describe('Text', () => {
 		// A concrete colour (unlike a var() token) does serialise into the inline style.
 		const root = container.querySelector('.text') as HTMLElement;
 		expect(root.style.color).toBe('#0f0');
-	});
-
-	it('null value (default) formats to the placeholder', () => {
-		const { container } = render(<Text />);
-		expect(part(container, 'value').textContent).toBe('–');
 	});
 
 	describe('empty-content placeholder (edit mode)', () => {

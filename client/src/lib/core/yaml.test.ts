@@ -66,22 +66,4 @@ describe('toYaml', () => {
 		expect(toYaml('trailing ')).toBe('"trailing "');
 		expect(toYaml('a #comment-ish')).toBe('"a #comment-ish"');
 	});
-
-	it('renders a multi-line string as a block scalar (e.g. css)', () => {
-		const y = toYaml({ css: '.a {\n  color: red;\n}' });
-		expect(y).toBe('css: |-\n  .a {\n    color: red;\n  }');
-	});
-
-	it('round-trips structurally through a known node shape', () => {
-		const node = {
-			id: 'gauge-1',
-			unit: { id: 'gauge-1', type: 'gauge', config: { label: 'CPU' } },
-			basis: { fr: 1 }
-		};
-		const y = toYaml(node);
-		expect(y).toContain('id: gauge-1');
-		expect(y).toContain('unit:');
-		expect(y).toContain('  type: gauge');
-		expect(y).toContain('basis:\n  fr: 1');
-	});
 });

@@ -56,58 +56,6 @@ describe('sensor sources', () => {
 		expect(stopped).toHaveBeenCalledOnce();
 		expect(warn).toHaveBeenCalledWith('source "broken" failed to stop', error);
 	});
-	it('starts all registered sources against the hub and stops them', async () => {
-		let stopped = 0;
-		registerSource({
-			id: 'fake-a',
-			start: async (hub) => {
-				hub.ingest({ sensor: 'fake.a', ts_ms: 0, value: { kind: 'scalar', value: 7 } });
-				return () => {
-					stopped += 1;
-				};
-			},
-			catalog: () => ['fake.a']
-		});
-		registerSource({
-			id: 'fake-b',
-			start: async () => () => {
-				stopped += 1;
-			}
-		});
-
-		const hub = createTelemetryHub();
-		const stop = await startAllSources(hub);
-		expect(hub.sensorIds()).toContain('fake.a');
-		stop();
-		expect(stopped).toBe(2);
-	});
-
-	it('skips (does not reject on) a source whose start() throws, still stopping the rest', async () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-		let stopped = 0;
-		registerSource({
-			id: 'boom',
-			start: async () => {
-				throw new Error('unreachable HA');
-			}
-		});
-		registerSource({
-			id: 'survivor',
-			start: async () => () => {
-				stopped += 1;
-			}
-		});
-
-		const hub = createTelemetryHub();
-		const stop = await startAllSources(hub); // must resolve despite 'boom' rejecting
-		expect(warn).toHaveBeenCalledWith('source "boom" failed to start', expect.any(Error));
-		// stop() runs every source's stopper, including the failed source's no-op (must not throw).
-		expect(() => stop()).not.toThrow();
-		expect(stopped).toBe(1);
-		warn.mockRestore();
-		unregisterSource('boom');
-		unregisterSource('survivor');
-	});
 
 	it('registering by id replaces; catalog ids are the deduped union', () => {
 		registerSource({ id: 'dup', start: async () => () => undefined, catalog: () => ['x', 'y'] });

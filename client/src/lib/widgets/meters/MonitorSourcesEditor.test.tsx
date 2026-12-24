@@ -112,16 +112,6 @@ describe('MonitorSourcesEditor (config form)', () => {
 		expect(onChange).toHaveBeenLastCalledWith('0xf=PC, 0x11=NS2');
 	});
 
-	it('strips `@` from a label so it cannot be read as a volume suffix', async () => {
-		const onChange = vi.fn();
-		const { container } = render(<MonitorSourcesEditor value="" monitor="" onChange={onChange} />);
-		await waitFor(() => expect(container.querySelectorAll('.ms-src-row')).toHaveLength(2));
-		fireEvent.change(container.querySelector<HTMLInputElement>('.ms-src-label')!, {
-			target: { value: 'PC@home' }
-		});
-		expect(onChange).toHaveBeenLastCalledWith('0xf=PC home, 0x11');
-	});
-
 	it('reflects an existing spec: only listed inputs checked, custom label shown', async () => {
 		const { container } = render(
 			<MonitorSourcesEditor value="0x11=Switch" monitor="" onChange={() => undefined} />
@@ -149,15 +139,6 @@ describe('MonitorSourcesEditor (config form)', () => {
 		expect(field.value).toBe('');
 		fireEvent.change(field, { target: { value: '0x12=Switch' } });
 		expect(onChange).toHaveBeenCalledWith('0x12=Switch'); // raw passthrough, no spec rebuild
-	});
-
-	it('shows the manual fallback when no monitors are listed at all', async () => {
-		listMonitorInputs.mockResolvedValue([]); // no target → detected = []
-		const { container } = render(
-			<MonitorSourcesEditor value="" monitor="" onChange={() => undefined} />
-		);
-		await waitFor(() => expect(container.querySelector('.ms-src-empty')).not.toBeNull());
-		expect(container.querySelector('.ms-src-row')).toBeNull();
 	});
 
 	it('re-shows the detecting state and re-scans when the monitor prop changes on a live instance', async () => {

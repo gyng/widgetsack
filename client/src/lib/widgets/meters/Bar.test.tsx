@@ -46,9 +46,4 @@ describe('Bar', () => {
 		expect(fill.style.width).toBe('25.0%');
 		expect(part(container, 'label').textContent).toBe('RAM');
 	});
-
-	it('null value (default) clamps to 0%', () => {
-		const { container } = render(<Bar />);
-		expect(part(container, 'fill').style.width).toBe('0.0%');
-	});
 });

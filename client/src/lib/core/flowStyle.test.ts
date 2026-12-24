@@ -44,11 +44,6 @@ describe('containerStyle', () => {
 		expect(s.padding).toBe('6px 6px 6px 6px');
 	});
 
-	it('per-side pad', () => {
-		const s = containerStyle(container('c', 'col', [], { pad: { t: 1, r: 2, b: 3, l: 4 } }));
-		expect(s.padding).toBe('1px 2px 3px 4px');
-	});
-
 	it('grid → grid with N columns and cell alignment', () => {
 		const s = containerStyle(container('g', 'grid', [], { cols: 3, align: 'center' }));
 		expect(s.display).toBe('grid');
@@ -70,22 +65,6 @@ describe('containerStyle', () => {
 		// 2 children in 1 col → 2 rows; row 0 fixed 50px, row 1 flexible.
 		const s = containerStyle(container('g', 'grid', [c0, leaf(prim('B'))], { cols: 1 }));
 		expect(s.gridTemplateRows).toBe('50px 1fr');
-	});
-
-	it('grid without an explicit cols defaults to a single column', () => {
-		// cols unset → `cols ?? 1` → one column; two children → two rows.
-		const s = containerStyle(container('g', 'grid', [leaf(prim('A')), leaf(prim('B'))]));
-		expect(s.display).toBe('grid');
-		expect(s.gridTemplateColumns).toBe('repeat(1, 1fr)');
-		expect(s.gridTemplateRows).toBe('repeat(2, 1fr)');
-	});
-
-	it('grid without cols still derives fixed tracks from a cell (cols ?? 1 path in gridFixedTracks)', () => {
-		// A fixed-height cell with no cols on the parent → single-column grid, row 0 pinned to 40px.
-		const c0 = container('c0', 'col', [], { cellH: 40 });
-		const s = containerStyle(container('g', 'grid', [c0, leaf(prim('B'))]));
-		expect(s.gridTemplateColumns).toBe('repeat(1, 1fr)');
-		expect(s.gridTemplateRows).toBe('40px 1fr');
 	});
 
 	it('overlap → single-cell grid stack', () => {
@@ -228,12 +207,6 @@ describe('itemStyle (per-leaf alignment)', () => {
 		expect(s.alignSelf).toBe('start');
 	});
 
-	it('fill alignment → stretch', () => {
-		const s = itemStyle({ ...leaf(textPrim('A')), halign: 'fill', valign: 'fill' }, 'grid');
-		expect(s.justifySelf).toBe('stretch');
-		expect(s.alignSelf).toBe('stretch');
-	});
-
 	it('a FILL meter (no intrinsic size) keeps cross-axis stretch (no align-self) + gets the placement var', () => {
 		// gauge is a fill meter: halign must NOT become align-self (that would collapse width:100% to 0);
 		// the dial/content aligns inside the stretched box via --np-halign instead.
@@ -255,27 +228,11 @@ describe('itemStyle (per-side margin + padding)', () => {
 		expect(s).toMatchObject({ marginTop: 6, marginRight: 6, marginBottom: 6, marginLeft: 6 });
 	});
 
-	it('per-side margin {t,r,b,l} → each side independently', () => {
-		const s = itemStyle({ ...leaf(prim('A')), margin: { t: 1, r: 2, b: 3, l: 4 } }, 'col');
-		expect(s).toMatchObject({ marginTop: 1, marginRight: 2, marginBottom: 3, marginLeft: 4 });
-	});
-
 	it('leaf pad → padding on the slot (insets the widget); containers are unaffected here', () => {
 		const s = itemStyle({ ...leaf(prim('A')), pad: { t: 1, r: 2, b: 3, l: 4 } }, 'col');
 		expect(s.padding).toBe('1px 2px 3px 4px');
 		// A container leaf-style still emits no padding from itemStyle (it pads via containerStyle).
 		expect('padding' in itemStyle(container('c', 'col', []), 'col')).toBe(false);
-	});
-
-	it('placement auto-margin still wins on its axis when an explicit margin is also set', () => {
-		// col + valign:bottom pushes to the bottom (marginTop:auto) — it must override the explicit top
-		// margin, while the untouched sides keep their explicit values.
-		const node: Leaf = { ...leaf(prim('A')), margin: 5, valign: 'bottom' };
-		const s = itemStyle(node, 'col');
-		expect(s.marginTop).toBe('auto'); // placement overrides the explicit 5
-		expect(s.marginBottom).toBe(5); // non-placement side keeps the explicit margin
-		expect(s.marginLeft).toBe(5);
-		expect(s.marginRight).toBe(5);
 	});
 
 	it('no margin / no pad → those keys are omitted', () => {

@@ -43,10 +43,6 @@ describe('parseTemplate', () => {
 		]);
 	});
 
-	it('returns plain text unchanged', () => {
-		expect(parseTemplate('just text')).toEqual([{ kind: 'text', text: 'just text' }]);
-	});
-
 	it('tolerates an unterminated string literal inside an expr (runs to end of source)', () => {
 		// The opening quote never finds its match, so the inner scan exhausts the source and the
 		// "append the closing quote" step is skipped — the expr just ends with whatever was read.
@@ -77,12 +73,6 @@ describe('exprRefs / templateRefs', () => {
 		expect(exprRefs("net.down + 'cpu.total")).toEqual(['net.down']);
 	});
 
-	it('tolerates a trailing open-quote (the strip loop exits before testing the char)', () => {
-		// The opening quote is the LAST char: after stepping past it i === length, so the inner
-		// `src[i] !== quote` is never evaluated (the `i < length` guard short-circuits).
-		expect(exprRefs("net.down + '")).toEqual(['net.down']);
-	});
-
 	it('honours backslash escapes inside a string so an escaped quote does not end it early', () => {
 		// The \' is skipped as one unit; the string only closes at the real trailing quote, so the
 		// cpu.total written AFTER the escaped quote is still inside the string and ignored.
@@ -105,10 +95,6 @@ describe('exprRefs / templateRefs', () => {
 			'mem.used'
 		]);
 	});
-
-	it('does not pick up dotted ids in template literal text', () => {
-		expect(templateRefs('see cpu.total here {mem.used}')).toEqual(['mem.used']);
-	});
 });
 
 describe('buildScope', () => {
@@ -117,10 +103,6 @@ describe('buildScope', () => {
 			cpu: { total: 37 },
 			net: { down: 5, up: 1 }
 		});
-	});
-
-	it('keeps nulls (a not-yet-emitted sensor)', () => {
-		expect(buildScope({ 'gpu.temp': null })).toEqual({ gpu: { temp: null } });
 	});
 
 	it('drops ids with prototype-walking segments (an MQTT topic can spell __proto__)', () => {

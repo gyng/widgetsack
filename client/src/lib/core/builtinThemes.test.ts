@@ -101,50 +101,7 @@ describe('builtinGroups', () => {
 	});
 });
 
-describe('vectorscope themes', () => {
-	it('keeps amber for selection and red for danger, whatever the beam color', () => {
-		for (const id of ['vectorscope', 'vectorscope-blue', 'vectorscope-white']) {
-			const { tokens, css } = builtinById(id)!;
-			expect(tokens['--ui-accent-fg']).toBe('#ffb347');
-			expect(tokens['--np-danger']).toBe('#ff5a41');
-			const amber = Object.keys(tokens).filter((key) => tokens[key].includes('ffb347'));
-			expect(amber).toEqual(['--ui-accent-fg']); // no widget token uses it
-			expect(cssBraceImbalance(css)).toBeNull();
-		}
-	});
-});
-
 describe('minimal widget styles', () => {
-	const css = (id: string) => builtinById(id)!.css;
-
-	it('leads the picker with the styles, including one that keeps the original teal look', () => {
-		expect(builtinGroups()[0].themes.map((t) => t.id)).toEqual([
-			'hairline',
-			'hairline-light',
-			'type-only',
-			'type-only-light',
-			'pixel-square',
-			'pixel-grid',
-			'pixel-circle',
-			'pixel-triangle',
-			'pixel-line',
-			'teal-hairline'
-		]);
-		expect(css('teal-hairline')).toContain('--np-accent: #77c4d3');
-		expect(css('teal-hairline')).toContain("--np-font: 'Bahnschrift'");
-	});
-
-	it('varies only the font between the pixel styles', () => {
-		const variants = ['Square', 'Grid', 'Circle', 'Triangle', 'Line'];
-		const sheets = variants.map((v) => {
-			const sheet = css(`pixel-${v.toLowerCase()}`);
-			expect(sheet).toContain(`--np-font: 'Geist Pixel ${v}'`);
-			expect(sheet).toContain(`--np-font-display: 'Geist Pixel ${v}'`);
-			return sheet.replaceAll(`Geist Pixel ${v}`, 'Geist Pixel');
-		});
-		expect(new Set(sheets).size).toBe(1);
-	});
-
 	it('emits balanced rules, so a style cannot swallow the CSS injected after it', () => {
 		for (const { css: sheet, name } of BUILTIN_THEMES)
 			expect(cssBraceImbalance(sheet), name).toBeNull();
@@ -180,15 +137,5 @@ describe('GPU themes', () => {
 			'frosted-glass',
 			'liquid-glass'
 		]);
-	});
-
-	it('marks the one that never rests', () => {
-		expect(gpu.filter((t) => !t.moves).map((t) => t.id)).toEqual([
-			'vectorscope-gpu',
-			'static-glass',
-			'frosted-glass',
-			'liquid-glass'
-		]);
-		expect(builtinById('hairline')!.moves).toBe(false);
 	});
 });

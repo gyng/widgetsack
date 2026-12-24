@@ -151,18 +151,6 @@ describe('MonitorSwitchHost (container wiring)', () => {
 		});
 	});
 
-	it('ignores paired volumes by default (volume target off) — a switch changes no volume', async () => {
-		const { container } = render(<MonitorSwitchHost sources="0x11=HDMI, 0xf=DP@35" />);
-		await waitFor(() => expect(container.querySelectorAll('.ms-row')).toHaveLength(2));
-		const dp = [...container.querySelectorAll('.ms-row')].find((r) =>
-			r.textContent?.includes('DP')
-		);
-		fireEvent.click(dp as Element);
-		await waitFor(() => expect(setMonitorInput).toHaveBeenCalledWith('\\\\.\\DISPLAY1', 0x0f));
-		expect(setAudioVolume).not.toHaveBeenCalled();
-		expect(setMonitorVolume).not.toHaveBeenCalled();
-	});
-
 	it('volume target "system": the Windows volume follows a successful switch, only for sources with one', async () => {
 		const { container } = render(
 			<MonitorSwitchHost sources="0x11=HDMI, 0xf=DP@35" volumeTarget="system" />

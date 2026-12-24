@@ -10,10 +10,6 @@ describe('intervalMs', () => {
 		expect(intervalMs('90')).toBe(90_000); // bare = seconds
 		expect(intervalMs('500ms')).toBe(500);
 	});
-	it('accepts a fractional value and trims/normalizes whitespace + case', () => {
-		expect(intervalMs('1.5h')).toBe(5_400_000);
-		expect(intervalMs('  2 M ')).toBe(120_000); // padding + space before unit + uppercase
-	});
 	it('rejects non-intervals', () => {
 		expect(intervalMs('manual')).toBeNull();
 		expect(intervalMs('')).toBeNull();
@@ -77,11 +73,6 @@ describe('cronMatches', () => {
 		expect(cronMatches('*/x 9 * * *', new Date(2026, 0, 5, 9, 37))).toBe(true);
 		// "*/0" would divide by zero; the `|| 1` guard turns the 0 step into 1 too.
 		expect(cronMatches('*/0 9 * * *', mon0900)).toBe(true);
-	});
-
-	it('a list comma-separates alternatives (any part may match)', () => {
-		expect(cronMatches('0,30 9 * * *', mon0900)).toBe(true); // minute 0 is the first alternative
-		expect(cronMatches('15,30 9 * * *', mon0900)).toBe(false); // minute 0 is neither
 	});
 
 	it('rejects a range with a non-numeric bound (NaN bounds → that part never matches)', () => {

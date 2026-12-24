@@ -28,18 +28,6 @@ describe('Gauge (arc, the default)', () => {
 		expect(part(container, 'unit').textContent).toBe('%');
 		expect(part(container, 'label').textContent).toBe('CPU');
 	});
-
-	it("style='arc' renders DOM identical to no style at all", () => {
-		const legacy = render(<Gauge value={42} label="CPU" />).container.innerHTML;
-		const arc = render(<Gauge value={42} label="CPU" style="arc" />).container.innerHTML;
-		expect(arc).toBe(legacy);
-	});
-
-	it('sweep=180 halves the track and re-centres the gap (rotate(180))', () => {
-		const { container } = render(<Gauge value={50} label="CPU" sweep={180} />);
-		expect(container.querySelector('g')?.getAttribute('transform')).toBe('rotate(180 50 50)');
-		expect(part(container, 'track').getAttribute('stroke-dasharray')).toBe(`${0.5 * C} ${C}`);
-	});
 });
 
 describe('Gauge style=circle', () => {

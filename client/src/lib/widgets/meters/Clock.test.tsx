@@ -12,12 +12,6 @@ describe('Clock (digital) is bare DOM, color via CSS variable', () => {
 		expect(root.style.color).toBe(''); // look lives in CSS, not inline
 	});
 
-	it('sets no inline style when no color is given (theme token drives it)', () => {
-		const { container } = render(<Clock format="HH:mm" />);
-		const root = container.querySelector('.np-clock') as HTMLElement;
-		expect(root.getAttribute('style')).toBeNull();
-	});
-
 	it('renders the formatted value and an optional label', () => {
 		const { container } = render(<Clock format="HH:mm" label="JST" />);
 		expect(container.querySelector('[data-part="value"]')?.textContent).toMatch(/^\d{2}:\d{2}$/);

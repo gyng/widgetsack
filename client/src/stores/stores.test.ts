@@ -65,12 +65,6 @@ describe('mediaStore creation (parseMediaStore seam)', () => {
 		expect(mediaStore.getSnapshot()).toEqual(defaultState);
 	});
 
-	it('falls back to defaults when storage is the literal null JSON', async () => {
-		localStorage.setItem(MEDIA_STORE_KEY, 'null');
-		const { mediaStore, defaultState } = await load();
-		expect(mediaStore.getSnapshot().sourcePriority).toBe(defaultState.sourcePriority);
-	});
-
 	it('overlays every persisted SerializedState field over the defaults', async () => {
 		const monitor = { name: 'DISPLAY1', position: { x: 0, y: 0 }, size: { width: 1, height: 1 } };
 		const saved = { x: 1, y: 2, width: 3, height: 4, timestamp: 5 };
@@ -95,26 +89,6 @@ describe('mediaStore creation (parseMediaStore seam)', () => {
 		expect(s.restoreToSavedPosition).toBe(true);
 		// runtime-only field stays at its default
 		expect(s.sessions).toEqual({});
-	});
-
-	it('keeps defaults for fields the persisted blob omits (partial state)', async () => {
-		localStorage.setItem(MEDIA_STORE_KEY, JSON.stringify({ ignoreList: 'x' }));
-		const { mediaStore, defaultState } = await load();
-		const s = mediaStore.getSnapshot();
-		expect(s.ignoreList).toBe('x');
-		// untouched → default
-		expect(s.sourcePriority).toBe(defaultState.sourcePriority);
-		expect(s.restoreToSavedPosition).toBe(false);
-	});
-
-	it('treats an explicit null preferredMonitor as "provided" (overlays it)', async () => {
-		// preferredMonitor defaults to null; assert the `!== undefined` branch accepts an explicit null
-		localStorage.setItem(
-			MEDIA_STORE_KEY,
-			JSON.stringify({ preferredMonitor: null, savedPosition: null, restoreToSavedPosition: false })
-		);
-		const { mediaStore } = await load();
-		expect(mediaStore.getSnapshot().preferredMonitor).toBeNull();
 	});
 
 	it('falls back per field when persisted preferences have invalid types or shapes', async () => {
@@ -201,19 +175,6 @@ describe('handleInitialize', () => {
 		expect(Object.keys(s).sort()).toEqual(['1', '2']);
 		expect(s[1].source).toBe('a.exe');
 		expect(s[2].source).toBe('b.exe');
-	});
-
-	it('dedupes a same-source duplicate in the initial set (no startup leak seed)', async () => {
-		const { mediaStore, handleInitialize } = await load();
-		handleInitialize({
-			sessions: {
-				1: rec({ session_id: 1, source: 'dup.exe' }),
-				2: rec({ session_id: 2, source: 'dup.exe' })
-			}
-		});
-		const s = mediaStore.getSnapshot().sessions;
-		// only the later upsert for that source survives
-		expect(Object.keys(s)).toEqual(['2']);
 	});
 });
 

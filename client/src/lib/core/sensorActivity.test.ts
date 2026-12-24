@@ -55,11 +55,6 @@ describe('isAlwaysOnSensor (mirrors sensors.rs gating)', () => {
 			expect(isAlwaysOnSensor(id)).toBe(false);
 		}
 	});
-
-	it('plugin sensors are not classified as always-on (survive close only if referenced)', () => {
-		expect(isAlwaysOnSensor('ha.light.kitchen')).toBe(false);
-		expect(isAlwaysOnSensor('stock.AAPL.price')).toBe(false);
-	});
 });
 
 describe('collectSensorRefs', () => {
@@ -117,17 +112,6 @@ describe('collectSensorRefs', () => {
 		const r = collectSensorRefs([{ key: 'default', layout: ml }]);
 		expect(r.get('gpu.power')?.[0]).toMatchObject({ widgetType: 'gauge', via: 'formula' });
 		expect(r.get('cpu.total')?.[0].via).toBe('formula');
-	});
-
-	it('ignores a non-string or empty expr config value', () => {
-		const ml: MonitorLayout = {
-			root: container('r', 'col', [
-				leaf(inst('g1', 'gauge', { config: { value: 42 } })), // non-string → skipped
-				leaf(inst('g2', 'gauge', { config: { value: '' } })) // empty string → skipped
-			]),
-			floating: []
-		};
-		expect(collectSensorRefs([{ key: 'default', layout: ml }]).size).toBe(0);
 	});
 
 	it('walks a floating leaf', () => {

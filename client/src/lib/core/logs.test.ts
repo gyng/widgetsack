@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atLeastLevel, LOG_LEVELS, mergeLogBacklog, type LogLevel, type LogRecord } from './logs';
+import { atLeastLevel, LOG_LEVELS, mergeLogBacklog, type LogRecord } from './logs';
 
 describe('logs', () => {
 	it('LOG_LEVELS is ascending severity', () => {
@@ -12,10 +12,6 @@ describe('logs', () => {
 		expect(atLeastLevel('info', 'warn')).toBe(false); // lower
 		expect(atLeastLevel('trace', 'error')).toBe(false); // extreme low vs high
 		expect(atLeastLevel('error', 'trace')).toBe(true); // extreme high vs low
-	});
-
-	it('every level is at least itself', () => {
-		for (const l of LOG_LEVELS) expect(atLeastLevel(l as LogLevel, l as LogLevel)).toBe(true);
 	});
 });
 

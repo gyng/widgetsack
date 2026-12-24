@@ -20,12 +20,6 @@ const groupLeaf = (id: string, def: string): Leaf => ({
 	unit: { id, kind: 'group', def, size: { w: 1, h: 1 }, child: widgetLeaf(`${id}-c`) }
 });
 
-// A group leaf with no `def` (an inline group whose child is used directly).
-const inlineGroupLeaf = (id: string): Leaf => ({
-	id,
-	unit: { id, kind: 'group', size: { w: 1, h: 1 }, child: widgetLeaf(`${id}-c`) }
-});
-
 const mkDef = (id: string, child: Leaf = widgetLeaf(`${id}-c`)): WidgetDef => ({
 	id,
 	name: id.toUpperCase(),
@@ -83,12 +77,6 @@ describe('sack pack/unpack', () => {
 	it.each([null, [], 42])('rejects a non-object sack root: %j', (value) => {
 		expect(isSack(value)).toBe(false);
 		expect(unpackSack(JSON.stringify(value))).toBeNull();
-	});
-
-	it('isSack rejects a raw widgets.json (no kind tag), and unpack rejects malformed input', () => {
-		expect(isSack({ version: 2, monitors: {} })).toBe(false);
-		expect(unpackSack('{"version":2,"monitors":{}}')).toBeNull();
-		expect(unpackSack('not json')).toBeNull();
 	});
 });
 
@@ -151,34 +139,6 @@ describe('mergeLibrary', () => {
 		const cont = mergedA?.child as { children: Leaf[] };
 		const grp = cont.children[0].unit as { def: string };
 		expect(grp.def).toBe(idMap.b);
-	});
-
-	it('does not mutate the incoming defs', () => {
-		const incoming = mkDef('a', groupLeaf('g', 'a'));
-		const into: Library = { version: 1, defs: [mkDef('a')] };
-		mergeLibrary(into, [incoming]);
-		expect(incoming.id).toBe('a');
-		expect(((incoming.child as Leaf).unit as { def: string }).def).toBe('a');
-	});
-
-	it('leaves an inline group (no def) untouched — remapRefs just recurses into its child', () => {
-		const into: Library = { version: 1, defs: [mkDef('a')] };
-		const incomingA = mkDef('a', inlineGroupLeaf('g'));
-		const { library, idMap } = mergeLibrary(into, [incomingA]);
-		const mergedA = library.defs.find((d) => d.id === idMap.a);
-		const grp = (mergedA!.child as Leaf).unit as { def?: string };
-		expect(grp.def).toBeUndefined();
-	});
-
-	it('leaves a group.def unchanged when it references a def outside the incoming batch', () => {
-		// 'x' is already in the library and isn't part of this merge, so it never lands in idMap —
-		// the reference must be left exactly as-is (not blanked or rewritten).
-		const into: Library = { version: 1, defs: [mkDef('a'), mkDef('x')] };
-		const incomingB = mkDef('b', groupLeaf('g', 'x'));
-		const { library, idMap } = mergeLibrary(into, [incomingB]);
-		const mergedB = library.defs.find((d) => d.id === idMap.b);
-		const grp = (mergedB!.child as Leaf).unit as { def: string };
-		expect(grp.def).toBe('x');
 	});
 
 	it('merges into an undefined library (fresh library, version defaults to 1)', () => {

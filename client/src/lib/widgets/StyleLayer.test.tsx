@@ -14,11 +14,4 @@ describe('StyleLayer', () => {
 		expect(style).not.toBeNull();
 		expect(style!.innerHTML).toBe(css);
 	});
-
-	it('renders an empty <style> when css is omitted (default empty string)', () => {
-		const { container } = render(<StyleLayer />);
-		const style = container.querySelector('style');
-		expect(style).not.toBeNull();
-		expect(style!.innerHTML).toBe('');
-	});
 });

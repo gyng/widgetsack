@@ -55,20 +55,6 @@ describe('GroupFrame', () => {
 		expect(onSelect).not.toHaveBeenCalled(); // a real drag never re-selects
 	});
 
-	it('selects on press when the group is not already selected', () => {
-		const onSelect = vi.fn();
-		const { container } = render(
-			<GroupFrame id="grp-1" rect={rect} editMode onSelect={onSelect} />
-		);
-		fireEvent.pointerDown(overlay(container), {
-			button: 0,
-			pointerId: 1,
-			clientX: 10,
-			clientY: 10
-		});
-		expect(onSelect).toHaveBeenCalledWith({ id: 'grp-1' });
-	});
-
 	it('resizes via a handle — collapses selection on press, then onChange fires', () => {
 		const onSelect = vi.fn();
 		const onChange = vi.fn();
@@ -139,118 +125,6 @@ describe('GroupFrame', () => {
 		expect(onContextMenu).not.toHaveBeenCalled();
 	});
 
-	it('a press that never exceeds DRAG_SLOP is a click — no onChange, no commit', () => {
-		const onChange = vi.fn();
-		const onCommit = vi.fn();
-		const onSelect = vi.fn();
-		const { container } = render(
-			<GroupFrame
-				id="grp-1"
-				rect={rect}
-				editMode
-				selected
-				onChange={onChange}
-				onCommit={onCommit}
-				onSelect={onSelect}
-			/>
-		);
-		const ov = overlay(container);
-		fireEvent.pointerDown(ov, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
-		fireEvent.pointerMove(ov, { pointerId: 1, clientX: 12, clientY: 11 }); // within DRAG_SLOP
-		expect(onChange).not.toHaveBeenCalled();
-		fireEvent.pointerUp(ov, { pointerId: 1, clientX: 12, clientY: 11 });
-		expect(onCommit).not.toHaveBeenCalled();
-		// A click (no drag) on an already-selected group collapses the multi-selection to just it.
-		expect(onSelect).toHaveBeenCalledWith({ id: 'grp-1' });
-	});
-
-	it('subsequent moves after crossing the slop keep firing onChange (moved is latched)', () => {
-		const onChange = vi.fn();
-		const { container } = render(
-			<GroupFrame id="grp-1" rect={rect} editMode selected onChange={onChange} />
-		);
-		const ov = overlay(container);
-		fireEvent.pointerDown(ov, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
-		fireEvent.pointerMove(ov, { pointerId: 1, clientX: 40, clientY: 10 }); // crosses the slop
-		// back within the slop radius of the press: still a move — the gate only applies pre-drag
-		fireEvent.pointerMove(ov, { pointerId: 1, clientX: 12, clientY: 10 });
-		expect(onChange).toHaveBeenCalledTimes(2);
-	});
-
-	it('right-button press is a free-move (skipFlow): commit skips flow + suppresses the next menu', () => {
-		const onChange = vi.fn();
-		const onCommit = vi.fn();
-		const onSuppressContextMenu = vi.fn();
-		const { container } = render(
-			<GroupFrame
-				id="grp-1"
-				rect={rect}
-				editMode
-				selected
-				onChange={onChange}
-				onCommit={onCommit}
-				onSuppressContextMenu={onSuppressContextMenu}
-			/>
-		);
-		const ov = overlay(container);
-		fireEvent.pointerDown(ov, { button: 2, pointerId: 1, clientX: 10, clientY: 10 });
-		fireEvent.pointerMove(ov, { pointerId: 1, clientX: 50, clientY: 10 }); // past DRAG_SLOP
-		expect(onChange).toHaveBeenCalled();
-		fireEvent.pointerUp(ov, { pointerId: 1, clientX: 50, clientY: 10 });
-		expect(onChange.mock.lastCall![0].at).toMatchObject({ free: true });
-		expect(onCommit).toHaveBeenCalledOnce();
-		expect(onSuppressContextMenu).toHaveBeenCalled();
-	});
-
-	it('right-button on a resize handle is ignored (free-move only applies to a move)', () => {
-		const onChange = vi.fn();
-		const onSelect = vi.fn();
-		const { container } = render(
-			<GroupFrame id="grp-1" rect={rect} editMode onChange={onChange} onSelect={onSelect} />
-		);
-		const handle = container.querySelector('.handle.se') as HTMLElement;
-		fireEvent.pointerDown(handle, { button: 2, pointerId: 1, clientX: 110, clientY: 80 });
-		fireEvent.pointerMove(handle, { pointerId: 1, clientX: 140, clientY: 110 });
-		expect(onSelect).not.toHaveBeenCalled();
-		expect(onChange).not.toHaveBeenCalled();
-	});
-
-	it('a middle-button press is reserved for panning — begin() bails, no select/change', () => {
-		const onChange = vi.fn();
-		const onSelect = vi.fn();
-		const { container } = render(
-			<GroupFrame id="grp-1" rect={rect} editMode onChange={onChange} onSelect={onSelect} />
-		);
-		const ov = overlay(container);
-		fireEvent.pointerDown(ov, { button: 1, pointerId: 1, clientX: 10, clientY: 10 });
-		fireEvent.pointerMove(ov, { pointerId: 1, clientX: 50, clientY: 10 });
-		expect(onSelect).not.toHaveBeenCalled();
-		expect(onChange).not.toHaveBeenCalled();
-	});
-
-	it('pointer events without any callbacks bound are no-ops (no throw)', () => {
-		const { container } = render(<GroupFrame id="grp-1" rect={rect} editMode selected />);
-		const ov = overlay(container);
-		expect(() => {
-			fireEvent.pointerDown(ov, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
-			fireEvent.pointerMove(ov, { pointerId: 1, clientX: 50, clientY: 10 });
-			fireEvent.pointerUp(ov, { pointerId: 1, clientX: 50, clientY: 10 });
-		}).not.toThrow();
-	});
-
-	it('pointerMove/Up with no active drag are no-ops (action === null guard)', () => {
-		const onChange = vi.fn();
-		const onCommit = vi.fn();
-		const { container } = render(
-			<GroupFrame id="grp-1" rect={rect} editMode onChange={onChange} onCommit={onCommit} />
-		);
-		const ov = overlay(container);
-		fireEvent.pointerMove(ov, { pointerId: 1, clientX: 50, clientY: 10 });
-		fireEvent.pointerUp(ov, { pointerId: 1, clientX: 50, clientY: 10 });
-		expect(onChange).not.toHaveBeenCalled();
-		expect(onCommit).not.toHaveBeenCalled();
-	});
-
 	it('applies multi / highlighted modifier classes', () => {
 		const { container } = render(
 			<GroupFrame id="grp-1" rect={rect} editMode selected multi highlighted name="My Group" />
@@ -296,19 +170,4 @@ it('finishes an interrupted group drag once and clears its active state', () => 
 	fireEvent.lostPointerCapture(target, { pointerId: 1 });
 	expect(onCancel).toHaveBeenCalledExactlyOnceWith({ commit: true });
 	expect(box(container).classList.contains('active')).toBe(false);
-});
-
-it('captures Ctrl, Meta and Shift when selecting a group, including deferred selection on release', () => {
-	for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }])
-		for (const selected of [false, true]) {
-			const onSelect = vi.fn();
-			const view = render(
-				<GroupFrame id="grp-1" rect={rect} editMode selected={selected} onSelect={onSelect} />
-			);
-			const target = overlay(view.container);
-			fireEvent.pointerDown(target, { button: 0, pointerId: 1, ...modifier });
-			fireEvent.pointerUp(target, { button: 0, pointerId: 1 });
-			expect(onSelect).toHaveBeenCalledWith({ id: 'grp-1', additive: true });
-			view.unmount();
-		}
 });

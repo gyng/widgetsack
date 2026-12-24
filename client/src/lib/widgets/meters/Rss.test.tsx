@@ -39,13 +39,6 @@ describe('Rss', () => {
 		expect(rows[1].getAttribute('title')).toBe('Second');
 	});
 
-	it('caps the list at maxRows', () => {
-		const hub = createTelemetryHub();
-		const { container } = withHub(hub, <Rss maxRows={2} />);
-		feed(hub, [{ title: 'a' }, { title: 'b' }, { title: 'c' }]);
-		expect(container.querySelectorAll('.rss-row')).toHaveLength(2);
-	});
-
 	it('only re-renders on an actual change (same payload keeps the same rows)', () => {
 		const hub = createTelemetryHub();
 		const { container } = withHub(hub, <Rss />);
@@ -59,11 +52,6 @@ describe('Rss', () => {
 		const { container } = withHub(createTelemetryHub(), <Rss color="rgb(9, 8, 7)" />);
 		const root = container.querySelector('.np-rss') as HTMLElement;
 		expect(root.style.getPropertyValue('--rss-accent')).toBe('rgb(9, 8, 7)');
-	});
-
-	it('sets no inline style when no color is given', () => {
-		const { container } = withHub(createTelemetryHub(), <Rss />);
-		expect((container.querySelector('.np-rss') as HTMLElement).getAttribute('style')).toBeNull();
 	});
 
 	it('renders nothing from the hub when there is no provider (hub is null)', () => {

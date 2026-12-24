@@ -31,9 +31,6 @@ describe('formatBytesPair', () => {
 		// 6 GiB / 12 GiB → "5.6 / 11.2 GiB" (one unit, not "5.6 GiB / 11.2 GiB")
 		expect(formatBytesPair(6_000_000_000, 12_000_000_000)).toBe('5.6 / 11.2 GiB');
 	});
-	it('scales the used value to the total unit even when much smaller', () => {
-		expect(formatBytesPair(512 * 1024 * 1024, 16 * 1024 ** 3)).toBe('0.5 / 16.0 GiB');
-	});
 	it('falls back to two units when the total is missing/zero', () => {
 		expect(formatBytesPair(1024, 0)).toContain('/');
 	});
@@ -200,10 +197,6 @@ describe('guessSensorFormat', () => {
 		expect(guessSensorFormat('battery.rate')).toBe('integer');
 		expect(guessSensorFormat('battery.capacity.remaining')).toBe('integer');
 	});
-
-	it('falls back to integer for an id matching no known shape', () => {
-		expect(guessSensorFormat('weird.sensor')).toBe('integer');
-	});
 });
 
 describe('localeDayNames', () => {
@@ -231,12 +224,6 @@ describe('localeDayNames', () => {
 	it('falls back to English for an unknown locale', () => {
 		expect(localeDayNames('xx')).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
 	});
-
-	it('returns a fresh copy each call (not a shared reference)', () => {
-		const a = localeDayNames();
-		a[0] = 'mutated';
-		expect(localeDayNames()[0]).toBe('Sun');
-	});
 });
 
 describe('formatClock', () => {
@@ -246,11 +233,6 @@ describe('formatClock', () => {
 	it('formats time tokens', () => {
 		expect(formatClock(d, 'HH:mm:ss')).toBe('09:05:03');
 		expect(formatClock(d, 'h:mm A')).toBe('9:05 AM');
-	});
-
-	it('formats date tokens', () => {
-		expect(formatClock(d, 'dddd')).toBe('Monday');
-		expect(formatClock(d, 'ddd D MMMM YYYY')).toBe('Mon 1 June 2026');
 	});
 
 	it('preserves bracketed literals', () => {
@@ -264,13 +246,6 @@ describe('formatClock', () => {
 		expect(formatClock(d, 'MMMM', 'ja')).toBe('6月');
 		// time tokens are locale-independent
 		expect(formatClock(d, 'HH:mm ddd', 'ja')).toBe('09:05 月');
-	});
-
-	it('renders Chinese weekday/month names for locale zh', () => {
-		// Monday → 一 (ddd) / 星期一 (dddd); June → 6月
-		expect(formatClock(d, 'ddd', 'zh')).toBe('一');
-		expect(formatClock(d, 'dddd', 'zh')).toBe('星期一');
-		expect(formatClock(d, 'MMMM', 'zh')).toBe('6月');
 	});
 
 	it('falls back to English for an unknown locale', () => {

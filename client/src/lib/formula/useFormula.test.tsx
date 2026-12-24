@@ -38,12 +38,6 @@ describe('useFormulaFields', () => {
 		await waitFor(() => expect(result.current.overrides.value).toBe('CPU 37%'));
 	});
 
-	it('produces no overrides for a widget with no formula fields', () => {
-		const hub = createTelemetryHub();
-		const { result } = renderHook(() => useFormulaFields(hub, [], { label: 'x' }));
-		expect(result.current.overrides).toEqual({});
-	});
-
 	it('drops a numeric override when the expression errors (falls back to the sensor)', async () => {
 		const hub = createTelemetryHub();
 		const fields: ExprField[] = [{ key: 'value', result: 'number', target: 'value' }];

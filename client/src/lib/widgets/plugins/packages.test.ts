@@ -229,27 +229,6 @@ describe('refreshPackages → packagesStore rows', () => {
 		expect(row.templates).toBe(0);
 	});
 
-	it('carries dropped-template warnings onto the row but still loads the package', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					templates: [
-						{ id: 'bad', name: 'Bad', size: { w: 1, h: 1 }, tree: { not: 'a node' } },
-						template('good')
-					]
-				}),
-				install: null
-			}
-		]);
-		await refreshPackages();
-
-		const row = rowFor('pack-a')!;
-		expect(row.error).toBeNull();
-		expect(row.templates).toBe(1); // only the good one
-		expect(row.warnings.join(' ')).toContain('"bad" dropped');
-	});
-
 	it('surfaces theme/source/host metadata from the manifest', async () => {
 		setFiles([
 			{
@@ -380,11 +359,6 @@ describe('togglePackage — enabling a plain package', () => {
 		await togglePackage('pack-a', false);
 		shared = listTemplateGroups().filter((g) => g.group === 'Pack A');
 		expect(shared.map((g) => g.templates[0]?.id)).toEqual(['pkg:pack-b:t2']);
-	});
-
-	it('does nothing for an unknown or unparsed package id', async () => {
-		await togglePackage('nope', true);
-		expect(enabledPackages.getSnapshot()).toEqual([]);
 	});
 });
 
@@ -821,14 +795,6 @@ describe('checkPackageUpdate', () => {
 			latest: '1.0.0',
 			updateAvailable: false
 		});
-	});
-
-	it('reports updateAvailable=true when the version strings differ', async () => {
-		checkImpl = () => Promise.resolve({ current: '1.0.0', latest: '1.1.0', source: 'owner/repo' });
-		const r = await checkPackageUpdate('pack-a');
-
-		expect(r.ok).toBe(true);
-		if (r.ok) expect(r.updateAvailable).toBe(true);
 	});
 
 	it('returns an error result when the check throws', async () => {

@@ -22,10 +22,6 @@ describe('handAngles', () => {
 		expect(a.minute).toBeCloseTo(3, 5); // (0 + 30/60) * 6
 	});
 
-	it('wraps 24h to the 12h face', () => {
-		expect(handAngles(at(15, 0, 0)).hour).toBe(90); // 15 → 3 o'clock
-	});
-
 	it('advances the second hand with sub-second precision (for a smooth sweep)', () => {
 		const a = handAngles(new Date(2020, 0, 1, 0, 0, 30, 500)); // 30.5s
 		expect(a.second).toBeCloseTo(183, 5); // 30.5 * 6

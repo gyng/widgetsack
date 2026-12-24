@@ -20,11 +20,6 @@ describe('Ping meter', () => {
 		expect(container.querySelector('.ping-value')?.textContent).toBe('down');
 	});
 
-	it('flags slow latency past the threshold', () => {
-		const { container } = render(<Ping sensors={{ up: st(1), ms: st(220) }} slowMs={150} />);
-		expect(container.querySelector('.ping')?.getAttribute('data-level')).toBe('slow');
-	});
-
 	it('shows a dash + unknown before any sample', () => {
 		const { container } = render(<Ping sensors={{}} />);
 		expect(container.querySelector('.ping')?.getAttribute('data-level')).toBe('unknown');

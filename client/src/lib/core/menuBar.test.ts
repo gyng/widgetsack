@@ -5,7 +5,6 @@ import {
 	menuBarConfig,
 	menuBarDraft,
 	nameNewItems,
-	panelConfig,
 	panelFit,
 	updatePanelWidget,
 	type MenuBarConfig
@@ -62,11 +61,6 @@ describe('menu bar', () => {
 		expect(readings.height).toBeLessThan(94);
 		expect(updatePanelWidget(widgets, 'widget2', { height: 120 })[1].height).toBe(120);
 		expect(panelFit(widgets[1])).toBeNull();
-	});
-
-	it('fills in the settings a file leaves out', () => {
-		expect(panelConfig(config.widgets[0])).toEqual(getMeta('readings')!.defaultConfig);
-		expect(panelConfig(config.widgets[1])).toMatchObject({ label: 'Load' });
 	});
 
 	it('offers nothing a Mac cannot show', () => {

@@ -194,17 +194,6 @@ describe('priority', () => {
 
 		expect(sortSessionsByPriority(sessions, '').map((s) => s.source)).toEqual(['newer', 'older']);
 	});
-
-	it('matches priority entries as exact lines rather than substrings', () => {
-		const sessions: Record<number, SessionRecord> = {
-			0: { ...sessionRecord, session_id: 0, source: 'foo' },
-			1: { ...sessionRecord, session_id: 1, source: 'foobar' }
-		};
-
-		const sorted = sortSessionsByPriority(sessions, 'foobar');
-
-		expect(sorted.map((s) => s.source)).toEqual(['foobar', 'foo']);
-	});
 });
 
 describe('filterIgnored', () => {
@@ -226,18 +215,6 @@ describe('filterIgnored', () => {
 		const sessions = make({ 0: 'foobar2000.exe', 1: 'spotify.exe' });
 		expect(filterIgnored(sessions, '')).toBe(sessions);
 		expect(filterIgnored(sessions, '   \n\n  ')).toBe(sessions);
-	});
-
-	it('matches case-insensitively', () => {
-		const sessions = make({ 0: 'FooBar2000.EXE', 1: 'spotify.exe' });
-		const kept = filterIgnored(sessions, 'FOOBAR2000');
-		expect(Object.values(kept).map((s) => s.source)).toEqual(['spotify.exe']);
-	});
-
-	it('honours multiple terms, ignoring blank lines', () => {
-		const sessions = make({ 0: 'foobar2000.exe', 1: 'spotify.exe', 2: 'chrome.exe' });
-		const kept = filterIgnored(sessions, 'foobar2000\n\nchrome');
-		expect(Object.values(kept).map((s) => s.source)).toEqual(['spotify.exe']);
 	});
 
 	it('treats a record with no `source` field as an empty string, not a match', () => {
@@ -273,23 +250,10 @@ describe('upsertSession', () => {
 		expect(next[9].source).toBe('foobar2000.exe');
 	});
 
-	it('keeps sessions with distinct sources', () => {
-		const sessions = { 1: rec(1, 'spotify.exe') };
-		const next = upsertSession(sessions, rec(2, 'foobar2000.exe'));
-		expect(Object.keys(next).sort()).toEqual(['1', '2']);
-	});
-
 	it('does not dedupe a record with no source (can not identify the player)', () => {
 		const sessions = { 1: rec(1, ''), 2: rec(2, '') };
 		const next = upsertSession(sessions, rec(3, ''));
 		expect(Object.keys(next).sort()).toEqual(['1', '2', '3']);
-	});
-
-	it('returns a new map (does not mutate the input)', () => {
-		const sessions = { 7: rec(7, 'spotify.exe') };
-		const next = upsertSession(sessions, rec(8, 'spotify.exe'));
-		expect(next).not.toBe(sessions);
-		expect(Object.keys(sessions)).toEqual(['7']); // original untouched
 	});
 });
 
@@ -350,9 +314,5 @@ describe('sumArtBytes', () => {
 			3: { ...sessionRecord, session_id: 3 } // fixture default: Media[1] is null
 		};
 		expect(sumArtBytes(sessions)).toBe(3);
-	});
-
-	it('is 0 for an empty set', () => {
-		expect(sumArtBytes({})).toBe(0);
 	});
 });

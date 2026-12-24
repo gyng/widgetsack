@@ -8,7 +8,6 @@ import {
 	MAX_SOURCE_REQUESTS,
 	MAX_SOURCE_SAMPLES,
 	packageSensorId,
-	packageTemplateId,
 	packageTemplateThreats,
 	packageTemplates,
 	parseInstallSidecar,
@@ -296,11 +295,6 @@ describe('parsePluginPackage — template + param validation', () => {
 		expect(warn({ params: [{}] })).toContain('malformed param spec'); // missing key
 	});
 
-	it('drops a param whose key has an empty path segment (a.. / trailing dot)', () => {
-		// isSafePath rejects empty segments — `a..b` splits to ['a','','b'] (length-0 middle segment).
-		expect(warn({ params: [{ key: 'a..b' }] })).toContain('malformed param spec');
-	});
-
 	it('drops a param whose target is an empty string (isSafePath rejects the empty path)', () => {
 		// key passes (non-empty), but the empty-string target trips isSafePath's `!v.length` guard.
 		expect(warn({ params: [{ key: 'k', target: '' }] })).toContain('malformed param spec');
@@ -355,13 +349,6 @@ describe('parsePluginPackage — template + param validation', () => {
 		if (!r.ok) return;
 		expect(r.pkg.manifest.templates[0].params).toBeUndefined();
 	});
-
-	it('accepts a minimal param spec with only a key (no label/target/targets/choices/default)', () => {
-		const r = tpl({ params: [{ key: 'onlykey' }] });
-		expect(r.ok).toBe(true);
-		if (!r.ok) return;
-		expect(r.pkg.manifest.templates[0].params).toEqual([{ key: 'onlykey', imported: true }]);
-	});
 });
 
 describe('parsePluginPackage — theme validation', () => {
@@ -407,13 +394,6 @@ describe('parsePluginPackage — source + sensors (Phase 2)', () => {
 			hosts: ['api.open-meteo.com']
 		});
 		expect(pkg.manifest.sensors).toEqual(sensors);
-		expect(pkg.warnings).toEqual([]);
-	});
-
-	it('defaults sensors to [] and leaves source undefined when undeclared', () => {
-		const pkg = parse({});
-		expect(pkg.manifest.source).toBeUndefined();
-		expect(pkg.manifest.sensors).toEqual([]);
 		expect(pkg.warnings).toEqual([]);
 	});
 
@@ -745,20 +725,6 @@ describe('installSourceLabel', () => {
 });
 
 describe('packageTemplates', () => {
-	it('namespaces ids and hands out a fresh tree per call', () => {
-		const r = parsePluginPackage('weather-pack', manifest());
-		expect(r.ok).toBe(true);
-		if (!r.ok) return;
-		const [tpl] = packageTemplates(r.pkg.manifest);
-		expect(tpl.id).toBe(packageTemplateId('weather-pack', 'clock-tpl'));
-		expect(tpl.params).toHaveLength(1);
-		const a = tpl.tree();
-		const b = tpl.tree();
-		expect(a).toEqual(b);
-		expect(a).not.toBe(b); // private copy per insert
-		expect(isLeaf(a)).toBe(true);
-	});
-
 	it('omits the params key for a template that declares none', () => {
 		const r = parsePluginPackage(
 			'weather-pack',

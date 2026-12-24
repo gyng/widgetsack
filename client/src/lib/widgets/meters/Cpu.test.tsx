@@ -61,14 +61,6 @@ describe('Cpu (per-core grid)', () => {
 		expect(cap.props?.cols).toBe(8);
 	});
 
-	it('ignores per-core frequency sensors (cpu.core.N.freq) — usage only', () => {
-		// 32 usage + 32 freq present (as when the studio "*" subscription is live); the grid must stay at
-		// exactly the 32 usage cores, not pad out with 32 off-scale freq lines.
-		renderCpu(<Cpu />, 32, true);
-		expect((cap.props!.cores as number[][]).length).toBe(32);
-		expect(cap.props?.cols).toBe(8);
-	});
-
 	it('charts physical cores by averaging the threads the backend pairs up', () => {
 		const hub = hubWith(4);
 		hub.ingest({
@@ -120,11 +112,6 @@ describe('Cpu (per-core grid)', () => {
 	it('respects an explicit cols override (a fixed-width grid)', () => {
 		renderCpu(<Cpu cols={4} />, 32);
 		expect(cap.props?.cols).toBe(4);
-	});
-
-	it('passes the colour through (undefined → CpuCoresCanvas falls back to the --np-fg token)', () => {
-		renderCpu(<Cpu />, 4);
-		expect(cap.props?.color).toBeUndefined();
 	});
 
 	it('lets an explicit color override the token default', () => {

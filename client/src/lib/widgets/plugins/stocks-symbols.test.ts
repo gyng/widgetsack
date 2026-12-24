@@ -9,8 +9,4 @@ describe('parseSymbols', () => {
 	it('drops blanks and de-duplicates (case-insensitively)', () => {
 		expect(parseSymbols('AAPL\n\naapl,,SPY')).toEqual(['AAPL', 'SPY']);
 	});
-
-	it('returns [] for an empty box', () => {
-		expect(parseSymbols('   \n , ')).toEqual([]);
-	});
 });

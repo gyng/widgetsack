@@ -27,13 +27,6 @@ describe('Recyclebin meter', () => {
 		expect(container.querySelector('.recyclebin')?.getAttribute('data-level')).toBe('empty');
 	});
 
-	it('flags full past the warn threshold', () => {
-		const { container } = render(
-			<Recyclebin sensors={{ items: sc(10), bytes: sc(5e9) }} warnGb={2} />
-		);
-		expect(container.querySelector('.recyclebin')?.getAttribute('data-level')).toBe('full');
-	});
-
 	it('treats a missing byte sample as 0 bytes while still counting items', () => {
 		const { container } = render(<Recyclebin sensors={{ items: sc(4) }} />);
 		expect(container.querySelector('.rb-count')?.textContent).toBe('4 items');

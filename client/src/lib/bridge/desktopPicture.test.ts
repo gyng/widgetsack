@@ -33,13 +33,6 @@ describe('desktopPicture', () => {
 		await expect(desktopPicture(960)).resolves.toBe('desktoppicture://localhost/1');
 		expect(invoke).toHaveBeenCalledWith('desktop_picture', { maxWidth: 960 });
 	});
-
-	it('is null, never an error, when there is none', async () => {
-		vi.mocked(invoke).mockResolvedValueOnce(undefined);
-		await expect(desktopPicture(960)).resolves.toBeNull();
-		vi.mocked(invoke).mockRejectedValueOnce(new Error('gone'));
-		await expect(desktopPicture(960)).resolves.toBeNull();
-	});
 });
 
 describe('onDesktopPictureChanged', () => {

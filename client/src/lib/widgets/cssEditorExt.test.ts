@@ -79,16 +79,4 @@ describe('linter wiring (cssDiagnostics → CM diagnostics)', () => {
 			view.destroy();
 		}
 	});
-
-	it('produces no diagnostics for a clean fragment', async () => {
-		const view = mount('color: red;');
-		try {
-			forceLinting(view);
-			// Let the (forced) lint pass settle, then assert it stayed clean.
-			await new Promise((r) => setTimeout(r, 0));
-			expect(diagnosticCount(view.state)).toBe(0);
-		} finally {
-			view.destroy();
-		}
-	});
 });

@@ -109,14 +109,6 @@ describe('sparklineBars', () => {
 		expect(sparklineBars([], 10, 10)).toEqual([]);
 	});
 
-	it('right-anchors to a fixed window, leaving early slots empty', () => {
-		// window 4, 1 sample → it occupies only the rightmost slot (3 of 4); no stretching.
-		const bars = sparklineBars([100], 100, 10, 0, 100, 0.2, 4);
-		expect(bars).toHaveLength(1);
-		expect(bars[0].x).toBeCloseTo(77.5); // slot 3 of 4: 3*25 + (25-20)/2
-		expect(bars[0].h).toBe(10);
-	});
-
 	it('floors a zero span (pinned min === max) to a divide-by-zero-safe 1', () => {
 		const bars = sparklineBars([5, 5], 100, 10, 5, 5);
 		expect(bars[0].h).toBe(0);

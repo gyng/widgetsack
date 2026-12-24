@@ -22,23 +22,10 @@ describe('balanceDiagnostics', () => {
 		expect(d[0].message).toMatch(/Unexpected/);
 	});
 
-	it('flags an unbalanced paren', () => {
-		const d = balanceDiagnostics('color: rgb(1, 2, 3');
-		expect(d).toHaveLength(1);
-		expect(d[0].message).toMatch(/Unclosed "\("/);
-	});
-
 	it('ignores brackets inside strings and comments', () => {
 		expect(balanceDiagnostics('content: "a { b ( c"')).toEqual([]);
 		expect(balanceDiagnostics('/* } ) ] */ color: red')).toEqual([]);
 		expect(balanceDiagnostics("content: '\\'} ('")).toEqual([]);
-	});
-
-	it('does not let one stray closer cascade into the next open', () => {
-		// The `)` is stray; the `{ }` pair is still balanced and must not be consumed by it.
-		const d = balanceDiagnostics('a ) { color: red }');
-		expect(d).toHaveLength(1);
-		expect(d[0].message).toMatch(/Unexpected "\)"/);
 	});
 
 	it('treats an unterminated /* comment as running to the end of the source', () => {

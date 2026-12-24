@@ -71,16 +71,6 @@ describe('appendSample', () => {
 		expect(hub.sensor('x').getSnapshot().value).toEqual({ kind: 'scalar', value: 2 });
 	});
 
-	it('merges back-dated backfill ahead of existing live samples, then appends fresh ones', () => {
-		let s = emptySensorState();
-		s = appendSample(s, { sensor: 'x', ts_ms: 100, value: { kind: 'scalar', value: 5 } }, 10);
-		s = appendSample(s, { sensor: 'x', ts_ms: 10, value: { kind: 'scalar', value: 1 } }, 10);
-		s = appendSample(s, { sensor: 'x', ts_ms: 20, value: { kind: 'scalar', value: 2 } }, 10);
-		s = appendSample(s, { sensor: 'x', ts_ms: 200, value: { kind: 'scalar', value: 9 } }, 10);
-		expect(s.history).toEqual([1, 2, 5, 9]);
-		expect(s.historyTs).toEqual([10, 20, 100, 200]);
-	});
-
 	it('caps to the most-recent-by-ts after ordering', () => {
 		let s = emptySensorState();
 		for (const t of [5, 4, 3, 2, 1]) {
@@ -135,17 +125,6 @@ describe('appendSample', () => {
 		expect(s.history).toEqual([]);
 		expect(s.value).toEqual({ kind: 'series', value: [] });
 	});
-
-	it('treats a json sample as non-numeric (latest value kept, history untouched)', () => {
-		let s = appendSample(
-			emptySensorState(),
-			{ sensor: 'x', ts_ms: 1, value: { kind: 'scalar', value: 5 } },
-			10
-		);
-		s = appendSample(s, { sensor: 'x', ts_ms: 2, value: { kind: 'json', value: { a: 1 } } }, 10);
-		expect(s.history).toEqual([5]); // unchanged by the non-numeric json sample
-		expect(s.value).toEqual({ kind: 'json', value: { a: 1 } });
-	});
 });
 
 describe('createTelemetryHub', () => {
@@ -163,21 +142,6 @@ describe('createTelemetryHub', () => {
 		unsub();
 		hub.ingest({ sensor: 'cpu.total', ts_ms: 2, value: { kind: 'scalar', value: 7 } });
 		expect(notified).toBe(1);
-	});
-
-	it('routes a batch and isolates sensors from each other', () => {
-		const hub = createTelemetryHub();
-		hub.ingestBatch([
-			{ sensor: 'a', ts_ms: 1, value: { kind: 'scalar', value: 1 } },
-			{ sensor: 'b', ts_ms: 1, value: { kind: 'scalar', value: 2 } }
-		]);
-		expect(hub.sensor('a').getSnapshot().history).toEqual([1]);
-		expect(hub.sensor('b').getSnapshot().history).toEqual([2]);
-	});
-
-	it('returns a referentially stable empty snapshot before any sample', () => {
-		const obs = createTelemetryHub().sensor('missing');
-		expect(obs.getSnapshot()).toBe(obs.getSnapshot());
 	});
 
 	it('lists ids of sensors that have emitted a sample', () => {

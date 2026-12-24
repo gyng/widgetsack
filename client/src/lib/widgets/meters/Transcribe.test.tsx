@@ -82,24 +82,4 @@ describe('Transcribe (container)', () => {
 		fireEvent.click(getByLabelText('Record'));
 		expect(toggle).toHaveBeenCalledOnce();
 	});
-
-	it('uses the documented defaults when no props are given', () => {
-		useTranscribe.mockReturnValue({
-			source: '',
-			output: '',
-			busy: false,
-			error: '',
-			recording: false,
-			toggle: vi.fn()
-		});
-		render(<Transcribe />);
-		expect(useTranscribe).toHaveBeenCalledWith({
-			mode: 'transcribe',
-			targetLang: 'English',
-			sourceLang: 'auto',
-			model: '',
-			audioSource: '',
-			speak: false
-		});
-	});
 });

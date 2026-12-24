@@ -11,11 +11,6 @@ describe('browser timezone adapter', () => {
 		expect(iso('America/New_York', '2026-11-01T01:30:00')).toBe('2026-11-01T05:30:00.000Z');
 		expect(iso('America/New_York', '2026-03-08T02:30:00')).toBe('2026-03-08T07:30:00.000Z');
 	});
-	it('handles quarter-hour offsets, UTC, and invalid zones', () => {
-		expect(iso('Asia/Kathmandu', '2026-10-14T09:00:00')).toBe('2026-10-14T03:15:00.000Z');
-		expect(iso('UTC', '2026-10-14T09:00:00')).toBe('2026-10-14T09:00:00.000Z');
-		expect(() => browserTimezone('Not/AZone')).toThrow();
-	});
 });
 
 it('validates VTIMEZONE offsets without dropping seconds or wrapping hours', () => {

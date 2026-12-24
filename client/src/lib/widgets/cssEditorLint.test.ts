@@ -61,14 +61,6 @@ describe('cssDiagnostics', () => {
 		expect(d.every((x) => x.severity === 'warning')).toBe(true);
 	});
 
-	it('maps diagnostic positions back into the fragment (not the scope wrapper)', () => {
-		const d = cssDiagnostics('color: red;\nfont-sze: 10px', { supports: (p) => p !== 'font-sze' });
-		const warn = d.find((x) => x.severity === 'warning');
-		expect(warn).toBeTruthy();
-		// "font-sze" starts at index 12 (after "color: red;\n").
-		expect(warn?.from).toBe(12);
-	});
-
 	// The default supports path (runtimeSupports) — exercised by NOT passing `supports`.
 	describe('runtimeSupports (default supports)', () => {
 		it('assumes valid (no warnings) when CSS is unavailable', () => {

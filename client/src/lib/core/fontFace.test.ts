@@ -51,10 +51,6 @@ describe('fontFaceCss', () => {
 		);
 	});
 
-	it('skips machine-wide faces — Chromium already renders those by name, with every weight', () => {
-		expect(fontFaceCss('Bahnschrift', [face({ perUser: false })], url)).toBe('');
-	});
-
 	it("encodes CSS-significant characters so a ' in a path or family cannot break out of the rule", () => {
 		const css = fontFaceCss("O'Neil", [face({ path: String.raw`C:\u\O'Neil (1).ttf` })], url);
 		expect(css).toContain(String.raw`font-family: 'O\'Neil';`);

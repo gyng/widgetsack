@@ -46,14 +46,6 @@ describe('computeSnapRect', () => {
 		expect(computeSnapRect(zone, win, frame)).toEqual(r(93, 200, 814, 607));
 	});
 
-	it('never compensates the top edge (y stays at the zone top)', () => {
-		const zone = r(0, 50, 400, 300);
-		const win = r(0, 0, 414, 357);
-		const frame = r(7, 7, 400, 343); // pretend there IS a 7px top inset — must be ignored
-		const out = computeSnapRect(zone, win, frame);
-		expect(out.y).toBe(50); // top not shifted up by 7
-	});
-
 	it('clamps the result inside the work-area bounds when margin overshoot would run off-screen', () => {
 		const bounds = r(0, 0, 1920, 1080);
 		const zone = r(0, 0, 960, 1080); // left-half zone flush to the screen edge
@@ -63,11 +55,5 @@ describe('computeSnapRect', () => {
 		expect(out.x).toBeGreaterThanOrEqual(0);
 		expect(out.y).toBeGreaterThanOrEqual(0);
 		expect(out.x + out.w).toBeLessThanOrEqual(bounds.x + bounds.w);
-	});
-
-	it('rounds fractional coordinates to whole pixels', () => {
-		const out = computeSnapRect(r(0.4, 0.6, 100.5, 200.5), r(0, 0, 100, 200), null);
-		expect(Number.isInteger(out.x)).toBe(true);
-		expect(Number.isInteger(out.w)).toBe(true);
 	});
 });

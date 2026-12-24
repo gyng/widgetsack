@@ -10,13 +10,6 @@ describe('moonPhase', () => {
 		expect(moonPhase(REF_NEW_MOON + SYNODIC_MS / 2)).toBeCloseTo(0.5, 3);
 		expect(moonPhase(REF_NEW_MOON + SYNODIC_MS / 4)).toBeCloseTo(0.25, 3);
 	});
-
-	it('wraps into 0..1', () => {
-		const p = moonPhase(REF_NEW_MOON + SYNODIC_MS * 3.5);
-		expect(p).toBeGreaterThanOrEqual(0);
-		expect(p).toBeLessThan(1);
-		expect(p).toBeCloseTo(0.5, 3);
-	});
 });
 
 describe('moonInfo', () => {

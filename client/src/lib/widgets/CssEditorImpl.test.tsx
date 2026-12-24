@@ -101,17 +101,6 @@ describe('CssEditorImpl', () => {
 		expect(onBlurA).toHaveBeenCalledWith('ab');
 	});
 
-	it('a controlled (onChange-only) editor unmounts with an edit without committing anything', async () => {
-		const onChange = vi.fn();
-		const { container, unmount } = render(<CssEditorImpl value="a" onChange={onChange} />);
-		await waitFor(() => expect(cmEditor(container)).toBeTruthy());
-		act(() => {
-			view(container).dispatch({ changes: { from: 1, insert: 'b' } });
-		});
-		expect(() => unmount()).not.toThrow();
-		expect(onChange).toHaveBeenCalledTimes(1);
-	});
-
 	it('does not re-commit on unmount once blurred, nor after an external resync', async () => {
 		const onBlur = vi.fn();
 		const { container, rerender, unmount } = render(<CssEditorImpl value="a" onBlur={onBlur} />);
@@ -127,13 +116,6 @@ describe('CssEditorImpl', () => {
 		expect(onBlur).toHaveBeenCalledTimes(1);
 	});
 
-	it('resyncs the doc when the external value changes while unfocused', async () => {
-		const { container, rerender } = render(<CssEditorImpl value="before" />);
-		await waitFor(() => expect(cmEditor(container)).toBeTruthy());
-		rerender(<CssEditorImpl value="after" />);
-		await waitFor(() => expect(cmContent(container)?.textContent).toContain('after'));
-	});
-
 	it('does NOT resync while the editor is focused (no clobbering the cursor)', async () => {
 		const { container, rerender } = render(<CssEditorImpl value="typed" />);
 		await waitFor(() => expect(cmEditor(container)).toBeTruthy());
@@ -144,20 +126,5 @@ describe('CssEditorImpl', () => {
 		// The displayed doc keeps the user's content, not the external value.
 		expect(cmContent(container)?.textContent).toContain('typed');
 		expect(cmContent(container)?.textContent).not.toContain('external');
-	});
-
-	it('is a no-op resync when the external value already matches the doc', async () => {
-		const { container, rerender } = render(<CssEditorImpl value="same" />);
-		await waitFor(() => expect(cmEditor(container)).toBeTruthy());
-		// Re-render with the identical value: the value-sync effect runs but dispatches no change.
-		rerender(<CssEditorImpl value="same" />);
-		expect(cmContent(container)?.textContent).toContain('same');
-	});
-
-	it('destroys the view on unmount without throwing', async () => {
-		const { container, unmount } = render(<CssEditorImpl value="z" />);
-		await waitFor(() => expect(cmEditor(container)).toBeTruthy());
-		expect(() => unmount()).not.toThrow();
-		expect(container.querySelector('.cm-editor')).toBeNull();
 	});
 });

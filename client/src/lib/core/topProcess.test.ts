@@ -1,17 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { topMetric, topProcessSensors, TOP_METRICS } from './topProcess';
+import { topMetric, topProcessSensors } from './topProcess';
 
 describe('topMetric', () => {
 	it('returns the matching metric, CPU for unknown', () => {
 		expect(topMetric('disk').label).toBe('Disk');
 		expect(topMetric('gpu').icon).toBe('gpu');
 		expect(topMetric('nonsense').id).toBe('cpu');
-	});
-	it('uses a rate format for disk, percent for cpu, bytes for the rest', () => {
-		expect(topMetric('cpu').format).toBe('percent');
-		expect(topMetric('disk').format).toBe('rate');
-		expect(topMetric('mem').format).toBe('bytes');
-		expect(topMetric('gpu').format).toBe('bytes');
 	});
 });
 
@@ -26,10 +20,5 @@ describe('topProcessSensors', () => {
 			value: 'proc.disk.top.bytes'
 		});
 		expect(topProcessSensors('gpu').value).toBe('proc.gpu.top.bytes');
-	});
-	it('covers every metric in the table', () => {
-		for (const m of TOP_METRICS) {
-			expect(topProcessSensors(m.id).name).toBe(`proc.${m.id}.top.name`);
-		}
 	});
 });

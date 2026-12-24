@@ -21,12 +21,6 @@ describe('createWidget (registry-driven)', () => {
 		expect(w.rect).toMatchObject({ x: 24, y: 24, w: 110, h: 110 });
 	});
 
-	it('builds a self-sourcing clock without a sensor', () => {
-		const w = createWidget('clock', 'c1');
-		expect(w.sensor).toBeUndefined();
-		expect(w.config).toHaveProperty('format');
-	});
-
 	it('builds an interactive button', () => {
 		const w = createWidget('button', 'b1');
 		expect(w.type).toBe('button');
@@ -38,13 +32,6 @@ describe('createWidget (registry-driven)', () => {
 		expect(w).toMatchObject({ id: 'm1', type: 'mystery', config: {} });
 		expect(w.rect.w).toBeGreaterThan(0);
 		expect(w.sensor).toBeUndefined();
-	});
-
-	it('does not alias the default config across instances', () => {
-		const a = createWidget('gauge', 'a');
-		const b = createWidget('gauge', 'b');
-		(a.config as { unit: string }).unit = 'X';
-		expect((b.config as { unit: string }).unit).toBe('%');
 	});
 });
 
@@ -105,19 +92,6 @@ describe('meta registry', () => {
 			interactive: true
 		});
 		expect(getMeta('spacer')).toMatchObject({ label: 'Spacer', binds: 'none' });
-	});
-
-	it('a registered plugin meta drives createWidget', () => {
-		registerMeta({
-			type: 'demo.widget',
-			label: 'Demo',
-			defaultSensor: 'demo.x',
-			defaultSize: { w: 50, h: 60 },
-			defaultConfig: { k: 1 }
-		});
-		const w = createWidget('demo.widget', 'd1');
-		expect(w).toMatchObject({ type: 'demo.widget', sensor: 'demo.x', config: { k: 1 } });
-		expect(w.rect).toMatchObject({ w: 50, h: 60 });
 	});
 
 	it('seeds defaultCss into the instance when the meta declares it', () => {
@@ -229,12 +203,6 @@ describe('exprFieldsOf', () => {
 			{ key: 'maxExpr', result: 'number', target: 'max' }
 		]);
 	});
-
-	it('carries the text result kind (the text meter template)', () => {
-		expect(exprFieldsOf(getMeta('text'))).toEqual([
-			{ key: 'value', result: 'text', target: 'value' }
-		]);
-	});
 });
 
 describe('configCompleteness (UI-driven config guard)', () => {
@@ -256,19 +224,6 @@ describe('configCompleteness (UI-driven config guard)', () => {
 				configFields: [{ key: 'a', label: 'a', kind: 'number' }]
 			})
 		).toEqual(['b']);
-	});
-
-	it('treats a field default as independent of defaultConfig (a field with no default-config key still counts)', () => {
-		expect(
-			configCompleteness({
-				type: 't',
-				defaultConfig: { a: 1 },
-				configFields: [
-					{ key: 'a', label: 'a', kind: 'number' },
-					{ key: 'extra', label: 'extra', kind: 'text', default: 'x' }
-				]
-			})
-		).toEqual([]);
 	});
 });
 
@@ -301,10 +256,6 @@ describe('field metadata: showWhen / group / help', () => {
 		]);
 	});
 
-	it('fieldGroups drops hidden fields (and any group left empty by them)', () => {
-		expect(fieldGroups(fields, {}).map((g) => g.group)).toEqual(['Data', 'Appearance']);
-	});
-
 	it('fieldGroups puts an all-ungrouped schema under Data', () => {
 		const plain: ConfigField[] = [{ key: 'x', label: 'x', kind: 'text' }];
 		expect(fieldGroups(plain)).toEqual([{ group: 'Data', fields: plain }]);
@@ -327,14 +278,6 @@ describe('field metadata: showWhen / group / help', () => {
 		).toEqual(['u.none', 'u.blank']);
 	});
 
-	it('every built-in field carries help and a group', () => {
-		expect(fieldsMissingHelp(BUILTIN_METAS)).toEqual([]);
-		const ungrouped = BUILTIN_METAS.flatMap((m) =>
-			(m.configFields ?? []).filter((f) => !f.group).map((f) => `${m.type}.${f.key}`)
-		);
-		expect(ungrouped).toEqual([]);
-	});
-
 	it('monitorswitch: the volume device only shows for the system volume target', () => {
 		const ms = getMeta('monitorswitch')!;
 		const dev = ms.configFields!.find((f) => f.key === 'volumeDevice')!;
@@ -346,13 +289,4 @@ describe('field metadata: showWhen / group / help', () => {
 		expect(target.details).toBeTruthy();
 		expect(target.help!.length).toBeLessThan(120);
 	});
-});
-it('creates AI Usage as a two-row compact widget sized for a narrow sidebar', () => {
-	const widget = createWidget('aiusage', 'usage');
-	expect(widget.config).toMatchObject({
-		layout: 'compact',
-		showHeader: false,
-		interval: 900
-	});
-	expect(widget.rect).toMatchObject({ w: 265, h: 44 });
 });

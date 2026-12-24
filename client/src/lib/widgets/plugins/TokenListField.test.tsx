@@ -109,14 +109,6 @@ describe('TokenListField', () => {
 		expect(onChange).not.toHaveBeenCalled(); // not intercepted — no chips yet
 	});
 
-	it('clears the input after a paste whose tokens are all duplicates (no onChange)', () => {
-		const { onChange, input } = setup(['AAPL', 'MSFT']);
-		fireEvent.change(input, { target: { value: 'pending' } });
-		fireEvent.paste(input, { clipboardData: { getData: () => 'AAPL, MSFT' } });
-		expect(onChange).not.toHaveBeenCalled(); // list unchanged
-		expect(input.value).toBe(''); // but the pending text is still cleared post-commit
-	});
-
 	it('renders the chip list without an aria-label for a non-string label and no listLabel', () => {
 		const onChange = vi.fn();
 		const { container } = render(

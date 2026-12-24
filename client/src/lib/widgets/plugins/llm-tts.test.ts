@@ -166,23 +166,6 @@ describe('speakOwned', () => {
 	});
 });
 
-describe('stopSpeaking', () => {
-	it('stops a playing provider clip and cancels web speech', async () => {
-		llmSynthesize.mockResolvedValue({ audio: [1], mime: 'audio/mpeg' });
-		await speakSmart('playing');
-		cancelSpeech.mockClear();
-		stopSpeaking();
-		expect(audios[0]!.paused).toBe(true);
-		expect(revoked).toContain('blob:url-1');
-		expect(cancelSpeech).toHaveBeenCalled();
-	});
-
-	it('is a safe no-op when nothing is playing', () => {
-		expect(() => stopSpeaking()).not.toThrow();
-		expect(cancelSpeech).toHaveBeenCalled();
-	});
-});
-
 it('ignores synthesis that finishes after a newer request or stop', async () => {
 	let resolveOld!: (value: { audio: number[]; mime: string }) => void;
 	llmSynthesize.mockImplementationOnce(

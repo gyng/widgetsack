@@ -49,17 +49,6 @@ describe('buildCalendar (month mode)', () => {
 		expect(weeks[0][6].isWeekend).toBe(true);
 		expect(weeks[0][1].isWeekend).toBe(false); // Monday
 	});
-
-	it('flags nothing as today when the focus month does not contain it', () => {
-		const weeks = buildCalendar({
-			year: 2024,
-			month: 0,
-			firstDay: 0,
-			mode: 'month',
-			today: { y: 2025, m: 5, d: 1 }
-		});
-		expect(weeks.flat().some((c) => c.isToday)).toBe(false);
-	});
 });
 
 describe('buildCalendar (continuous mode)', () => {

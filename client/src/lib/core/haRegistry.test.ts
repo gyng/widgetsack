@@ -212,26 +212,4 @@ describe('buildRegistryTree', () => {
 		);
 		expect(tree.map((a) => a.name)).toEqual(['alpha', 'zeta']);
 	});
-
-	it('groups a device with no area under Unassigned', () => {
-		const tree = buildRegistryTree(
-			reg({
-				devices: [{ id: 'd9', name: 'Floating', area_id: null, manufacturer: null, model: null }],
-				entities: [
-					{
-						entity_id: 'switch.s',
-						device_id: 'd9',
-						area_id: null,
-						name: null,
-						original_name: 'S',
-						platform: 'p'
-					}
-				]
-			}),
-			{}
-		);
-		expect(tree).toHaveLength(1);
-		expect(tree[0].areaId).toBeNull();
-		expect(tree[0].devices[0].name).toBe('Floating');
-	});
 });

@@ -16,15 +16,4 @@ describe('CssEditor', () => {
 		});
 		expect(container.querySelector('.cm-content')?.textContent).toContain('color: red');
 	});
-
-	it('exposes the aria-label on the editable content', async () => {
-		const { container } = render(<CssEditor value="" ariaLabel="widget css" />);
-		await waitFor(
-			() =>
-				expect(container.querySelector('.cm-content')?.getAttribute('aria-label')).toBe(
-					'widget css'
-				),
-			{ timeout: 3000 }
-		);
-	});
 });

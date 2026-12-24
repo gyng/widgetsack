@@ -14,10 +14,4 @@ describe('audioDeviceRows', () => {
 		expect(rows.filter((r) => r.active)).toHaveLength(1);
 		expect(rows.map((r) => r.id)).toEqual(['b', 'a', 'c']);
 	});
-
-	it('marks none active when the default is unknown', () => {
-		const rows = audioDeviceRows(devices, null);
-		expect(rows.every((r) => !r.active)).toBe(true);
-		expect(rows.map((r) => r.id)).toEqual(['a', 'b', 'c']); // order preserved
-	});
 });

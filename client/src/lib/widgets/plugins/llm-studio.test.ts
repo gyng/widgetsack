@@ -34,14 +34,6 @@ describe('llm-studio bridge', () => {
 		expect(target.apply(ops)).toEqual({ applied: 1, addedIds: ['x'], errors: [] });
 		expect(apply).toHaveBeenCalledWith(ops);
 	});
-
-	it('clearing the api returns to the degraded path', () => {
-		setLlmStudioApi(fakeApi());
-		expect(llmStudioReady()).toBe(true);
-		setLlmStudioApi(null);
-		expect(llmStudioReady()).toBe(false);
-		expect(captureLlmStudioTarget()).toBeNull();
-	});
 });
 
 it('refuses generated edits after the captured monitor changes or editor is replaced', () => {

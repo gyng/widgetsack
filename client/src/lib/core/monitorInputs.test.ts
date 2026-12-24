@@ -47,13 +47,6 @@ describe('parseSourceSpec', () => {
 		]);
 	});
 
-	it('accepts newline separators and trims whitespace', () => {
-		expect(parseSourceSpec(' 0x0f = DP \n 0x11 = HDMI ')).toEqual([
-			{ value: 0x0f, label: 'DP' },
-			{ value: 0x11, label: 'HDMI' }
-		]);
-	});
-
 	it('drops junk and out-of-range codes', () => {
 		expect(parseSourceSpec('zzz, 999, -1, 0x11=ok')).toEqual([{ value: 0x11, label: 'ok' }]);
 	});

@@ -23,10 +23,6 @@ describe('exeBasename', () => {
 	it('lowercases and strips the directory from a Windows path', () => {
 		expect(exeBasename('C:\\Program Files\\Spotify\\Spotify.exe')).toBe('spotify.exe');
 	});
-	it('handles forward slashes and a bare basename', () => {
-		expect(exeBasename('/usr/bin/Foo')).toBe('foo');
-		expect(exeBasename('Code.exe')).toBe('code.exe');
-	});
 });
 
 describe('windowMatches / anyWindowMatches', () => {

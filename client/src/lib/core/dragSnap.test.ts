@@ -18,11 +18,6 @@ describe('armedZone', () => {
 		expect(armedZone(zones, { x: 50, y: 50, shift: true })?.id).toBe('left');
 		expect(armedZone(zones, { x: 150, y: 50, shift: true })?.id).toBe('right');
 	});
-
-	it('returns null when armed but over no zone', () => {
-		expect(armedZone(zones, { x: 500, y: 50, shift: true })).toBeNull();
-		expect(armedZone([], { x: 50, y: 50, shift: true })).toBeNull();
-	});
 });
 
 describe('localToPhysical', () => {

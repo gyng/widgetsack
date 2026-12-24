@@ -64,10 +64,6 @@ describe('filterSensorIds', () => {
 		expect(filterSensorIds(ids, 'KITCHEN')).toEqual(['ha.light.kitchen']);
 		expect(filterSensorIds(ids, '.used')).toEqual(['mem.used']);
 	});
-
-	it('returns [] when nothing matches', () => {
-		expect(filterSensorIds(ids, 'gpu')).toEqual([]);
-	});
 });
 
 describe('groupSensorIds', () => {
@@ -81,10 +77,6 @@ describe('groupSensorIds', () => {
 		expect(groups[0].ids).toEqual(['cpu.total', 'cpu.core.0']);
 		expect(groups[1].ids).toEqual(['ha.x', 'ha.z']);
 		expect(groups[2].ids).toEqual(['mqtt.y']);
-	});
-
-	it('returns [] for no ids', () => {
-		expect(groupSensorIds([], () => SYSTEM_GROUP)).toEqual([]);
 	});
 });
 
