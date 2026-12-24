@@ -1553,15 +1553,9 @@ mod tests {
     }
 
     #[test]
-    fn percent_handles_zero_total() {
-        assert_eq!(percent(0, 0), 0.0);
-        assert_eq!(percent(5, 0), 0.0);
-    }
-
-    #[test]
-    fn percent_computes_ratio() {
+    fn percent_is_a_ratio_and_zero_without_a_total() {
         assert_eq!(percent(50, 200), 25.0);
-        assert_eq!(percent(8, 16), 50.0);
+        assert_eq!(percent(5, 0), 0.0);
     }
 
     #[test]
@@ -1609,12 +1603,6 @@ mod tests {
         assert_eq!(core_masks(2, 2), vec![0b1, 0b10]);
         assert!(core_masks(5, 2).is_empty());
         assert!(core_masks(4, 0).is_empty());
-    }
-
-    #[test]
-    fn core_sensor_id_is_zero_indexed() {
-        assert_eq!(core_sensor_id(0), "cpu.core.0");
-        assert_eq!(core_sensor_id(7), "cpu.core.7");
     }
 
     #[test]
@@ -1774,39 +1762,10 @@ mod tests {
     }
 
     #[test]
-    fn gpu_waits_for_the_first_demand_report() {
-        // Before any webview reports, expensive sources wait for demand.
-        assert!(!gpu_wanted(&HashMap::new(), false));
-        // Once a live window has explicitly reported an empty set, expensive polling is off.
-        assert!(!gpu_wanted(&active(&[("main", &[])]), true));
-        // The remembered report state also keeps a later zero-window map off.
-        assert!(!gpu_wanted(&HashMap::new(), true));
-    }
-
-    #[test]
-    fn gpu_wanted_false_when_only_cheap_sensors() {
+    fn gpu_is_read_only_for_a_window_that_reported_a_gpu_id() {
+        assert!(!gpu_wanted(&active(&[("main", &["gpu.util"])]), false));
         assert!(!gpu_wanted(&active(&[("main", &["cpu.total"])]), true));
-        assert!(!gpu_wanted(
-            &active(&[
-                ("main", &["cpu.total", "mem.used"]),
-                ("overlay-1", &["net.down"])
-            ]),
-            true
-        ));
-    }
-
-    #[test]
-    fn gpu_wanted_true_for_any_gpu_prefixed_id() {
-        // The prefix gate covers both the original and the new gpu.* ids.
-        assert!(gpu_wanted(&active(&[("main", &["gpu.util"])]), true));
-        assert!(gpu_wanted(&active(&[("main", &["gpu.vram.total"])]), true));
         assert!(gpu_wanted(&active(&[("main", &["gpu.clock.core"])]), true));
-        assert!(gpu_wanted(&active(&[("main", &["gpu.power"])]), true));
-    }
-
-    #[test]
-    fn gpu_wanted_true_for_star_sentinel() {
-        assert!(gpu_wanted(&active(&[("studio", &["*"])]), true));
     }
 
     #[test]

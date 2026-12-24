@@ -189,44 +189,23 @@ mod tests {
 
     #[test]
     fn run_command_is_quoted_and_has_no_trailing_space() {
-        // Regression: auto-launch 0.5.0 writes `format!("{} {}", path, "")` → a bare, unquoted path
-        // with a trailing space, which Windows' logon Run-key launcher silently skips. Ours must be
-        // quoted (spaces in the install path still launch) and free of any trailing space.
-        let cmd = run_command(r"C:\Users\gng\AppData\Local\widgetsack\widgetsack.exe");
-        assert_eq!(
-            cmd,
-            r#""C:\Users\gng\AppData\Local\widgetsack\widgetsack.exe""#
-        );
-        assert!(cmd.starts_with('"') && cmd.ends_with('"'));
-        assert!(!cmd.ends_with(' '));
-    }
-
-    #[test]
-    fn run_command_quotes_paths_containing_spaces() {
+        // Regression: auto-launch 0.5.0 writes `format!("{} {}", path, "")`: a bare, unquoted path
+        // with a trailing space, which Windows' logon Run-key launcher silently skips.
         let cmd = run_command(r"C:\Program Files\widgetsack\widgetsack.exe");
         assert_eq!(cmd, r#""C:\Program Files\widgetsack\widgetsack.exe""#);
     }
 
     #[test]
-    fn pref_none_is_always_a_noop() {
-        assert_eq!(reconcile_action(None, true), None);
-        assert_eq!(reconcile_action(None, false), None);
-    }
-
-    #[test]
-    fn enables_when_pref_on_but_os_off() {
-        // The upgrade-recovery case: pref survived, the Run key got wiped.
-        assert_eq!(reconcile_action(Some(true), false), Some(true));
-    }
-
-    #[test]
-    fn disables_when_pref_off_but_os_on() {
-        assert_eq!(reconcile_action(Some(false), true), Some(false));
-    }
-
-    #[test]
-    fn noop_when_os_already_matches_pref() {
-        assert_eq!(reconcile_action(Some(true), true), None);
-        assert_eq!(reconcile_action(Some(false), false), None);
+    fn reconcile_acts_only_where_the_os_differs_from_a_saved_preference() {
+        for (pref, os, action) in [
+            (None, true, None),
+            (None, false, None),
+            (Some(true), false, Some(true)), // an upgrade wiped the Run key
+            (Some(false), true, Some(false)),
+            (Some(true), true, None),
+            (Some(false), false, None),
+        ] {
+            assert_eq!(reconcile_action(pref, os), action, "{pref:?} {os}");
+        }
     }
 }

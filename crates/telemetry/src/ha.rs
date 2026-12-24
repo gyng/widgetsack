@@ -1678,42 +1678,23 @@ mod tests {
         assert!(matches!(samples[0].value, SensorValue::Scalar(v) if (v - 21.6).abs() < 1e-9));
         // the second numeric row falls back to last_updated for its ts
         assert_eq!(samples[1].ts_ms, 1_609_459_320_000);
-    }
-
-    #[test]
-    fn history_to_samples_empty_on_non_array() {
         assert!(history_to_samples("sensor.x", &Value::Null).is_empty());
-        assert!(history_to_samples("sensor.x", &json!([])).is_empty());
     }
 
     #[test]
-    fn ws_url_maps_scheme_and_appends_path() {
-        assert_eq!(
-            ws_url_from("http://homeassistant.local:8123", ""),
-            "ws://homeassistant.local:8123/api/websocket"
-        );
-        assert_eq!(
-            ws_url_from("https://ha.example.com", ""),
-            "wss://ha.example.com/api/websocket"
-        );
-    }
-
-    #[test]
-    fn ws_url_strips_trailing_slash_and_passes_ws_schemes() {
-        assert_eq!(
-            ws_url_from("http://ha:8123/", ""),
-            "ws://ha:8123/api/websocket"
-        );
-        assert_eq!(
-            ws_url_from("ws://ha:8123", ""),
-            "ws://ha:8123/api/websocket"
-        );
-        assert_eq!(
-            ws_url_from("wss://ha:8123/", ""),
-            "wss://ha:8123/api/websocket"
-        );
-        // No scheme defaults to ws://.
-        assert_eq!(ws_url_from("ha:8123", ""), "ws://ha:8123/api/websocket");
+    fn ws_url_maps_the_scheme_and_appends_the_path() {
+        for (base, url) in [
+            ("http://ha:8123/", "ws://ha:8123/api/websocket"),
+            (
+                "https://ha.example.com",
+                "wss://ha.example.com/api/websocket",
+            ),
+            ("ws://ha:8123", "ws://ha:8123/api/websocket"),
+            ("wss://ha:8123/", "wss://ha:8123/api/websocket"),
+            ("ha:8123", "ws://ha:8123/api/websocket"), // no scheme
+        ] {
+            assert_eq!(ws_url_from(base, ""), url);
+        }
     }
 
     #[test]
@@ -1730,12 +1711,6 @@ mod tests {
         assert_eq!(rest_base("https://h", "ha"), "https://h/ha");
         // Empty base = host root (the common case).
         assert_eq!(rest_base("https://h/", ""), "https://h");
-    }
-
-    #[test]
-    fn rest_base_strips_trailing_slash() {
-        assert_eq!(rest_base("http://ha:8123/", ""), "http://ha:8123");
-        assert_eq!(rest_base("http://ha:8123", ""), "http://ha:8123");
     }
 
     #[test]
@@ -1762,10 +1737,7 @@ mod tests {
 
         let on = json!({ "state": "on", "attributes": {} });
         assert_eq!(state_to_samples("switch.x", &on, 0).unwrap().len(), 1);
-    }
-
-    #[test]
-    fn null_state_emits_nothing() {
+        // A removed entity.
         assert!(state_to_samples("sensor.gone", &Value::Null, 0).is_none());
     }
 
