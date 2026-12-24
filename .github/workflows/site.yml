@@ -1,0 +1,40 @@
+name: Project page
+
+# Publishes site/ when a release is published, stamped with its version, date and installer link, so the page
+# always describes the version people download. Run it by hand to publish a change to the page in between.
+# Needs Settings > Pages > Source "GitHub Actions", and the github-pages environment to allow `v*` tags.
+on:
+  release:
+    types: [released] # not pre-releases
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Stamp the release on the page
+        shell: bash # with pipefail, so a failed lookup stops here
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }} # empty when run by hand: the latest release
+        run: |
+          gh release view ${TAG:+"$TAG"} --json tagName,publishedAt,assets | node site/stamp.mjs site/index.html
+          rm site/stamp.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deploy

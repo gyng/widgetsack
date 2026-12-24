@@ -119,6 +119,12 @@ including a second sentinel with the same window class. It restores the original
 and removes its windows on completion or failure. Avoid using the keyboard while it runs.
 It does not replace testing real widget interactions or older Windows shell versions.
 
+## Project page
+
+`site/` is a plain HTML page without a build step: open `site/index.html` to see it. Its looks are copied by
+hand from `client/src/lib/core/builtinThemes.ts`. Between releases, run the **Project page** workflow by hand
+to publish a change to it.
+
 ## Release
 
 The [release workflow](../../.github/workflows/build.yml) starts when a `v*` tag is pushed.
@@ -138,7 +144,8 @@ of the GitHub release notes too.
 6. Tag the checked commit and push that tag.
 7. Wait for the release workflow to finish.
 8. Check the installer asset, cleanup test, and attestation results.
-9. Publish the draft.
+9. Publish the draft. This also publishes the [project page](../../site/index.html) with the version, date
+   and installer link filled in ([workflow](../../.github/workflows/site.yml)).
 
 The in-app update check sees published releases only.
 Do not publish before the installer is attached.
