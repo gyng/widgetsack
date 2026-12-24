@@ -60,6 +60,13 @@ describe('MenuBarPanel', () => {
 		expect(loadMenuBarConfig).toHaveBeenCalledTimes(2); // edits apply on the next opening
 	});
 
+	it('gives its widgets the default look, after the base tokens', async () => {
+		const { container } = render(<MenuBarPanel />);
+		await act(async () => {});
+		const css = container.querySelector('style')?.textContent ?? '';
+		expect(css.lastIndexOf("--np-font: 'Geist'")).toBeGreaterThan(css.indexOf('--np-font:'));
+	});
+
 	it('opens the studio, and releases its sources on unmount', async () => {
 		const { unmount } = render(<MenuBarPanel />);
 		await act(async () => {});

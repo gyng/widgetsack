@@ -8,10 +8,16 @@ import { startAllSources } from '../core/plugin';
 import { disposalScope } from '../core/disposalScope';
 import { onAppQuitting } from '../bridge/appQuit';
 import { loadMenuBarConfig, openStudioFromMenuBar } from '../bridge/menubar';
+import { DEFAULT_THEME_CSS } from '../core/builtinThemes';
+import { DEFAULT_TOKENS, tokensToCss } from '../core/tokens';
 import { panelConfig, type MenuBarWidget } from '../core/menuBar';
 import { TelemetryHubContext } from './telemetryContext';
+import StyleLayer from './StyleLayer';
 import WidgetHost from './WidgetHost';
 import './MenuBarPanel.css';
+
+// The look widgets have on the desktop; MenuBarPanel.css then swaps in colours that suit the popover.
+const LOOK = `${tokensToCss(DEFAULT_TOKENS)}\n${DEFAULT_THEME_CSS}`;
 
 const isVisible = () => document.visibilityState === 'visible';
 
@@ -48,6 +54,7 @@ export default function MenuBarPanel() {
 
 	return (
 		<TelemetryHubContext.Provider value={hub}>
+			<StyleLayer css={LOOK} />
 			<div className="menubar-panel">
 				{visible &&
 					widgets.map((widget, i) => (
