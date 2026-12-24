@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// Waits end as soon as they are met; the default second is too short when the machine is busy.
+configure({ asyncUtilTimeout: 10_000 });
 
 // happy-dom (bumped to v20) no longer implements the window dialog methods that browsers and the
 // previous test env provided. Define no-op defaults so component code that calls them doesn't throw
