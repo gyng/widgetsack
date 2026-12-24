@@ -10,6 +10,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - **Readings**: a widget made of your own rows. Each row shows any sensor or formula as a number, bar or
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
   widgets are unchanged; **Edit rows** on a System monitor turns that one into rows you can change.
+- **Desktop**, a built-in set: a large date, readings over core charts, network, AI usage and monitor
+  inputs, each a widget of its own. **Numbers per line** in Readings puts numbers side by side.
 - Ten **Minimal** widget styles in Themes: Hairline and Type Only (each in dark and light), Pixel
   Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
 - **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget

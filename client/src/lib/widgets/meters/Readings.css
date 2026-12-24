@@ -22,3 +22,20 @@
 	grid-column: auto;
 	height: 14px;
 }
+/* Numbers side by side, each next to its label. Everything else keeps a whole line. */
+.np-readings[data-across] {
+	display: grid;
+	grid-template-columns: repeat(var(--readings-across), minmax(0, 1fr));
+	align-content: start;
+	column-gap: 12px;
+}
+.np-readings[data-across] > :not([data-show='number']) {
+	grid-column: 1 / -1;
+}
+.np-readings[data-across] [data-show='number'] .np-system-row {
+	grid-template-columns: fit-content(60%) minmax(0, 1fr);
+	column-gap: 6px;
+}
+.np-readings[data-across] [data-show='number'] .np-system-value {
+	text-align: left;
+}

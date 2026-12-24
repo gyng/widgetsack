@@ -190,14 +190,25 @@ const HEIGHT = { number: 18, bar: 26, graph: 20 };
 export const readingGap = (rows: ReadingRow[]): number =>
 	rows.some(({ show }) => show === 'bar') ? 12 : 8;
 
+/** How many numbers share a line: 1 to 6. */
+export const readingsAcross = (value: unknown): number =>
+	typeof value === 'number' && value >= 1 ? Math.min(6, Math.floor(value)) : 1;
+
 export function readingsHeight(config: Record<string, unknown>, read?: ReadSensor): number {
-	const rows = readingRows(config.rows);
+	const all = readingRows(config.rows);
+	const across = readingsAcross(config.across);
+	// Numbers that share a line count once; anything else has a line of its own.
+	let used = 0;
+	const rows = all.filter(({ show }) => {
+		used = show === 'number' ? (used % across) + 1 : 0;
+		return used <= 1;
+	});
 	const heights = rows.map(({ show }) =>
 		show === 'cores' || show === 'threads'
 			? coresHeight(show === 'cores' ? 'core' : 'thread', config.cols, read)
 			: HEIGHT[show]
 	);
-	return heights.reduce((sum, h) => sum + h, 0) + Math.max(0, rows.length - 1) * readingGap(rows);
+	return heights.reduce((sum, h) => sum + h, 0) + Math.max(0, rows.length - 1) * readingGap(all);
 }
 
 // ---- editing -------------------------------------------------------------------------------------
@@ -300,6 +311,17 @@ export const READINGS_META: WidgetMeta = {
 			kind: 'readings',
 			group: 'Data',
 			help: 'What to show, from top to bottom.'
+		},
+		{
+			key: 'across',
+			label: 'Numbers per line',
+			kind: 'number',
+			min: 1,
+			max: 6,
+			default: 1,
+			group: 'Appearance',
+			showWhen: has(({ show }) => show === 'number'),
+			help: 'Put numbers that follow each other side by side.'
 		},
 		{
 			key: 'smooth',

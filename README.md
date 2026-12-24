@@ -69,7 +69,7 @@ The app includes four dashboard presets:
 | Weather, upcoming events, service health, and household tasks.                                                                                           | Time, download speed, CPU history, and alerts when needed.                                                                            |
 
 1. Open **Saved and shared** in Studio.
-2. Under **Sacks**, select **Built-in: Starter**, **Built-in: Work**, **Built-in: Gaming**, **Built-in: Home**, or **Built-in: Minimal** to import it.
+2. Under **Sacks**, select **Built-in: Starter**, **Built-in: Desktop**, **Built-in: Work**, **Built-in: Gaming**, **Built-in: Home**, or **Built-in: Minimal** to import it.
 3. Open **Layout** and select **Add**.
 4. Select the dashboard under **My widgets**.
 5. Change its settings in the right column.

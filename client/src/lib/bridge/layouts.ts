@@ -1,3 +1,4 @@
+import { isMacWebview } from '../core/platform';
 import { invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from './contract';
 import { logClient } from './logging';
@@ -46,7 +47,7 @@ export async function listLayouts(requireComplete = false): Promise<string[]> {
 
 /** The raw JSON of saved layout `name`, or null if it doesn't exist / fails to read. */
 export async function readLayout(name: string): Promise<string | null> {
-	const builtin = builtinLayout(name);
+	const builtin = builtinLayout(name, isMacWebview(navigator.userAgent));
 	if (builtin) return builtin;
 	try {
 		return await invoke<string | null>(COMMANDS.readLayout, { name });

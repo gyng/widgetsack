@@ -21,6 +21,8 @@ See the [widget reference](widgets.md) for all settings.
 | Format, Unit | How the value is written. |
 | Lowest, Highest | The ends of a bar or graph. |
 
+Under **Appearance**, **Numbers per line** puts numbers that follow each other side by side.
+
 A widget holds up to 24 rows. A row with nothing to read shows "—" and never warns.
 
 To change the rows of a **System monitor**, select it and choose **Edit rows**. It becomes a Readings widget with
@@ -109,6 +111,7 @@ The app disables animation when reduced motion is enabled.
 
 | Preset  | Contents                                          |
 | ------- | ------------------------------------------------- |
+| Desktop | Large date, readings with core charts, network, AI usage, and monitor inputs, each a widget of its own |
 | Work    | Clock, agenda, checklist, timer, and alerts       |
 | Gaming  | Sensor history, GPU, ping, and now playing        |
 | Home    | Clock, weather, agenda, service health, and tasks |

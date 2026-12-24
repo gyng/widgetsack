@@ -11,6 +11,7 @@ import {
 	readingProblems,
 	readingRange,
 	readingRows,
+	readingsAcross,
 	readingsHeight,
 	readingText,
 	removeReading,
@@ -199,13 +200,22 @@ describe('the widget', () => {
 		expect(readingsHeight({ rows: [] })).toBe(0);
 	});
 
+	it('fits as many numbers on a line as asked, and gives everything else its own', () => {
+		const n = { show: 'number', sensor: 'a' };
+		const height = (rows: unknown[], across: unknown) => readingsHeight({ rows, across });
+		expect(height([n, n, n, n], 3)).toBe(2 * 18 + 8);
+		expect(height([n, { show: 'graph', sensor: 'a' }, n, n], 3)).toBe(18 + 20 + 18 + 2 * 8);
+		expect(height([n, n], 'two')).toBe(2 * 18 + 8);
+		expect(readingsAcross(99)).toBe(6);
+	});
+
 	it('offers chart settings only while there are charts', () => {
 		const shown = (show: string) =>
 			READINGS_META.configFields!.filter((f) =>
 				f.showWhen?.({ rows: [{ show, sensor: 'net.up' }] })
 			).map((f) => f.key);
 		expect([shown('number'), shown('graph'), shown('threads')]).toEqual([
-			[],
+			['across'],
 			['smooth', 'seconds'],
 			['smooth', 'seconds', 'cols']
 		]);

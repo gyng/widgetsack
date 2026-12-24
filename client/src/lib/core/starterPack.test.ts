@@ -45,7 +45,11 @@ it('ships as a sack that imports, with widgets every platform has', () => {
 });
 
 it('offers readable built-in layouts, the new one first', () => {
-	expect(BUILTIN_LAYOUT_NAMES).toEqual(['Built-in: Starter', 'Built-in: Local desktop (legacy)']);
+	expect(BUILTIN_LAYOUT_NAMES).toEqual([
+		'Built-in: Starter',
+		'Built-in: Desktop',
+		'Built-in: Local desktop (legacy)'
+	]);
 	for (const name of BUILTIN_LAYOUT_NAMES)
 		expect(unpackLayout(builtinLayout(name)!)).not.toBeNull();
 	expect(isBuiltinLayout('Mine')).toBe(false);

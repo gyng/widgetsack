@@ -126,8 +126,8 @@ export const STARTER_SACK: Sack = {
 	library: { version: 1, defs }
 };
 
-/** The starter widgets in a column at the top left. Fresh ids per call. */
-export function starterWidgets(): Leaf[] {
+/** Widgets in a column at the top left, each one its own. Fresh ids per call. */
+export function stackWidgets(defs: WidgetDef[]): Leaf[] {
 	let y = MARGIN;
 	return defs.map((def) => {
 		const child = freshIds(def.child) as Container;
@@ -142,6 +142,8 @@ export function starterWidgets(): Leaf[] {
 		return leaf(group(id, def.size, child, { name: def.name, config: at }));
 	});
 }
+
+export const starterWidgets = () => stackWidgets(defs);
 
 export const starterMonitor = (): MonitorLayout => ({
 	root: emptyRoot(),

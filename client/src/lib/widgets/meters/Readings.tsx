@@ -10,6 +10,7 @@ import {
 	readingNumber,
 	readingRange,
 	readingRows,
+	readingsAcross,
 	readingText,
 	type ReadingValues
 } from '../../core/readings';
@@ -27,12 +28,19 @@ const LEVEL_COLOR = {
 
 export default function Readings({
 	rows: value,
+	across,
 	sensors = {},
 	formulas = {},
 	smooth,
 	seconds,
 	cols
-}: ReadingValues & { rows?: unknown; smooth?: boolean; seconds?: number; cols?: number }) {
+}: ReadingValues & {
+	rows?: unknown;
+	across?: number;
+	smooth?: boolean;
+	seconds?: number;
+	cols?: number;
+}) {
 	const rows = readingRows(value);
 	if (!rows.length)
 		return (
@@ -41,13 +49,15 @@ export default function Readings({
 			</div>
 		);
 	const columns = readingColumns(rows);
+	const perLine = readingsAcross(across);
 	const style = {
 		'--system-gap': `${readingGap(rows)}px`,
 		'--readings-label': `${columns.label}em`,
-		'--readings-value': `${columns.value}em`
+		'--readings-value': `${columns.value}em`,
+		'--readings-across': perLine
 	} as CSSProperties;
 	return (
-		<div className="np-readings np-system" style={style}>
+		<div className="np-readings np-system" data-across={perLine > 1 || undefined} style={style}>
 			{rows.map((row) => {
 				if (drawsCores(row))
 					return (

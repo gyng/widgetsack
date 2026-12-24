@@ -1,6 +1,7 @@
 import type { Sack } from './sack';
 import { container, type LayoutNode } from './layoutTree';
 import { MUSIC_CSS, part, STARTER_NAME, STARTER_SACK, timeAndDate } from './starterPack';
+import { DESKTOP_NAME, DESKTOP_SACK } from './desktopPack';
 import { LOCAL_DESKTOP_PRESET_NAME, LOCAL_DESKTOP_SACK } from './localDesktop';
 
 const WIDTH = 320;
@@ -48,6 +49,7 @@ function dashboard(name: string, items: Item[]): Sack {
 /** Built-in sacks share the exact import path used by user-exported sacks; no files are overwritten. */
 export const DASHBOARD_SACKS: Record<string, Sack> = {
 	[STARTER_NAME]: STARTER_SACK,
+	[DESKTOP_NAME]: DESKTOP_SACK,
 	[LOCAL_DESKTOP_PRESET_NAME]: LOCAL_DESKTOP_SACK,
 	// Alerts come last: they take no visible space until something needs attention.
 	'Built-in: Work': dashboard('Work', [
