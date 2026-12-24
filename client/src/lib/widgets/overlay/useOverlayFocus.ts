@@ -5,6 +5,7 @@
 // the text entry (or the window) restores the policy. Edit mode / windowed-debug keep it focusable.
 // The decision is the pure `overlayFocusPolicy`; this hook only tracks the DOM signal and applies it.
 import { useEffect, useState } from 'react';
+import { isMacWebview } from '../../core/platform';
 import { isTextEntry, overlayFocusPolicy, type FocusTarget } from './overlayPresentation';
 
 export type UseOverlayFocusArgs = {
@@ -41,7 +42,12 @@ export function useOverlayFocus({ editMode, windowed, apply }: UseOverlayFocusAr
 		};
 	}, []);
 
-	const { focusable, activate } = overlayFocusPolicy({ windowed, editMode, textEntry });
+	const { focusable, activate } = overlayFocusPolicy({
+		windowed,
+		editMode,
+		textEntry,
+		mac: isMacWebview(navigator.userAgent)
+	});
 	useEffect(() => {
 		void apply(focusable, activate);
 	}, [focusable, activate, apply]);

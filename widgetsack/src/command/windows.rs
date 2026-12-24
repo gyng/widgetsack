@@ -185,7 +185,13 @@ pub fn set_overlay_focusable(
     #[cfg(target_os = "macos")]
     crate::macos::set_activates(&window, focusable);
     if focusable && activate {
+        #[cfg(target_os = "macos")]
+        crate::macos::take_keyboard();
         window.set_focus().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    if !focusable {
+        crate::macos::return_keyboard();
     }
     Ok(())
 }

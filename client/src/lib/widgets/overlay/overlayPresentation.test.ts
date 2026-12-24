@@ -3,6 +3,7 @@ import {
 	overlayPresentation,
 	isWholeWindowInteractive,
 	isTextEntry,
+	insetVars,
 	overlayFocusPolicy
 } from './overlayPresentation';
 
@@ -127,6 +128,12 @@ describe('overlayFocusPolicy', () => {
 		});
 	});
 
+	it('edit mode takes the keyboard as it opens on a Mac', () => {
+		const edit = { windowed: false, editMode: true, textEntry: false, mac: true };
+		expect(overlayFocusPolicy(edit)).toEqual({ focusable: true, activate: true });
+		expect(overlayFocusPolicy({ ...edit, editMode: false }).activate).toBe(false);
+	});
+
 	it('edit mode and windowed-debug are focusable without forcing activation', () => {
 		for (const input of [
 			{ windowed: false, editMode: true, textEntry: false },
@@ -135,5 +142,22 @@ describe('overlayFocusPolicy', () => {
 		]) {
 			expect(overlayFocusPolicy(input)).toEqual({ focusable: true, activate: false });
 		}
+	});
+});
+
+describe('insetVars', () => {
+	const size = { w: 1470, h: 956 };
+
+	it('measures how far the Dock and menu bar reach in from each edge', () => {
+		expect(insetVars({ x: 44, y: 33, w: 1426, h: 923 }, size)).toEqual({
+			'--inset-top': '33px',
+			'--inset-right': '0px',
+			'--inset-bottom': '0px',
+			'--inset-left': '44px'
+		});
+	});
+
+	it('says nothing until the work area is known', () => {
+		expect(insetVars({ x: 0, y: 0, w: 0, h: 0 }, size)).toEqual({});
 	});
 });

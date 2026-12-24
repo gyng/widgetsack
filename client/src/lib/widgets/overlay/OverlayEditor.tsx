@@ -13,7 +13,7 @@ import {
 	type RefObject
 } from 'react';
 import { useEditExitKeys } from '../../appUpdate';
-import type { ControlOverrides } from '../../core/controls';
+import { formatTrigger, type ControlOverrides } from '../../core/controls';
 import type { Action as EditorAction } from '../../core/editorReducer';
 import type { Rect } from '../../core/layout';
 import type { TelemetryHub } from '../../core/telemetry';
@@ -34,6 +34,8 @@ import type { StageLayout } from '../stage/useStageLayout';
 import type { EditingSurface } from './Overlay';
 
 const Outline = lazy(() => import('../Outline'));
+
+const UNDO_KEYS = formatTrigger({ type: 'key', key: 'z', ctrl: true });
 
 type Props = {
 	/** Edit mode is on. */
@@ -177,7 +179,7 @@ export default function OverlayEditor(props: Props) {
 			)}
 			<div className="st overlay-powerbar" aria-label="Edit mode shortcuts">
 				<span>Editing {monitorKey}</span>
-				<span className="st-mute">Ctrl+Z undo</span>
+				<span className="st-mute">{UNDO_KEYS} undo</span>
 				<span className="st-mute">Del remove</span>
 				<span className="st-mute">{exitKeys} exit</span>
 				{savedBaseline && monitor !== savedBaseline.monitor && (

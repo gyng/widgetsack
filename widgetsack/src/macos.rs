@@ -9,10 +9,12 @@
 //! app while the studio is open.
 
 use objc2::msg_send;
+use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
-    NSBitmapImageFileType, NSBitmapImageRep, NSFont, NSFontWeightRegular, NSImage, NSScreen,
-    NSStatusItem, NSWindow, NSWindowCollectionBehavior,
+    NSApplicationActivationOptions, NSBitmapImageFileType, NSBitmapImageRep, NSFont,
+    NSFontWeightRegular, NSImage, NSRunningApplication, NSScreen, NSStatusItem, NSWindow,
+    NSWindowCollectionBehavior, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
@@ -95,6 +97,35 @@ pub fn steady_digits(item: &NSStatusItem) {
     button.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
         size, regular,
     )));
+}
+
+thread_local! {
+    /// The app the keyboard was taken from by `take_keyboard`. Only the main thread asks.
+    static KEYBOARD_FROM: std::cell::RefCell<Option<Retained<NSRunningApplication>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The app in front, or None when that is this one.
+fn other_app_in_front() -> Option<Retained<NSRunningApplication>> {
+    NSWorkspace::sharedWorkspace()
+        .frontmostApplication()
+        .filter(|front| !front.isEqual(Some(&NSRunningApplication::currentApplication())))
+}
+
+/// An overlay is about to take the keyboard: remember whose it was.
+pub fn take_keyboard() {
+    if let Some(app) = other_app_in_front() {
+        KEYBOARD_FROM.set(Some(app));
+    }
+}
+
+/// The overlay is done typing: hand the keyboard back, unless the user has moved on by themselves.
+pub fn return_keyboard() {
+    if let Some(app) = KEYBOARD_FROM.take()
+        && other_app_in_front().is_none()
+    {
+        app.activateWithOptions(NSApplicationActivationOptions::empty());
+    }
 }
 
 /// Every new webview: give overlays their Spaces behaviour, or bring up the Dock icon for the studio.

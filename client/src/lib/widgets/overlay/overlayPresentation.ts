@@ -112,6 +112,22 @@ export function isTextEntry(t: FocusTarget | null | undefined): boolean {
 	}
 }
 
+/** How far the Dock, menu bar or taskbar reaches in from each edge of a window of `size`, as the CSS
+ *  variables that keep edit mode's panels clear of it. Pure. */
+export function insetVars(
+	area: { x: number; y: number; w: number; h: number },
+	size: { w: number; h: number }
+): Record<string, string> {
+	if (!area.w || !area.h) return {}; // not known yet
+	const px = (n: number) => `${Math.max(0, Math.round(n))}px`;
+	return {
+		'--inset-top': px(area.y),
+		'--inset-right': px(size.w - area.x - area.w),
+		'--inset-bottom': px(size.h - area.y - area.h),
+		'--inset-left': px(area.x)
+	};
+}
+
 export type FocusPolicyInput = {
 	/** Windowed-debug: an ordinary window, always focusable. */
 	windowed: boolean;
@@ -119,6 +135,9 @@ export type FocusPolicyInput = {
 	editMode: boolean;
 	/** A text entry in this overlay was just pressed and still holds focus. */
 	textEntry: boolean;
+	/** On a Mac a click only gives an overlay the keyboard some of the time, and until then Delete and
+	 *  Cmd+Z would go to the app behind it: edit mode takes the keyboard as it opens. */
+	mac?: boolean;
 };
 
 export type FocusPolicy = {
@@ -135,5 +154,5 @@ export type FocusPolicy = {
  *  The studio never participates. Pure. */
 export function overlayFocusPolicy(i: FocusPolicyInput): FocusPolicy {
 	const focusable = i.windowed || i.editMode || i.textEntry;
-	return { focusable, activate: i.textEntry && !i.windowed && !i.editMode };
+	return { focusable, activate: !i.windowed && (i.editMode ? !!i.mac : i.textEntry) };
 }

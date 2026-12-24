@@ -42,6 +42,7 @@ import { useStageLook } from '../stage/useStageLook';
 import { TelemetryHubContext } from '../telemetryContext';
 import { useWindowDiagnostics } from '../useWindowDiagnostics';
 import { useOverlayInit } from './useOverlayInit';
+import { insetVars } from './overlayPresentation';
 import { useOverlayWindow } from './useOverlayWindow';
 
 const OverlayEditor = lazy(() => import('./OverlayEditor'));
@@ -186,6 +187,11 @@ export default function Overlay() {
 			<div
 				className={editMode ? 'canvas edit' : 'canvas'}
 				ref={surfaceRef}
+				style={
+					editMode
+						? insetVars(workArea, { w: window.innerWidth, h: window.innerHeight })
+						: undefined
+				}
 				{...(editMode ? editor?.surface : undefined)}
 			>
 				<StyleLayer css={look.styleCss} />
