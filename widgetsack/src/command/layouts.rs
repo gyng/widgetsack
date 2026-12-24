@@ -60,10 +60,17 @@ fn content_hash(bytes: &[u8]) -> u64 {
 
 /// Classify the current on-disk layout against the app's recent writes. An unreadable / missing
 /// file is `External` (the user deleted it or a write is mid-flight — reload, don't ignore).
-fn classify_change(current: Option<&[u8]>, self_writes: &SelfWrites) -> ChangeOrigin {
+///
+/// Someone else's content also ends the app's own run of writes: putting an earlier version back
+/// afterwards is another external change, though the app once wrote those bytes itself.
+fn classify_change(current: Option<&[u8]>, self_writes: &mut SelfWrites) -> ChangeOrigin {
     match current {
         Some(bytes) if self_writes.contains(content_hash(bytes)) => ChangeOrigin::SelfWrite,
-        _ => ChangeOrigin::External,
+        Some(_) => {
+            self_writes.hashes.clear();
+            ChangeOrigin::External
+        }
+        None => ChangeOrigin::External,
     }
 }
 
@@ -477,7 +484,7 @@ pub fn watch_layout(app: tauri::AppHandle) -> Result<(), String> {
             let current = fs::read(&classify_path).ok();
             match app.try_state::<LayoutIoState>() {
                 Some(state) => match state.self_writes.lock() {
-                    Ok(recent) => classify_change(current.as_deref(), &recent),
+                    Ok(mut recent) => classify_change(current.as_deref(), &mut recent),
                     Err(_) => ChangeOrigin::External,
                 },
                 None => ChangeOrigin::External,
@@ -549,24 +556,44 @@ mod tests {
     }
 
     #[test]
+    fn restoring_an_earlier_save_after_an_outside_edit_is_external() {
+        let mut recent = SelfWrites::default();
+        recent.record(content_hash(b"saved"));
+        // A file that is missing for a moment says nothing about who wrote it.
+        assert_eq!(classify_change(None, &mut recent), ChangeOrigin::External);
+        assert_eq!(
+            classify_change(Some(b"saved"), &mut recent),
+            ChangeOrigin::SelfWrite
+        );
+        assert_eq!(
+            classify_change(Some(b"edited by hand"), &mut recent),
+            ChangeOrigin::External
+        );
+        assert_eq!(
+            classify_change(Some(b"saved"), &mut recent),
+            ChangeOrigin::External
+        );
+    }
+
+    #[test]
     fn self_writes_recognise_recent_content_and_forget_old() {
         let mut recent = SelfWrites::default();
         let a = content_hash(b"{\"a\":1}");
         let b = content_hash(b"{\"a\":2}");
         assert_ne!(a, b);
         assert_eq!(
-            classify_change(Some(b"{\"a\":1}"), &recent),
+            classify_change(Some(b"{\"a\":1}"), &mut recent),
             ChangeOrigin::External
         );
         recent.record(a);
         assert_eq!(
-            classify_change(Some(b"{\"a\":1}"), &recent),
+            classify_change(Some(b"{\"a\":1}"), &mut recent),
             ChangeOrigin::SelfWrite
         );
         // A later save doesn't make an older, still-in-flight one look external…
         recent.record(b);
         assert_eq!(
-            classify_change(Some(b"{\"a\":1}"), &recent),
+            classify_change(Some(b"{\"a\":1}"), &mut recent),
             ChangeOrigin::SelfWrite
         );
         // …but the memory is bounded: after many more writes the oldest is forgotten.
@@ -574,11 +601,11 @@ mod tests {
             recent.record(content_hash(format!("{i}").as_bytes()));
         }
         assert_eq!(
-            classify_change(Some(b"{\"a\":1}"), &recent),
+            classify_change(Some(b"{\"a\":1}"), &mut recent),
             ChangeOrigin::External
         );
         // A missing/unreadable file is an external change (deleted by hand → reload to empty).
-        assert_eq!(classify_change(None, &recent), ChangeOrigin::External);
+        assert_eq!(classify_change(None, &mut recent), ChangeOrigin::External);
     }
 
     #[test]

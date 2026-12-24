@@ -22,7 +22,7 @@ pub struct SystemFont {
     pub weights: Option<[f32; 2]>,
     /// The widths a variable font covers, as CSS percentages. None when its width is fixed.
     pub widths: Option<[f32; 2]>,
-    /// Installed for this user only (outside the Windows fonts dir). Chromium renders machine-wide
+    /// Installed for this user only (outside the system's font folders). Chromium renders machine-wide
     /// fonts by name, so the webview only needs to @font-face these.
     pub per_user: bool,
 }
@@ -91,9 +91,8 @@ fn enumerate_system_fonts() -> Vec<SystemFont> {
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
         db.load_fonts_dir(std::path::Path::new(&local).join("Microsoft\\Windows\\Fonts"));
     }
-    let system_dir = std::env::var("SYSTEMROOT")
-        .map(|root| format!("{root}\\Fonts\\"))
-        .unwrap_or_else(|_| "C:\\Windows\\Fonts\\".into());
+    let system_dirs = system_font_dirs();
+    let system_dirs: Vec<&str> = system_dirs.iter().map(String::as_str).collect();
     // fontdb already scans the per-user dir via USERPROFILE, so the explicit LOCALAPPDATA load above
     // can list the same file twice — keep one entry per face.
     let mut seen = std::collections::HashSet::new();
@@ -103,7 +102,7 @@ fn enumerate_system_fonts() -> Vec<SystemFont> {
             _ => false,
         })
         .filter_map(|f| {
-            let mut font = system_font(f, &system_dir)?;
+            let mut font = system_font(f, &system_dirs)?;
             if let Some((weights, widths)) = db.with_face_data(f.id, variable_ranges) {
                 font.weights = weights;
                 font.widths = widths;
@@ -113,10 +112,20 @@ fn enumerate_system_fonts() -> Vec<SystemFont> {
         .collect()
 }
 
+/// Where fonts for every user live, which the webview renders by name. macOS also downloads some of its
+/// own fonts into `/System/Library/AssetsV2`.
+fn system_font_dirs() -> Vec<String> {
+    if cfg!(target_os = "macos") {
+        return vec!["/System/Library/".into(), "/Library/Fonts/".into()];
+    }
+    let root = std::env::var("SYSTEMROOT").unwrap_or_else(|_| "C:\\Windows".into());
+    vec![format!("{root}\\Fonts\\")]
+}
+
 /// One listed face → the bridge record. Pure seam (tested): file-backed faces only, hidden `.`
-/// aliases dropped, and `per_user` = the file is NOT under `system_dir` (the Windows fonts dir,
-/// compared case-insensitively as Windows paths are).
-fn system_font(f: &fontdb::FaceInfo, system_dir: &str) -> Option<SystemFont> {
+/// aliases dropped, and `per_user` = the file is NOT under one of `system_dirs` (compared
+/// case-insensitively, as Windows and macOS paths are).
+fn system_font(f: &fontdb::FaceInfo, system_dirs: &[&str]) -> Option<SystemFont> {
     let fontdb::Source::File(path) = &f.source else {
         return None;
     };
@@ -125,9 +134,10 @@ fn system_font(f: &fontdb::FaceInfo, system_dir: &str) -> Option<SystemFont> {
         return None; // hidden/system aliases
     }
     let path = path.to_string_lossy().into_owned();
-    let per_user = !path
-        .to_ascii_lowercase()
-        .starts_with(&system_dir.to_ascii_lowercase());
+    let lower = path.to_ascii_lowercase();
+    let per_user = !system_dirs
+        .iter()
+        .any(|dir| lower.starts_with(&dir.to_ascii_lowercase()));
     Some(SystemFont {
         name,
         font_name: f.post_script_name.clone(),
@@ -243,7 +253,7 @@ mod tests {
         }
     }
 
-    const SYS: &str = "C:\\Windows\\Fonts\\";
+    const SYS: &[&str] = &["C:\\Windows\\Fonts\\"];
 
     #[test]
     fn system_font_reports_each_faces_weight_style_and_stretch() {
@@ -274,6 +284,18 @@ mod tests {
         let mut mem = face("C:\\x\\a.ttf", "Mem");
         mem.source = fontdb::Source::Binary(std::sync::Arc::new(vec![0u8]));
         assert!(system_font(&mem, SYS).is_none());
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_macs_own_fonts_are_left_to_the_webview() {
+        let dirs = system_font_dirs();
+        let dirs: Vec<&str> = dirs.iter().map(String::as_str).collect();
+        let per_user = |path| system_font(&face(path, "Menlo"), &dirs).unwrap().per_user;
+        assert!(!per_user("/System/Library/Fonts/Menlo.ttc"));
+        assert!(!per_user("/System/Library/Fonts/Supplemental/Optima.ttc"));
+        assert!(!per_user("/Library/Fonts/Inter.ttf"));
+        assert!(per_user("/Users/me/Library/Fonts/Lora.ttf"));
     }
 
     /// A font with only an `fvar` table: weight 300-700 and a width that cannot change.

@@ -230,7 +230,11 @@ async fn start_server(app: AppHandle) -> Result<Server, String> {
         loop {
             tokio::select! {
              incoming = listener.accept() => {
-              let Ok((stream, _)) = incoming else { break; };
+              let Ok((stream, _)) = incoming else {
+                // A client that hung up first, or no free file handles: neither ends the server.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+              };
               if clients.len() >= 32 { continue; }
               let app = app.clone(); let token = token2.clone(); let sessions = sessions.clone();
               clients.spawn(async move {
@@ -499,7 +503,11 @@ async fn call_studio(app: &AppHandle, name: &str, args: Value) -> Result<Value, 
         }
         std::future::pending::<()>().await
     };
-    let limit = Duration::from_secs(if fresh { 40 } else { 20 });
+    let limit = if fresh {
+        STUDIO_OPENING_TIMEOUT
+    } else {
+        STUDIO_TIMEOUT
+    };
     let result = tokio::select! {
         result = tokio::time::timeout(limit, recv) => result,
         () = deliver => unreachable!("delivery never finishes"),
@@ -647,6 +655,13 @@ async fn capture_studio(app: &AppHandle, region: Option<Region>) -> Result<Value
         Ok(json!({"data": png}))
     }
 }
+/// How long Studio may take over one call, opening first if it was closed.
+const STUDIO_TIMEOUT: Duration = Duration::from_secs(20);
+const STUDIO_OPENING_TIMEOUT: Duration = Duration::from_secs(40);
+/// How long the stdio bridge waits for the app. Longer than any call may take, so the agent gets the
+/// app's own answer and not a timeout for a change that still goes through.
+const STDIO_TIMEOUT: Duration = Duration::from_secs(60);
+const _: () = assert!(STDIO_TIMEOUT.as_secs() > STUDIO_OPENING_TIMEOUT.as_secs() + 15);
 const STDIO_REQUEST_LIMIT: usize = 256_000;
 const STDIO_RESPONSE_LIMIT: usize = 32 * 1024 * 1024;
 
@@ -694,7 +709,7 @@ fn stdio_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(30))
+        .timeout(STDIO_TIMEOUT)
         .build()
         .map_err(widgetsack_core::http_response::request_error)
 }

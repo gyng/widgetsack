@@ -157,20 +157,42 @@ async fn lock_profile(dir: &Path) -> Result<(DirLock, DirLock), String> {
 async fn read_credentials(path: &Path) -> Result<Value, String> {
     let raw = tokio::fs::read(path)
         .await
-        .map_err(|_| "Claude CLI credentials unavailable. Sign in to Claude Code.".to_string())?;
+        .map_err(|_| NO_CREDENTIALS.to_string())?;
     serde_json::from_slice(&raw).map_err(|_| "Invalid Claude credentials file".to_string())
 }
 
-/// Replace the file atomically so a reader never sees a partial write.
+const NO_CREDENTIALS: &str = if cfg!(target_os = "macos") {
+    // Not read from there: macOS would ask for permission to open another app's item.
+    "Claude Code keeps its login in the macOS Keychain, which widgetsack doesn't read."
+} else {
+    "Claude CLI credentials unavailable. Sign in to Claude Code."
+};
+
+/// Finish `work` even if whoever waits for it gives up.
+async fn to_the_end<T: Send + 'static>(
+    work: impl Future<Output = Result<T, String>> + Send + 'static,
+) -> Result<T, String> {
+    tokio::spawn(work)
+        .await
+        .map_err(|_| "Claude token refresh stopped".to_string())?
+}
+
+/// Replace the file atomically so a reader never sees a partial write. By now the old refresh token may
+/// be spent, so a file another program holds open for a moment is tried again.
 async fn write_credentials(path: &Path, credentials: &Value) -> Result<(), String> {
     let body = serde_json::to_vec(credentials).map_err(|e| e.to_string())?;
     let temp = path.with_extension("json.widgetsack-tmp");
-    tokio::fs::write(&temp, body)
-        .await
-        .map_err(|_| "Cannot save refreshed Claude login".to_string())?;
+    let failed = || "Cannot save refreshed Claude login".to_string();
+    tokio::fs::write(&temp, body).await.map_err(|_| failed())?;
+    for delay in [50, 100, 200, 400, 800] {
+        if tokio::fs::rename(&temp, path).await.is_ok() {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(delay)).await;
+    }
     tokio::fs::rename(&temp, path).await.map_err(|_| {
         let _ = std::fs::remove_file(&temp);
-        "Cannot save refreshed Claude login".to_string()
+        failed()
     })
 }
 
@@ -245,7 +267,15 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
     if !force && !needs_refresh(oauth, now_ms()) {
         return Ok(seen);
     }
+    // The caller has a time limit. Once the server has issued a new refresh token the old one is
+    // worthless, so stopping before it is saved would sign the user out.
+    to_the_end(refresh(dir.to_path_buf(), seen)).await
+}
 
+/// Renew the login in `dir` unless another process has since replaced the `seen` access token.
+async fn refresh(dir: PathBuf, seen: String) -> Result<String, String> {
+    let dir = dir.as_path();
+    let path = dir.join(".credentials.json");
     let _locks = lock_profile(dir).await?;
     // Another process may have refreshed while we waited for the lock.
     let modified = tokio::fs::metadata(&path)
@@ -275,6 +305,22 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
 mod tests {
     use super::*;
     use std::time::UNIX_EPOCH;
+
+    #[tokio::test]
+    async fn a_renewal_is_saved_even_if_the_caller_times_out() {
+        let (saved, was_saved) = tokio::sync::oneshot::channel();
+        let renewal = to_the_end(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            saved.send(()).unwrap();
+            Ok(())
+        });
+        assert!(
+            tokio::time::timeout(Duration::from_millis(5), renewal)
+                .await
+                .is_err()
+        );
+        assert_eq!(was_saved.await, Ok(()));
+    }
 
     #[test]
     fn only_invalid_grants_pause_renewal_until_that_profile_changes() {

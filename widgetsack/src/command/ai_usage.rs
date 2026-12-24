@@ -224,23 +224,49 @@ fn claude_config_dir(home: &std::path::Path, profile: &str) -> Result<PathBuf, S
     }
     Ok(home.join(format!(".claude-{profile}")))
 }
-fn cli_path(name: &str) -> PathBuf {
-    let local = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    let known = if name == "codex" {
-        local.join("Programs/OpenAI/Codex/bin/codex.exe")
-    } else {
-        local.join("omp/omp.exe")
-    };
-    if known.is_file() {
-        known
-    } else {
-        PathBuf::from(format!("{name}.exe"))
-    }
+/// The signed-in user's folder.
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+}
+/// Where the Codex CLI gets installed. An app opened from Finder has a bare PATH, so off Windows the
+/// usual folders are looked through by hand.
+#[cfg(windows)]
+fn codex_dirs() -> Vec<PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(|local| PathBuf::from(local).join("Programs/OpenAI/Codex/bin"))
+        .into_iter()
+        .collect()
+}
+#[cfg(not(windows))]
+fn codex_dirs() -> Vec<PathBuf> {
+    let home = home_dir().unwrap_or_default();
+    vec![
+        home.join(".local/bin"),
+        home.join(".bun/bin"),
+        "/opt/homebrew/bin".into(),
+        "/usr/local/bin".into(),
+    ]
+}
+/// The CLI in the first of `dirs` that has it, else its bare name for PATH to find.
+fn cli_path(name: &str, dirs: &[PathBuf]) -> PathBuf {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    dirs.iter()
+        .map(|dir| dir.join(&file))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| file.into())
 }
 async fn codex_read() -> Result<Value, String> {
-    let mut cmd = tokio::process::Command::new(cli_path("codex"));
+    let dirs = codex_dirs();
+    let mut cmd = tokio::process::Command::new(cli_path("codex", &dirs));
+    // Installed with npm it is a script that needs `node`, which sits in the same folders.
+    #[cfg(not(windows))]
+    {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let all = dirs.into_iter().chain(std::env::split_paths(&path));
+        if let Ok(path) = std::env::join_paths(all) {
+            cmd.env("PATH", path);
+        }
+    }
     cmd.args(["app-server", "--stdio"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -335,9 +361,7 @@ async fn fetch(request: &UsageRequest) -> Result<Value, UsageError> {
     match request.source.as_str() {
         "codex" => codex_read().await.map_err(UsageError::from),
         "claude" => {
-            let home = std::env::var_os("USERPROFILE")
-                .map(PathBuf::from)
-                .ok_or("User profile unavailable")?;
+            let home = home_dir().ok_or("User profile unavailable")?;
             let root = claude_config_dir(&home, &request.account)?;
             const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
             // The CLI renews tokens only while it runs; refresh an idle profile's token here.
@@ -589,6 +613,20 @@ mod tests {
             UsageError::from("offline").cache_for,
             Duration::from_secs(60)
         );
+    }
+    #[test]
+    fn a_cli_is_found_in_its_install_folder_before_path() {
+        let root = std::env::temp_dir().join(format!("widgetsack-cli-{}", std::process::id()));
+        let (empty, bin) = (root.join("empty"), root.join("bin"));
+        std::fs::create_dir_all(&bin).unwrap();
+        let file = format!("codex{}", std::env::consts::EXE_SUFFIX);
+        std::fs::write(bin.join(&file), "").unwrap();
+        let found = cli_path("codex", &[empty.clone(), bin.clone()]);
+        let missing = cli_path("codex", &[empty]);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, bin.join(&file));
+        assert_eq!(missing, PathBuf::from(file));
+        assert!(home_dir().is_some());
     }
     #[tokio::test]
     #[ignore = "queries signed-in local CLI accounts and provider usage endpoints; run explicitly"]

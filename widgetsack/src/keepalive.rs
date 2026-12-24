@@ -76,6 +76,25 @@ pub fn should_prevent_exit(code: Option<i32>) -> bool {
     code.is_none()
 }
 
+/// Pure seam: whether a window drives the overlays. The macOS menu bar panel is hidden rather than
+/// closed, so once it has been opened Tauri never sees zero windows.
+fn drives_overlays(label: &str) -> bool {
+    matches!(label, "main" | "studio") || label.starts_with("overlay-")
+}
+
+fn none_drive_overlays<'a>(mut labels: impl Iterator<Item = &'a String>) -> bool {
+    !labels.any(|label| drives_overlays(label))
+}
+
+/// A window is gone. If it was the last one driving the overlays, recover as for zero windows.
+pub fn window_destroyed(app: &tauri::AppHandle, label: &str) {
+    use tauri::Manager;
+    let windows = app.webview_windows();
+    if drives_overlays(label) && none_drive_overlays(windows.keys().filter(|l| *l != label)) {
+        on_zero_windows(app);
+    }
+}
+
 /// React to a prevented zero-window exit: schedule one delayed respawn of the hidden `main`
 /// window so the overlay reconcile cycle gets another chance. Safe to call on every prevented
 /// exit — duplicate calls while an attempt is pending are no-ops. Best-effort: if the respawn
@@ -111,11 +130,13 @@ pub fn on_zero_windows(app: &tauri::AppHandle) {
             // A window may have appeared meanwhile (tray-opened studio, watch_layout respawn,
             // single-instance second launch) — then the reconcile driver is alive; stand down.
             // Crash recovery owns its temporary zero-window gap and its retry limit.
-            if !handle.webview_windows().is_empty() || crate::overlay_recovery::rebuilding() {
+            if !none_drive_overlays(handle.webview_windows().keys())
+                || crate::overlay_recovery::rebuilding()
+            {
                 return;
             }
             crate::command::windows::respawn_main_hidden(&handle, "zero-window keep-alive");
-            if handle.webview_windows().is_empty() {
+            if none_drive_overlays(handle.webview_windows().keys()) {
                 // Creation itself failed — no window will ever close to re-trigger the cycle,
                 // so keep the retry alive by rescheduling directly.
                 on_zero_windows(&handle);
@@ -134,7 +155,7 @@ pub fn on_zero_windows(app: &tauri::AppHandle) {
 mod tests {
     use super::{
         RESPAWN_DELAY, RESPAWN_DELAY_EMPTY, current_respawn_delay, main_reclaimed, main_respawned,
-        respawn_delay, should_prevent_exit,
+        none_drive_overlays, respawn_delay, should_prevent_exit,
     };
 
     #[test]
@@ -157,6 +178,19 @@ mod tests {
         assert_eq!(respawn_delay(true), RESPAWN_DELAY_EMPTY);
         assert_eq!(respawn_delay(false), RESPAWN_DELAY);
         assert!(RESPAWN_DELAY_EMPTY > RESPAWN_DELAY);
+    }
+
+    #[test]
+    fn a_hidden_menu_bar_panel_does_not_count_as_a_window() {
+        let none = |labels: &[&str]| {
+            let labels: Vec<String> = labels.iter().map(|l| l.to_string()).collect();
+            none_drive_overlays(labels.iter())
+        };
+        assert!(none(&[]));
+        assert!(none(&["menubar"]));
+        for label in ["main", "studio", "overlay-1"] {
+            assert!(!none(&["menubar", label]), "{label}");
+        }
     }
 
     #[test]

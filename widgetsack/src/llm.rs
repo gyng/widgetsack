@@ -275,6 +275,9 @@ pub struct LlmState {
 
 // ---- config I/O (server-side; api_key never leaves) ----
 
+/// Held while a command reads, changes and writes `llm.json`, so two at once can't lose one's change.
+static LLM_FILE_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn llm_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let dir = crate::config_root(app)?;
     Ok(dir.join("plugins").join("llm.json"))
@@ -945,6 +948,7 @@ pub async fn set_agent_control(
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
+    let _write = LLM_FILE_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let mut file = load_llm_file(&app)?.unwrap_or_else(LlmFile::empty);
     file.agent_control = enabled;
     let txt = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
@@ -984,6 +988,7 @@ pub async fn save_llm_config(
     } else {
         provider
     };
+    let _write = LLM_FILE_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let mut file = load_llm_file(&app)?.unwrap_or_else(LlmFile::empty);
     // Merge into THIS provider's entry — leave the others (and their keys) alone.
     let saved = file.providers.get(&id);
@@ -1058,6 +1063,7 @@ pub async fn llm_clear_key(
     if window.label() != "studio" {
         return Err("llm_clear_key is only allowed from the studio window".into());
     }
+    let _write = LLM_FILE_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let Some(mut file) = load_llm_file(&app)? else {
         return Ok(());
     };

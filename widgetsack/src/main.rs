@@ -345,6 +345,7 @@ async fn main() -> Result<(), ()> {
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 overlay_recovery::closed(window.label());
+                keepalive::window_destroyed(window.app_handle(), window.label());
                 #[cfg(target_os = "macos")]
                 macos::window_destroyed(window.app_handle(), window.label());
                 let telemetry = window.app_handle().state::<Telemetry>();
