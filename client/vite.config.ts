@@ -9,7 +9,7 @@ const DOM_TESTS = [
 	'src/**/*.test.tsx',
 	'src/**/use*.test.ts',
 	'src/stores/*.test.ts',
-	'src/lib/studio/**/*.test.ts',
+	'src/lib/studio/properties/remembered.test.ts',
 	'src/lib/widgets/shader/*.test.ts',
 	'src/lib/{appUpdate,tts}.test.ts',
 	'src/lib/overlay.{display,reveal,watch}.test.ts',
@@ -22,6 +22,14 @@ const DOM_TESTS = [
 	'src/lib/widgets/canvas/{studioMonitorPref,waitForStudioRender,widgetDesign}.test.ts',
 	'src/lib/widgets/plugins/{ha-exposed-store,packages,packages.parse}.test.ts'
 ];
+
+// Pure domain tests share one context per worker, which more than halves their cost. Only files that
+// leave nothing behind may do so: one that registers a widget, template or control changes what a
+// later file sees, so those run in the isolated `node` project. Verify a new entry with
+// `npx vitest run --project core --maxWorkers=1 --sequence.shuffle.files`.
+const REGISTERS =
+	'controls|llm|plugin|studioCatalog|studioOutline|templates|widget|widgetPresentation';
+const CORE_TESTS = `src/lib/core/!(${REGISTERS}).test.ts`;
 
 export default defineConfig({
 	plugins: [react()],
@@ -66,7 +74,7 @@ export default defineConfig({
 		// Every file gets its own globals and modules, but in a VM context inside a reused worker, so
 		// happy-dom and Testing Library are loaded once per worker, not once per file. Plain `threads`
 		// costs about three times the CPU. `isolate: false` is cheaper still, but one file's widget
-		// registrations then show up in another file's assertions.
+		// registrations then show up in another file's assertions, so only the `core` project has it.
 		pool: 'vmThreads',
 		// Generous because role queries over a large panel take seconds on a busy machine.
 		testTimeout: 20_000,
@@ -77,7 +85,17 @@ export default defineConfig({
 					name: 'node',
 					environment: 'node',
 					include: ['src/**/*.test.ts'],
-					exclude: DOM_TESTS
+					exclude: [...DOM_TESTS, CORE_TESTS]
+				}
+			},
+			{
+				extends: true,
+				test: {
+					name: 'core',
+					environment: 'node',
+					pool: 'threads',
+					isolate: false,
+					include: [CORE_TESTS]
 				}
 			},
 			{
@@ -127,7 +145,7 @@ export default defineConfig({
 				'src/lib/widgets/meters/Spectrum.tsx',
 				// WebGL2 and page-geometry glue behind the GPU themes: happy-dom has neither. What to draw, how
 				// often and how large is unit-tested in core/{traceScene,effect,effectScene,effectGuard,gpuLimits};
-				// running and falling back are in e2e/{themeOptions,gpuThemes}.spec.ts.
+				// running and falling back are in e2e/gpuThemes.spec.ts.
 				'src/lib/widgets/shader/{TraceLayer,EffectLayer}.tsx',
 				'src/lib/widgets/shader/{collect,programs,renderer,effectRenderer,tryEffect,picture,stills,frameLoop}.ts',
 				// overlay-runtime + DOM/canvas glue (ResizeObserver / getImageData / listen-emit +
