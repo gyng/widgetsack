@@ -87,9 +87,13 @@ test('gallery: calendar and agenda columns align, and a dial timer runs', async 
 		const list = agenda.getByRole('list', { name: 'Upcoming events' });
 		expect(await list.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 		expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
-		await list.focus();
-		await page.keyboard.press('End');
-		await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+		// The browser may not treat the list as scrollable in the instant after it shrinks.
+		await expect(async () => {
+			await list.press('End');
+			await expect
+				.poll(() => list.evaluate((node) => node.scrollTop), { timeout: 1000 })
+				.toBeGreaterThan(0);
+		}).toPass();
 	});
 	await test.step('a dial timer previews, starts on release and counts to zero', async () => {
 		const timer = page.locator('[data-shot="widget-timer-dial"]');
