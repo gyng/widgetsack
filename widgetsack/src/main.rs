@@ -216,6 +216,8 @@ async fn main() -> Result<(), ()> {
             .await
             .map_err(|error| eprintln!("{error}"));
     }
+    // Tauri would otherwise start a second pool with another worker thread per core.
+    tauri::async_runtime::set(tokio::runtime::Handle::current());
     let mut context = tauri::generate_context!();
     let browser_port = mcp::configure_browser(&mut context);
 
