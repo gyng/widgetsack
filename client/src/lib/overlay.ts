@@ -1056,7 +1056,8 @@ export const reconcileOverlays = singleFlight(reconcileOverlaysOnce);
  * Tell the backend which of this window's widgets should catch clicks in passive mode,
  * as physical screen rects. Each item carries its SOLVED logical rect (flow widgets are
  * not at their unit.rect). When the WHOLE window is already interactive — edit mode or
- * windowed-debug mode — send none (no per-widget cursor watching is needed). The primary
+ * windowed-debug mode — send null (no per-widget cursor watching is needed); an empty list says that
+ * nothing takes clicks. The primary
  * `main` overlay is treated like every secondary one.
  */
 // Latest syncInteractiveRects call: a passive call still awaiting the window's scale/position
@@ -1070,7 +1071,7 @@ export async function syncInteractiveRects(
 	const win = getCurrentWindow();
 	const label = win.label;
 	if (wholeWindowInteractive) {
-		await invoke(COMMANDS.setInteractiveRects, { label, rects: [] });
+		await invoke(COMMANDS.setInteractiveRects, { label, rects: null });
 		return;
 	}
 	const [scale, pos] = await Promise.all([win.scaleFactor(), win.outerPosition()]);

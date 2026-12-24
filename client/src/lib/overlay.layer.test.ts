@@ -10,7 +10,9 @@ const fixture = vi.hoisted(() => ({
 		setDecorations: vi.fn(async (_enabled: boolean) => {}),
 		setShadow: vi.fn(async (_enabled: boolean) => {}),
 		setSkipTaskbar: vi.fn(async (_enabled: boolean) => {}),
-		setIgnoreCursorEvents: vi.fn(async (_enabled: boolean) => {})
+		setIgnoreCursorEvents: vi.fn(async (_enabled: boolean) => {}),
+		scaleFactor: async () => 2,
+		outerPosition: async () => ({ x: 100, y: 0 })
 	}
 }));
 vi.mock('@tauri-apps/api/window', async (original) => ({
@@ -62,4 +64,18 @@ it('windowed debug unregisters the desktop layer and restores normal window beha
 	expect(fixture.win.setAlwaysOnTop).toHaveBeenLastCalledWith(false);
 	expect(fixture.win.setAlwaysOnBottom).toHaveBeenLastCalledWith(false);
 	expect(fixture.win.setIgnoreCursorEvents).toHaveBeenLastCalledWith(false);
+});
+
+it('tells "nothing takes clicks" from "the whole window does"', async () => {
+	const { syncInteractiveRects } = await import('./overlay');
+	const rect = { x: 5, y: 5, w: 10, h: 10 };
+	await syncInteractiveRects([{ rect, interactive: true }, { rect }], false);
+	await syncInteractiveRects([{ rect }], false);
+	await syncInteractiveRects([{ rect, interactive: true }], true);
+	const sent = (rects: unknown) => ['set_interactive_rects', { label: 'main', rects }];
+	expect(fixture.invoke.mock.calls).toEqual([
+		sent([{ x: 110, y: 10, w: 20, h: 20 }]),
+		sent([]),
+		sent(null)
+	]);
 });

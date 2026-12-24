@@ -43,16 +43,17 @@ impl ScreenRect {
 #[derive(Default)]
 pub struct InteractiveRects(Mutex<HashMap<String, Vec<ScreenRect>>>, Condvar);
 
-/// Frontend → backend: the interactive widgets' screen rects for `label`. An empty
-/// list clears them (e.g. in edit mode, where the whole window is interactive).
+/// Frontend → backend: the interactive widgets' screen rects for `label`. None
+/// means the whole window is interactive (edit mode), so there is nothing to watch; an empty list means
+/// nothing in it is, so every click goes through.
 #[tauri::command]
 pub fn set_interactive_rects(
     app: AppHandle,
     state: tauri::State<'_, InteractiveRects>,
     label: String,
-    rects: Vec<ScreenRect>,
+    rects: Option<Vec<ScreenRect>>,
 ) {
-    let rects = to_cursor_space(&app, &label, rects);
+    let rects = rects.map(|rects| to_cursor_space(&app, &label, rects));
     let alive = || app.get_webview_window(&label).is_some();
     store_rects(&state, label.clone(), rects, alive);
 }
@@ -74,14 +75,17 @@ fn to_cursor_space(_app: &AppHandle, _label: &str, rects: Vec<ScreenRect>) -> Ve
     rects
 }
 
-/// Store (or, for an empty list, clear) `label`'s rects — unless `alive()` says the window is gone.
+/// Store `label`'s rects, or forget them for None — unless `alive()` says the window is gone.
 /// `alive` runs UNDER the rects lock: Tauri drops a window from its registry before the `Destroyed`
 /// handler's `forget_window` takes this lock, so a call still in flight from a dying webview can't
 /// re-insert rects after that cleanup (which would keep the cursor watcher from ever idling).
+///
+/// An empty list replaces rects that were there, so the watcher can hand the clicks back if the cursor
+/// was over one of them. Without any there is nothing to undo, least of all a rescue.
 fn store_rects(
     state: &InteractiveRects,
     label: String,
-    rects: Vec<ScreenRect>,
+    rects: Option<Vec<ScreenRect>>,
     alive: impl FnOnce() -> bool,
 ) {
     // Recover from a poisoned lock (a prior panic while holding it) instead of panicking again —
@@ -90,11 +94,19 @@ fn store_rects(
     if !alive() {
         return;
     }
-    if rects.is_empty() {
-        map.remove(&label);
-    } else {
-        map.insert(label, rects);
-        state.1.notify_one();
+    match rects {
+        None => {
+            map.remove(&label);
+        }
+        Some(rects) if rects.is_empty() => {
+            if let Some(last) = map.get_mut(&label) {
+                last.clear();
+            }
+        }
+        Some(rects) => {
+            map.insert(label, rects);
+            state.1.notify_one();
+        }
     }
 }
 
@@ -140,21 +152,23 @@ const REST_AFTER: Duration = Duration::from_millis(500);
 ///
 /// A label that left the map (window destroyed / rects cleared) must not keep a cached verdict: a
 /// re-created window with the same label is born click-through and would otherwise never be told to
-/// take clicks while the cursor sits over a rect.
+/// take clicks while the cursor sits over a rect. A window whose rects were emptied is told to let
+/// clicks through, then leaves the map.
 fn transitions(
-    rects: &HashMap<String, Vec<ScreenRect>>,
+    rects: &mut HashMap<String, Vec<ScreenRect>>,
     ignoring: &mut HashMap<String, bool>,
     (x, y): (f64, f64),
 ) -> Vec<(String, bool)> {
     ignoring.retain(|label, _| rects.contains_key(label));
     let mut changes = Vec::new();
-    for (label, rects) in rects {
+    for (label, rects) in rects.iter() {
         let ignore = !rects.iter().any(|r| r.contains(x, y));
         if ignoring.get(label) != Some(&ignore) {
             ignoring.insert(label.clone(), ignore);
             changes.push((label.clone(), ignore));
         }
     }
+    rects.retain(|_, rects| !rects.is_empty());
     changes
 }
 
@@ -192,7 +206,7 @@ pub fn run_clickthrough_watcher<R: Runtime>(app: AppHandle<R>) {
             // Decided on the rects as they are now, after the sleep: a rescue / whole-window-interactive
             // call may have forgotten a window meanwhile, and must not have click-through put back.
             // Applied without the lock, which `store_rects` holds while it asks Tauri for a window.
-            let changes = transitions(&lock(), &mut ignoring, cursor);
+            let changes = transitions(&mut lock(), &mut ignoring, cursor);
             for (label, ignore) in changes {
                 if let Some(win) = app.get_webview_window(&label) {
                     let _ = win.set_ignore_cursor_events(ignore);
@@ -541,12 +555,35 @@ mod tests {
             w: 10.0,
             h: 10.0,
         };
-        store_rects(&state, "overlay-1".into(), vec![rect], || false);
+        store_rects(&state, "overlay-1".into(), Some(vec![rect]), || false);
         assert!(state.0.lock().unwrap().is_empty());
-        store_rects(&state, "overlay-1".into(), vec![rect], || true);
+        store_rects(&state, "overlay-1".into(), Some(vec![rect]), || true);
         assert_eq!(state.0.lock().unwrap()["overlay-1"], vec![rect]);
-        store_rects(&state, "overlay-1".into(), vec![], || true);
+        store_rects(&state, "overlay-1".into(), None, || true);
         assert!(state.0.lock().unwrap().is_empty());
+        // Nothing to undo: a rescued window must not be told to let clicks through again.
+        store_rects(&state, "overlay-1".into(), Some(vec![]), || true);
+        assert!(state.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn hiding_the_control_under_the_cursor_hands_the_clicks_back() {
+        let state = InteractiveRects::default();
+        let rect = ScreenRect {
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+        };
+        let mut ignoring = std::collections::HashMap::new();
+        let mut tick = || transitions(&mut state.0.lock().unwrap(), &mut ignoring, (5.0, 5.0));
+        store_rects(&state, "main".into(), Some(vec![rect]), || true);
+        assert_eq!(tick(), vec![("main".to_string(), false)]);
+        store_rects(&state, "main".into(), Some(vec![]), || true);
+        assert_eq!(tick(), vec![("main".to_string(), true)]);
+        // Then it is forgotten, so the watcher can rest.
+        assert!(state.0.lock().unwrap().is_empty());
+        assert!(tick().is_empty());
     }
 
     #[test]
@@ -557,15 +594,15 @@ mod tests {
             w: 10.0,
             h: 10.0,
         };
-        let rects = std::collections::HashMap::from([("main".to_string(), vec![rect])]);
+        let mut rects = std::collections::HashMap::from([("main".to_string(), vec![rect])]);
         let mut ignoring = Default::default();
-        let mut at = |rects: &_, x| transitions(rects, &mut ignoring, (x, 5.0));
-        assert_eq!(at(&rects, 5.0), [("main".to_string(), false)]);
-        assert!(at(&rects, 6.0).is_empty());
-        assert_eq!(at(&rects, 50.0), [("main".to_string(), true)]);
+        let mut at = |rects: &mut _, x| transitions(rects, &mut ignoring, (x, 5.0));
+        assert_eq!(at(&mut rects, 5.0), [("main".to_string(), false)]);
+        assert!(at(&mut rects, 6.0).is_empty());
+        assert_eq!(at(&mut rects, 50.0), [("main".to_string(), true)]);
         // Forgotten, so what it was told no longer counts.
-        assert!(at(&Default::default(), 50.0).is_empty());
-        assert_eq!(at(&rects, 50.0), [("main".to_string(), true)]);
+        assert!(at(&mut Default::default(), 50.0).is_empty());
+        assert_eq!(at(&mut rects, 50.0), [("main".to_string(), true)]);
     }
 
     #[test]
