@@ -41,17 +41,15 @@ export function validLibraryShape(value: unknown): value is Library {
 	if (!record(value) || value.version !== 1 || !Array.isArray(value.defs)) return false;
 	const ids = new Set<string>();
 	const valid = value.defs.every((def) => {
-		if (
-			!(
-				record(def) &&
-				typeof def.id === 'string' &&
-				typeof def.name === 'string' &&
-				size(def.size) &&
-				style(def) &&
-				validTree(def.child) &&
-				(def.params === undefined || (Array.isArray(def.params) && def.params.every(param)))
-			)
-		)
+		if (!(
+			record(def) &&
+			typeof def.id === 'string' &&
+			typeof def.name === 'string' &&
+			size(def.size) &&
+			style(def) &&
+			validTree(def.child) &&
+			(def.params === undefined || (Array.isArray(def.params) && def.params.every(param)))
+		))
 			return false;
 		if (ids.has(def.id)) return false;
 		ids.add(def.id);
