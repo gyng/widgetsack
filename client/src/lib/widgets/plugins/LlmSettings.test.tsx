@@ -158,8 +158,10 @@ describe('provider form', () => {
 		expect(provider()).toHaveTextContent('OpenAI');
 		expect(apiKey().value).toBe('');
 		expect(apiKey().placeholder).toMatch(/Saved\. Leave blank to keep/);
-		expect(llmListModels).toHaveBeenCalledWith(
-			expect.objectContaining({ provider: 'openai', baseUrl: 'https://my-proxy.test/v1' })
+		await waitFor(() =>
+			expect(llmListModels).toHaveBeenCalledWith(
+				expect.objectContaining({ provider: 'openai', baseUrl: 'https://my-proxy.test/v1' })
+			)
 		);
 		change(baseUrl(), 'https://other.test/v1');
 		expect(baseUrl().value).toBe('https://other.test/v1');
