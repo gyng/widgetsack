@@ -1,3 +1,4 @@
+import { DEFAULT_MENU_BAR_LOOK } from '../core/menuBar';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { container, emptyMonitorLayout, leaf, type Library } from '../core/layoutTree';
@@ -299,9 +300,18 @@ it('finds what to capture, measures, searches and passes integrations on', async
 it('edits the menu bar where there is one', async () => {
 	const { call, studio } = setup();
 	await expect(call('studio_menu_bar')).rejects.toThrow('macOS only');
-	let config = { enabled: true, items: [{ sensor: 'cpu.total', label: 'CPU' }], widgets: [] };
+	let config = {
+		enabled: true,
+		items: [{ sensor: 'cpu.total', label: 'CPU' }],
+		widgets: [],
+		look: DEFAULT_MENU_BAR_LOOK
+	};
 	const save = vi.fn(async (next) => (config = next));
-	studio.menuBar = { read: async () => config, save };
+	studio.menuBar = {
+		read: async () => config,
+		save,
+		image: async () => ({ image: 'data:image/png;base64,AA', tint: true })
+	};
 	expect(await call('studio_menu_bar', {})).toEqual(config);
 	expect(save).not.toHaveBeenCalled();
 	expect(
@@ -312,6 +322,14 @@ it('edits the menu bar where there is one', async () => {
 	});
 	await expect(call('studio_menu_bar', { items: 3 })).rejects.toThrow('Nothing was changed');
 	expect(save).toHaveBeenCalledOnce();
+
+	// An agent draws the icon as text, and is told that it is set rather than sent the pixels.
+	expect(await call('studio_menu_bar', { look: { image: '<svg/>' } })).toMatchObject({
+		look: { icon: 'custom', image: 'set', tint: true }
+	});
+	expect(config.look.image).toBe('data:image/png;base64,AA');
+	await call('studio_menu_bar', { look: { image: '<svg/>', tint: false } });
+	expect(config.look.tint).toBe(false);
 });
 
 it('publishes exactly the edits Studio accepts', () => {

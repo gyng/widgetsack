@@ -681,7 +681,7 @@
 		},
 		{
 			"name": "studio_menu_bar",
-			"description": "Read or change the macOS menu bar: the readings beside the icon and the widgets in the panel under it. Without arguments, returns what is there. A list you pass replaces the whole list; leave one out to keep it. Saved and shown at once, and not part of undo, so tell the user what was there before.",
+			"description": "Read or change the macOS menu bar: its icon, the readings beside it, the widgets in the panel under it, and how they look. Without arguments, returns what is there. A list you pass replaces the whole list; anything you leave out stays. Saved and shown at once, and not part of undo, so tell the user what was there before.",
 			"inputSchema": {
 				"type": "object",
 				"properties": {
@@ -740,6 +740,72 @@
 							],
 							"additionalProperties": false
 						}
+					},
+					"look": {
+						"type": "object",
+						"description": "How it looks. Fields you leave out keep their value",
+						"properties": {
+							"icon": {
+								"type": "string",
+								"enum": [
+									"cat",
+									"cup",
+									"gauge",
+									"chart",
+									"chip",
+									"wave",
+									"bolt",
+									"custom",
+									"none"
+								],
+								"description": "\"custom\" is look.image. \"none\" leaves the readings alone"
+							},
+							"image": {
+								"type": "string",
+								"description": "Your own icon: SVG code with a width and height, or a data:image/… URL. It is drawn 18 points high, so keep it simple"
+							},
+							"tint": {
+								"type": "boolean",
+								"description": "Draw the image's shape in the menu bar's color. Found from the image if left out"
+							},
+							"font": {
+								"type": "string",
+								"enum": [
+									"system",
+									"mono"
+								],
+								"description": "Font of the readings"
+							},
+							"weight": {
+								"type": "string",
+								"enum": [
+									"regular",
+									"medium",
+									"bold"
+								],
+								"description": "Weight of the readings"
+							},
+							"size": {
+								"type": "number",
+								"description": "Text size from 8 to 16 points, or 0 for the menu bar's own"
+							},
+							"separator": {
+								"type": "string",
+								"maxLength": 5,
+								"description": "Between two readings, spaces included"
+							},
+							"width": {
+								"type": "number",
+								"minimum": 240,
+								"maximum": 640,
+								"description": "Width of the panel in pixels"
+							},
+							"theme": {
+								"type": "string",
+								"description": "Theme of the panel, or \"\" to match macOS. To style it freely, save a theme with studio_theme and name it here; its CSS can use .menubar-panel and .mb-studio"
+							}
+						},
+						"additionalProperties": false
 					}
 				},
 				"additionalProperties": false

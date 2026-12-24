@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { MenuBarConfig } from '../core/menuBar';
+import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from '../core/menuBar';
 import { registerSource, unregisterSource } from '../core/plugin';
 import { createTelemetryHub } from '../core/telemetry';
 
@@ -8,6 +8,9 @@ const { loadMenuBarConfig, saveMenuBarConfig } = vi.hoisted(() => ({
 	loadMenuBarConfig: vi.fn(),
 	saveMenuBarConfig: vi.fn()
 }));
+const menuBarImage = vi.hoisted(() => vi.fn());
+vi.mock('./menuBarImage', () => ({ menuBarImage }));
+vi.mock('../bridge/themes', () => ({ listThemes: async () => ['Mine'] }));
 vi.mock('../bridge/menubar', () => ({ loadMenuBarConfig, saveMenuBarConfig }));
 
 import MenuBarSettings from './MenuBarSettings';
@@ -19,7 +22,8 @@ const START: MenuBarConfig = {
 	widgets: [
 		{ type: 'readings', height: 94, config: {} },
 		{ type: 'gauge', height: 90, config: {} }
-	]
+	],
+	look: DEFAULT_MENU_BAR_LOOK
 };
 const saved = (): MenuBarConfig => saveMenuBarConfig.mock.lastCall![0];
 const settle = () => act(async () => {});
@@ -81,6 +85,76 @@ it('adds, sets up, moves and removes the widgets of the panel', async () => {
 	// Readings measures itself, so there is no height to set.
 	fireEvent.click(panel().getByRole('button', { name: 'Readings' }));
 	expect(screen.queryByLabelText('Widget height')).toBeNull();
+});
+
+it('styles the text and the panel', async () => {
+	await open();
+	await pick('Menu bar font', 'Monospaced');
+	await pick('Menu bar font weight', 'Bold');
+	await pick('Menu bar text size', '12 pt');
+	fireEvent.change(screen.getByLabelText('Between readings'), { target: { value: ' | ' } });
+	fireEvent.change(screen.getByLabelText('Panel width'), { target: { value: '400' } });
+	await pick('Panel theme', 'Mine');
+	expect(saved().look).toEqual({
+		...DEFAULT_MENU_BAR_LOOK,
+		font: 'mono',
+		weight: 'bold',
+		size: 12,
+		separator: ' | ',
+		width: 400,
+		theme: 'Mine'
+	});
+});
+
+it('changes the icon, or leaves only the readings', async () => {
+	await open();
+	const icon = (name: string) => screen.getByRole('radio', { name });
+	expect(icon('Cat')).toBeChecked();
+	fireEvent.click(icon('Gauge'));
+	await settle();
+	expect(saved().look.icon).toBe('gauge');
+	fireEvent.click(icon('None'));
+	await settle();
+	expect(saved().look.icon).toBe('none');
+	expect(screen.getByText(/^The cat comes back/)).toBeVisible();
+	fireEvent.click(screen.getByRole('checkbox'));
+	await settle();
+	expect(screen.getByText(/^The cat stays/)).toBeVisible();
+});
+
+it('takes your own image as the icon', async () => {
+	await open();
+	const file = screen.getByLabelText<HTMLInputElement>('Icon image');
+	const chooser = vi.spyOn(file, 'click').mockImplementation(() => undefined);
+	const own = new File(['x'], 'me.png', { type: 'image/png' });
+	const choose = async (files: File[]) => {
+		fireEvent.change(file, { target: { files } });
+		await settle();
+	};
+	// Without an image yet, there is one to choose first.
+	fireEvent.click(screen.getByRole('radio', { name: 'Your image' }));
+	expect(chooser).toHaveBeenCalledOnce();
+	expect(saveMenuBarConfig).not.toHaveBeenCalled();
+	await choose([]);
+
+	menuBarImage.mockRejectedValueOnce(new Error('not a picture'));
+	await choose([own]);
+	expect(screen.getByText('not a picture')).toBeVisible();
+	menuBarImage.mockResolvedValue({ image: 'data:image/png;base64,AA', tint: false });
+	await choose([own]);
+	expect(screen.queryByText('not a picture')).toBeNull();
+	expect(saved().look).toMatchObject({ icon: 'custom', tint: false });
+	fireEvent.click(screen.getByRole('checkbox', { name: /^Match/ }));
+	await settle();
+	expect(saved().look.tint).toBe(true);
+	await click('Change image…');
+	expect(chooser).toHaveBeenCalledTimes(2);
+
+	fireEvent.click(screen.getByRole('radio', { name: 'Cat' }));
+	fireEvent.click(screen.getByRole('radio', { name: 'Your image' }));
+	await settle();
+	expect(saved().look.icon).toBe('custom');
+	expect(chooser).toHaveBeenCalledTimes(2);
 });
 
 it('can be turned off, and reset', async () => {

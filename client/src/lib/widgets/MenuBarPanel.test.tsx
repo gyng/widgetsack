@@ -24,12 +24,14 @@ vi.mock('../core/plugin', async (original) => ({
 	startAllSources
 }));
 
+import { DEFAULT_MENU_BAR_LOOK } from '../core/menuBar';
 import MenuBarPanel from './MenuBarPanel';
 
 const config = {
 	enabled: true,
 	items: [],
-	widgets: [{ type: 'text', height: 40, config: { text: 'hello' } }]
+	widgets: [{ type: 'text', height: 40, config: { text: 'hello' } }],
+	look: DEFAULT_MENU_BAR_LOOK
 };
 let visibility: DocumentVisibilityState = 'visible';
 const setVisibility = (next: DocumentVisibilityState) => {
@@ -65,6 +67,28 @@ describe('MenuBarPanel', () => {
 		await act(async () => {});
 		const css = container.querySelector('style')?.textContent ?? '';
 		expect(css.lastIndexOf("--np-font: 'Geist'")).toBeGreaterThan(css.indexOf('--np-font:'));
+	});
+
+	it('wears a theme, with its background, when one is chosen', async () => {
+		loadMenuBarConfig.mockResolvedValue({
+			...config,
+			look: { ...DEFAULT_MENU_BAR_LOOK, theme: 'builtin:nord' }
+		});
+		const { container } = render(<MenuBarPanel />);
+		await act(async () => {});
+		expect(container.querySelector('.menubar-panel')).toHaveAttribute('data-themed');
+		expect(container.querySelector('style')?.textContent).toContain('--ui-bg');
+	});
+
+	it('ignores a menu bar that loads after the panel closed', async () => {
+		let answer: (value: typeof config) => void = () => undefined;
+		loadMenuBarConfig.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		const { container } = render(<MenuBarPanel />);
+		loadMenuBarConfig.mockResolvedValue({ ...config, widgets: [] });
+		await act(async () => setVisibility('hidden'));
+		await act(async () => answer(config));
+		await act(async () => setVisibility('visible'));
+		expect(container.querySelectorAll('.mb-slot')).toHaveLength(0);
 	});
 
 	it('opens the studio, and releases its sources on unmount', async () => {

@@ -62,6 +62,8 @@ export type StudioActions = {
 	menuBar: {
 		read(): Promise<MenuBarConfig>;
 		save(config: MenuBarConfig): Promise<MenuBarConfig>;
+		/** An icon from SVG code or an image data URL. */
+		image(source: string): Promise<{ image: string; tint: boolean }>;
 	} | null;
 };
 
@@ -274,13 +276,26 @@ export function createStudioTools(
 	const menuBar = async (args: Record<string, unknown>) => {
 		if (!studio.menuBar) throw new Error('The menu bar can be set up on macOS only.');
 		const now = await studio.menuBar.read();
-		if (!Object.keys(args).length) return now;
+		// The icon's pixels mean nothing to an agent: only that there are some.
+		const told = ({ look, ...rest }: MenuBarConfig) => ({
+			...rest,
+			look: { ...look, image: look.image && 'set' }
+		});
+		if (!Object.keys(args).length) return told(now);
 		const { sensorIds, readSensor } = studio.catalog();
-		const next = await studio.menuBar.save(editMenuBar(now, args, readSensor));
+		const edited = editMenuBar(now, args, readSensor, studio.theme().userThemes);
+		const asked = (args.look ?? {}) as Partial<MenuBarConfig['look']>;
+		if (asked.image)
+			edited.look = {
+				...edited.look,
+				...(await studio.menuBar.image(asked.image)),
+				...(asked.tint === undefined ? {} : { tint: asked.tint })
+			};
+		const next = await studio.menuBar.save(edited);
 		const warnings = [...next.items, ...next.widgets]
 			.flatMap(({ sensor }) => (sensor && !sensorIds.includes(sensor) ? [sensor] : []))
 			.map((id) => `No sensor "${id}" has been seen.${didYouMean(id, sensorIds)}`);
-		return { ...next, warnings };
+		return { ...told(next), warnings };
 	};
 
 	return {

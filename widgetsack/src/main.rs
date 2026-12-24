@@ -91,18 +91,12 @@ fn tray_tooltip(app: &tauri::AppHandle, awake: bool) -> String {
     )
 }
 
-/// The tray says while the computer is kept awake. On a Mac the cat is filled in, too.
+/// The tray says while the computer is kept awake. On a Mac the icon does too (menubar.rs).
 fn show_awake_in_tray(app: &tauri::AppHandle, awake: bool) {
     let Some(tray) = app.tray_by_id("main") else {
         return;
     };
     let _ = tray.set_tooltip(Some(tray_tooltip(app, awake)));
-    #[cfg(target_os = "macos")]
-    let _ = tray.set_icon_templated(Some(if awake {
-        tauri::include_image!("icons/menubar-awake.png")
-    } else {
-        tauri::include_image!("icons/menubar.png")
-    }));
 }
 
 /// Open the studio window, or focus it if already open. Always built HERE, never delegated to the

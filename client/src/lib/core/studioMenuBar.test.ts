@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import '../widgets/registry';
-import type { MenuBarConfig } from './menuBar';
+import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from './menuBar';
 import { editMenuBar } from './studioMenuBar';
 
 const now: MenuBarConfig = {
 	enabled: true,
 	items: [{ sensor: 'cpu.total', label: 'CPU' }],
-	widgets: [{ type: 'clock', height: 40, config: {} }]
+	widgets: [{ type: 'clock', height: 40, config: {} }],
+	look: DEFAULT_MENU_BAR_LOOK
 };
 
 describe('editing the menu bar for an agent', () => {
@@ -49,6 +50,40 @@ describe('editing the menu bar for an agent', () => {
 		[{ widgets: [{ type: 'clock', config: { nonsense: 1 } }] }, /widgets\[0\]: .*nonsense/]
 	])('refuses %j and says why', (request, why) => {
 		expect(() => editMenuBar(now, request)).toThrow(why);
+	});
+
+	it('changes the look, one field at a time', () => {
+		const look = (request: object, from = now) =>
+			editMenuBar(from, { look: request }, undefined, ['Mine']).look;
+		expect(look({ size: 12, weight: 'bold', separator: ' · ' })).toEqual({
+			...DEFAULT_MENU_BAR_LOOK,
+			size: 12,
+			weight: 'bold',
+			separator: ' · '
+		});
+		expect(look({ size: 0, theme: 'mine' })).toEqual({ ...DEFAULT_MENU_BAR_LOOK, theme: 'Mine' });
+		expect(look({ theme: 'Nord' }).theme).toBe('builtin:nord');
+		// A new image is the icon, unless another was asked for.
+		expect(look({ image: '<svg/>' }).icon).toBe('custom');
+		expect(look({ image: 'data:image/png;base64,AA', icon: 'none' }).icon).toBe('none');
+	});
+
+	it.each([
+		[3, /"look" must be an object/],
+		[{ colour: 'red' }, /no field "colour"/],
+		[
+			{ icon: 'gage', font: 'x', weight: 'x' },
+			/icon "gage".*gauge(.|\n)*look.font(.|\n)*look.weight/
+		],
+		[{ icon: 'custom' }, /needs look.image/],
+		[{ image: 'https://example.com/a.png' }, /must be SVG code or a data/],
+		[{ image: 1 }, /must be SVG code/],
+		[{ size: 40, width: 'wide' }, /size must be from 8 to 16\n.*width must be from 240/],
+		[{ tint: 'yes', separator: 'far too long' }, /tint must be true or false\n.*at most 5/],
+		[{ separator: 1 }, /separator must be text/],
+		[{ theme: 'nrod' }, /There is no theme "nrod"/]
+	])('refuses the look %j and says why', (look, why) => {
+		expect(() => editMenuBar(now, { look })).toThrow(why);
 	});
 
 	it('refuses a widget that would run a command', () => {

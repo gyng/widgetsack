@@ -8,6 +8,26 @@ export type MenuBarConfig = {
 	enabled: boolean;
 	items: { sensor: string; label: string }[];
 	widgets: MenuBarWidget[];
+	look: MenuBarLook;
+};
+/** Mirrors `Look` in widgetsack/src/menubar.rs. */
+export type MenuBarLook = {
+	/** One of MENU_BAR_ICONS. */
+	icon: string;
+	/** Your own icon: a small PNG data URL (widgets/menuBarImage.ts). */
+	image: string;
+	/** Draw it in the menu bar's color, by its shape alone. */
+	tint: boolean;
+	font: string;
+	/** Points; 0 is the menu bar's own. */
+	size: number;
+	weight: string;
+	/** Between two readings. */
+	separator: string;
+	/** The panel's. */
+	width: number;
+	/** The panel's theme; empty matches macOS. */
+	theme: string;
 };
 export type MenuBarWidget = {
 	type: string;
@@ -15,6 +35,58 @@ export type MenuBarWidget = {
 	config: Record<string, unknown>;
 	sensor?: string;
 };
+
+export const DEFAULT_MENU_BAR_LOOK: MenuBarLook = {
+	icon: 'cat',
+	image: '',
+	tint: true,
+	font: 'system',
+	size: 0,
+	weight: 'regular',
+	separator: '  ',
+	width: 320,
+	theme: ''
+};
+/** Names in Icon.tsx too, except the last two. */
+export const MENU_BAR_ICONS = [
+	{ value: 'cat', label: 'Cat' },
+	{ value: 'cup', label: 'Cup' },
+	{ value: 'gauge', label: 'Gauge' },
+	{ value: 'chart', label: 'Chart' },
+	{ value: 'chip', label: 'Chip' },
+	{ value: 'wave', label: 'Wave' },
+	{ value: 'bolt', label: 'Bolt' },
+	{ value: 'custom', label: 'Your image' },
+	{ value: 'none', label: 'None' }
+] as const;
+export const MENU_BAR_FONTS = [
+	{ value: 'system', label: 'System' },
+	{ value: 'mono', label: 'Monospaced' }
+];
+export const MENU_BAR_WEIGHTS = [
+	{ value: 'regular', label: 'Regular' },
+	{ value: 'medium', label: 'Medium' },
+	{ value: 'bold', label: 'Bold' }
+];
+export const MENU_BAR_TEXT = { min: 8, max: 16 };
+export const MENU_BAR_PANEL = { min: 240, max: 640 };
+export const MAX_SEPARATOR = 5;
+
+/** Whether an image (RGBA bytes) is a one-color shape, which the menu bar can draw in its own color. */
+export function isGlyph(pixels: ArrayLike<number>): boolean {
+	let clear = 0;
+	let first = -1;
+	for (let i = 0; i < pixels.length; i += 4) {
+		if (pixels[i + 3] < 32) clear++;
+		// Half-transparent edges are blended, so only solid pixels say what color it is.
+		else if (pixels[i + 3] > 200) {
+			if (first < 0) first = i;
+			for (let c = 0; c < 3; c++)
+				if (Math.abs(pixels[i + c] - pixels[first + c]) > 24) return false;
+		}
+	}
+	return clear > 0 && first >= 0;
+}
 
 export const MAX_MENU_BAR_ITEMS = 8;
 export const MAX_MENU_BAR_WIDGETS = 12;
@@ -46,9 +118,10 @@ export type MenuBarDraft = {
 	enabled: boolean;
 	items: ReadingRow[];
 	widgets: (MenuBarWidget & { id: string })[];
+	look: MenuBarLook;
 };
 
-export const menuBarDraft = ({ enabled, items, widgets }: MenuBarConfig): MenuBarDraft => ({
+export const menuBarDraft = ({ enabled, items, widgets, look }: MenuBarConfig): MenuBarDraft => ({
 	enabled,
 	items: items.map(({ sensor, label }, i) => ({
 		id: `row${i + 1}`,
@@ -56,13 +129,15 @@ export const menuBarDraft = ({ enabled, items, widgets }: MenuBarConfig): MenuBa
 		show: 'number',
 		...(label ? { label } : {})
 	})),
-	widgets: widgets.map((widget, i) => ({ ...widget, id: `widget${i + 1}` }))
+	widgets: widgets.map((widget, i) => ({ ...widget, id: `widget${i + 1}` })),
+	look
 });
 
-export const menuBarConfig = ({ enabled, items, widgets }: MenuBarDraft): MenuBarConfig => ({
+export const menuBarConfig = ({ enabled, items, widgets, look }: MenuBarDraft): MenuBarConfig => ({
 	enabled,
 	items: items.flatMap(({ sensor, label = '' }) => (sensor ? [{ sensor, label }] : [])),
-	widgets: widgets.map(({ id: _id, ...widget }) => widget)
+	widgets: widgets.map(({ id: _id, ...widget }) => widget),
+	look
 });
 
 /** Name a reading when it is added. After that an empty label means none: the menu bar is narrow. */

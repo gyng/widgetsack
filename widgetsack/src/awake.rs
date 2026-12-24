@@ -135,7 +135,7 @@ fn announce(app: &AppHandle, status: Status) {
     let _ = app.emit(bridge::AWAKE_CHANGED_EVENT, status);
     crate::show_awake_in_tray(app, status.active);
     #[cfg(target_os = "macos")]
-    crate::menubar::show_tray_items(app);
+    crate::menubar::awake_changed(app);
 }
 
 #[cfg(target_os = "macos")]

@@ -1,0 +1,26 @@
+/* The icons to choose from, each as the menu bar draws it. */
+.st .mb-icons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.st .mb-icon {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	min-width: 36px;
+	height: 36px;
+	padding: 0 8px;
+	border: 1px solid transparent;
+	background: none;
+	color: var(--st-mute);
+	font: inherit;
+	cursor: pointer;
+}
+.st .mb-icon:hover {
+	color: var(--st-fg);
+}
+.st .mb-icon[aria-checked='true'] {
+	border-color: currentColor;
+	color: var(--st-fg);
+}

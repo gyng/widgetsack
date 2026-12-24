@@ -138,8 +138,11 @@ Changes appear on the desktop immediately. Select **Save** to keep them, or **Un
 
 Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
 
+- **Icon**: pick one, choose your own image, or **None** to show only the readings.
 - **Beside the icon** holds up to 8 readings. Clear a label to show the value alone.
+  Font, weight, size and the space between readings are below them.
 - **In the panel** holds up to 12 widgets. Click the menu bar icon to open the panel.
+  It matches macOS, or uses any theme.
 - Turn off **Show readings and panel** to keep only the icon, which then opens Studio.
-- **Keep awake** in the panel is also in the icon's right-click menu. The cat is filled in while it is on.
+- **Keep awake** in the panel is also in the icon's right-click menu. The cat is filled in while it is on; other icons turn into a cup.
 - **Reset menu bar** goes back to the defaults.

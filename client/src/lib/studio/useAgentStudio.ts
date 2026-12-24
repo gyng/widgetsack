@@ -8,6 +8,7 @@ import type { Effect } from '../core/effect';
 import type { Rect } from '../core/layout';
 import type { Library, MonitorLayout } from '../core/layoutTree';
 import { screenRectToLayout } from '../core/measureMath';
+import { menuBarImageFrom } from '../widgets/menuBarImage';
 import { isMacWebview } from '../core/platform';
 import { sourceCatalogIds } from '../core/plugin';
 import { verifyStudioLayout, type StudioMeasurement } from '../core/studioVerification';
@@ -196,7 +197,7 @@ function actions(live: RefObject<Options>): StudioActions {
 			return box?.width && box.height ? { x: box.x, y: box.y, w: box.width, h: box.height } : null;
 		},
 		menuBar: isMacWebview(navigator.userAgent)
-			? { read: loadMenuBarConfig, save: saveMenuBarConfig }
+			? { read: loadMenuBarConfig, save: saveMenuBarConfig, image: menuBarImageFrom }
 			: null,
 		makeId: (type) => `${type}-${rand()}`
 	};

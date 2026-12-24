@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addPanelWidget,
+	DEFAULT_MENU_BAR_LOOK,
+	isGlyph,
 	MENU_BAR_WIDGETS,
 	menuBarConfig,
 	menuBarDraft,
@@ -22,8 +24,22 @@ const config: MenuBarConfig = {
 	widgets: [
 		{ type: 'readings', height: 94, config: {} },
 		{ type: 'gauge', height: 90, config: { label: 'Load' }, sensor: 'cpu.total' }
-	]
+	],
+	look: DEFAULT_MENU_BAR_LOOK
 };
+
+describe('menu bar icon', () => {
+	const pixels = (...all: [number, number, number, number][]) => all.flat();
+	const clear: [number, number, number, number] = [0, 0, 0, 0];
+
+	it('knows a one-color shape from a picture', () => {
+		expect(isGlyph(pixels(clear, [10, 10, 10, 255], [20, 12, 9, 255], [200, 0, 0, 90]))).toBe(true);
+		expect(isGlyph(pixels(clear, [250, 0, 0, 255], [0, 0, 250, 255]))).toBe(false);
+		// Without see-through parts it would be a solid square.
+		expect(isGlyph(pixels([10, 10, 10, 255]))).toBe(false);
+		expect(isGlyph(pixels(clear))).toBe(false);
+	});
+});
 
 describe('menu bar', () => {
 	it('gives the file ids for editing, and saves it back unchanged', () => {

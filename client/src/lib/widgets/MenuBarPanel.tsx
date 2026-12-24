@@ -8,16 +8,19 @@ import { startAllSources } from '../core/plugin';
 import { disposalScope } from '../core/disposalScope';
 import { onAppQuitting } from '../bridge/appQuit';
 import { loadMenuBarConfig, openStudioFromMenuBar } from '../bridge/menubar';
+import { resolveThemeCss } from '../bridge/themes';
 import { DEFAULT_THEME_CSS } from '../core/builtinThemes';
-import { DEFAULT_TOKENS, tokensToCss } from '../core/tokens';
-import { panelConfig, type MenuBarWidget } from '../core/menuBar';
+import { ensureFont } from '../bridge/fonts';
+import { DEFAULT_TOKENS, extractFontFamilies, tokensToCss } from '../core/tokens';
+import { DEFAULT_MENU_BAR_LOOK, panelConfig, type MenuBarWidget } from '../core/menuBar';
 import { TelemetryHubContext } from './telemetryContext';
 import StyleLayer from './StyleLayer';
 import WidgetHost from './WidgetHost';
 import './MenuBarPanel.css';
 
 // The look widgets have on the desktop; MenuBarPanel.css then swaps in colours that suit the popover.
-const LOOK = `${tokensToCss(DEFAULT_TOKENS)}\n${DEFAULT_THEME_CSS}`;
+const BASE = tokensToCss(DEFAULT_TOKENS);
+const LOOK = `${BASE}\n${DEFAULT_THEME_CSS}`;
 
 const isVisible = () => document.visibilityState === 'visible';
 
@@ -25,6 +28,9 @@ export default function MenuBarPanel() {
 	const [hub] = useState(createTelemetryHub);
 	const [visible, setVisible] = useState(isVisible);
 	const [widgets, setWidgets] = useState<MenuBarWidget[]>([]);
+	const [width, setWidth] = useState(DEFAULT_MENU_BAR_LOOK.width);
+	// A theme brings its own background; without one the panel matches macOS.
+	const [themeCss, setThemeCss] = useState('');
 
 	useEffect(() => {
 		const scope = disposalScope((err) => console.warn('menu bar cleanup failed', err));
@@ -43,10 +49,16 @@ export default function MenuBarPanel() {
 	useEffect(() => {
 		if (!visible) return;
 		let current = true;
-		loadMenuBarConfig().then(
-			(config) => current && setWidgets(config.widgets),
-			(err) => console.warn('menubar_config failed', err)
-		);
+		const load = async () => {
+			const { widgets: next, look } = await loadMenuBarConfig();
+			const css = await resolveThemeCss(look.theme);
+			if (!current) return;
+			for (const family of extractFontFamilies(css)) ensureFont(family);
+			setThemeCss(css);
+			setWidth(look.width);
+			setWidgets(next);
+		};
+		load().catch((err) => console.warn('menubar_config failed', err));
 		return () => {
 			current = false;
 		};
@@ -54,8 +66,8 @@ export default function MenuBarPanel() {
 
 	return (
 		<TelemetryHubContext.Provider value={hub}>
-			<StyleLayer css={LOOK} />
-			<div className="menubar-panel">
+			<StyleLayer css={themeCss ? `${BASE}\n${themeCss}` : LOOK} />
+			<div className="menubar-panel" data-themed={!!themeCss || undefined}>
 				{visible &&
 					widgets.map((widget, i) => (
 						<div key={`${i}-${widget.type}`} className="mb-slot" style={{ height: widget.height }}>
@@ -65,7 +77,7 @@ export default function MenuBarPanel() {
 								instance={{
 									id: `menubar-${i}`,
 									type: widget.type,
-									rect: { x: 0, y: 0, w: 296, h: widget.height },
+									rect: { x: 0, y: 0, w: width - 24, h: widget.height },
 									config: panelConfig(widget),
 									sensor: widget.sensor
 								}}

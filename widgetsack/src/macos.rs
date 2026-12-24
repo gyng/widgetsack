@@ -16,9 +16,9 @@ use objc2::runtime::{AnyClass, AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplicationActivationOptions, NSAutoresizingMaskOptions, NSBitmapImageFileType,
-    NSBitmapImageRep, NSFont, NSFontWeightRegular, NSGlassEffectView, NSGlassEffectViewStyle,
-    NSImage, NSRunningApplication, NSScreen, NSStatusItem, NSView, NSWindow,
-    NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
+    NSBitmapImageRep, NSFont, NSFontWeightBold, NSFontWeightMedium, NSFontWeightRegular,
+    NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSRunningApplication, NSScreen,
+    NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
@@ -91,17 +91,31 @@ pub fn set_activates(window: &WebviewWindow, activates: bool) {
     });
 }
 
-/// Digits of one width beside the menu bar icon, so a changing number does not move its neighbours.
-pub fn steady_digits(item: &NSStatusItem) {
+/// The font beside the menu bar icon. Its digits share one width, so a changing number does not move its
+/// neighbours. `size` 0 is the menu bar's own.
+pub fn menu_bar_font(item: &NSStatusItem, mono: bool, size: f64, weight: &str) {
     let Some(button) = MainThreadMarker::new().and_then(|mtm| item.button(mtm)) else {
         return;
     };
-    let size = NSFont::menuBarFontOfSize(0.0).pointSize();
-    // SAFETY: a constant of AppKit's, never written.
-    let regular = unsafe { NSFontWeightRegular };
-    button.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
-        size, regular,
-    )));
+    let size = if size > 0.0 {
+        size
+    } else {
+        NSFont::menuBarFontOfSize(0.0).pointSize()
+    };
+    // SAFETY: constants of AppKit's, never written.
+    let weight = unsafe {
+        match weight {
+            "medium" => NSFontWeightMedium,
+            "bold" => NSFontWeightBold,
+            _ => NSFontWeightRegular,
+        }
+    };
+    let font = if mono {
+        NSFont::monospacedSystemFontOfSize_weight(size, weight)
+    } else {
+        NSFont::monospacedDigitSystemFontOfSize_weight(size, weight)
+    };
+    button.setFont(Some(&font));
 }
 
 thread_local! {

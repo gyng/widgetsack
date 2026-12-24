@@ -10,6 +10,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use tauri::image::Image;
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, Rect, WebviewUrl, WindowEvent};
 
@@ -37,6 +38,104 @@ pub struct Config {
     enabled: bool,
     items: Vec<Item>,
     widgets: Vec<PanelWidget>,
+    look: Look,
+}
+
+/// Mirrors `MenuBarLook` in client/src/lib/core/menuBar.ts.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+struct Look {
+    /// A name in `built_in_icon`, "custom" for `image`, or "none".
+    icon: String,
+    /// The user's own: a PNG data URL, already scaled down by Studio.
+    image: String,
+    /// Draw `image` in the menu bar's own colour, by its shape alone.
+    tint: bool,
+    /// "system" or "mono".
+    font: String,
+    /// Points; 0 is the menu bar's own.
+    size: f64,
+    /// "regular", "medium" or "bold".
+    weight: String,
+    /// Between two readings.
+    separator: String,
+    /// The panel's, in points.
+    width: f64,
+    /// The panel's theme, or empty to match macOS. Read by its page.
+    theme: String,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look {
+            icon: "cat".into(),
+            image: String::new(),
+            tint: true,
+            font: "system".into(),
+            size: 0.0,
+            weight: "regular".into(),
+            separator: "  ".into(),
+            width: PANEL_WIDTH,
+            theme: String::new(),
+        }
+    }
+}
+
+impl Look {
+    fn panel_width(&self) -> f64 {
+        self.width.clamp(240.0, 640.0)
+    }
+}
+
+const MAX_IMAGE: usize = 200_000;
+const MAX_IMAGE_SIDE: u32 = 256;
+const PNG_URL: &str = "data:image/png;base64,";
+
+fn decode(url: &str) -> Result<Image<'static>, String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let data = url.strip_prefix(PNG_URL).ok_or("the icon is not a PNG")?;
+    let bytes = STANDARD.decode(data).map_err(|e| e.to_string())?;
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::ALPHA | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
+    if reader.info().width.max(reader.info().height) > MAX_IMAGE_SIDE {
+        return Err("the icon is too large".into());
+    }
+    let mut pixels = vec![0; reader.output_buffer_size().ok_or("the icon is too large")?];
+    let info = reader.next_frame(&mut pixels).map_err(|e| e.to_string())?;
+    if info.color_type != png::ColorType::Rgba {
+        return Err("the icon must be an RGBA PNG".into()); // what a browser canvas writes
+    }
+    pixels.truncate(info.buffer_size());
+    Ok(Image::new_owned(pixels, info.width, info.height))
+}
+
+/// One-colour glyphs, drawn from the paths in client/src/lib/widgets/Icon.tsx. The menu bar tints them.
+fn built_in_icon(name: &str) -> Option<Image<'static>> {
+    Some(match name {
+        "cat" => tauri::include_image!("icons/menubar.png"),
+        "cat-awake" => tauri::include_image!("icons/menubar-awake.png"),
+        "cup" => tauri::include_image!("icons/menubar/cup.png"),
+        "gauge" => tauri::include_image!("icons/menubar/gauge.png"),
+        "chart" => tauri::include_image!("icons/menubar/chart.png"),
+        "chip" => tauri::include_image!("icons/menubar/chip.png"),
+        "wave" => tauri::include_image!("icons/menubar/wave.png"),
+        "bolt" => tauri::include_image!("icons/menubar/bolt.png"),
+        _ => return None,
+    })
+}
+
+/// PURE SEAM: the icon to show now, or None for the text alone. The cat is filled in while the computer
+/// is kept awake; any other choice makes way for a cup. There is always something to click.
+fn icon_now(config: &Config, awake: bool) -> Option<&str> {
+    let bare = !config.enabled || config.items.is_empty();
+    match config.look.icon.as_str() {
+        "none" if !awake && !bare => None,
+        "none" if !awake => Some("cat"),
+        "cat" => Some(if awake { "cat-awake" } else { "cat" }),
+        _ if awake => Some("cup"),
+        name => Some(name),
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -79,6 +178,7 @@ impl Default for Config {
                 widget("volume", 40.0),
                 widget("keepawake", 40.0),
             ],
+            look: Look::default(),
         }
     }
 }
@@ -88,6 +188,8 @@ struct State {
     config: Config,
     values: BTreeMap<String, String>,
     title: String,
+    /// What the icon was last drawn from.
+    icon: Option<(Option<String>, String, bool)>,
     /// The widest each reading has been, so the text beside the icon keeps its width.
     widths: BTreeMap<String, usize>,
     hidden_at: Option<Instant>,
@@ -184,7 +286,7 @@ fn bytes(value: f64) -> String {
     format!("{value:.1}T")
 }
 
-/// As wide as a digit, where the digits all share one width (`steady_digits`).
+/// As wide as a digit, where the digits all share one width (`menu_bar_font`).
 const FIGURE_SPACE: char = '\u{2007}';
 
 /// PURE SEAM: the text beside the icon. A sensor without a reading yet shows a dash. Each reading is
@@ -194,6 +296,7 @@ fn title(
     items: &[Item],
     values: &BTreeMap<String, String>,
     widths: &mut BTreeMap<String, usize>,
+    separator: &str,
 ) -> String {
     items
         .iter()
@@ -212,7 +315,7 @@ fn title(
             }
         })
         .collect::<Vec<_>>()
-        .join("  ")
+        .join(separator)
 }
 
 /// PURE SEAM: fold a telemetry batch into `values`, keeping only the shown sensors.
@@ -291,9 +394,55 @@ fn apply(app: &AppHandle, config: Config) {
     };
     app.state::<Telemetry>()
         .set_demand("menubar-text", demand, || true);
+    let look = config.look.clone();
     app.state::<MenuBar>().lock().config = config;
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.with_inner_tray_icon(move |tray| {
+            if let Some(item) = tray.ns_status_item() {
+                crate::macos::menu_bar_font(&item, look.font == "mono", look.size, &look.weight);
+            }
+        });
+    }
     redraw(app);
+    awake_changed(app);
+}
+
+/// Keep awake, or what the menu bar shows of it, changed.
+pub fn awake_changed(app: &AppHandle) {
+    draw_icon(app);
     show_tray_items(app);
+}
+
+fn draw_icon(app: &AppHandle) {
+    let awake = awake::is_on(app);
+    let (name, image, tint) = {
+        let menubar = app.state::<MenuBar>();
+        let mut state = menubar.lock();
+        let name = icon_now(&state.config, awake).map(str::to_string);
+        let look = &state.config.look;
+        let now = (name, look.image.clone(), look.tint);
+        if state.icon.as_ref() == Some(&now) {
+            return;
+        }
+        state.icon = Some(now.clone());
+        now
+    };
+    let Some(tray) = app.tray_by_id(TRAY) else {
+        return;
+    };
+    let custom = name.as_deref() == Some("custom");
+    let icon = name.as_deref().map(|name| {
+        let own = custom.then(|| decode(&image).ok()).flatten();
+        own.map(|image| (image, tint)).unwrap_or_else(|| {
+            let icon =
+                built_in_icon(name).unwrap_or_else(|| tauri::include_image!("icons/menubar.png"));
+            (icon, true)
+        })
+    });
+    let _ = match icon {
+        Some((icon, false)) => tray.set_icon(Some(icon)),
+        icon => tray.set_icon_templated(icon.map(|(icon, _)| icon)),
+    };
 }
 
 /// Mirrors `KEEP_AWAKE_ITEM` in client/src/lib/core/awake.ts.
@@ -336,7 +485,7 @@ fn keep_awake(config: &Config) -> Option<KeepAwake> {
 
 /// The panel's Keep awake is in the icon's right-click menu as well. The panel's page only runs while it
 /// is open, so this is done here.
-pub fn show_tray_items(app: &AppHandle) {
+fn show_tray_items(app: &AppHandle) {
     let found = keep_awake(&app.state::<MenuBar>().lock().config);
     let items = found
         .map(|widget| TrayItem::switch(KEEP_AWAKE_ITEM, &widget.label, awake::is_on(app)))
@@ -369,7 +518,7 @@ fn redraw(app: &AppHandle) {
                 widths,
                 ..
             } = &mut *state;
-            title(&config.items, values, widths)
+            title(&config.items, values, widths, &config.look.separator)
         } else {
             String::new()
         };
@@ -385,13 +534,6 @@ fn redraw(app: &AppHandle) {
 }
 
 pub fn init(app: &AppHandle) {
-    if let Some(tray) = app.tray_by_id(TRAY) {
-        let _ = tray.with_inner_tray_icon(|tray| {
-            if let Some(item) = tray.ns_status_item() {
-                crate::macos::steady_digits(&item);
-            }
-        });
-    }
     apply(app, load(app));
 }
 
@@ -417,6 +559,7 @@ pub fn toggle_panel(app: &AppHandle, icon: Rect) -> bool {
     let config = load(app);
     let enabled = config.enabled && !config.widgets.is_empty();
     let height = panel_height(&config.widgets);
+    let width = config.look.panel_width();
     apply(app, config);
     if !enabled {
         return false;
@@ -437,7 +580,7 @@ pub fn toggle_panel(app: &AppHandle, icon: Rect) -> bool {
         rest_panel(app);
         return true;
     }
-    if let Err(err) = show_panel(app, existing, icon, height) {
+    if let Err(err) = show_panel(app, existing, icon, (width, height)) {
         log::warn("menubar", "could not open the panel")
             .field("error", err)
             .emit();
@@ -449,7 +592,7 @@ fn show_panel(
     app: &AppHandle,
     existing: Option<tauri::WebviewWindow>,
     icon: Rect,
-    height: f64,
+    (width, height): (f64, f64),
 ) -> tauri::Result<()> {
     let panel = match existing {
         Some(panel) => panel,
@@ -490,7 +633,7 @@ fn show_panel(
     let points = |value: f64| value / display.scale;
     // Leave room for the menu bar and a margin; the panel scrolls past that.
     let height = height.min(display.height - 80.0);
-    panel.set_size(tauri::LogicalSize::new(PANEL_WIDTH, height))?;
+    panel.set_size(tauri::LogicalSize::new(width, height))?;
     let (x, y) = panel_position(
         (
             points(at.x),
@@ -498,7 +641,7 @@ fn show_panel(
             points(size.width),
             points(size.height),
         ),
-        PANEL_WIDTH,
+        width,
         (display.x, display.width),
     );
     panel.set_position(tauri::LogicalPosition::new(x, y + 4.0))?;
@@ -574,6 +717,19 @@ fn check(config: &Config) -> Result<(), String> {
     if config.widgets.len() > 12 {
         return Err("at most 12 widgets".into());
     }
+    let look = &config.look;
+    if look.image.len() > MAX_IMAGE {
+        return Err("the icon is too large".into());
+    }
+    if look.icon == "custom" {
+        decode(&look.image)?;
+    }
+    if look.separator.chars().count() > 5 {
+        return Err("at most 5 characters between readings".into());
+    }
+    if look.size != 0.0 && !(8.0..=16.0).contains(&look.size) {
+        return Err("text size from 8 to 16".into());
+    }
     Ok(())
 }
 
@@ -628,6 +784,47 @@ pub async fn menubar_open_studio(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_icon_is_shown_whenever_there_is_nothing_else_to_click() {
+        let mut config = Config::default();
+        assert_eq!(icon_now(&config, false), Some("cat"));
+        assert_eq!(icon_now(&config, true), Some("cat-awake"));
+        config.look.icon = "gauge".into();
+        assert_eq!(icon_now(&config, false), Some("gauge"));
+        assert_eq!(icon_now(&config, true), Some("cup"));
+        config.look.icon = "none".into();
+        assert_eq!(icon_now(&config, false), None);
+        assert_eq!(icon_now(&config, true), Some("cup"));
+        config.enabled = false;
+        assert_eq!(icon_now(&config, false), Some("cat"));
+        config.enabled = true;
+        config.items.clear();
+        assert_eq!(icon_now(&config, false), Some("cat"));
+    }
+
+    #[test]
+    fn a_look_is_checked_before_it_is_saved() {
+        let with = |look: serde_json::Value| {
+            check(&serde_json::from_value(serde_json::json!({ "look": look })).unwrap())
+        };
+        // 1 × 1, transparent.
+        let png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+        assert_eq!(with(serde_json::json!({})), Ok(()));
+        assert_eq!(
+            with(serde_json::json!({ "icon": "custom", "image": png })),
+            Ok(())
+        );
+        for wrong in [
+            serde_json::json!({ "icon": "custom" }),
+            serde_json::json!({ "icon": "custom", "image": "data:image/png;base64,AAAA" }),
+            serde_json::json!({ "image": "x".repeat(MAX_IMAGE + 1) }),
+            serde_json::json!({ "separator": "far too long" }),
+            serde_json::json!({ "size": 40 }),
+        ] {
+            assert!(with(wrong).is_err());
+        }
+    }
 
     #[test]
     fn the_icons_menu_has_the_panels_keep_awake() {
@@ -715,7 +912,7 @@ mod tests {
         );
         let widths = &mut BTreeMap::new();
         assert_eq!(
-            title(&items, &values, widths),
+            title(&items, &values, widths, "  "),
             "CPU \u{2007}\u{2007}7%  MEM –"
         );
         assert_eq!(values.len(), 1);
@@ -731,7 +928,7 @@ mod tests {
         let mut length = |cpu: &str, net: &str| {
             let values = [("cpu.total", cpu), ("net.down", net)]
                 .map(|(id, text)| (id.to_string(), text.to_string()));
-            title(&items, &values.into(), widths).chars().count()
+            title(&items, &values.into(), widths, "  ").chars().count()
         };
         let widest = length("100%", "22.5M/s");
         assert_eq!(length("7%", "0B/s"), widest);

@@ -6,7 +6,7 @@
 // goal is a clean-booting editor to exercise, not real telemetry.
 import { markWelcomed } from './widgets/canvas/firstRun';
 import { ASLEEP } from './core/awake';
-import type { MenuBarConfig } from './core/menuBar';
+import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
 import { COMMANDS, EVENTS } from './bridge/contract';
@@ -32,7 +32,8 @@ const MENU_BAR: MenuBarConfig = {
 		{ type: 'readings', height: 94, config: {} },
 		{ type: 'volume', height: 40, config: {} },
 		{ type: 'keepawake', height: 40, config: {} }
-	]
+	],
+	look: DEFAULT_MENU_BAR_LOOK
 };
 let menuBar = MENU_BAR;
 let awake = ASLEEP;

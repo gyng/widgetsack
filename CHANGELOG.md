@@ -18,7 +18,7 @@ Notable changes per release. Older releases are described by their auto-generate
 - The **Add** list has fewer groups. **CPU** and **System monitor**, which **Readings** replaces, are in a
   closed **Legacy** group with the older templates. Layouts that use them don't change.
 - On macOS, **Settings**, **Menu bar** chooses the readings beside the menu bar icon and the widgets in the
-  panel under it.
+  panel under it, and how they look: the icon (or your own image, or none), the text and the panel's theme.
 - **Sensor History** picks its sensors from a list instead of typed IDs. Existing ones are unchanged.
 - **Desktop**, a built-in set: a large date, readings over core charts, network, AI usage and monitor
   inputs, each a widget of its own. They are ready to add under **Desktop** in the Add list, together or
