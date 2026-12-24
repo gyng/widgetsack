@@ -202,7 +202,7 @@ export default function MqttSettings() {
 				)}
 				<Field label="Client ID">
 					<Input
-						placeholder="widgetsack"
+						placeholder="Automatic"
 						value={clientId}
 						onChange={(e) => {
 							setClientId(e.currentTarget.value);

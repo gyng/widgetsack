@@ -50,6 +50,34 @@ impl Feed {
     }
 }
 
+/// How a fetch went.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Outcome {
+    Fetched,
+    /// The server answered with an error: ask less often.
+    Refused,
+    /// Nothing usable came back, usually because the computer has only just started or woken up.
+    Unreached,
+}
+
+impl Outcome {
+    /// Every feed reports a status the server sent as `HTTP <status>`.
+    pub(crate) fn of<T>(result: &Result<T, String>) -> Self {
+        match result {
+            Ok(_) => Outcome::Fetched,
+            Err(err) if err.starts_with("HTTP ") => Outcome::Refused,
+            Err(_) => Outcome::Unreached,
+        }
+    }
+}
+
+/// How soon an unreached server is tried again: 15 s, doubling up to the interval.
+fn retry_wait(interval: Duration, fails: u32) -> Duration {
+    Duration::from_secs(15)
+        .saturating_mul(1 << fails.saturating_sub(1).min(16))
+        .min(interval)
+}
+
 /// One worker's polling rhythm: `ready` before each fetch, `settle` after it.
 pub(crate) struct Poll<'a> {
     t: &'a Telemetry,
@@ -92,10 +120,17 @@ impl<'a> Poll<'a> {
         }
     }
 
-    /// Schedule the next fetch: at the interval, or later after a run of failures.
-    pub(crate) fn settle(&mut self, ok: bool) {
-        self.fails = if ok { 0 } else { (self.fails + 1).min(5) };
-        self.wait = poll_wait(self.interval, self.fails, Duration::from_secs(MAX_INTERVAL));
+    /// Schedule the next fetch: at the interval, later when the server refuses, sooner when it could
+    /// not be reached.
+    pub(crate) fn settle(&mut self, outcome: Outcome) {
+        self.fails = match outcome {
+            Outcome::Fetched => 0,
+            _ => self.fails.saturating_add(1),
+        };
+        self.wait = match outcome {
+            Outcome::Unreached => retry_wait(self.interval, self.fails),
+            _ => poll_wait(self.interval, self.fails, Duration::from_secs(MAX_INTERVAL)),
+        };
     }
 }
 
@@ -151,14 +186,24 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(1));
         assert_eq!(sent.lock().unwrap()[0].sensor, "weather.status");
 
-        poll.settle(true);
+        poll.settle(Outcome::Fetched);
         let start = tokio::time::Instant::now();
         poll.ready().await;
         assert_eq!(start.elapsed().as_secs(), 900);
-        poll.settle(false);
+        poll.settle(Outcome::of(&Err::<(), _>(
+            "HTTP 429 Too Many Requests".into(),
+        )));
         let start = tokio::time::Instant::now();
         poll.ready().await;
         assert_eq!(start.elapsed().as_secs(), 1800);
+        // Offline at login: tried again within seconds, never less often than the interval.
+        poll.settle(Outcome::Fetched);
+        for expected in [15, 30, 60, 120, 240, 480, 900, 900] {
+            poll.settle(Outcome::of(&Err::<(), _>("error sending request".into())));
+            let start = tokio::time::Instant::now();
+            poll.ready().await;
+            assert_eq!(start.elapsed().as_secs(), expected);
+        }
         // "connecting" is said once per idle spell, not before every fetch.
         assert_eq!(sent.lock().unwrap().len(), 1);
     }

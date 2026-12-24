@@ -83,6 +83,40 @@ fn net_interval_ms(since_last_refresh: Option<Duration>) -> u64 {
     since_last_refresh.map_or(INTERVAL_MS, |elapsed| (elapsed.as_millis() as u64).max(1))
 }
 
+/// PURE SEAM: whether an interface's traffic counts towards the totals. macOS also lists loopback and
+/// the tunnels and bridges that sit on top of a real interface, so their bytes would count twice; its
+/// real ones are all called `en<number>`. sysinfo already leaves those out on Windows.
+fn counted_interface(name: &str, macos: bool) -> bool {
+    !macos
+        || name
+            .strip_prefix("en")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// PURE SEAM: whether a Windows interface row is a real adapter: the hardware flag set, the filter
+/// driver flag clear (`MIB_IF_ROW2::InterfaceAndOperStatusFlags`). A virtual switch often claims a
+/// faster link than the real card, and a filter driver's row copies the card's own counters.
+#[cfg(any(target_os = "windows", test))]
+fn physical_adapter(flags: u8) -> bool {
+    flags & 0b11 == 0b01
+}
+
+/// PURE SEAM: the period a process's disk counters cover. `None` when it is unknown or so long that the
+/// result says little about now: the first refresh, or one after nobody looked for a while.
+fn disk_interval_ms(since_last_refresh: Option<Duration>) -> Option<u64> {
+    since_last_refresh
+        .map(|elapsed| elapsed.as_millis() as u64)
+        .filter(|ms| (1..=INTERVAL_MS * 5).contains(ms))
+}
+
+/// PURE SEAM: the bytes a process moved since the last refresh. sysinfo reports everything a process
+/// ever moved the first time it sees it; that is no rate.
+fn disk_bytes(usage: &sysinfo::DiskUsage) -> u64 {
+    let bytes = usage.read_bytes + usage.written_bytes;
+    let first_seen = bytes == usage.total_read_bytes + usage.total_written_bytes;
+    if first_seen { 0 } else { bytes }
+}
+
 /// How long to wait between attempts to (re)acquire the NVIDIA GPU.
 const GPU_RETRY: Duration = Duration::from_secs(30);
 
@@ -689,7 +723,7 @@ fn battery_power_samples(_ts: u64) -> Vec<SensorSample> {
 /// Link speed / adapter / connection state of the primary network interface, via one `GetIfTable2`
 /// walk. `net.linkspeed.{rx,tx}` are bytes/sec (link speed is bits/s → ÷8, so it's the natural
 /// denominator for a `net.down`/`net.up` utilisation bar). `net.state` is always emitted; the
-/// primary is the connected, operational adapter with the highest receive link speed.
+/// primary is the connected, operational physical adapter with the highest receive link speed.
 #[cfg(target_os = "windows")]
 fn net_link_samples(ts: u64) -> Vec<SensorSample> {
     use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
@@ -704,13 +738,17 @@ fn net_link_samples(ts: u64) -> Vec<SensorSample> {
     let rows = unsafe {
         std::slice::from_raw_parts((*table).Table.as_ptr(), (*table).NumEntries as usize)
     };
+    let physical = |r: &windows::Win32::NetworkManagement::IpHelper::MIB_IF_ROW2| {
+        physical_adapter(r.InterfaceAndOperStatusFlags._bitfield)
+    };
     let any_connected = rows
         .iter()
-        .any(|r| r.MediaConnectState == MediaConnectStateConnected);
+        .any(|r| physical(r) && r.MediaConnectState == MediaConnectStateConnected);
     let best = rows
         .iter()
         .filter(|r| {
-            r.OperStatus == IfOperStatusUp
+            physical(r)
+                && r.OperStatus == IfOperStatusUp
                 && r.MediaConnectState == MediaConnectStateConnected
                 && r.ReceiveLinkSpeed > 0
         })
@@ -940,6 +978,7 @@ pub async fn run(t: Telemetry) {
         sys,
         networks,
         networks_refreshed: None,
+        processes_refreshed: None,
         disks,
         disk_io_prev: HashMap::new(),
         cpu_brand,
@@ -1025,6 +1064,8 @@ struct Sampler {
     networks: Networks,
     /// When `networks` was last refreshed: its byte deltas span the time since then.
     networks_refreshed: Option<std::time::Instant>,
+    /// When the processes were last refreshed: their disk counters span the time since then.
+    processes_refreshed: Option<std::time::Instant>,
     disks: Disks,
     /// Previous per-volume I/O counters, keyed by drive letter — disk rates/active-time are deltas.
     disk_io_prev: HashMap<String, DiskIo>,
@@ -1063,6 +1104,7 @@ impl Sampler {
             sys,
             networks,
             networks_refreshed,
+            processes_refreshed,
             disks,
             disk_io_prev,
             cpu_brand,
@@ -1097,10 +1139,15 @@ impl Sampler {
         let total_swap = sys.total_swap();
         let used_swap = sys.used_swap();
 
-        let down: u64 = networks.values().map(|d| d.received()).sum();
-        let up: u64 = networks.values().map(|d| d.transmitted()).sum();
-        let down_total: u64 = networks.values().map(|d| d.total_received()).sum();
-        let up_total: u64 = networks.values().map(|d| d.total_transmitted()).sum();
+        let (mut down, mut up, mut down_total, mut up_total) = (0u64, 0u64, 0u64, 0u64);
+        for (name, data) in networks.iter() {
+            if counted_interface(&name.to_string_lossy(), cfg!(target_os = "macos")) {
+                down += data.received();
+                up += data.transmitted();
+                down_total += data.total_received();
+                up_total += data.total_transmitted();
+            }
+        }
 
         let mut batch = vec![
             // CPU
@@ -1209,6 +1256,9 @@ impl Sampler {
         if want_procs || want_proctop || !proc_watch.is_empty() {
             let _t = timings.start("sensors.process");
             let n = sys.refresh_processes(ProcessesToUpdate::All, true);
+            let refreshed = std::time::Instant::now();
+            let disk_ms = disk_interval_ms(processes_refreshed.map(|at| refreshed - at));
+            *processes_refreshed = Some(refreshed);
             if want_procs {
                 batch.push(SensorSample::scalar("host.procs", ts, n as f64));
             }
@@ -1256,7 +1306,7 @@ impl Sampler {
             if want_proctop {
                 // The busiest process by CPU / RAM / disk I/O — the "what's eating my machine" sensors.
                 // One pass builds only the rankings whose widget is mounted (proc_w.*). disk_usage is the
-                // read+written bytes since the last refresh (~1 s) — a per-tick rate.
+                // read+written bytes since the last refresh.
                 let mut by_cpu: Vec<(String, f64)> = Vec::new();
                 let mut by_mem: Vec<(String, f64)> = Vec::new();
                 let mut by_disk: Vec<(String, f64)> = Vec::new();
@@ -1271,9 +1321,10 @@ impl Sampler {
                     if proc_w.mem {
                         by_mem.push((name.clone(), proc.memory() as f64));
                     }
-                    if proc_w.disk {
-                        let du = proc.disk_usage();
-                        by_disk.push((name, (du.read_bytes + du.written_bytes) as f64));
+                    if proc_w.disk
+                        && let Some(ms) = disk_ms
+                    {
+                        by_disk.push((name, rate_per_sec(disk_bytes(&proc.disk_usage()), ms)));
                     }
                 }
                 // Skip the first gated tick's misleading sample: sysinfo CPU% needs two refreshes, so
@@ -1292,7 +1343,7 @@ impl Sampler {
                     batch.push(SensorSample::text("proc.mem.top.name", ts, name.clone()));
                     batch.push(SensorSample::scalar("proc.mem.top.bytes", ts, *bytes));
                 }
-                // Like CPU, disk deltas read 0 on the first refresh — emit only once there's real I/O.
+                // Like CPU, disk rates need two refreshes — emit only once there's real I/O.
                 if proc_w.disk
                     && let Some((name, bytes)) = top_of(&by_disk)
                     && *bytes > 0.0
@@ -1586,6 +1637,43 @@ mod tests {
         // 2 MB over a 2 s span (one skipped tick) is 1 MB/s, not 2 MB/s.
         let span = net_interval_ms(Some(Duration::from_secs(2)));
         assert_eq!(rate_per_sec(2_000_000, span), 1_000_000.0);
+    }
+
+    #[test]
+    fn network_totals_leave_out_loopback_tunnels_and_bridges_on_macos() {
+        for real in ["en0", "en12"] {
+            assert!(counted_interface(real, true), "{real}");
+        }
+        for other in ["lo0", "utun4", "bridge0", "awdl0", "llw0", "ipsec0", "en"] {
+            assert!(!counted_interface(other, true), "{other}");
+        }
+        assert!(counted_interface("Ethernet", false));
+    }
+
+    #[test]
+    fn only_hardware_adapters_describe_the_windows_connection() {
+        assert!(physical_adapter(0b01));
+        assert!(physical_adapter(0b101), "other flags don't matter");
+        assert!(!physical_adapter(0b00), "virtual switch");
+        assert!(!physical_adapter(0b11), "filter driver on a real card");
+    }
+
+    #[test]
+    fn process_disk_rates_skip_the_first_sight_and_a_long_gap() {
+        assert_eq!(disk_interval_ms(None), None);
+        assert_eq!(
+            disk_interval_ms(Some(Duration::from_millis(1500))),
+            Some(1500)
+        );
+        assert_eq!(disk_interval_ms(Some(Duration::from_secs(600))), None);
+        let usage = |read_bytes, total_read_bytes| sysinfo::DiskUsage {
+            read_bytes,
+            total_read_bytes,
+            written_bytes: 0,
+            total_written_bytes: 0,
+        };
+        assert_eq!(disk_bytes(&usage(5_000_000_000, 5_000_000_000)), 0);
+        assert_eq!(disk_bytes(&usage(300, 5_000_000_000)), 300);
     }
 
     #[test]

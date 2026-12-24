@@ -314,6 +314,12 @@ fn http_client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Whether the provider answered the question: a quote, or 404 for a symbol it doesn't know (half typed,
+/// say), which must not count as an outage and delay the corrected one.
+fn answered(status: reqwest::StatusCode) -> bool {
+    status.is_success() || status == reqwest::StatusCode::NOT_FOUND
+}
+
 async fn fetch_chart(client: &reqwest::Client, symbol: &str) -> Result<Value, String> {
     let url = yahoo_chart_url(symbol, "2m", "1d");
     let resp = client
@@ -321,8 +327,11 @@ async fn fetch_chart(client: &reqwest::Client, symbol: &str) -> Result<Value, St
         .send()
         .await
         .map_err(widgetsack_core::http_response::request_error)?;
-    if !resp.status().is_success() {
+    if !answered(resp.status()) {
         return Err(format!("{symbol}: HTTP {}", resp.status()));
+    }
+    if !resp.status().is_success() {
+        return Ok(Value::Null);
     }
     widgetsack_core::http_response::read_json(resp, 8 * 1024 * 1024).await
 }
@@ -462,6 +471,16 @@ pub async fn disconnect(t: &Telemetry) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_unknown_symbol_is_an_answer_not_an_outage() {
+        use reqwest::StatusCode;
+        assert!(answered(StatusCode::OK));
+        assert!(answered(StatusCode::NOT_FOUND));
+        assert!(!answered(StatusCode::TOO_MANY_REQUESTS));
+        assert!(!answered(StatusCode::BAD_GATEWAY));
+        assert!(quote_to_samples("ZZNOTREAL", &Value::Null, 0).is_empty());
+    }
 
     #[test]
     fn only_an_uncached_demanded_symbol_wakes_the_poll() {

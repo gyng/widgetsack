@@ -17,7 +17,7 @@ use serde_json::Value;
 use widgetsack_core::clock::now_ms;
 
 use crate::Telemetry;
-use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Poll, read_config, write_config};
+use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config};
 use crate::samples::SensorSample;
 
 fn default_interval() -> u64 {
@@ -225,7 +225,7 @@ async fn run(t: Telemetry, cfg: WeatherConfig) {
     loop {
         poll.ready().await;
         let forecast = fetch_forecast(&client, &url).await;
-        poll.settle(forecast.is_ok());
+        poll.settle(Outcome::of(&forecast));
         match forecast {
             Ok(json) => {
                 {

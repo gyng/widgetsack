@@ -39,6 +39,14 @@ const REQUEST_CAP: usize = 32;
 /// subscribed topic would otherwise be JSON-serialised into every telemetry batch.
 const MAX_PAYLOAD_BYTES: usize = 64 * 1024;
 
+/// The largest packet accepted. rumqttc's own limit is 10 KiB and it answers a bigger one by dropping the
+/// connection, so a retained `zigbee2mqtt/bridge/devices` would reconnect forever. Large payloads have to
+/// arrive for `payload_text` to skip them.
+const MAX_INCOMING_PACKET: usize = 16 * 1024 * 1024;
+
+/// The largest packet sent: one subscribe request naming every discovered topic.
+const MAX_OUTGOING_PACKET: usize = 1024 * 1024;
+
 /// Upper bound on catalog rows (seen + discovered topics). A `#` subscription on a busy broker can
 /// see tens of thousands of distinct topics; the inspector dropdown can't use them and the map
 /// would grow without bound. Existing rows still update past the cap; new ones are dropped.
@@ -241,15 +249,31 @@ fn is_concrete_topic(topic: &str) -> bool {
     !topic.contains('+') && !topic.contains('#')
 }
 
+/// Whether a topic filter may be sent. rumqttc reports an invalid one exactly like a full request
+/// channel, so it would be retried forever and hold back every topic queued with it.
+fn usable_filter(filter: &str) -> bool {
+    let valid = rumqttc::valid_filter(filter);
+    if !valid {
+        log::warn("mqtt", "ignored an invalid topic")
+            .field("topic", filter)
+            .emit();
+    }
+    valid
+}
+
 /// The ONE subscribe request sent on every ConnAck: the configured topics (blank + duplicate
-/// entries dropped) plus the discovery wildcard when enabled. Batched so a 100-topic config is a
+/// entries dropped, and invalid ones, which would fail the whole request) plus the discovery wildcard
+/// when enabled. Batched so a 100-topic config is a
 /// single request on the bounded channel instead of 100 (which would exceed `REQUEST_CAP`).
 fn subscription_filters(topics: &[String], discovery: bool) -> Vec<String> {
     let mut seen: HashSet<&str> = HashSet::new();
     let mut out: Vec<String> = Vec::new();
     for t in topics {
         let t = t.trim();
-        if !t.is_empty() && seen.insert(t) {
+        if t.is_empty() || !seen.insert(t) {
+            continue;
+        }
+        if usable_filter(t) {
             out.push(t.to_string());
         }
     }
@@ -345,6 +369,20 @@ fn remember_status(cache: &mut HashMap<String, SensorSample>, sample: &SensorSam
 
 // ---- connection task ----
 
+/// The client ID to connect with. A broker drops the older of two connections with the same ID, so a
+/// blank one gets a suffix that differs between copies of the app. It stays the same until the app
+/// quits, so a reconnect replaces its own old connection.
+fn client_id(configured: &str) -> String {
+    use std::hash::{BuildHasher, RandomState};
+    static SUFFIX: std::sync::LazyLock<u32> =
+        std::sync::LazyLock::new(|| RandomState::new().hash_one(std::process::id()) as u32);
+    if configured.is_empty() {
+        format!("widgetsack-{:08x}", *SUFFIX)
+    } else {
+        configured.to_string()
+    }
+}
+
 /// Reconnecting MQTT client loop. rumqttc's EventLoop reconnects on the next `poll()` after a
 /// drop, so the loop simply keeps polling; on each ConnAck it (re)subscribes (subscriptions are
 /// per-connection). Runs until the task is aborted by `disconnect`.
@@ -364,12 +402,8 @@ async fn run(t: Telemetry, cfg: MqttConfig) {
         }
     }
 
-    let client_id = if cfg.client_id.is_empty() {
-        "widgetsack".to_string()
-    } else {
-        cfg.client_id.clone()
-    };
-    let mut opts = MqttOptions::new(client_id, &cfg.host, cfg.port);
+    let mut opts = MqttOptions::new(client_id(&cfg.client_id), &cfg.host, cfg.port);
+    opts.set_max_packet_size(MAX_INCOMING_PACKET, MAX_OUTGOING_PACKET);
     opts.set_keep_alive(Duration::from_secs(30));
     opts.set_clean_session(true);
     if !cfg.username.is_empty() {
@@ -432,7 +466,9 @@ async fn run(t: Telemetry, cfg: MqttConfig) {
                 };
                 // Discovery config: register + subscribe to the entity's state topic (don't emit it).
                 if cfg.discovery && is_discovery_config(&p.topic) {
-                    if let Some(d) = parse_discovery(&payload) {
+                    if let Some(d) =
+                        parse_discovery(&payload).filter(|d| usable_filter(&d.state_topic))
+                    {
                         if !subscribed.contains(&d.state_topic) && !pending.contains(&d.state_topic)
                         {
                             pending.push(d.state_topic.clone());
@@ -507,17 +543,30 @@ async fn run(t: Telemetry, cfg: MqttConfig) {
 pub fn save(t: &Telemetry, mut cfg: MqttConfig) -> Result<(), String> {
     let path = t.plugin_config("mqtt")?;
     crate::ensure_parent(&path)?;
-    if cfg.password.is_empty() {
-        cfg.password = password_fallback(
-            load(t)?.as_ref(),
-            &cfg.host,
-            cfg.port,
-            cfg.tls,
-            cfg.insecure,
-        )?;
-    }
+    cfg.password = password_to_save(&cfg, || load(t))?;
     let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     secure_config::write(&path, &txt)
+}
+
+/// The password to store with `cfg`. Only a user name is ever sent with one, so without a user name
+/// there is nothing to keep, and the saved config need not even be readable.
+fn password_to_save(
+    cfg: &MqttConfig,
+    saved: impl FnOnce() -> Result<Option<MqttConfig>, String>,
+) -> Result<String, String> {
+    if cfg.username.is_empty() {
+        return Ok(String::new());
+    }
+    if !cfg.password.is_empty() {
+        return Ok(cfg.password.clone());
+    }
+    password_fallback(
+        saved()?.as_ref(),
+        &cfg.host,
+        cfg.port,
+        cfg.tls,
+        cfg.insecure,
+    )
 }
 
 /// The password a BLANK incoming password stands for: the saved one, but only for the saved broker
@@ -804,6 +853,99 @@ mod tests {
         // More topics than the request channel holds still collapse to one batched request.
         let many: Vec<String> = (0..100).map(|i| format!("t/{i}")).collect();
         assert_eq!(subscription_filters(&many, false).len(), 100);
+    }
+
+    #[test]
+    fn an_invalid_topic_does_not_hold_back_the_others() {
+        let topics = ["zigbee2mqtt#", "a/b", "foo/+bar", "c/+/d"].map(String::from);
+        assert_eq!(subscription_filters(&topics, false), vec!["a/b", "c/+/d"]);
+        assert!(!usable_filter(""));
+        // What is left is accepted by the client.
+        let (client, _events) = AsyncClient::new(MqttOptions::new("t", "x", 1883), 1);
+        assert!(try_subscribe_many(
+            &client,
+            &subscription_filters(&topics, true)
+        ));
+    }
+
+    #[test]
+    fn a_blank_client_id_is_told_apart_but_stays_the_same_across_reconnects() {
+        assert_eq!(client_id("desk"), "desk");
+        let id = client_id("");
+        assert!(id.starts_with("widgetsack-"));
+        // MQTT 3.1 brokers may refuse more than 23 characters.
+        assert_eq!(id.len(), 19);
+        assert_eq!(id, client_id(""));
+    }
+
+    #[tokio::test]
+    async fn a_retained_message_over_the_librarys_limit_keeps_the_connection() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let broker = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 256];
+            let _ = stream.read(&mut buf).await.unwrap();
+            // CONNACK, then a 100,000-byte PUBLISH on "big", then a small one on "ok".
+            let mut out = vec![0x20, 2, 0, 0, 0x30, 0xa5, 0x8d, 0x06];
+            out.extend([0, 3]);
+            out.extend(b"big");
+            out.extend(vec![b'x'; 100_000]);
+            out.extend([0x30, 5, 0, 2, b'o', b'k', b'1']);
+            stream.write_all(&out).await.unwrap();
+            std::future::pending::<()>().await;
+        });
+        let sent = std::sync::Arc::new(StdMutex::new(Vec::new()));
+        let sink = sent.clone();
+        let t = Telemetry::new(
+            Err("no config".into()),
+            Box::new(move |batch, _| {
+                sink.lock().unwrap().extend_from_slice(batch);
+                Ok(())
+            }),
+        );
+        t.set_demand("main", HashSet::from(["mqtt.ok".to_string()]), || true);
+        let cfg: MqttConfig =
+            serde_json::from_str(&format!(r#"{{"host":"127.0.0.1","port":{port}}}"#)).unwrap();
+        let _ = tokio::time::timeout(Duration::from_secs(2), async {
+            let running = run(t.clone(), cfg);
+            tokio::pin!(running);
+            while !sent.lock().unwrap().iter().any(|s| s.sensor == "mqtt.ok") {
+                let _ = tokio::time::timeout(Duration::from_millis(10), &mut running).await;
+            }
+        })
+        .await;
+        broker.abort();
+        assert!(sent.lock().unwrap().iter().any(|s| s.sensor == "mqtt.ok"));
+    }
+
+    #[test]
+    fn saving_without_a_user_name_needs_no_old_password() {
+        let cfg = |host: &str, user: &str, password: &str| -> MqttConfig {
+            serde_json::from_value(
+                serde_json::json!({"host": host, "username": user, "password": password}),
+            )
+            .unwrap()
+        };
+        let saved = || Ok(Some(cfg("old", "me", "old-test-value")));
+        let unreadable = || Err("cannot open the saved config".to_string());
+        assert_eq!(password_to_save(&cfg("new", "", ""), saved).unwrap(), "");
+        assert_eq!(
+            password_to_save(&cfg("new", "", ""), unreadable).unwrap(),
+            ""
+        );
+        // With a user name the saved password is kept, or asked for again; never dropped silently.
+        assert_eq!(
+            password_to_save(&cfg("old", "me", ""), saved).unwrap(),
+            "old-test-value"
+        );
+        assert!(password_to_save(&cfg("new", "me", ""), saved).is_err());
+        assert!(password_to_save(&cfg("old", "me", ""), unreadable).is_err());
+        assert_eq!(
+            password_to_save(&cfg("new", "me", "x"), saved).unwrap(),
+            "x"
+        );
     }
 
     #[test]

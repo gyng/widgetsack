@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use widgetsack_core::clock::now_ms;
 
 use crate::Telemetry;
-use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Poll, read_config, write_config};
+use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config};
 use crate::samples::{SensorSample, SensorValue};
 
 const MAX_ITEMS_CAP: u32 = 30;
@@ -60,16 +60,51 @@ pub struct FeedItem {
 
 // ---- pure seams (unit-tested, no I/O) ----
 
-/// Unescape the handful of XML/HTML entities that show up in feed titles. `&amp;` is done LAST so a
-/// double-escaped entity (e.g. `&amp;lt;`) resolves to its single-escaped literal, not past it.
+/// Unescape the XML/HTML entities that show up in feed titles: any numeric one, and the common named
+/// ones. One pass, so a double-escaped entity (e.g. `&amp;lt;`) resolves to its single-escaped literal,
+/// not past it. Anything else stays as written.
 fn unescape(s: &str) -> String {
-    s.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&#x27;", "'")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let entity = rest
+            .find(';')
+            .and_then(|end| Some((end, entity(&rest[1..end])?)));
+        let (len, c) = entity.map_or((1, '&'), |(end, c)| (end + 1, c));
+        out.push(c);
+        rest = &rest[len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The character an entity's name (between `&` and `;`) stands for.
+fn entity(name: &str) -> Option<char> {
+    if let Some(number) = name.strip_prefix('#') {
+        let code = match number.strip_prefix(['x', 'X']) {
+            Some(hex) => u32::from_str_radix(hex, 16),
+            None => number.parse(),
+        };
+        return char::from_u32(code.ok()?).filter(|c| !c.is_control());
+    }
+    Some(match name {
+        "lt" => '<',
+        "gt" => '>',
+        "quot" => '"',
+        "apos" => '\'',
+        "amp" => '&',
+        "nbsp" => '\u{a0}',
+        "hellip" => '…',
+        "ndash" => '–',
+        "mdash" => '—',
+        "lsquo" => '‘',
+        "rsquo" => '’',
+        "ldquo" => '“',
+        "rdquo" => '”',
+        _ => return None,
+    })
 }
 
 /// The text content of the FIRST `<tag>…</tag>` in `block`, CDATA-unwrapped + entity-unescaped, or
@@ -96,11 +131,13 @@ fn extract_link(block: &str) -> String {
         return url;
     }
     if let Some(i) = block.find("<link")
-        && let Some(h) = block[i..].find("href=\"")
+        && let Some(h) = block[i..].find("href=")
     {
-        let start = i + h + 6;
-        if let Some(end) = block[start..].find('"') {
-            return block[start..start + end].to_string();
+        let value = &block[i + h + 5..];
+        if let Some(quote) = value.chars().next().filter(|c| matches!(c, '"' | '\''))
+            && let Some(end) = value[1..].find(quote)
+        {
+            return unescape(&value[1..end + 1]);
         }
     }
     String::new()
@@ -242,7 +279,7 @@ async fn run(t: Telemetry, cfg: RssConfig) {
     loop {
         poll.ready().await;
         let body = fetch_text(&client, url).await;
-        poll.settle(body.is_ok());
+        poll.settle(Outcome::of(&body));
         match body {
             Ok(body) => {
                 {
@@ -335,6 +372,27 @@ mod tests {
         assert_eq!(unescape("&quot;hi&#39;s&quot;"), "\"hi's\"");
         // double-escaped resolves one level (to the single-escaped literal).
         assert_eq!(unescape("&amp;lt;"), "&lt;");
+        assert_eq!(
+            unescape("WordPress 7.2 &#8220;Vince&#x201D;&hellip;"),
+            "WordPress 7.2 “Vince”…"
+        );
+        // Not entities: kept as written.
+        assert_eq!(
+            unescape("Q&A; R&D &#0; &#xFFFFFFFF; &"),
+            "Q&A; R&D &#0; &#xFFFFFFFF; &"
+        );
+    }
+
+    #[test]
+    fn atom_links_are_unescaped_with_either_quote() {
+        assert_eq!(
+            extract_link(r#"<link rel="alternate" href="https://ex.com/?a=1&amp;b=2"/>"#),
+            "https://ex.com/?a=1&b=2"
+        );
+        assert_eq!(
+            extract_link("<link href='https://ex.com/x'/>"),
+            "https://ex.com/x"
+        );
     }
 
     #[test]

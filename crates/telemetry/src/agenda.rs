@@ -15,7 +15,7 @@ use widgetsack_core::clock::now_ms;
 use widgetsack_core::secure_config;
 
 use crate::Telemetry;
-use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Poll};
+use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll};
 use crate::samples::{SensorSample, SensorValue};
 
 fn default_interval() -> u64 {
@@ -606,7 +606,9 @@ async fn run(t: Telemetry, cfg: AgendaConfig) {
     let url = normalize_url(&cfg.url);
     loop {
         poll.ready().await;
-        match fetch_text(&client, &url).await {
+        let body = fetch_text(&client, &url).await;
+        let outcome = Outcome::of(&body);
+        match body {
             Ok(body) => {
                 let _t = t.timings.start("plugin.agenda");
                 // Parsing/pruning a body of up to 16 MiB is CPU work: keep it off the async
@@ -624,13 +626,17 @@ async fn run(t: Telemetry, cfg: AgendaConfig) {
                     sample.sensor == "agenda.status"
                         && matches!(&sample.value, SensorValue::Text(status) if status == "error")
                 });
-                poll.settle(!invalid);
+                poll.settle(if invalid {
+                    Outcome::Refused
+                } else {
+                    Outcome::Fetched
+                });
                 feed.emit(&t, &batch);
             }
             Err(err) => {
                 eprintln!("agenda: fetch {err}");
                 feed.emit_status(&t, "error");
-                poll.settle(false);
+                poll.settle(outcome);
             }
         }
     }
