@@ -918,6 +918,8 @@ pub async fn run(t: Telemetry) {
     let (nvml, gpu_name) = match acquire_gpu() {
         Ok(Some((nvml, name))) => (Some(nvml), name),
         Ok(None) => (None, None),
+        // A Mac's GPU is read elsewhere (macos_sensors.rs) and never has NVML.
+        Err(_) if cfg!(target_os = "macos") => (None, None),
         Err(err) => {
             log::warn("sensors", "GPU sensors disabled (NVML init failed)")
                 .field("error", err)
