@@ -98,6 +98,9 @@ Notable changes per release. Older releases are described by their auto-generate
 - Bars in the Disks widget, and counts in Connections, line up from row to row.
 - On macOS, the Disks widget leaves out mounted installer images (read-only `.dmg` files).
 - The Timer's text is readable with light themes.
+- Unplugging one of two same-size monitors no longer moves its saved layout to the other one.
+- In Studio, Delete and the arrow keys no longer change a widget hidden behind a page or dialog, and number
+  fields accept negative values while you type.
 - Air Quality and History text is readable with every theme: their colors are now small dots.
 
 ## 0.0.74

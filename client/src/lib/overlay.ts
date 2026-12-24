@@ -487,10 +487,9 @@ let ownRevealed = false;
  * Best-effort: failures are logged, never thrown. */
 export async function fillOwnMonitor(key: string): Promise<void> {
 	try {
-		const { monitors, ids, settled } = await displayIdsCache.snapshot(identifiedMonitors);
+		const { monitors, ids } = await displayIdsCache.snapshot(identifiedMonitors);
 		const m = monitorByKey(monitors, key, ids.stable);
 		const win = getCurrentWindow();
-		if (!m && !settled) return; // displays are still moving; the next pass places it
 		if (!m) {
 			logClient('warn', 'overlay', `fillOwnMonitor(${key}): no connected monitor matches; hiding`);
 			await win.hide().catch(() => undefined);
@@ -597,14 +596,19 @@ export function watchDisplayChanges(
 		if (!alive || ticking) return;
 		ticking = true;
 		try {
-			const s = sig(await availableMonitors());
+			const s = `${lateIdentities}|${sig(await availableMonitors())}`;
 			if (!alive) return;
 			if (last === null) {
 				// Seeding tick: record the topology AND the drift baseline without firing. The primary
 				// installs this watcher before its own initial fit (still the 300x400 boot window), so
 				// firing here would start a second refit racing init — and reveal `main` early.
 				last = s;
-				if (probe) lastDrift = await probe();
+				// A secondary that is still hidden may have missed its first fit: let the next tick see it.
+				if (probe) {
+					const seen = await probe();
+					const secondary = getCurrentWindow().label.startsWith(OVERLAY_LABEL_PREFIX);
+					lastDrift = secondary && seen === 'hidden' ? null : seen;
+				}
 				return;
 			}
 			if (s !== last) {
@@ -806,7 +810,12 @@ async function displayIds(): Promise<{ friendly: Map<string, string>; stable: St
 	return displayIdsCache.get();
 }
 
-const displayIdsCache = asyncCache(fetchDisplayIds, Date.now, 60_000);
+const displayIdsCache = asyncCache(
+	fetchDisplayIds,
+	Date.now,
+	// Two displays of one model can trade places on macOS without any name changing.
+	inPoints() ? 10_000 : 60_000
+);
 
 async function fetchDisplayIds(): Promise<{ friendly: Map<string, string>; stable: StableIds }> {
 	const friendly = new Map<string, string>();
@@ -828,17 +837,38 @@ async function fetchDisplayIds(): Promise<{ friendly: Map<string, string>; stabl
 	return { friendly, stable };
 }
 
+const IDENTIFY_ATTEMPTS = 8;
+const IDENTIFY_DELAY_MS = 250;
+/** Displays that never got an identity, so later reads don't wait for one again. */
+const unidentifiable = new Set<string>();
+/** Goes up when one of those is identified after all, which the display watcher treats as a change. */
+let lateIdentities = 0;
+
 /** The connected monitors with their identities. On macOS a name says where its display is, so names
- * kept from before a rearrangement match nothing: then both are read again. `settled` is false while
- * they still disagree. */
+ * kept from before a rearrangement match nothing: then both are read again, for a moment. A display
+ * that still has no identity is left out, or a layout could be filed under a place, not a display.
+ * The primary (always at 0,0) needs none. */
 async function identifiedMonitors() {
-	const read = async (identities: typeof displayIds) => {
-		const [monitors, ids] = await Promise.all([connectedMonitors(), identities()]);
-		const settled = !inPoints() || monitors.every((m) => ids.stable.has(gdiTag(m.name)));
-		return { monitors, ids, settled };
-	};
-	const known = await read(displayIds);
-	return known.settled ? known : read(fetchDisplayIds);
+	let [monitors, ids] = await Promise.all([connectedMonitors(), displayIds()]);
+	if (!inPoints()) return { monitors, ids, complete: true };
+	const identified = (m: Monitor): boolean =>
+		(m.position.x === 0 && m.position.y === 0) || ids.stable.has(gdiTag(m.name));
+	const settled = (): boolean =>
+		monitors.every((m) => identified(m) || unidentifiable.has(gdiTag(m.name)));
+	for (let attempt = 0; attempt < IDENTIFY_ATTEMPTS && !settled(); attempt++) {
+		if (attempt > 0) await new Promise((r) => setTimeout(r, IDENTIFY_DELAY_MS));
+		[monitors, ids] = await Promise.all([connectedMonitors(), fetchDisplayIds()]);
+	}
+	const known = monitors.filter(identified);
+	for (const m of monitors) {
+		const tag = gdiTag(m.name);
+		if (known.includes(m)) lateIdentities += Number(unidentifiable.delete(tag));
+		else if (!unidentifiable.has(tag)) {
+			unidentifiable.add(tag);
+			logClient('warn', 'overlay', `display ${tag} has no identity; leaving it out`);
+		}
+	}
+	return { monitors: known, ids, complete: known.length === monitors.length };
 }
 
 /** Last saved physical size per app window (backend `window_state_hints`), the tie-breaker the
@@ -864,7 +894,7 @@ async function windowStateHints(): Promise<WindowGeometryHint[]> {
  * (the loser errors). Wrapped in {@link singleFlight} below so overlapping calls collapse into the
  * in-flight pass plus at most one trailing rerun that picks up whatever changed meanwhile. */
 async function reconcileOverlaysOnce(): Promise<void> {
-	const [{ monitors, ids, settled }, primary, existing, hints] = await displayIdsCache.snapshot(
+	const [{ monitors, ids, complete }, primary, existing, hints] = await displayIdsCache.snapshot(
 		() =>
 			Promise.all([
 				identifiedMonitors(),
@@ -873,11 +903,6 @@ async function reconcileOverlaysOnce(): Promise<void> {
 				windowStateHints()
 			])
 	);
-	// Without every display's identity, a layout could be filed under the wrong one.
-	if (!settled) {
-		logClient('warn', 'overlay', 'reconcileOverlays: unidentified display; skipping pass');
-		return;
-	}
 	const isPrimaryMon = (m: Monitor): boolean =>
 		!!primary && m.position.x === primary.position.x && m.position.y === primary.position.y;
 	// Legacy key → stable identity key (core/monitorMigration.ts): the old enumeration index AND the
@@ -938,7 +963,10 @@ async function reconcileOverlaysOnce(): Promise<void> {
 		unknown: presence.unknown,
 		existingLabels: existing.map((w) => w.label)
 	});
+	const keys = new Set(monitors.map((m, i) => monitorDeviceKey(m.name, i, ids.stable)));
 	for (const label of plan.close) {
+		// It may belong to a display that is connected but not identified yet.
+		if (!complete && !keys.has(label.slice(OVERLAY_LABEL_PREFIX.length))) continue;
 		const w = byLabel.get(label);
 		if (w) await destroyOverlayWindow(w);
 	}

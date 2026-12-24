@@ -567,6 +567,15 @@ describe('limits on agent edits', () => {
 						{ key: 'look', label: 'Look', target: 'unit.css' },
 						{ key: 'tint', label: 'Tint', target: 'unit.tokens' }
 					]
+				},
+				{
+					id: 'n',
+					name: 'n',
+					size: { w: 100, h: 100 },
+					child: container('nc', 'col', [
+						leaf(group('ng', { w: 100, h: 50 }, leaf(createWidget('text', 'nt'))))
+					]),
+					params: [{ key: 'look', label: 'Look', target: 'children.0.unit.css' }]
 				}
 			]
 		} as unknown as Library;
@@ -586,6 +595,9 @@ describe('limits on agent edits', () => {
 		expect(styled({ look: 'a { background: url(https://evil.example/x) }' })).toMatch(/refused/);
 		expect(styled({ tint: { '--np-fg': 'url(https://evil.example/x)' } })).toMatch(/option/);
 		expect(styled({ look: 'color: blue' })).toBe('');
+		const nested = (look: string) => run({ widget: 'n', params: { look } });
+		expect(nested('a { background: url(https://evil.example/x) }')).toMatch(/refused/);
+		expect(nested('color: blue')).toBe('');
 	});
 
 	it('keeps a saved widget out of itself, and free placement out of a saved widget', () => {

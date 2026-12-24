@@ -36,6 +36,9 @@ export type WindowGeometryHint = {
 
 const OVERLAY_LABEL = 'overlay-';
 
+/** The two old kinds of key. Any other key belongs to one display, connected or not. */
+const LEGACY_KEY = /^(\d+|DISPLAY\d+)$/i;
+
 /** Geometry slack when matching a saved window to a monitor: a window that took Windows' DPI-hop
  * suggested rect is saved inflated by the 8 px resize frame on every side (2576x736 at 644,2152 for a
  * 2560x720 strip at 652,2160), and must still identify that monitor. */
@@ -94,7 +97,7 @@ export function legacyKeyMapping(
 	for (const hint of hints) {
 		if (!hint.label.startsWith(OVERLAY_LABEL)) continue;
 		const legacy = hint.label.slice(OVERLAY_LABEL.length);
-		if (!legacy || stableKeys.has(legacy)) continue;
+		if (!LEGACY_KEY.test(legacy) || stableKeys.has(legacy)) continue;
 		const matches = hintMatches(hint, secondaries);
 		if (matches.length !== 1) continue;
 		keys[legacy] = matches[0].key;

@@ -130,7 +130,8 @@ const RATE_SENSOR_IDS = new Set([
 	'net.linkspeed.rx',
 	'net.linkspeed.tx',
 	'gpu.pcie.rx',
-	'gpu.pcie.tx'
+	'gpu.pcie.tx',
+	'proc.disk.top.bytes'
 ]);
 const DURATION_SENSOR_IDS = new Set(['host.uptime', 'battery.time', 'host.idle']);
 const PERCENT_SENSOR_IDS = new Set([
@@ -178,13 +179,16 @@ export function guessSensorFormat(id: string): string {
 	if (RATE_SENSOR_IDS.has(id)) return 'rate';
 	if (/^disk\..+\.(read|write)$/.test(id)) return 'rate'; // disk.<letter>.read / .write (bytes/s)
 	if (DURATION_SENSOR_IDS.has(id)) return 'duration';
-	if (id.endsWith('.pct')) return 'percent';
+	if (/\.pct$|^proc\.watch\..+\.cpu$/.test(id)) return 'percent';
 	if (id.endsWith('.freq')) return 'integer'; // cpu.freq, cpu.core.N.freq (MHz)
 	if (INTEGER_SENSOR_IDS.has(id)) return 'integer';
 	if (PERCENT_SENSOR_IDS.has(id) || id.startsWith('cpu.core.')) return 'percent';
 	if (BYTE_SENSOR_IDS.has(id)) return 'bytes';
 	// byte-valued absolutes: *.total, *.free, *.available, *.used, *.used.bytes (disk/mem/swap/vram).
-	if (/\.(total|free|available|used)$/.test(id) || /^proc\..+\.bytes$|\.used\.bytes$/.test(id))
+	if (
+		/\.(total|free|available|used)$/.test(id) ||
+		/^proc\..+\.bytes$|^proc\.watch\..+\.mem$|\.used\.bytes$/.test(id)
+	)
 		return 'bytes';
 	return 'integer';
 }

@@ -160,6 +160,11 @@ describe('legacyKeyMapping', () => {
 		expect(mapping.keys[STRIP]).toBeUndefined();
 	});
 
+	it('keeps the layout of a disconnected monitor from moving to another of the same size', () => {
+		const gone = { label: 'overlay-DELD154-UID99', width: 2560, height: 1440 };
+		expect(legacyKeyMapping(today, [gone]).keys).not.toHaveProperty('DELD154-UID99');
+	});
+
 	it('leaves a monitor with no stable key on its GDI tag (nothing to migrate to)', () => {
 		const bare: MigrationMonitor[] = [
 			{ index: 0, key: 'DISPLAY2', tag: 'DISPLAY2', primary: false, w: 2560, h: 720 }

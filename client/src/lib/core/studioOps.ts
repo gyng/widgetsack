@@ -338,6 +338,21 @@ function widgetsIn(node: LayoutNode, library?: Library, prefix = ''): Map<string
 		: new Map([[prefix + node.id, unit]]);
 }
 
+/** The styles in a tree, by rendered id: its widgets' and its groups'. */
+function stylesIn(
+	node: LayoutNode,
+	library?: Library,
+	prefix = ''
+): Map<string, Pick<WidgetInstance, 'css' | 'tokens'>> {
+	if (isContainer(node))
+		return new Map(node.children.flatMap((child) => [...stylesIn(child, library, prefix)]));
+	const { unit } = node;
+	const inside = isGroup(unit)
+		? stylesIn(resolveGroup(unit, library).child, library, `${prefix}${node.id}/`)
+		: [];
+	return new Map([[prefix + node.id, unit], ...inside]);
+}
+
 /** The ids in a tree that share its prefix: not those inside its groups. */
 const ownIds = (node: LayoutNode): string[] => [
 	node.id,
@@ -463,11 +478,15 @@ export function applyStudioOps(
 		}
 		const reject = (problem: string | null) => problem && fail(`an option ${problem}`);
 		// What the user saved stays; options must not add to it.
-		const before = made.def ? widgetsIn(leaf({ ...made, params: undefined }), library) : new Map();
+		const saved = leaf({ ...made, params: undefined });
+		const before = made.def ? widgetsIn(saved, library) : new Map();
 		for (const [id, unit] of widgetsIn(leaf(made), library)) {
 			const refusal = agentUnitRefusal(unit, before.get(id));
 			if (refusal) fail(refusal);
-			const { css, tokens } = before.get(id) ?? {};
+		}
+		const styles = made.def ? stylesIn(saved, library) : new Map();
+		for (const [id, unit] of stylesIn(leaf(made), library)) {
+			const { css, tokens } = styles.get(id) ?? {};
 			if (unit.css && unit.css !== css) reject(cssProblem(unit.css));
 			if (unit.tokens && JSON.stringify(unit.tokens) !== JSON.stringify(tokens))
 				reject(tokenProblem(unit.tokens));

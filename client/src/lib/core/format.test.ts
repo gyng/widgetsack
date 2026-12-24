@@ -122,6 +122,14 @@ describe('formatDuration', () => {
 });
 
 describe('guessSensorFormat', () => {
+	it('knows what process readings measure', () => {
+		expect(guessSensorFormat('proc.mem.top.bytes')).toBe('bytes');
+		expect(guessSensorFormat('proc.disk.top.bytes')).toBe('rate');
+		expect(guessSensorFormat('proc.watch.node.mem')).toBe('bytes');
+		expect(guessSensorFormat('proc.watch.node.cpu')).toBe('percent');
+		expect(guessSensorFormat('proc.watch.node.count')).toBe('integer');
+	});
+
 	it('maps byte/total absolutes to bytes', () => {
 		for (const id of [
 			'mem.total',

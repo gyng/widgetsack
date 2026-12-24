@@ -109,7 +109,14 @@ fn format_value(sensor: &str, value: f64) -> String {
         && !name.starts_with("conn.");
     if hardware {
         match sensor {
-            "net.down" | "net.up" | "net.total" | "net.linkspeed.rx" | "net.linkspeed.tx" => {
+            "net.down"
+            | "net.up"
+            | "net.total"
+            | "net.linkspeed.rx"
+            | "net.linkspeed.tx"
+            | "gpu.pcie.rx"
+            | "gpu.pcie.tx"
+            | "proc.disk.top.bytes" => {
                 return format!("{}/s", bytes(value));
             }
             "cpu.total" | "mem.used" | "swap.used" | "gpu.util" | "gpu.vram" | "gpu.mem.util"
@@ -120,6 +127,8 @@ fn format_value(sensor: &str, value: f64) -> String {
             "gpu.clock.core" | "gpu.clock.mem" => return format!("{value:.0}MHz"),
             "net.wifi.rssi" => return format!("{value:.0}dBm"),
             _ if ends(&[".read", ".write"]) => return format!("{}/s", bytes(value)),
+            _ if name.starts_with("watch.") && ends(&[".cpu"]) => return format!("{value:.0}%"),
+            _ if name.starts_with("watch.") && ends(&[".mem"]) => return bytes(value),
             _ if ends(&[".pct"]) => return format!("{value:.0}%"),
             _ if ends(&[".freq", "cpu.freq.current", "cpu.freq.max"]) => {
                 return format!("{value:.0}MHz");
@@ -518,6 +527,13 @@ mod tests {
             ("gpu.vram", 40.0, "40%"),
             ("gpu.power", 87.4, "87W"),
             ("proc.cpu.top.pct", 12.3, "12%"),
+            ("proc.watch.node.cpu", 12.3, "12%"),
+            (
+                "proc.watch.node.mem",
+                1.4 * 1024.0 * 1024.0 * 1024.0,
+                "1.4G",
+            ),
+            ("proc.disk.top.bytes", 2048.0, "2K/s"),
             ("proc.mem.top.bytes", 1.4 * 1024.0 * 1024.0 * 1024.0, "1.4G"),
             ("cpu.core.3", 9.0, "9%"),
             ("cpu.core.3.freq", 3200.0, "3200MHz"),
