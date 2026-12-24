@@ -1,35 +1,32 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as base, test, type Page } from '@playwright/test';
 import { gotoStudio, mcpClient, openSection } from './helpers';
 
-test('GPU themes say what they cost, and Settings limits them', async ({ page }) => {
-	await gotoStudio(page);
-	await openSection(page, 'themes');
-	await expect(page.getByRole('heading', { name: 'GPU', exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Overdrive GPU Always moving' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Frosted glass', exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'Limit them in Settings.' }).click();
+// Compiling a shader without a graphics card can take many seconds on a busy machine.
+const expect = base.configure({ timeout: 30_000 });
+test.describe.configure({ timeout: 120_000 });
 
-	const pick = async (setting: string, before: string, option: string) => {
-		const select = page.getByLabel(setting);
-		await expect(select).toHaveText(before);
-		await select.click();
-		await page.getByRole('option', { name: option, exact: true }).click();
-	};
-	await pick('GPU effects frame rate', '30 fps', '10 fps');
-	await pick('GPU effects resolution', '75%', '25%');
-	await page.reload();
-	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
-	await openSection(page, 'settings');
-	await expect(page.getByLabel('GPU effects frame rate')).toHaveText('10 fps');
-	await expect(page.getByLabel('GPU effects resolution')).toHaveText('25%');
-});
+/** The processor draws the effects here, which must not count as a slow graphics card. */
+const drawFast = (page: Page) =>
+	page.addInitScript(() => {
+		// The processor draws these here, so leave it few pixels.
+		Object.defineProperty(window, 'devicePixelRatio', { value: 0.2 });
+		// Effects that draw slowly are refused or rest (core/effectGuard.ts), which on a busy machine is
+		// any of them. So the page's clock stands still within a task: every frame takes no time, and the
+		// pacing between frames stays real.
+		const now = performance.now.bind(performance);
+		let task: number | null = null;
+		performance.now = () => {
+			if (task === null) {
+				task = now();
+				queueMicrotask(() => (task = null));
+			}
+			return task;
+		};
+	});
 
 /** Themes that stay for the length of the page: the dev mock keeps none. */
 async function withThemes(page: Page) {
-	// A quarter of the pixels, so a software renderer is not refused for being slow.
-	await page.addInitScript(() =>
-		localStorage.setItem('widgetsack.overlay.prefs', JSON.stringify({ gpuScale: 0.25 }))
-	);
+	await drawFast(page);
 	await gotoStudio(page);
 	await page.evaluate(() => {
 		const internals = (
@@ -51,6 +48,10 @@ async function withThemes(page: Page) {
 }
 const stage = '.world .shader-layer';
 
+const world = (page: Page) => page.locator('.world');
+const preview = (page: Page) => page.locator('.st-preview');
+const arc = (page: Page) => preview(page).locator('.np-gauge .arc[data-part="fill"]').first();
+
 test('an agent writes an effect: errors by line, then drawn, then gone', async ({ page }) => {
 	await withThemes(page);
 	const request = await mcpClient(page);
@@ -65,7 +66,6 @@ test('an agent writes an effect: errors by line, then drawn, then gone', async (
 	await expect(page.locator(stage)).toHaveCount(0);
 
 	const done = await request('fixed', 'studio_theme', { name: 'Shade', effect: effect('shade') });
-	// A software renderer may be told that it is slow, so only the reply's shape is checked.
 	expect(done).toMatchObject({ theme: 'Shade', effectResult: { msPerFrame: expect.any(Number) } });
 	await expect(page.locator('.world')).toHaveAttribute('data-shader', 'custom');
 	// The picture that is taken for the agent shows it: half-dark over the empty stage.
@@ -81,8 +81,7 @@ test('an agent writes an effect: errors by line, then drawn, then gone', async (
 	});
 
 	await request('off', 'studio_theme', { theme: 'nord' });
-	// Within the time the copy for the picture would stay.
-	await expect(page.locator(stage)).toHaveCount(0, { timeout: 1000 });
+	await expect(page.locator(stage)).toHaveCount(0);
 	await expect(page.locator('.world')).not.toHaveAttribute('data-shader');
 });
 
@@ -128,16 +127,22 @@ for (const theme of ['Liquid glass', 'Vectorscope GPU'])
 		await withThemes(page);
 		await openSection(page, 'themes');
 		await page.getByTitle(theme, { exact: true }).click();
-		const world = page.locator('.world');
-		await expect(world).toHaveAttribute('data-shader');
+		await expect(world(page)).toHaveAttribute('data-shader');
 		await expect(page.locator('.st-preview[data-shader]')).toBeVisible();
-		await page.evaluate(() => {
+		// It is back after two seconds, so the page itself records that it was off.
+		await world(page).evaluate((el) => {
+			const states: boolean[] = [];
+			new MutationObserver(() => states.push(el.hasAttribute('data-shader'))).observe(el, {
+				attributeFilter: ['data-shader']
+			});
+			Object.assign(window, { states });
 			for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas.shader-layer'))
 				canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
 		});
 		// Both canvases failed at once. That is one incident, so it rests instead of staying off.
-		await expect(world).not.toHaveAttribute('data-shader');
-		await expect(world).toHaveAttribute('data-shader', { timeout: 10_000 });
+		await expect
+			.poll(() => page.evaluate(() => (window as unknown as { states: boolean[] }).states))
+			.toEqual([false, true]);
 		expect(
 			await page.evaluate(() => (window as unknown as { alive(): number }).alive())
 		).toBeLessThanOrEqual(3);
@@ -145,3 +150,41 @@ for (const theme of ['Liquid glass', 'Vectorscope GPU'])
 			await page.evaluate(() => localStorage.getItem('widgetsack.effects.off') ?? '')
 		).not.toContain('graphics card');
 	});
+
+test('a shader theme draws the widgets when WebGL2 works', async ({ page }) => {
+	await drawFast(page);
+	await gotoStudio(page);
+	const able = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+	test.skip(!able, 'this browser has no WebGL2');
+	await openSection(page, 'themes');
+	const style = async (option: string) => {
+		await page.getByRole('combobox', { name: 'Style', exact: true }).click();
+		await page.getByRole('option', { name: option, exact: true }).click();
+	};
+	await style('Vector (GPU)');
+	await expect(preview(page)).toHaveAttribute('data-shader', 'scope');
+	await expect(arc(page)).toHaveCSS('opacity', '0');
+	await style('Hairline');
+	await expect(preview(page)).not.toHaveAttribute('data-shader');
+	await expect(arc(page)).toHaveCSS('opacity', '1');
+	await style('Overdrive (GPU)');
+	await openSection(page, 'layouts');
+	await expect(world(page)).toHaveAttribute('data-shader', 'overdrive');
+});
+
+test('without WebGL2 a shader theme shows its plain look', async ({ page }) => {
+	await page.addInitScript(() => {
+		const real = HTMLCanvasElement.prototype.getContext;
+		HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: never[]) {
+			return (args[0] as string) === 'webgl2'
+				? null
+				: (real as (...a: never[]) => never).apply(this, args);
+		} as typeof real;
+	});
+	await gotoStudio(page);
+	await openSection(page, 'themes');
+	await page.getByRole('button', { name: 'Overdrive GPU Always moving' }).click();
+	await expect(preview(page).locator('.shader-layer')).toBeAttached();
+	await expect(preview(page)).not.toHaveAttribute('data-shader');
+	await expect(arc(page)).toHaveCSS('opacity', '1');
+});

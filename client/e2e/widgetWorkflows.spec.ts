@@ -10,18 +10,39 @@ import {
 	chooseAction
 } from './helpers';
 
-test('one catalog shares favourites between Layout and Build', async ({ page }) => {
+test('starting points and favourites are shared by both catalogs', async ({ page }) => {
 	await gotoStudio(page);
-	const catalog = await openCatalog(page);
-	await catalog.getByRole('button', { name: 'Add Clock to favourites', exact: true }).click();
-	await openSection(page, 'widget-designer');
-	const build = leftColumn(page).getByRole('region', { name: 'Favourites', exact: true });
-	await expect(build.getByRole('button', { name: /^Clock —/ })).toBeVisible();
-	await expect(build.getByRole('button', { name: /^Gauge —/ })).toHaveCount(0);
-	await build.getByRole('button', { name: /^Clock —/ }).click();
-	await expect(page.locator('.def-banner')).toContainText('Clock');
-	await page.locator('.def-banner').getByRole('button', { name: 'Done', exact: true }).click();
+	await test.step('starting points', async () => {
+		await openSection(page, 'widget-designer');
+		await page.getByRole('button', { name: 'New custom widget', exact: true }).click();
+		const start = page.getByRole('dialog', { name: 'Start a widget' });
+		await expect(start.getByRole('button', { name: 'Create blank widget' })).toBeVisible();
+		await start.getByRole('button', { name: 'Start with a built-in widget', exact: true }).click();
+		// The widget groups come into view and take focus, past the saved widgets and templates.
+		await expect(
+			leftColumn(page)
+				.getByRole('button', { name: / section$/ })
+				.and(page.locator(':focus'))
+		).toBeInViewport();
+		await leftColumn(page)
+			.getByRole('button', { name: /^Clock —/ })
+			.click();
+		await expect(page.locator('.def-banner')).toContainText('Clock');
+		await expect(page.locator('.world .np-clock')).toBeVisible();
+	});
+	await test.step('favourites', async () => {
+		const catalog = await openCatalog(page);
+		await catalog.getByRole('button', { name: 'Add Clock to favourites', exact: true }).click();
+		await openSection(page, 'widget-designer');
+		const build = leftColumn(page).getByRole('region', { name: 'Favourites', exact: true });
+		await expect(build.getByRole('button', { name: /^Clock —/ })).toBeVisible();
+		await expect(build.getByRole('button', { name: /^Gauge —/ })).toHaveCount(0);
+		await build.getByRole('button', { name: /^Clock —/ }).click();
+		await expect(page.locator('.def-banner')).toContainText('Clock');
+		await page.locator('.def-banner').getByRole('button', { name: 'Done', exact: true }).click();
+	});
 });
+
 test('editing a saved widget from Layout retains context and returns to its placement', async ({
 	page
 }) => {
@@ -45,80 +66,56 @@ test('editing a saved widget from Layout retains context and returns to its plac
 	await expect(properties(page).getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
 });
 
-test('starting points lead to the built-in widgets and create from a working one', async ({
-	page
-}) => {
+test('an arrangement is a preview until it is applied, then one undo step', async ({ page }) => {
 	await gotoStudio(page);
-	await openSection(page, 'widget-designer');
-	await page.getByRole('button', { name: 'New custom widget', exact: true }).click();
-	const start = page.getByRole('dialog', { name: 'Start a widget' });
-	await expect(start.getByRole('button', { name: 'Create blank widget' })).toBeVisible();
-	await start.getByRole('button', { name: 'Start with a built-in widget', exact: true }).click();
-	// The widget groups come into view and take focus, past the saved widgets and templates.
-	await expect(
-		leftColumn(page)
-			.getByRole('button', { name: / section$/ })
-			.and(page.locator(':focus'))
-	).toBeInViewport();
-	await leftColumn(page)
-		.getByRole('button', { name: /^Clock —/ })
-		.click();
-	await expect(page.locator('.def-banner')).toContainText('Clock');
-	await expect(page.locator('.world .np-clock')).toBeVisible();
-});
-
-test('arrangement previews preserve the desktop until Apply and save the result as a reusable selection', async ({
-	page
-}) => {
-	await gotoStudio(page);
-	const first = await addWidget(page, 'Clock');
-	const second = await addWidget(page, 'Bar');
-	await first.click({ modifiers: ['ControlOrMeta'] });
-	await expect(page.locator('.world .widget.selected')).toHaveCount(2);
-	const readBox = (locator: import('@playwright/test').Locator) =>
-		locator.evaluate((node) => ({
-			x: parseFloat((node as HTMLElement).style.left),
-			y: parseFloat((node as HTMLElement).style.top),
-			w: parseFloat((node as HTMLElement).style.width)
-		}));
-	const before = await readBox(first);
-	await chooseAction(page, 'Arrange…');
-	const dialog = page.getByRole('dialog', { name: 'Arrange selection' });
-	await dialog.getByRole('button', { name: 'Arrange in a row', exact: true }).click();
-	await expect(dialog.getByRole('img', { name: 'After arrangement' })).toBeVisible();
-	expect(await readBox(first)).toEqual(before);
-	await dialog.getByRole('button', { name: 'Apply arrangement' }).click();
-	const a = await readBox(first);
-	const b = await readBox(second);
-	expect(Math.abs(b.x - a.x - a.w - 8)).toBeLessThanOrEqual(1);
-	expect(a.y).toBe(b.y);
-	await page.keyboard.press('Control+z');
-	expect(await readBox(first)).toEqual(before);
-	await chooseAction(page, 'Save to My widgets');
-	await expect(page.locator('.world .widget.selected[data-group]')).toBeVisible();
-	const catalog = await openCatalog(page);
-	await expect(
-		catalog
-			.getByRole('region', { name: 'My widgets', exact: true })
-			.getByRole('button', { name: 'Custom panel', exact: true })
-	).toBeVisible();
-});
-
-test('Fit to content measures an intrinsic widget and remains undoable', async ({ page }) => {
-	await gotoStudio(page);
-	const clock = await addWidget(page, 'Clock');
-	const width = await clock.evaluate((node) => parseFloat((node as HTMLElement).style.width));
-	await chooseAction(page, 'Arrange…');
-	const dialog = page.getByRole('dialog', { name: 'Arrange selection' });
-	await dialog.getByRole('button', { name: 'Fit to content' }).click();
-	await dialog.getByRole('button', { name: 'Apply arrangement' }).click();
-	const fitted = await clock.evaluate((node) => parseFloat((node as HTMLElement).style.width));
-	expect(fitted).toBeGreaterThan(20);
-	expect(fitted).toBeLessThan(width);
-	await page.keyboard.press('Control+z');
-	await expect
-		.poll(() => clock.evaluate((node) => parseFloat((node as HTMLElement).style.width)))
-		.toBe(width);
+	await test.step('Fit to content', async () => {
+		const clock = await addWidget(page, 'Clock');
+		const width = await clock.evaluate((node) => parseFloat((node as HTMLElement).style.width));
+		await chooseAction(page, 'Arrange…');
+		const dialog = page.getByRole('dialog', { name: 'Arrange selection' });
+		await dialog.getByRole('button', { name: 'Fit to content' }).click();
+		await dialog.getByRole('button', { name: 'Apply arrangement' }).click();
+		const fitted = await clock.evaluate((node) => parseFloat((node as HTMLElement).style.width));
+		expect(fitted).toBeGreaterThan(20);
+		expect(fitted).toBeLessThan(width);
+		await page.keyboard.press('Control+z');
+		await expect
+			.poll(() => clock.evaluate((node) => parseFloat((node as HTMLElement).style.width)))
+			.toBe(width);
+	});
+	await test.step('Arrange in a row', async () => {
+		const first = await addWidget(page, 'Clock');
+		const second = await addWidget(page, 'Bar');
+		await first.click({ modifiers: ['ControlOrMeta'] });
+		await expect(page.locator('.world .widget.selected')).toHaveCount(2);
+		const readBox = (locator: import('@playwright/test').Locator) =>
+			locator.evaluate((node) => ({
+				x: parseFloat((node as HTMLElement).style.left),
+				y: parseFloat((node as HTMLElement).style.top),
+				w: parseFloat((node as HTMLElement).style.width)
+			}));
+		const before = await readBox(first);
+		await chooseAction(page, 'Arrange…');
+		const dialog = page.getByRole('dialog', { name: 'Arrange selection' });
+		await dialog.getByRole('button', { name: 'Arrange in a row', exact: true }).click();
+		await expect(dialog.getByRole('img', { name: 'After arrangement' })).toBeVisible();
+		expect(await readBox(first)).toEqual(before);
+		await dialog.getByRole('button', { name: 'Apply arrangement' }).click();
+		const a = await readBox(first);
+		const b = await readBox(second);
+		expect(Math.abs(b.x - a.x - a.w - 8)).toBeLessThanOrEqual(1);
+		expect(a.y).toBe(b.y);
+		await page.keyboard.press('Control+z');
+		expect(await readBox(first)).toEqual(before);
+		await chooseAction(page, 'Save to My widgets');
+		await expect(page.locator('.world .widget.selected[data-group]')).toBeVisible();
+		const catalog = await openCatalog(page);
+		await expect(
+			catalog
+				.getByRole('region', { name: 'My widgets', exact: true })
+				.getByRole('button', { name: 'Custom panel', exact: true })
+		).toBeVisible();
+	});
 });
 
 test('usage is visible before shared editing and a placement-only edit keeps other copies linked', async ({

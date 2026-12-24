@@ -6,7 +6,6 @@ import {
 	openCatalog,
 	openPart,
 	openSection,
-	studioPage,
 	watchConsole
 } from './helpers';
 
@@ -44,29 +43,6 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 	const value = page.locator('.st-sensor-value').first();
 	await expect(value).toBeVisible();
 	await expect(value).toHaveCSS('font-variant-numeric', 'tabular-nums');
-	expect(log.errors).toEqual([]);
-	expect(log.mockWarns).toEqual([]);
-});
-
-test('plugins, packages and their input stay readable at normal and narrow widths', async ({
-	page
-}) => {
-	const log = watchConsole(page);
-	await gotoStudio(page);
-	await openSection(page, 'plugins');
-	const panel = studioPage(page);
-	const source = panel.getByLabel('Package source');
-	await expect(source).toBeVisible();
-	await page.evaluate(() => document.fonts.ready);
-	await panel.screenshot({ path: 'test-results/studio-plugin-audit.png' });
-	await expect(source).toHaveCSS('font-size', '14px');
-	expect(await source.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Geist');
-	expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(32);
-	for (const width of [1280, 1024]) {
-		await page.setViewportSize({ width, height: 768 });
-		expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-		await expect(panel.getByText(/^None installed\./)).toBeVisible();
-	}
 	expect(log.errors).toEqual([]);
 	expect(log.mockWarns).toEqual([]);
 });

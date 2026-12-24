@@ -1,29 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { gotoStudio, openCatalog, properties, watchConsole } from './helpers';
 
-test('the Desktop groups are ready to add, one at a time or together', async ({ page }) => {
+test('Desktop groups are ready to add, split where they are, and unlink', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	const catalog = await openCatalog(page);
 	const readings = page.locator('.world .np-readings');
-	const before = await readings.count();
+	const count = await readings.count();
 	await catalog.getByRole('button', { name: 'Desktop section', exact: true }).click();
 	await catalog.getByRole('button', { name: /^System readings — / }).click();
-	await expect(readings).toHaveCount(before + 1);
+	await expect(readings).toHaveCount(count + 1);
 	await catalog.getByRole('button', { name: /^Whole desktop — / }).click();
-	await expect(readings).toHaveCount(before + 2);
+	await expect(readings).toHaveCount(count + 2);
 	await expect(page.locator('.world [data-type="monitorswitch"]')).toHaveCount(1);
-	expect(log.errors).toEqual([]);
-});
-
-test('a free group splits into its parts where they are, and a linked copy can be unlinked', async ({
-	page
-}) => {
-	const log = watchConsole(page);
-	await gotoStudio(page);
-	const catalog = await openCatalog(page);
-	await catalog.getByRole('button', { name: 'Desktop section', exact: true }).click();
-	await catalog.getByRole('button', { name: /^Whole desktop — / }).click();
 	const right = properties(page);
 	const menu = async (name: string) => {
 		await right.getByRole('button', { name: /^More/ }).first().click();

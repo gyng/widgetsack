@@ -64,55 +64,55 @@ test('inherited widgets and shared tool controls follow every density', async ({
 	}
 });
 
-test('design presets apply to global or widget tokens in one undoable edit', async ({ page }) => {
-	await gotoStudio(page);
-	await openSection(page, 'themes');
-	const rootBody = () =>
-		page.evaluate(() =>
-			getComputedStyle(document.documentElement).getPropertyValue('--np-text-body').trim()
-		);
-	const original = await rootBody();
-	await openPart(studioPage(page), 'Custom values');
-	await pick(page, studioPage(page), 'Design style', 'Soft');
-	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
-	await expect.poll(rootBody).toBe('20px');
-	await page.keyboard.press('Control+z');
-	await expect.poll(rootBody).toBe(original);
-	const widget = await addWidget(page, 'Text');
-	await openPart(properties(page), 'Appearance');
-	await pick(page, properties(page), 'Design density', 'Comfortable');
-	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
-	await expect(widget).toHaveCSS('--np-text-body', '16px');
-	expect(await rootBody()).toBe(original);
-	await page.keyboard.press('Control+z');
-	await expect(widget).toHaveCSS('--np-text-body', original);
-});
-
-test('presentation presets affect one placement or the layout without changing reusable definitions', async ({
+test('design presets are one undoable edit of the theme, a widget or a placement', async ({
 	page
 }) => {
 	await gotoStudio(page);
-	await addWidget(page, 'Clock');
-	await chooseAction(page, 'Save to My widgets');
-	const group = page.locator('.world .widget.selected[data-group]');
-	const groupId = await group.getAttribute('data-id');
-	await openPart(properties(page), 'Appearance');
-	await pick(page, properties(page), 'Widget presentation', 'Minimal');
-	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
-	await expect(group).toHaveCSS('--np-presentation-mode', 'minimal');
-	await page.keyboard.press('Control+z');
-	await expect(group).not.toHaveCSS('--np-presentation-mode', 'minimal');
-	await openSection(page, 'themes');
-	await openPart(studioPage(page), 'Custom values');
-	await pick(page, studioPage(page), 'Widget presentation', 'Detailed');
-	await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
-	await expect(page.locator(`.world [data-id="${groupId}"][data-group]`)).toHaveCSS(
-		'--np-presentation-mode',
-		'detailed'
-	);
-	await page.keyboard.press('Control+z');
-	await expect(page.locator(`.world [data-id="${groupId}"][data-group]`)).not.toHaveCSS(
-		'--np-presentation-mode',
-		'detailed'
-	);
+	await test.step('density and style', async () => {
+		await openSection(page, 'themes');
+		const rootBody = () =>
+			page.evaluate(() =>
+				getComputedStyle(document.documentElement).getPropertyValue('--np-text-body').trim()
+			);
+		const original = await rootBody();
+		await openPart(studioPage(page), 'Custom values');
+		await pick(page, studioPage(page), 'Design style', 'Soft');
+		await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
+		await expect.poll(rootBody).toBe('20px');
+		await page.keyboard.press('Control+z');
+		await expect.poll(rootBody).toBe(original);
+		const widget = await addWidget(page, 'Text');
+		await openPart(properties(page), 'Appearance');
+		await pick(page, properties(page), 'Design density', 'Comfortable');
+		await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
+		await expect(widget).toHaveCSS('--np-text-body', '16px');
+		expect(await rootBody()).toBe(original);
+		await page.keyboard.press('Control+z');
+		await expect(widget).toHaveCSS('--np-text-body', original);
+	});
+	await test.step('presentation', async () => {
+		await addWidget(page, 'Clock');
+		await chooseAction(page, 'Save to My widgets');
+		const group = page.locator('.world .widget.selected[data-group]');
+		const groupId = await group.getAttribute('data-id');
+		await openPart(properties(page), 'Appearance');
+		await pick(page, properties(page), 'Widget presentation', 'Minimal');
+		await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
+		await expect(group).toHaveCSS('--np-presentation-mode', 'minimal');
+		await page.keyboard.press('Control+z');
+		await expect(group).not.toHaveCSS('--np-presentation-mode', 'minimal');
+		await openSection(page, 'themes');
+		await openPart(studioPage(page), 'Custom values');
+		await pick(page, studioPage(page), 'Widget presentation', 'Detailed');
+		await page.getByRole('button', { name: 'Apply design preset', exact: true }).click();
+		await expect(page.locator(`.world [data-id="${groupId}"][data-group]`)).toHaveCSS(
+			'--np-presentation-mode',
+			'detailed'
+		);
+		await page.keyboard.press('Control+z');
+		await expect(page.locator(`.world [data-id="${groupId}"][data-group]`)).not.toHaveCSS(
+			'--np-presentation-mode',
+			'detailed'
+		);
+	});
 });

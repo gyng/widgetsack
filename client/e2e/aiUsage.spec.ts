@@ -64,31 +64,7 @@ test('AI Usage defaults to Codex and Claude and exposes provider options', async
 	expect(log.mockWarns).toEqual([]);
 });
 
-test('compact and detailed presets remain centered and use theme-native transparent surfaces', async ({
-	page
-}) => {
-	await gotoStudio(page);
-	for (const name of ['Minimal quotas', 'Compact quotas', 'Detailed activity']) {
-		await previewTemplate(page, `AI Usage · ${name}`);
-		const meter = page.locator('.world .np-ai-usage');
-		await expect(meter).toBeVisible();
-		await expect(meter).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-		if (name !== 'Detailed activity') {
-			await expect(meter.locator('.usage-compact-row')).toHaveCount(2);
-			expect(await meter.evaluate((e) => e.scrollHeight)).toBeLessThanOrEqual(
-				name === 'Compact quotas' ? 112 : 44
-			);
-		}
-		const rect = await meter.boundingBox();
-		const stage = await page.locator('.canvas').boundingBox();
-		expect(Math.abs(rect!.x + rect!.width / 2 - (stage!.x + stage!.width / 2))).toBeLessThan(3);
-		await page.screenshot({
-			path: `test-results/ai-usage-${name.toLowerCase().replaceAll(' ', '-')}.png`
-		});
-	}
-});
-
-test('quota columns align one and three digit percentages in every density', async ({ page }) => {
+test('quota presets align in every density', async ({ page }) => {
 	await page.route('**/src/lib/devMock.ts', async (route) => {
 		const response = await route.fetch();
 		const body = (await response.text()).replace(
@@ -98,66 +74,83 @@ test('quota columns align one and three digit percentages in every density', asy
 		await route.fulfill({ response, body });
 	});
 	await gotoStudio(page);
-	for (const name of ['Minimal quotas', 'Compact quotas', 'Detailed activity']) {
-		await previewTemplate(page, `AI Usage · ${name}`);
-		const meter = page.locator('.world .np-ai-usage');
-		const values = [];
-		for (const provider of ['Codex', 'Claude']) {
-			const region = meter.getByRole('region', { name: `${provider} usage` });
-			const value = region
-				.locator(
-					name === 'Detailed activity'
-						? '.usage-metric .usage-row > strong'
-						: '.usage-inline-metric[data-kind="quota"] > b'
-				)
-				.first();
-			await expect(value).toHaveText(`${provider === 'Codex' ? '1%' : '100%'}`);
-			values.push((await value.boundingBox())!);
+	await test.step('one and three digit percentages share a column', async () => {
+		for (const name of ['Minimal quotas', 'Compact quotas', 'Detailed activity']) {
+			await previewTemplate(page, `AI Usage · ${name}`);
+			const meter = page.locator('.world .np-ai-usage');
+			const values = [];
+			for (const provider of ['Codex', 'Claude']) {
+				const region = meter.getByRole('region', { name: `${provider} usage` });
+				const value = region
+					.locator(
+						name === 'Detailed activity'
+							? '.usage-metric .usage-row > strong'
+							: '.usage-inline-metric[data-kind="quota"] > b'
+					)
+					.first();
+				await expect(value).toHaveText(`${provider === 'Codex' ? '1%' : '100%'}`);
+				values.push((await value.boundingBox())!);
+			}
+			expect(Math.abs(values[0].x + values[0].width - values[1].x - values[1].width)).toBeLessThan(
+				1
+			);
 		}
-		expect(Math.abs(values[0].x + values[0].width - values[1].x - values[1].width)).toBeLessThan(1);
-	}
-});
-
-test('wrapped compact readings keep the provider icon in its own gutter', async ({ page }) => {
-	await gotoStudio(page);
-	await previewTemplate(page, 'AI Usage · Compact quotas');
-	const meter = page.locator('.world .np-ai-usage');
-	await meter.evaluate((el) => {
-		el.style.width = '80px';
 	});
-	const row = meter.getByRole('region', { name: 'Codex usage' });
-	const icon = (await row.locator('.usage-provider-icon').boundingBox())!;
-	const positions = await row.evaluate((el) =>
-		Array.from(el.children)
-			.filter((child) => !child.classList.contains('usage-provider-icon'))
-			.map((child) => {
-				const r = child.getBoundingClientRect();
-				return { x: r.x, y: r.y };
-			})
-	);
-	expect(positions.length).toBeGreaterThan(1);
-	expect(positions.some((p) => p.y > positions[0].y + 5)).toBe(true);
-	for (const position of positions) expect(position.x).toBeGreaterThan(icon.x + icon.width);
-});
-
-test('hidden quota labels and suffixes do not reserve empty space', async ({ page }) => {
-	await gotoStudio(page);
-	for (const name of ['Minimal quotas', 'Compact quotas']) {
-		await previewTemplate(page, `AI Usage · ${name}`);
-		const quotas = page.locator('.world .usage-inline-metric[data-kind="quota"]');
-		await expect(quotas.first()).toBeVisible();
-		const gaps = await quotas.evaluateAll((items) =>
-			items.map((item) => {
-				const cell = item.getBoundingClientRect();
-				const value = item.querySelector('b')!.getBoundingClientRect();
-				return { trailing: cell.right - value.right, leading: value.left - cell.left };
-			})
-		);
-		for (const gap of gaps) {
-			expect(Math.abs(gap.trailing)).toBeLessThan(1);
-			if (name === 'Minimal quotas') expect(Math.abs(gap.leading)).toBeLessThan(1);
+	await test.step('presets are centered and transparent', async () => {
+		for (const name of ['Minimal quotas', 'Compact quotas', 'Detailed activity']) {
+			await previewTemplate(page, `AI Usage · ${name}`);
+			const meter = page.locator('.world .np-ai-usage');
+			await expect(meter).toBeVisible();
+			await expect(meter).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			if (name !== 'Detailed activity') {
+				await expect(meter.locator('.usage-compact-row')).toHaveCount(2);
+				expect(await meter.evaluate((e) => e.scrollHeight)).toBeLessThanOrEqual(
+					name === 'Compact quotas' ? 112 : 44
+				);
+			}
+			const rect = await meter.boundingBox();
+			const stage = await page.locator('.canvas').boundingBox();
+			expect(Math.abs(rect!.x + rect!.width / 2 - (stage!.x + stage!.width / 2))).toBeLessThan(3);
 		}
-	}
+	});
+	await test.step('hidden labels reserve no space', async () => {
+		for (const name of ['Minimal quotas', 'Compact quotas']) {
+			await previewTemplate(page, `AI Usage · ${name}`);
+			const quotas = page.locator('.world .usage-inline-metric[data-kind="quota"]');
+			await expect(quotas.first()).toBeVisible();
+			const gaps = await quotas.evaluateAll((items) =>
+				items.map((item) => {
+					const cell = item.getBoundingClientRect();
+					const value = item.querySelector('b')!.getBoundingClientRect();
+					return { trailing: cell.right - value.right, leading: value.left - cell.left };
+				})
+			);
+			for (const gap of gaps) {
+				expect(Math.abs(gap.trailing)).toBeLessThan(1);
+				if (name === 'Minimal quotas') expect(Math.abs(gap.leading)).toBeLessThan(1);
+			}
+		}
+	});
+	await test.step('wrapped readings leave the icon its gutter', async () => {
+		await previewTemplate(page, 'AI Usage · Compact quotas');
+		const meter = page.locator('.world .np-ai-usage');
+		await meter.evaluate((el) => {
+			el.style.width = '80px';
+		});
+		const row = meter.getByRole('region', { name: 'Codex usage' });
+		const icon = (await row.locator('.usage-provider-icon').boundingBox())!;
+		const positions = await row.evaluate((el) =>
+			Array.from(el.children)
+				.filter((child) => !child.classList.contains('usage-provider-icon'))
+				.map((child) => {
+					const r = child.getBoundingClientRect();
+					return { x: r.x, y: r.y };
+				})
+		);
+		expect(positions.length).toBeGreaterThan(1);
+		expect(positions.some((p) => p.y > positions[0].y + 5)).toBe(true);
+		for (const position of positions) expect(position.x).toBeGreaterThan(icon.x + icon.width);
+	});
 });
 
 test('selected readings reorder independently and reset countdowns can be toggled', async ({

@@ -67,6 +67,10 @@ test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	await expect(widget).toBeVisible();
 	await page.getByRole('button', { name: 'MCP settings', exact: true }).click();
 	await expect(page.getByLabel('Enable MCP')).not.toBeChecked();
+	const config = studioPage(page).getByLabel('MCP client configuration');
+	await expect(config).toHaveCount(0);
+	await openPart(studioPage(page), 'Set up by hand');
+	await expect(config).toBeVisible();
 	await page.getByLabel('Enable MCP').check();
 	await expect(page.getByText('Listening at http://127.0.0.1:12345/mcp')).toBeVisible();
 	await openPart(studioPage(page), 'Browser access');

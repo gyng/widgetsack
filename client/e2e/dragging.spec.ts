@@ -7,42 +7,44 @@ const middle = async (locator: Locator) => {
 };
 const hint = (page: Page) => page.locator('.drag-hint');
 
-test('dragging says where it lands, and Escape puts it back', async ({ page }) => {
+test('dragging says where it lands: Escape puts it back, a grid cell takes it', async ({
+	page
+}) => {
 	await gotoStudio(page);
-	const clock = await addWidget(page, 'Clock');
-	const before = (await clock.boundingBox())!;
-	const from = await middle(clock);
-	await page.mouse.move(from.x, from.y);
-	await page.mouse.down();
-	await page.mouse.move(from.x + 90, from.y + 60, { steps: 5 });
-	await expect(hint(page)).toBeVisible();
-	await page.keyboard.press('Escape');
-	await page.mouse.up();
-	await expect(hint(page)).toBeHidden();
-	await expect(clock).toHaveClass(/selected/);
-	// It springs back, so wait for it to settle.
-	await expect
-		.poll(async () => Math.round((await clock.boundingBox())!.x))
-		.toBe(Math.round(before.x));
-});
-
-test('a catalog widget drops into a grid cell', async ({ page }) => {
-	await gotoStudio(page);
-	await leftColumn(page).getByRole('button', { name: 'Structure' }).click();
-	await leftColumn(page).getByRole('button', { name: 'Add grid', exact: true }).click();
-	const catalog = await openCatalog(page);
-	const to = await middle(page.locator('.canvas .cbound').last());
-	const gauge = page.locator('.canvas .widget[data-type="gauge"]');
-	const count = await gauge.count();
-	const entry = catalog.getByRole('button', { name: /^Gauge —/ });
-	await entry.scrollIntoViewIfNeeded();
-	const from = await middle(entry);
-	await page.mouse.move(from.x, from.y);
-	await page.mouse.down();
-	await page.mouse.move(from.x + 20, from.y + 5, { steps: 3 });
-	await page.mouse.move(to.x, to.y, { steps: 4 });
-	await expect(hint(page)).toContainText(/cell/i);
-	await page.mouse.up();
-	await expect(gauge).toHaveCount(count + 1);
-	await expect(page.locator('.canvas .widget.flow[data-type="gauge"]')).toHaveCount(1);
+	await test.step('Escape', async () => {
+		const clock = await addWidget(page, 'Clock');
+		const before = (await clock.boundingBox())!;
+		const from = await middle(clock);
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(from.x + 90, from.y + 60, { steps: 5 });
+		await expect(hint(page)).toBeVisible();
+		await page.keyboard.press('Escape');
+		await page.mouse.up();
+		await expect(hint(page)).toBeHidden();
+		await expect(clock).toHaveClass(/selected/);
+		// It springs back, so wait for it to settle.
+		await expect
+			.poll(async () => Math.round((await clock.boundingBox())!.x))
+			.toBe(Math.round(before.x));
+	});
+	await test.step('catalog to cell', async () => {
+		await leftColumn(page).getByRole('button', { name: 'Structure' }).click();
+		await leftColumn(page).getByRole('button', { name: 'Add grid', exact: true }).click();
+		const catalog = await openCatalog(page);
+		const to = await middle(page.locator('.canvas .cbound').last());
+		const gauge = page.locator('.canvas .widget[data-type="gauge"]');
+		const count = await gauge.count();
+		const entry = catalog.getByRole('button', { name: /^Gauge —/ });
+		await entry.scrollIntoViewIfNeeded();
+		const from = await middle(entry);
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(from.x + 20, from.y + 5, { steps: 3 });
+		await page.mouse.move(to.x, to.y, { steps: 4 });
+		await expect(hint(page)).toContainText(/cell/i);
+		await page.mouse.up();
+		await expect(gauge).toHaveCount(count + 1);
+		await expect(page.locator('.canvas .widget.flow[data-type="gauge"]')).toHaveCount(1);
+	});
 });

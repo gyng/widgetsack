@@ -4,95 +4,51 @@ import {
 	gotoStudio,
 	openCatalog,
 	openSection,
-	previewTemplate,
 	properties,
 	watchConsole
 } from './helpers';
-test('preset screenshots have matching dimensions without stretching shorter dashboards', async ({
-	page
-}) => {
-	await page.goto('/gallery/?presets');
-	const shots = page.locator('[data-shot^="preset-"]');
-	await expect(shots).toHaveCount(5);
-	const sizes = await shots.evaluateAll((nodes) =>
-		nodes.map((node) => {
-			const { width, height } = node.getBoundingClientRect();
-			return { width, height };
-		})
-	);
-	for (const size of sizes) expect(size).toEqual(sizes[0]);
-	for (const group of await shots.locator('.preset-frame > div > [data-def^="dashboard-"]').all())
-		await expect(group).toHaveCSS('width', '320px');
-	await expect(page.locator('[data-shot="preset-minimal"] [data-group=""]')).toHaveCSS(
-		'height',
-		'320px'
-	);
-});
-test('Gaming preset keeps its media text and cover readable at the shipped size', async ({
-	page
-}) => {
-	const log = watchConsole(page);
-	await page.goto('/gallery/?presets');
-	const media = page.locator('[data-shot="preset-gaming"] .np-nowplaying');
-	await expect(media.locator('.np-title')).toHaveText('Midnight Drive');
-	for (const selector of ['.np-title', '.np-artist']) {
-		expect(
-			await media.locator(selector).evaluate((node) => node.scrollWidth <= node.clientWidth)
-		).toBe(true);
-	}
-	const cover = await media.locator('.np-thumb-stack').boundingBox();
-	expect(cover!.height).toBeGreaterThan(30);
-	expect(log.errors).toEqual([]);
-});
-test('new dashboard widgets preview and built-in sacks can be imported', async ({ page }) => {
-	const log = watchConsole(page);
-	await gotoStudio(page);
-	for (const name of [
-		'Status / Alerts',
-		'Service Health',
-		'App Audio / Microphone',
-		'Task Checklist',
-		'Sensor History'
-	]) {
-		await previewTemplate(page, name);
-		await expect(page.locator('.np-dashboard').first()).toBeVisible();
-	}
-	await openSection(page, 'sacks');
-	const minimal = page.getByRole('button', { name: /Built-in: Minimal/ });
-	await expect(minimal).toBeVisible();
-	page.on('dialog', (dialog) => dialog.accept());
-	await minimal.click();
-	await expect(page.getByText(/Imported 1 widget/)).toBeVisible();
-	await openSection(page, 'widget-designer');
-	await expect(page.getByRole('button', { name: 'Minimal dashboard', exact: true })).toBeVisible();
-	expect(log.errors).toEqual([]);
-	expect(log.mockWarns).toEqual([]);
-});
 
-test('all dashboard sacks import and insert as a group with no card of its own', async ({
+test('built-in dashboards import and insert as a group without a card, and the export checks its name', async ({
 	page
 }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	page.on('dialog', (dialog) => dialog.accept());
-	for (const name of ['Work', 'Gaming', 'Home', 'Minimal']) {
+	await test.step('import and insert', async () => {
+		for (const name of ['Work', 'Gaming', 'Home', 'Minimal']) {
+			await openSection(page, 'sacks');
+			await page.getByRole('button', { name: new RegExp(`Built-in: ${name}`) }).click();
+			await expect(page.getByText(/Imported 1 widget/)).toBeVisible();
+			const catalog = await openCatalog(page);
+			await catalog.getByRole('button', { name: `${name} dashboard`, exact: true }).click();
+			await catalog.getByRole('button', { name: 'Done', exact: true }).click();
+			await page.getByRole('button', { name: 'Zoom to content', exact: true }).click();
+			const group = page
+				.locator(`[data-group=""][data-def="dashboard-${name.toLowerCase()}"]`)
+				.first();
+			await expect(group).toBeVisible();
+			await expect(group).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			await expect(group).toHaveCSS('width', '320px');
+			for (const control of await group.locator('.np-dashboard button, .np-dashboard input').all())
+				await expect(control).toBeDisabled();
+			await group.screenshot({ path: `test-results/dashboard-${name.toLowerCase()}.png` });
+		}
+	});
+	await test.step('the export checks its name first', async () => {
 		await openSection(page, 'sacks');
-		await page.getByRole('button', { name: new RegExp(`Built-in: ${name}`) }).click();
-		await expect(page.getByText(/Imported 1 widget/)).toBeVisible();
-		const catalog = await openCatalog(page);
-		await catalog.getByRole('button', { name: `${name} dashboard`, exact: true }).click();
-		await catalog.getByRole('button', { name: 'Done', exact: true }).click();
-		await page.getByRole('button', { name: 'Zoom to content', exact: true }).click();
-		const group = page
-			.locator(`[data-group=""][data-def="dashboard-${name.toLowerCase()}"]`)
-			.first();
-		await expect(group).toBeVisible();
-		await expect(group).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-		await expect(group).toHaveCSS('width', '320px');
-		for (const control of await group.locator('.np-dashboard button, .np-dashboard input').all())
-			await expect(control).toBeDisabled();
-		await group.screenshot({ path: `test-results/dashboard-${name.toLowerCase()}.png` });
-	}
+		const name = page.getByLabel('Sack name');
+		await expect(name).toBeVisible();
+		const exportBtn = page.getByRole('button', { name: 'Export', exact: true });
+		await name.fill('bad/name');
+		await expect(exportBtn).toBeDisabled();
+		await expect(page.getByRole('alert')).toContainText('letters, numbers');
+		await name.fill('my-sack');
+		await expect(exportBtn).toBeEnabled();
+		await exportBtn.click();
+		// (The dev mock's write_sack resolves undefined → no path → the failure line + alert; a real
+		// backend returns the path. Either way the outcome is inline.)
+		await expect(page.locator('.st-page').locator('[role="alert"], [role="status"]')).toBeVisible();
+	});
 	expect(log.errors).toEqual([]);
 	expect(log.mockWarns).toEqual([]);
 });

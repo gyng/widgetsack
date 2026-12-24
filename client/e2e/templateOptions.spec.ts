@@ -7,7 +7,7 @@ import { addWidget, gotoStudio, openCatalog, openPart, properties } from './help
 // must flow chosen → resolveTemplateOptions → applyParams onto the template tree → the insertTemplate
 // op → live clock meters. The specs are the SAME ParamSpecs a def cloned from the template keeps.
 //
-// DOM order of the cluster's four clocks is time · weekday · date · month (see studio.spec.ts), so
+// DOM order of the cluster's four clocks is time · weekday · date · month, so
 // .np-clock .value .nth(0) is the time and .nth(1) is the weekday.
 
 /** Open a template's setup dialog from the catalog (searching shows its folded group). */
@@ -17,39 +17,20 @@ async function setUp(page: import('@playwright/test').Page, name: string): Promi
 	await page.getByRole('button', { name: `Set up ${name}`, exact: true }).click();
 }
 
-/** Pick one option on the clock dialog's `label` Select (a closed listbox), choosing the option whose
- * text contains `choice`. Only the opened menu is in the DOM, so the option locator is unambiguous. */
-async function pickClockOption(
-	page: import('@playwright/test').Page,
-	label: string,
-	choice: string
-): Promise<void> {
+test('template options reach the inserted widgets', async ({ page }) => {
+	await gotoStudio(page);
 	await setUp(page, 'Clock (JP weekday)');
-	await page.getByRole('combobox', { name: `Clock (JP weekday) — ${label}` }).click();
-	await page.locator('.np-select-option', { hasText: choice }).click();
-}
-
-test('clock template options: 12-hour + colon time format applies on insert', async ({ page }) => {
-	await gotoStudio(page);
-
-	// The Time select's choice VALUE is the dayjs format itself; '· 5:00 PM' is the 12-hour + colon one.
-	await pickClockOption(page, 'Time', '5:00 PM');
+	for (const [label, choice] of [
+		['Time', '5:00 PM'],
+		['Weekday', 'English']
+	]) {
+		await page.getByRole('combobox', { name: `Clock (JP weekday) — ${label}` }).click();
+		await page.locator('.np-select-option', { hasText: choice }).click();
+	}
 	await page.getByRole('button', { name: 'Add to layout', exact: true }).click();
-
-	// 12-hour + colon → "h:mm AM/PM" (vs the default 24-hour 4-digit "HHmm" with no separator).
-	const time = page.locator('.np-clock .value').first();
-	await expect(time).toHaveText(/^\d{1,2}:\d{2}\s(AM|PM)$/);
-});
-
-test('clock template options: English weekday applies on insert', async ({ page }) => {
-	await gotoStudio(page);
-
-	await pickClockOption(page, 'Weekday', 'English');
-	await page.getByRole('button', { name: 'Add to layout', exact: true }).click();
-
-	// The weekday clock (2nd, `ddd`) is an English short day now, not the default Japanese glyph (月…).
-	const weekday = page.locator('.np-clock .value').nth(1);
-	await expect(weekday).toHaveText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/);
+	const values = page.locator('.np-clock .value');
+	await expect(values.first()).toHaveText(/^\d{1,2}:\d{2}\s(AM|PM)$/);
+	await expect(values.nth(1)).toHaveText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/);
 });
 
 test('System monitor and Network offer smooth charts on insertion', async ({ page }) => {
@@ -73,7 +54,6 @@ test('System monitor and Network offer smooth charts on insertion', async ({ pag
 		await page.getByRole('button', { name: 'Undo', exact: true }).click();
 		await expect(smooth).toBeChecked();
 	}
-	await page.screenshot({ path: 'test-results/studio-smooth-charts.png' });
 	await addWidget(page, 'CPU');
 	await openPart(properties(page), 'Appearance');
 	const cpuSmooth = page.getByRole('checkbox', { name: 'Smooth charts', exact: true });

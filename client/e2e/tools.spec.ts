@@ -1,21 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, openCatalog, previewTemplate, watchConsole } from './helpers';
-test('tool widgets are discoverable and preview without executing commands', async ({ page }) => {
-	const log = watchConsole(page);
-	await gotoStudio(page);
-	await previewTemplate(page, 'AI Chat');
-	await expect(page.locator('.np-ai-chat')).toBeVisible();
-	await expect(page.locator('.np-ai-chat')).toContainText('Configure it in Settings');
-	await page.screenshot({ path: 'test-results/ai-assistant-preview.png' });
-	await previewTemplate(page, 'CLI Command');
-	await expect(page.locator('.world .np-command')).toBeVisible();
-	await expect(
-		page.locator('.world .np-command').getByRole('button', { name: 'Run', exact: true })
-	).toBeDisabled();
-	await page.screenshot({ path: 'test-results/cli-command-preview.png' });
-	expect(log.errors).toEqual([]);
-	expect(log.mockWarns).toEqual([]);
-});
+import { gotoStudio, openCatalog, watchConsole } from './helpers';
 
 test('CLI template accepts a command without running it on insertion', async ({ page }) => {
 	const log = watchConsole(page);

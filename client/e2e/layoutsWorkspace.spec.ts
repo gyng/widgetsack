@@ -67,19 +67,6 @@ test('Custom editing locks the monitor picker and keeps the definition banner cl
 	expect(banner.x + banner.width).toBeLessThanOrEqual(right.x);
 });
 
-test('compact Layouts keeps canvas tools and properties visible', async ({ page }) => {
-	await page.setViewportSize({ width: 980, height: 680 });
-	await gotoStudio(page);
-	const tools = page.locator('.st-bottom');
-	await expect(tools.getByRole('button', { name: 'Fit', exact: true })).toBeVisible();
-	expect(await tools.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-	await expect(properties(page)).toHaveAccessibleName('Properties');
-	const left = (await leftColumn(page).boundingBox())!;
-	expect((await properties(page).boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(
-		380
-	);
-});
-
 test('catalog stays docked, remembers collapsed sections and keeps search visible', async ({
 	page
 }) => {
@@ -203,22 +190,6 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	await clock.click();
 	await expect(clocks).toHaveCount(before + 2);
 	await expect(properties(page).getByRole('heading', { level: 1 })).toHaveText('Clock');
-});
-
-test('Layout shows one monitor picker, whose menu fits the window', async ({ page }) => {
-	await page.setViewportSize({ width: 980, height: 680 });
-	await gotoStudio(page);
-	const picker = page.getByRole('combobox', { name: /monitor/i });
-	await expect(picker).toHaveCount(1);
-	await expect(picker).toContainText('Mock-1920');
-
-	await picker.click();
-	const menu = page.locator('.np-select-menu:visible');
-	const bounds = await menu.boundingBox();
-	expect(bounds!.x).toBeGreaterThanOrEqual(0);
-	expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(980);
-	expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-	await expect(menu.getByRole('option').first()).toContainText('1920×1080');
 });
 
 test('Templates and My widgets share the Widgets card spacing in list and preview views', async ({

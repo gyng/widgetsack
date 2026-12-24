@@ -1,0 +1,193 @@
+import { expect, test } from '@playwright/test';
+import {
+	gotoStudio,
+	leftColumn,
+	navItem,
+	openCatalog,
+	openPart,
+	openSection,
+	previewTemplate,
+	properties,
+	studioPage,
+	watchConsole
+} from './helpers';
+
+test('studio boots clean and every section opens inside a frame that does not move', async ({
+	page
+}) => {
+	const log = watchConsole(page);
+	// Sections switch directly: no whole-window fade snapshots.
+	await page.addInitScript(() => {
+		const state = window as unknown as { sectionTransitions: number };
+		state.sectionTransitions = 0;
+		const original = document.startViewTransition.bind(document);
+		document.startViewTransition = ((...args: Parameters<typeof document.startViewTransition>) => {
+			state.sectionTransitions++;
+			return Reflect.apply(original, document, args);
+		}) as typeof document.startViewTransition;
+	});
+	await gotoStudio(page);
+
+	// A borderless window: the top line is the drag region and carries the window controls.
+	const top = page.locator('.st-top');
+	expect(await top.getAttribute('data-tauri-drag-region')).not.toBeNull();
+	for (const name of ['Minimize', 'Maximize or restore', 'Close'])
+		await expect(top.getByRole('button', { name, exact: true })).toBeVisible();
+
+	const outline = page.getByRole('tree', { name: 'Layout outline' });
+	await expect(navItem(page, 'layouts')).toHaveAttribute('aria-current', 'page');
+	await expect(outline).toBeVisible();
+	await expect(properties(page)).toBeVisible();
+	const labels = page.locator('.st-nav .st-item-name');
+	expect(
+		await labels.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).length)
+	).toBe(0);
+
+	const nav = page.getByRole('navigation', { name: 'Studio sections' });
+	const footer = page.locator('.st-bottom');
+	const undo = footer.getByRole('button', { name: 'Undo', exact: true });
+	await expect(undo).toBeVisible();
+	const frame = async () => [await nav.boundingBox(), await footer.boundingBox()];
+	const before = await frame();
+	const sections = await page
+		.locator('.st-nav [data-section]')
+		.evaluateAll((els) => els.map((el) => el.getAttribute('data-section')!));
+	expect(sections.length).toBeGreaterThan(5);
+	for (const id of [...sections, 'layouts']) {
+		await openSection(page, id);
+		await expect(navItem(page, id)).toHaveAttribute('aria-current', 'page');
+		await expect(page.locator('.st-nav [aria-current="page"]')).toHaveCount(1);
+		// The section shows its title: on its page, or on the left column beside the canvas.
+		await expect(
+			page.locator('.st-page, .st-left').getByRole('heading', { level: 1 }).last()
+		).toHaveText(id === 'layouts' ? 'Widgets' : (await navItem(page, id).textContent())!);
+		await expect(page.locator('.error-boundary')).toHaveCount(0);
+		await expect(footer.getByRole('status')).toBeVisible();
+		expect(await frame(), id).toEqual(before);
+		const canvas = ['layouts', 'widget-designer'].includes(id);
+		await expect(undo).toHaveCount(canvas ? 1 : 0);
+		if (!canvas) {
+			await expect(properties(page)).toHaveCount(0);
+			const box = (await studioPage(page).boundingBox())!;
+			expect(box.y + box.height, id).toBe(before[1]!.y);
+		}
+	}
+	await expect(outline).toBeVisible();
+
+	for (const [keys, id] of [
+		['Control+8', 'settings'],
+		['Control+1', 'layouts'],
+		['Control+Tab', 'widget-designer']
+	]) {
+		await page.keyboard.press(keys);
+		await expect(navItem(page, id)).toHaveAttribute('aria-current', 'page');
+	}
+	expect(
+		await page.evaluate(
+			() => (window as unknown as { sectionTransitions: number }).sectionTransitions
+		)
+	).toBe(0);
+	expect(log.errors, `console errors:\n${log.errors.join('\n')}`).toEqual([]);
+	// A new boot-time Tauri command that the dev mock doesn't answer must fail here, not silently
+	// return null and corrupt a later test.
+	expect(log.mockWarns, `unmocked Tauri commands:\n${log.mockWarns.join('\n')}`).toEqual([]);
+});
+
+test('a section change leaves the catalog and a read-only preview', async ({ page }) => {
+	await gotoStudio(page);
+	const left = await openCatalog(page);
+	const tree = left.getByRole('tree', { name: 'Layout outline' });
+	// Section shortcuts are for the page, not for a text field.
+	await left.getByLabel('Filter the add palette').blur();
+	await page.keyboard.press('Control+3');
+	await expect(page.getByRole('heading', { name: 'Themes', level: 1 })).toBeVisible();
+	await page.keyboard.press('Control+1');
+	// Back on the canvas it is the widget list, not the catalog.
+	await expect(tree).toBeVisible();
+	await expect(left.getByLabel('Filter the add palette')).toHaveCount(0);
+
+	// A template preview from the catalog offers nothing that edits it.
+	await openCatalog(page);
+	await left.getByRole('button', { name: 'AI usage section' }).click();
+	await left
+		.getByRole('button', { name: /^(More|Options)/ })
+		.first()
+		.click();
+	await page
+		.getByRole('button', { name: /Preview/ })
+		.last()
+		.click();
+	const banner = page.locator('.def-banner');
+	await expect(banner).toContainText('Previewing');
+	await expect(leftColumn(page)).toContainText('Read-only');
+	await expect(left.getByRole('button', { name: 'Add widget', exact: true })).toHaveCount(0);
+	await expect(left.getByRole('tree')).toHaveCount(0);
+
+	// The navigation is no dead modal: a section leaves the preview, as its own Close does.
+	await openSection(page, 'sensors');
+	await expect(navItem(page, 'sensors')).toHaveAttribute('aria-current', 'page');
+	await expect(banner).toHaveCount(0);
+	await previewTemplate(page, 'Network');
+	await expect(banner).toContainText('Previewing');
+	await banner.getByRole('button', { name: 'Close' }).click();
+	await expect(banner).toHaveCount(0);
+});
+
+test('Settings applies its switches and keeps the layer and GPU limits over a reload', async ({
+	page
+}) => {
+	await gotoStudio(page);
+	await openSection(page, 'themes');
+	await expect(page.getByRole('heading', { name: 'GPU', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Overdrive GPU Always moving' })).toBeVisible();
+	await page.getByRole('button', { name: 'Limit them in Settings.' }).click();
+	const panel = studioPage(page);
+
+	// The mock's OS keeps login start off, so the optimistic tick reverts.
+	const login = panel.getByRole('checkbox', { name: /^Open at login/ });
+	await expect(login).toBeEnabled();
+	await expect(login).not.toBeChecked();
+	await login.click();
+	await expect(login).not.toBeChecked();
+
+	const choices = [
+		['Widget layer', 'Below windows', 'On desktop'],
+		['GPU effects frame rate', '30 fps', '10 fps'],
+		['GPU effects resolution', '75%', '25%']
+	];
+	for (const [name, before, option] of choices) {
+		const select = panel.getByLabel(name);
+		await expect(select).toHaveText(before);
+		await select.click();
+		await page.getByRole('option', { name: option, exact: true }).click();
+	}
+	await page.reload();
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	await openSection(page, 'settings');
+	for (const [name, , option] of choices) await expect(panel.getByLabel(name)).toHaveText(option);
+
+	await openPart(panel, 'About');
+	// Not just an <img> in the DOM: the bundled PNG decoded.
+	const mascot = panel.getByRole('img', { name: /mascot/ });
+	await expect
+		.poll(() => mascot.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+		.toBeGreaterThan(0);
+	// The stage's menu has nothing to act on here.
+	await panel.click({ button: 'right', position: { x: 5, y: 5 } });
+	await expect(page.locator('.ctx')).toHaveCount(0);
+});
+
+test('Background: a colour paints behind the widgets until it is removed', async ({ page }) => {
+	await gotoStudio(page);
+	await openSection(page, 'background');
+	const panel = studioPage(page);
+	const layer = page.locator('.canvas .world .bg-layer');
+	await expect(panel.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
+	await expect(layer).toHaveCount(0);
+	await panel.getByRole('combobox', { name: 'Type', exact: true }).click();
+	await page.getByRole('option', { name: 'Color', exact: true }).click();
+	await panel.getByLabel('Color', { exact: true }).fill('#123456');
+	await expect(layer.locator('.bg-fill')).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+	await panel.getByRole('button', { name: 'Remove background', exact: true }).click();
+	await expect(layer).toHaveCount(0);
+});
