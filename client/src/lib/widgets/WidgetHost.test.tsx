@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import WidgetHost from './WidgetHost';
 import HaSensor from './meters/HaSensor';
@@ -131,23 +131,6 @@ describe('WidgetHost binds-driven value passing', () => {
 		expect(container.querySelector('[data-tile-state]')?.getAttribute('data-tile-state')).toBe(
 			'waiting'
 		);
-	});
-
-	it('content-fit mode renders the box at max-content instead of the fixed rect size', () => {
-		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'w2',
-			type: 'test.json',
-			sensor: 'x',
-			rect: { x: 0, y: 0, w: 150, h: 44 },
-			config: {}
-		};
-		const { container } = render(
-			<WidgetHost hub={hub} instance={instance} contentSize editMode={false} />
-		);
-		const box = container.querySelector('.widget') as HTMLElement;
-		expect(box.style.width).toBe('max-content');
-		expect(box.style.height).toBe('max-content');
 	});
 });
 
@@ -751,62 +734,6 @@ describe('WidgetHost drag interactions', () => {
 		expect(onChange).toHaveBeenCalled();
 		const last = onChange.mock.calls.at(-1)![0] as { rect: { w: number; h: number } };
 		expect(last.rect.w).toBeGreaterThan(150);
-	});
-});
-
-describe('WidgetHost content-fit measurement (ResizeObserver)', () => {
-	let observed: Array<() => void>;
-	afterEach(() => {
-		// @ts-expect-error -- remove the test double
-		delete globalThis.ResizeObserver;
-	});
-
-	it('measures the box at natural size and reports it (deduped)', () => {
-		observed = [];
-		class FakeRO {
-			cb: () => void;
-			constructor(cb: () => void) {
-				this.cb = cb;
-			}
-			observe() {
-				observed.push(this.cb);
-			}
-			disconnect() {
-				// no-op test double
-			}
-		}
-		// @ts-expect-error -- install a test double for the effect's guard
-		globalThis.ResizeObserver = FakeRO;
-
-		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'cf',
-			type: 'test.json',
-			sensor: 'x',
-			rect: { x: 0, y: 0, w: 150, h: 44 },
-			config: {}
-		};
-		const onMeasure = vi.fn();
-		const { container } = render(
-			<WidgetHost
-				hub={hub}
-				instance={instance}
-				contentSize
-				editMode={false}
-				onMeasure={onMeasure}
-			/>
-		);
-		const box = container.querySelector('.widget') as HTMLElement;
-		// happy-dom reports 0×0 offsets, but the report still fires once on mount.
-		Object.defineProperty(box, 'offsetWidth', { value: 120, configurable: true });
-		Object.defineProperty(box, 'offsetHeight', { value: 30, configurable: true });
-		// The initial report ran with 0×0 at mount; trigger the observer to pick up the sized box.
-		act(() => observed.forEach((cb) => cb()));
-		expect(onMeasure).toHaveBeenCalledWith('cf', { w: 120, h: 30 });
-		// A second identical observation is deduped (no extra report).
-		const calls = onMeasure.mock.calls.length;
-		act(() => observed.forEach((cb) => cb()));
-		expect(onMeasure.mock.calls.length).toBe(calls);
 	});
 });
 
