@@ -203,3 +203,25 @@ describe('dragging a number by its name', () => {
 		expect(change).toHaveBeenCalledOnce();
 	});
 });
+
+it('keeps a half-typed number until focus leaves, unless the value changes elsewhere', () => {
+	const onBlur = vi.fn();
+	const at = (value: number) => (
+		<Input type="number" aria-label="n" {...{ value, onBlur }} readOnly />
+	);
+	const view = render(at(120));
+	const field = screen.getByLabelText<HTMLInputElement>('n');
+	const type = (value: string) => fireEvent.input(field, { target: { value } });
+	field.focus();
+	type('');
+	expect(field.value).toBe('');
+	type('1.50');
+	view.rerender(at(1.5));
+	expect(field.value).toBe('1.50');
+	view.rerender(at(7)); // an undo, for one
+	expect(field.value).toBe('7');
+	type('');
+	fireEvent.blur(field);
+	expect(field.value).toBe('7');
+	expect(onBlur).toHaveBeenCalledOnce();
+});

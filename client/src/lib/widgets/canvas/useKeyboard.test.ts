@@ -51,6 +51,25 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('useKeyboard registry dispatch', () => {
+	it('leaves the selection alone away from the stage, and keys another control used', () => {
+		state.hasSelection = true;
+		const away: KeyboardDeps = { ...deps, ctx: () => ({ ...deps.ctx(), offStage: true }) };
+		const { rerender } = renderHook((props: KeyboardDeps) => useKeyboard(props), {
+			initialProps: away
+		});
+		for (const key of ['Delete', 'Backspace', 'ArrowDown', 'Escape']) press({ key });
+		press({ key: 'd', ctrlKey: true });
+		expect(nudge).not.toHaveBeenCalled();
+		rerender(deps);
+		const used = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+		used.preventDefault();
+		window.dispatchEvent(used);
+		expect(nudge).not.toHaveBeenCalled();
+		Object.values(handlers).forEach((h) => expect(h).not.toHaveBeenCalled());
+		press({ key: 'ArrowDown' });
+		expect(nudge).toHaveBeenCalledOnce();
+	});
+
 	it('Ctrl+S saves only when dirty', () => {
 		renderHook(() => useKeyboard(deps));
 		press({ key: 's', code: 'KeyS', ctrlKey: true });

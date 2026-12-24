@@ -227,7 +227,7 @@ export function useEditorModel(
 					commitOp((s) => insertTemplate(s, op.templateId, op.options));
 					return;
 				case 'renameDef':
-					commitOp((s) => renameDef(s, op.defId, op.name));
+					commitOp((s) => renameDef(s, op.defId, op.name), `renameDef:${op.defId}`);
 					return;
 				case 'deleteDef':
 					commitOp((s) => deleteDef(s, op.defId));
@@ -242,10 +242,13 @@ export function useEditorModel(
 					dispatch({ type: 'endDefEdit' });
 					return;
 				case 'setDefSize':
-					commitOp((s) => setDefSize(s, op.defId, op.w, op.h));
+					commitOp((s) => setDefSize(s, op.defId, op.w, op.h), `setDefSize:${op.defId}`);
 					return;
 				case 'patchGroup':
-					commitOp((s) => patchGroup(s, op.id, op.patch));
+					commitOp(
+						(s) => patchGroup(s, op.id, op.patch),
+						`patchGroup:${op.id}:${Object.keys(op.patch).join()}`
+					);
 					return;
 				case 'setDefCss':
 					commitOp((s) => setDefCss(s, op.defId, op.css));
@@ -263,7 +266,7 @@ export function useEditorModel(
 					commitOp((s) => clearTokens(s));
 					return;
 				case 'setBackground':
-					commitOp((s) => setBackground(s, op.spec));
+					commitOp((s) => setBackground(s, op.spec), op.burst && `setBackground:${op.burst}`);
 					return;
 				case 'setWidgetToken':
 					commitOp((s) => setWidgetToken(s, op.id, op.key, op.value));

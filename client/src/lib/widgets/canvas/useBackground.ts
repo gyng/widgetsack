@@ -64,7 +64,11 @@ export function useBackground({ studio, navSection, monitor, handleOp }: Deps): 
 	const patchBg = useCallback(
 		(patch: Partial<BackgroundSpec>) => {
 			const base: BackgroundSpec = bg ?? { kind: 'color' };
-			handleOp({ op: 'setBackground', spec: { ...base, ...patch } });
+			handleOp({
+				op: 'setBackground',
+				spec: { ...base, ...patch },
+				burst: Object.keys(patch).join()
+			});
 		},
 		[bg, handleOp]
 	);

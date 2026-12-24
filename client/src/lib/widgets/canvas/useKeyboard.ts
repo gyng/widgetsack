@@ -33,7 +33,7 @@ const NUDGE: Record<string, [number, number]> = {
 // panning (irrelevant to keyboard matching).
 export type KeyboardCtx = Pick<
 	ControlContext,
-	'studio' | 'editMode' | 'menuOpen' | 'dirty' | 'hasSelection' | 'previewing'
+	'studio' | 'editMode' | 'menuOpen' | 'dirty' | 'hasSelection' | 'previewing' | 'offStage'
 >;
 
 export type KeyboardDeps = {
@@ -74,6 +74,8 @@ export function useKeyboard(deps: KeyboardDeps): {
 
 	useEffect(() => {
 		const onKeydown = (event: KeyboardEvent) => {
+			// The control in focus used it, such as an arrow in an open list.
+			if (event.defaultPrevented) return;
 			const dep = d.current;
 			const chord = parseKeyEvent(event);
 			const ctx: ControlContext = {

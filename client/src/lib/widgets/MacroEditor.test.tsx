@@ -171,3 +171,18 @@ describe('MacroEditor', () => {
 		);
 	});
 });
+
+it('commits only what changed, and follows data changed elsewhere', () => {
+	const onChange = vi.fn();
+	const at = (entity_id: string): Macro => [
+		{ domain: 'light', service: 'toggle', data: { entity_id } }
+	];
+	const view = render(<MacroEditor value={at('light.a')} onChange={onChange} />);
+	const [entity, data] = [/entity/i, 'Extra data (JSON)'].map((name) => view.getByLabelText(name));
+	fireEvent.blur(entity);
+	fireEvent.blur(data);
+	expect(onChange).not.toHaveBeenCalled();
+	view.rerender(<MacroEditor value={at('light.b')} onChange={onChange} />);
+	expect(entity).toHaveValue('light.b');
+	expect(data).toHaveValue('{"entity_id":"light.b"}');
+});

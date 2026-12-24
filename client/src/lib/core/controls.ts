@@ -60,6 +60,8 @@ export type ControlContext = {
 	spaceDown: boolean;
 	panning: boolean;
 	previewing: boolean;
+	/** The Studio shows something else than the stage: a page, or a dialog over it. */
+	offStage?: boolean;
 	pointerTarget?: PointerTarget;
 	// Optional context, supplied by the studio for hint gating/labels (absent elsewhere → treated as
 	// false/0): whether Undo has anything to undo, and how many nodes are selected.

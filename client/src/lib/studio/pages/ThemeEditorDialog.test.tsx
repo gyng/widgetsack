@@ -42,3 +42,16 @@ it('starts on the name, edits both fields, keeps Tab inside, and closes on Escap
 	fireEvent.keyDown(dialog, { key: 'Escape' });
 	expect(p.onClose).toHaveBeenCalledTimes(2);
 });
+
+it('leaves an Escape the code editor used to it', () => {
+	const none = vi.fn();
+	const onClose = vi.fn();
+	const p = { name: '', css: '', onName: none, onCss: none, onSave: none, onPreview: none };
+	render(<ThemeEditorDialog {...p} tryEffect={none} onClose={onClose} />);
+	const code = screen.getByLabelText('theme css');
+	code.addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+	fireEvent.keyDown(code, { key: 'Escape' });
+	expect(onClose).not.toHaveBeenCalled();
+	fireEvent.keyDown(code, { key: 'Escape' });
+	expect(onClose).toHaveBeenCalledOnce();
+});

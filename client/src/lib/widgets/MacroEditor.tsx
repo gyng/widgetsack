@@ -102,9 +102,7 @@ export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 			) : null}
 			{actions.map((a, i) => (
 				<MacroRow
-					// Keyed by index + data identity so a reorder (which changes the data at this slot)
-					// re-mounts the row and re-seeds its local data/entity buffers from props.
-					key={`${i}:${dataToText(a.data)}`}
+					key={i}
 					action={a}
 					first={i === 0}
 					last={i === actions.length - 1}
@@ -118,6 +116,9 @@ export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 		</div>
 	);
 }
+
+const entityOf = (action: MacroAction): string =>
+	(action.data?.entity_id as string | undefined) ?? '';
 
 function MacroRow({
 	action,
@@ -140,14 +141,21 @@ function MacroRow({
 	const [dataError, setDataError] = useState(false);
 	// Local buffer so typing an entity doesn't re-write `data` (and remount the row) on every keystroke;
 	// committed on blur, like the JSON field.
-	const [entityText, setEntityText] = useState(
-		(action.data?.entity_id as string | undefined) ?? ''
-	);
+	const [entityText, setEntityText] = useState(entityOf(action));
+	// Data changed by the other field, a reorder or undo replaces what is typed here.
+	const [seed, setSeed] = useState(dataText);
+	if (dataToText(action.data) !== seed) {
+		setSeed(dataToText(action.data));
+		setDataText(dataToText(action.data));
+		setEntityText(entityOf(action));
+		setDataError(false);
+	}
 
 	// Commit the data field: empty clears `data`; a JSON object sets it; anything else flags an error
 	// and leaves the committed value untouched (the text stays so the user can fix it).
 	const commitData = () => {
 		const t = dataText.trim();
+		if (t === seed) return setDataError(false);
 		if (t === '') {
 			setDataError(false);
 			onPatch({ data: undefined });
@@ -166,7 +174,9 @@ function MacroRow({
 		}
 	};
 
-	const commitEntity = () => onPatch({ data: withEntityId(action.data, entityText) });
+	const commitEntity = () => {
+		if (entityText !== entityOf(action)) onPatch({ data: withEntityId(action.data, entityText) });
+	};
 
 	return (
 		<div className="st-macro">

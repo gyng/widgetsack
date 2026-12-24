@@ -64,6 +64,7 @@ export function groupPalette(items: PaletteEntry[]): { category: string; items: 
 // same params as a cloned definition.
 function TemplateSetupEntry({
 	t,
+	dragWith,
 	onInsert,
 	...entry
 }: Omit<
@@ -71,6 +72,8 @@ function TemplateSetupEntry({
 	'ariaLabel' | 'buttonRef' | 'hasPopup' | 'onActivate'
 > & {
 	t: Template;
+	/** Dragging the row places it with the options as they are. */
+	dragWith: (options: Record<string, string>) => (e: ReactDragEvent) => void;
 	onInsert: (options: Record<string, string>) => void;
 }) {
 	const [opts, setOpts] = useState<Record<string, string>>(() => resolveTemplateOptions(t));
@@ -81,6 +84,7 @@ function TemplateSetupEntry({
 		<>
 			<CatalogEntryButton
 				{...entry}
+				onDragStart={dragWith(opts)}
 				buttonRef={trigger}
 				hasPopup="dialog"
 				ariaLabel={`Set up ${t.name}`}
@@ -259,6 +263,7 @@ export default function WidgetCatalog({
 				key={`definition:${d.id}`}
 				{...hover}
 				ariaLabel={d.name}
+				defId={copy ? undefined : d.id}
 				on={d.id === selectedDefId}
 				spec={{
 					label: d.name,
@@ -313,7 +318,7 @@ export default function WidgetCatalog({
 				size: t.size
 			},
 			sample: tiles && <PalettePreview node={t.tree()} size={t.size} />,
-			onDragStart: build ? undefined : dragging({ template: t.id }),
+			onDragStart: build || setup ? undefined : dragging({ template: t.id }),
 			action: star,
 			more: !copy && (build || onPreviewTemplate) && (
 				<>
@@ -343,6 +348,7 @@ export default function WidgetCatalog({
 				key={`template:${t.id}`}
 				{...entry}
 				t={t}
+				dragWith={(options) => dragging({ template: t.id, options })}
 				onInsert={(options) => op({ op: 'insertTemplate', templateId: t.id, options })}
 			/>
 		) : (

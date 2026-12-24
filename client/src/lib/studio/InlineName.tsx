@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Input } from './kit';
 
 // An inline name field: commits on Enter / blur (a blank commit is the hook's no-op), cancels on
@@ -15,21 +15,24 @@ export default function InlineName({
 	autoFocus?: boolean;
 	onCommit: (name: string) => void;
 	/** Called after a commit or a cancel (a row field closes itself; the header field stays). */
-	onDone?: () => void;
+	onDone?: (byKey: boolean) => void;
 }) {
 	const [draft, setDraft] = useState(name);
+	const byKey = useRef(false);
 	const commit = () => {
 		if (draft.trim() && draft.trim() !== name) onCommit(draft);
-		onDone?.();
+		onDone?.(byKey.current);
+		byKey.current = false;
 	};
 	const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
 		if (e.key === 'Enter') {
 			e.preventDefault();
+			byKey.current = true;
 			e.currentTarget.blur(); // → onBlur commits once
 		} else if (e.key === 'Escape') {
 			e.preventDefault();
 			setDraft(name);
-			onDone?.();
+			onDone?.(true);
 		}
 	};
 	return (

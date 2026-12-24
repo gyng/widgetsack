@@ -14,6 +14,13 @@ export type Sizing = 'fit' | 'grow' | 'fixed';
 
 const isFr = (basis?: Length): boolean => typeof basis === 'object' && 'fr' in basis;
 
+/** The number in a field, no less than `min`. Null while it is empty or half typed. */
+export function typedNumber({ value }: HTMLInputElement, min = -Infinity): number | null {
+	return value.trim() === '' || !Number.isFinite(Number(value))
+		? null
+		: Math.max(min, Number(value));
+}
+
 export function NumberField({
 	label,
 	dirty,
@@ -53,7 +60,10 @@ export function RectFields({
 					type="number"
 					data-dirty={dirty?.has('rect.' + key)}
 					value={value(key)}
-					onInput={(e) => onChange(key, Number(e.currentTarget.value))}
+					onInput={(e) => {
+						const next = typedNumber(e.currentTarget, key === 'w' || key === 'h' ? 1 : undefined);
+						if (next !== null) onChange(key, next);
+					}}
 				/>
 			))}
 		</Pair>
@@ -92,7 +102,10 @@ export function SizeFields({
 				<NumberField
 					label="Length (px)"
 					value={basis}
-					onInput={(input) => onLength(Number(input.value) || 0)}
+					onInput={(input) => {
+						const px = typedNumber(input, 0);
+						if (px !== null) onLength(px);
+					}}
 				/>
 			)}
 		</>

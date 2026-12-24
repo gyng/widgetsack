@@ -109,7 +109,10 @@ export default function BackgroundPanel({
 						defaultValue={bg.src ?? ''}
 						key={bg.src ?? ''}
 						placeholder="https://"
-						onBlur={(e) => patchBg({ src: e.currentTarget.value.trim() })}
+						onBlur={(e) => {
+							const src = e.currentTarget.value.trim();
+							if (src !== (bg.src ?? '')) patchBg({ src });
+						}}
 					/>
 				</Field>
 			)}

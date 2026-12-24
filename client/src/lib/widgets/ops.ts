@@ -80,7 +80,8 @@ export type LayoutOp =
 	| { op: 'setTokens'; tokens: Record<string, string> } // apply a whole map at once (wallpaper auto-theme)
 	| { op: 'clearTokens' } // drop ALL global token overrides at once (the panel's "Clear" button)
 	// Set (or clear, when undefined) the current monitor's full-screen background/wallpaper layer.
-	| { op: 'setBackground'; spec?: BackgroundSpec }
+	/** `burst` names the setting being dragged or typed: its steps are undone together. */
+	| { op: 'setBackground'; spec?: BackgroundSpec; burst?: string }
 	// Per-widget token override (scoped to [data-w]/[data-group]): the Inspector's "Override theme for
 	// this widget" group. `value:''` clears that one key; clearWidgetTokens drops the whole override.
 	| { op: 'setWidgetToken'; id: string; key: string; value: string }

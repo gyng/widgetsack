@@ -284,3 +284,12 @@ describe('BackgroundPanel — auto theme (image only)', () => {
 		expect(queryByText('Match widget colors')).toBeNull();
 	});
 });
+
+it('leaves an address alone unless it changed', () => {
+	const { h } = renderPanel({ kind: 'web' });
+	const field = screen.getByLabelText('Address');
+	fireEvent.blur(field);
+	expect(h.patchBg).not.toHaveBeenCalled();
+	fireEvent.blur(field, { target: { value: ' https://a.example ' } });
+	expect(h.patchBg).toHaveBeenCalledWith({ src: 'https://a.example' });
+});

@@ -2112,7 +2112,10 @@ export default function Canvas({ studio = false }: Props) {
 			menuOpen: menuRef.current !== null,
 			dirty: dirtyKbRef.current,
 			hasSelection: selectedIdsRef.current.length > 0 || selectedIdRef.current !== null,
-			previewing: previewingRef.current
+			previewing: previewingRef.current,
+			offStage:
+				!['layouts', 'widget-designer'].includes(navSectionRef.current) ||
+				!!document.querySelector('[aria-modal="true"]')
 		}),
 		overrides: () => overridesRef.current,
 		handlers: {

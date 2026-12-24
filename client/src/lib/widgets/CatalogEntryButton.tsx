@@ -8,6 +8,7 @@ import './leftColumn.css';
 export default function CatalogEntryButton({
 	spec,
 	ariaLabel,
+	defId,
 	on,
 	sample,
 	action,
@@ -21,6 +22,8 @@ export default function CatalogEntryButton({
 }: {
 	spec: PalettePreviewSpec;
 	ariaLabel: string;
+	/** The saved widget this row stands for. */
+	defId?: string;
 	on?: boolean;
 	/** A live sample shown under the row. */
 	sample?: ReactNode;
@@ -39,6 +42,7 @@ export default function CatalogEntryButton({
 		<>
 			<Item
 				ref={buttonRef}
+				data-row-def={defId}
 				name={spec.label}
 				on={on}
 				aria-current={on || undefined}

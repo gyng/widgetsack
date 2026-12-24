@@ -245,7 +245,10 @@ export function addWidget(s: EditorState, type: string, geometry?: EditorGeometr
 }
 
 /** Something the catalog offers: a widget type, a saved widget or a template. */
-export type CatalogItem = { type: string } | { def: string } | { template: string };
+export type CatalogItem =
+	| { type: string }
+	| { def: string }
+	| { template: string; options?: Record<string, string> };
 /** Where a new thing goes: a slot in the layout, or a point on the floating layer. */
 export type NewAt = Drop | { x: number; y: number };
 
@@ -257,7 +260,7 @@ export function placeNew(s: EditorState, item: CatalogItem, to: NewAt): Patch {
 			? leaf(createWidget(item.type, `${item.type}-${rand()}`))
 			: 'def' in item
 				? definitionLeaf(s, item.def)
-				: templateLeaf(item.template);
+				: templateLeaf(item.template, item.options);
 	if (!made) return {};
 	const { id } = made;
 	const monitor =

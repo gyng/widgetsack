@@ -16,6 +16,7 @@ import {
 	useState,
 	type ChangeEvent,
 	type CSSProperties,
+	type KeyboardEvent as ReactKeyboardEvent,
 	type RefObject
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -143,7 +144,13 @@ function SelectListbox({
 			<button
 				type="button"
 				className="np-select-trigger"
-				{...getToggleButtonProps({ disabled })}
+				{...getToggleButtonProps({
+					disabled,
+					// Escape closes the list, and nothing behind it.
+					onKeyDown: (e: ReactKeyboardEvent) => {
+						if (isOpen && e.key === 'Escape') e.preventDefault();
+					}
+				})}
 				title={title ?? selectedItem?.label}
 				aria-label={ariaLabel}
 			>

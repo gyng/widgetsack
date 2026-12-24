@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { WidgetDef } from '../../core/layoutTree';
 import CssEditor from '../../widgets/CssEditor';
 import { Action, Actions, Field, Input, InsetInput, Note, Pair } from '../kit';
-import type { OnOp } from './fields';
+import { typedNumber, type OnOp } from './fields';
 import Part from './Part';
 
 export type Usage = {
@@ -66,17 +66,19 @@ export default function SharedSettings({
 						label="w"
 						type="number"
 						value={def.size.w}
-						onInput={(e) =>
-							onOp({ op: 'setDefSize', defId, w: Number(e.currentTarget.value), h: def.size.h })
-						}
+						onInput={(e) => {
+							const w = typedNumber(e.currentTarget, 1);
+							if (w !== null) onOp({ op: 'setDefSize', defId, w, h: def.size.h });
+						}}
 					/>
 					<InsetInput
 						label="h"
 						type="number"
 						value={def.size.h}
-						onInput={(e) =>
-							onOp({ op: 'setDefSize', defId, w: def.size.w, h: Number(e.currentTarget.value) })
-						}
+						onInput={(e) => {
+							const h = typedNumber(e.currentTarget, 1);
+							if (h !== null) onOp({ op: 'setDefSize', defId, w: def.size.w, h });
+						}}
 					/>
 				</Pair>
 			</div>

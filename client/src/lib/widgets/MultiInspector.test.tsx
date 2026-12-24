@@ -105,6 +105,8 @@ describe('MultiInspector text / number fields', () => {
 		);
 		const input = getByLabelText('Size') as HTMLInputElement;
 		expect(input.type).toBe('number');
+		fireEvent.input(input, { target: { value: '' } }); // on the way to another number
+		expect(onPatchConfig).not.toHaveBeenCalled();
 		expect(input.value).toBe('12');
 		fireEvent.input(input, { target: { value: '20' } });
 		expect(onPatchConfig).toHaveBeenCalledWith('size', 20);

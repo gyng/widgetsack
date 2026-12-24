@@ -8,6 +8,7 @@ import {
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useMenuFocus } from '../widgets/canvas/useMenuFocus';
 import './studio.css';
 
@@ -158,7 +159,8 @@ export function MoreMenu({ name, items }: { name: string; items: (MenuItem | fal
 										disabled={item.disabled}
 										className={item.danger ? 'rm' : undefined}
 										onClick={() => {
-											close();
+											// Closed first, so that a dialog returns focus to the button.
+											flushSync(close);
 											item.onSelect();
 										}}
 									>
@@ -247,7 +249,30 @@ export function Field({
 }
 
 export function Input({ code, ...rest }: ComponentProps<'input'> & { code?: boolean }) {
-	return <input type="text" className="st-input" data-code={code} spellCheck={false} {...rest} />;
+	const props = { className: 'st-input', 'data-code': code, spellCheck: false, ...rest };
+	return rest.type === 'number' ? <NumberInput {...props} /> : <input type="text" {...props} />;
+}
+
+/** Keeps what is being typed until focus leaves: an empty field or a lone minus is not a number yet. */
+function NumberInput({ value, onInput, onBlur, ...rest }: ComponentProps<'input'>) {
+	const [draft, setDraft] = useState<{ text: string; over: unknown } | null>(null);
+	const typing =
+		draft && (value === draft.over || (draft.text !== '' && Number(draft.text) === Number(value)));
+	return (
+		<input
+			{...rest}
+			value={typing ? draft.text : value}
+			onInput={(e) => {
+				if (value !== undefined && document.activeElement === e.currentTarget)
+					setDraft({ text: e.currentTarget.value, over: value });
+				onInput?.(e);
+			}}
+			onBlur={(e) => {
+				setDraft(null);
+				onBlur?.(e);
+			}}
+		/>
+	);
 }
 
 export function TextArea({ code, ...rest }: ComponentProps<'textarea'> & { code?: boolean }) {

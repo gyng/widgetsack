@@ -16,6 +16,10 @@ import { formatTrigger, registerControl, type Control, type Trigger } from './co
 const canEdit = (c: { studio: boolean; editMode: boolean; previewing: boolean }): boolean =>
 	c.studio || (c.editMode && !c.previewing);
 
+// A selection can only be changed where it can be seen.
+const canEditSelection = (c: Parameters<typeof canEdit>[0] & { offStage?: boolean }): boolean =>
+	canEdit(c) && !c.offStage;
+
 // Nudge accepts the 4 arrows with OR without Shift (Shift = grid step, applied by the hook). With
 // modifier-exact matching that means 8 triggers; the hint collapses them to 'Arrows'.
 const ARROWS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'];
@@ -35,7 +39,7 @@ const CONTROLS: Control[] = [
 		group: 'edit',
 		label: 'Close menu / deselect',
 		triggers: [{ type: 'key', key: 'escape' }],
-		when: (c) => c.menuOpen || (c.studio && c.hasSelection),
+		when: (c) => c.menuOpen || (c.studio && c.hasSelection && !c.offStage),
 		allowInInput: true
 	},
 	{
@@ -127,7 +131,7 @@ const CONTROLS: Control[] = [
 		group: 'selection',
 		label: 'duplicate',
 		triggers: [{ type: 'key', key: 'd', ctrl: true }],
-		when: (c) => canEdit(c) && c.hasSelection
+		when: (c) => canEditSelection(c) && c.hasSelection
 	},
 	{
 		id: 'studio.delete',
@@ -138,7 +142,7 @@ const CONTROLS: Control[] = [
 			{ type: 'key', key: 'delete' },
 			{ type: 'key', key: 'backspace' }
 		],
-		when: (c) => canEdit(c) && c.hasSelection,
+		when: (c) => canEditSelection(c) && c.hasSelection,
 		hintOrder: 8,
 		hint: () => 'Del',
 		// Surface the count so a count-blind Del (remove N when you meant 1) reads in the bar too.
@@ -150,7 +154,7 @@ const CONTROLS: Control[] = [
 		group: 'selection',
 		label: 'nudge',
 		triggers: nudgeTriggers,
-		when: (c) => canEdit(c) && c.hasSelection,
+		when: (c) => canEditSelection(c) && c.hasSelection,
 		repeatable: true,
 		hintOrder: 7,
 		hint: () => 'Arrows',
@@ -164,7 +168,7 @@ const CONTROLS: Control[] = [
 		group: 'selection',
 		label: 'Select all',
 		triggers: [{ type: 'key', key: 'a', ctrl: true }],
-		when: canEdit
+		when: canEditSelection
 	},
 	// ---- pointer (the curated gesture bar) ----
 	{

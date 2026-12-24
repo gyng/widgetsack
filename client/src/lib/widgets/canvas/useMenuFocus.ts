@@ -57,7 +57,9 @@ export function useMenuFocus(
 			if (!el.contains(document.activeElement)) items[0]?.focus();
 		} else if (!open && wasOpenRef.current) {
 			wasOpenRef.current = false;
-			restoreFocusRef.current?.focus?.();
+			// What was chosen may have moved focus on, into a dialog for one.
+			const active = document.activeElement;
+			if (active === document.body || el?.contains(active)) restoreFocusRef.current?.focus?.();
 			restoreFocusRef.current = null;
 		}
 	});

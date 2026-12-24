@@ -718,3 +718,17 @@ describe('Outline keyboard tree', () => {
 		expect(document.activeElement).toBe(rowA);
 	});
 });
+
+it('moves on to the next row when the focused one is removed', () => {
+	const removed = vi.fn();
+	const root = tree();
+	const view = render(<Outline root={root} onOp={removed} />);
+	const rows = () => view.getAllByRole('treeitem');
+	fireEvent.keyDown(rows()[1], { key: 'Backspace' });
+	expect(removed).toHaveBeenLastCalledWith({ op: 'remove', id: 'r1' });
+	view.rerender(<Outline root={{ ...root, children: root.children.slice(1) }} onOp={removed} />);
+	expect(rows()[1]).toHaveFocus();
+	fireEvent.keyDown(rows()[1], { key: 'Delete' });
+	view.rerender(<Outline root={{ ...root, children: [] }} onOp={removed} />);
+	expect(rows()[0]).toHaveFocus();
+});

@@ -40,17 +40,22 @@ export default function EffectEditor({
 	const { source } = splitEffect(css);
 	const [opened] = useState(source ?? EFFECT_STARTER);
 	const [trial, setTrial] = useState<EffectTrial | null>(null);
+	const works = useRef(JSON.stringify(readEffect(css)));
 	const calls = useRef({ tryEffect, onPreview, onBroken });
 	useEffect(() => {
 		calls.current = { tryEffect, onPreview, onBroken };
 	});
 	useEffect(() => {
 		let stale = false;
+		const effect = readEffect(css);
 		const settle = (next: EffectTrial | null) => {
 			setTrial(next);
-			calls.current.onBroken(!!next && 'errors' in next);
+			const broken = !!next && 'errors' in next;
+			calls.current.onBroken(broken);
+			if (!broken) works.current = JSON.stringify(effect);
 		};
-		const effect = readEffect(css);
+		// Not to be saved until it has been tried.
+		if (effect && JSON.stringify(effect) !== works.current) calls.current.onBroken(true);
 		const timer = setTimeout(async () => {
 			if (!effect) return settle(null);
 			const next = await calls.current.tryEffect(effect);

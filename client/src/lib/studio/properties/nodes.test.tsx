@@ -91,6 +91,11 @@ describe('widget', () => {
 	it('sizes, aligns and spaces a widget in a container', () => {
 		const view = render(<Column widget={clock} placement="flow" node={leaf(clock)} />);
 		expect(screen.queryByLabelText('x')).toBeNull();
+		type('w', '0');
+		expect(last().patch.rect.w).toBe(1); // never too small to see
+		onOp.mockClear();
+		type('w', '');
+		expect(onOp).not.toHaveBeenCalled();
 		type('w', '80');
 		expect(last().patch.rect.w).toBe(80);
 		const size = 'size along the row / column';
@@ -282,8 +287,9 @@ describe('container', () => {
 		view.rerender(<Column container={box({ basis: 120 })} />);
 		type('Length (px)', '200');
 		expect(patch()).toEqual({ basis: 200 });
-		type('Length (px)', '');
-		expect(patch()).toEqual({ basis: 0 });
+		onOp.mockClear();
+		type('Length (px)', ''); // on the way to another number
+		expect(onOp).not.toHaveBeenCalled();
 		type('Margin all sides', '6');
 		expect(patch()).toEqual({ margin: 6 });
 	});
@@ -441,6 +447,10 @@ describe('group', () => {
 		expect(last()).toEqual({ op: 'setDefSize', defId: 'd1', w: 200, h: 60 });
 		fireEvent.input(shared.getByLabelText('h'), { target: { value: '80' } });
 		expect(last()).toEqual({ op: 'setDefSize', defId: 'd1', w: 120, h: 80 });
+		onOp.mockClear();
+		for (const side of ['w', 'h'])
+			fireEvent.input(shared.getByLabelText(side), { target: { value: '' } });
+		expect(onOp).not.toHaveBeenCalled();
 		typeAndLeave('custom widget css', '.d {}');
 		expect(last()).toEqual({ op: 'setDefCss', defId: 'd1', css: '.d {}' });
 		view.rerender(<Column {...props} definitionLocations={[]} />);

@@ -43,8 +43,16 @@ function sameSnap(s: EditorState, t: Snap): boolean {
 
 // Restore a snapshot's fields onto the state (undo/redo).
 function applySnap(s: EditorState, t: Snap): EditorState {
+	// What the step takes away cannot stay selected.
+	const here = (id: string) =>
+		!!findNode(t.monitor.root, id) || t.monitor.floating.some((l) => l.id === id);
+	const selectedIds = s.selectedIds.filter(here);
+	const selectedId = s.selectedId && here(s.selectedId) ? s.selectedId : (selectedIds[0] ?? null);
 	return {
 		...s,
+		selectedIds,
+		selectedId,
+		lastPrimary: selectedId,
 		monitor: t.monitor,
 		library: t.library,
 		pendingExtras: t.pendingExtras,

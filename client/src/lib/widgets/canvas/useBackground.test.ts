@@ -125,7 +125,8 @@ describe('useBackground', () => {
 		act(() => result.current.patchBg({ opacity: 0.5 }));
 		expect(handleOp).toHaveBeenCalledWith({
 			op: 'setBackground',
-			spec: { kind: 'image', src: 'wall.png', opacity: 0.5 }
+			spec: { kind: 'image', src: 'wall.png', opacity: 0.5 },
+			burst: 'opacity'
 		});
 	});
 
@@ -137,7 +138,8 @@ describe('useBackground', () => {
 		act(() => result.current.patchBg({ src: '#abc' }));
 		expect(handleOp).toHaveBeenCalledWith({
 			op: 'setBackground',
-			spec: { kind: 'color', src: '#abc' }
+			spec: { kind: 'color', src: '#abc' },
+			burst: 'src'
 		});
 	});
 

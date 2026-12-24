@@ -159,7 +159,7 @@ describe('DesignerListPanel library list', () => {
 		expect(props.actions.renameWidget).toHaveBeenCalledTimes(1);
 		expect(props.actions.renameWidget).toHaveBeenCalledWith('def-a', 'Big Gauge');
 		expect(view.queryByRole('textbox', { name: 'Rename My Gauge' })).toBeNull();
-		expect(view.getByRole('button', { name: 'My Gauge' })).toBeVisible();
+		expect(view.getByRole('button', { name: 'My Gauge' })).toHaveFocus();
 	});
 
 	it('Escape cancels an inline rename; an unchanged or blank name commits nothing', () => {

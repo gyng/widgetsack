@@ -4,6 +4,7 @@
 import type { AlignEdge, DistributeAxis } from '../core/align';
 import { Action, Field, Head, Input, Item, MoreMenu, Note, Switch } from '../studio/kit';
 import Part from '../studio/properties/Part';
+import { typedNumber } from '../studio/properties/fields';
 import { optionLabel, sentence, textOf } from '../studio/properties/text';
 import '../studio/properties/properties.css';
 import type { MergedField, BasisSummary } from './canvas/multiSelect';
@@ -81,8 +82,9 @@ function SharedField({
 					value={shown}
 					placeholder={mixed ? 'Mixed' : undefined}
 					onInput={(e) => {
-						const text = e.currentTarget.value;
-						onPatch(key, field.kind === 'number' ? Number(text) : text);
+						if (field.kind !== 'number') return onPatch(key, e.currentTarget.value);
+						const number = typedNumber(e.currentTarget);
+						if (number !== null) onPatch(key, number);
 					}}
 				/>
 			)}

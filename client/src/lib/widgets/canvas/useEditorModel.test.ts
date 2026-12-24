@@ -367,6 +367,24 @@ describe('undo coalescing (per-keystroke / key-repeat bursts)', () => {
 		expect(labelOf(result, ids[0])).toBe(label0);
 	});
 
+	it('undoes a dragged background setting in one step, but not a new kind', () => {
+		const { result } = modelWith(1);
+		const depth = () => result.current.state.undoStack.length;
+		const set = (opacity: number, burst?: string) =>
+			act(() =>
+				result.current.handleOp({
+					op: 'setBackground',
+					spec: { kind: 'color', src: '#000', opacity },
+					burst
+				})
+			);
+		const start = depth();
+		set(1);
+		set(0.9, 'opacity');
+		set(0.8, 'opacity');
+		expect(depth()).toBe(start + 2);
+	});
+
 	it('handleOp patchWidget forwards the op coalesce key (Inspector text fields)', () => {
 		const { result, ids } = modelWith(1);
 		const before = result.current.state.undoStack.length;

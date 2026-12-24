@@ -44,7 +44,10 @@ export default function ThemeEditorDialog({
 			aria-label="Theme editor"
 			onKeyDown={(e) => {
 				if (e.key === 'Escape') {
+					// The editor used it to close its suggestions.
+					if (e.defaultPrevented) return;
 					e.preventDefault();
+					e.stopPropagation();
 					onClose();
 					return;
 				}

@@ -360,3 +360,12 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 		expect(select).toHaveBeenCalled();
 	});
 });
+
+it('uses Escape only while its list is open', () => {
+	render(<Select value="a" options={SMALL} onChange={vi.fn()} aria-label="Fruit" />);
+	const field = screen.getByRole('combobox');
+	const escape = () => fireEvent.keyDown(field, { key: 'Escape' });
+	expect(escape()).toBe(true);
+	fireEvent.click(field);
+	expect(escape()).toBe(false);
+});

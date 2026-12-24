@@ -42,6 +42,13 @@ export default function DesignerListPanel({
 	const [starting, setStarting] = useState(false);
 	const [catalogRequest, setCatalogRequest] = useState<WidgetCatalogProps['request']>();
 	const [renamingId, setRenamingId] = useState<string | null>(null);
+	// A rename finished from the keyboard goes back to its row.
+	const renamed = useRef<string | null>(null);
+	useEffect(() => {
+		if (renamingId || !renamed.current) return;
+		document.querySelector<HTMLElement>(`[data-row-def="${CSS.escape(renamed.current)}"]`)?.focus();
+		renamed.current = null;
+	}, [renamingId]);
 	// The "copy widget reference" outcome, shown under the button.
 	const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
 	const alive = useRef(true);
@@ -95,7 +102,10 @@ export default function DesignerListPanel({
 							ariaLabel={`Rename ${d.name}`}
 							autoFocus
 							onCommit={(name) => actions.renameWidget(d.id, name)}
-							onDone={() => setRenamingId(null)}
+							onDone={(byKey) => {
+								setRenamingId(null);
+								if (byKey) renamed.current = d.id;
+							}}
 						/>
 					)
 				}

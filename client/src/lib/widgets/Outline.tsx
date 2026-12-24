@@ -171,6 +171,14 @@ function Outline({
 		rowEls.current.get(id)?.focus();
 	};
 
+	// Removing the focused row moves on to the one that takes its place.
+	const refocus = useRef<number | null>(null);
+	useEffect(() => {
+		if (refocus.current === null) return;
+		moveFocus(order[Math.min(refocus.current, order.length - 1)]);
+		refocus.current = null;
+	}, [order]);
+
 	// The one row whose More actions (up / down / out / in / float / snap / remove) are open under it.
 	const [menuFor, setMenuFor] = useState<string | null>(null);
 	const closeMenu = () => setMenuFor(null);
@@ -245,9 +253,13 @@ function Outline({
 					op({ op: 'select', id });
 					break;
 				case 'Delete':
+				case 'Backspace':
 					// The root can't be removed: leave the key to the studio's own bindings there.
 					if (id === root.id) handled = false;
-					else op({ op: 'remove', id });
+					else {
+						refocus.current = i;
+						op({ op: 'remove', id });
+					}
 					break;
 				case 'ContextMenu':
 				case 'F10':

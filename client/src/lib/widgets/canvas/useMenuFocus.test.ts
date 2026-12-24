@@ -70,6 +70,21 @@ describe('useMenuFocus', () => {
 		expect(document.activeElement).toBe(opener);
 	});
 
+	it('leaves focus where the chosen action moved it', () => {
+		const { opener, menu } = dom();
+		opener.focus();
+		const ref: { current: HTMLElement | null } = { current: menu };
+		const { rerender } = renderHook(({ open }) => useMenuFocus(ref, open, vi.fn()), {
+			initialProps: { open: true }
+		});
+		const field = document.body.appendChild(document.createElement('input'));
+		field.focus();
+		ref.current = null; // unmounted with the menu
+		rerender({ open: false });
+		expect(document.activeElement).toBe(field);
+		field.remove();
+	});
+
 	it('does nothing when the ref has no element yet (menu not mounted)', () => {
 		const { opener } = dom();
 		opener.focus();
