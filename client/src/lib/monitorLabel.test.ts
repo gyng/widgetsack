@@ -25,6 +25,16 @@ describe('compareMonitorOptions', () => {
 });
 
 describe('monitorOptionLabel', () => {
+	it('drops the model number macOS gives a display once its name is known', () => {
+		const mac = { device: 'Monitor #41059', isPrimary: true, w: 1470, h: 956 };
+		expect(monitorOptionLabel({ ...mac, friendly: 'Built-in Retina Display' })).toBe(
+			'Built-in Retina Display (primary) · 1470×956'
+		);
+		expect(monitorOptionLabel({ ...mac, friendly: '' })).toBe(
+			'Monitor #41059 (primary) · 1470×956'
+		);
+	});
+
 	it('appends the friendly name after the device tag (and the primary marker) when known', () => {
 		expect(
 			monitorOptionLabel({

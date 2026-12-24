@@ -13,7 +13,9 @@ export function monitorOptionLabel(opts: {
 	h: number;
 }): string {
 	const { device, friendly, isPrimary, w, h } = opts;
-	const named = friendly ? `${device} — ${friendly}` : device;
+	// macOS only numbers a display's model, which says nothing beside its name.
+	const numbered = device.startsWith('Monitor #');
+	const named = !friendly ? device : numbered ? friendly : `${device} — ${friendly}`;
 	return `${named}${isPrimary ? ' (primary)' : ''} · ${w}×${h}`;
 }
 
