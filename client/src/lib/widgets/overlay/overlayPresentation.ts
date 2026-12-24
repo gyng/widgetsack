@@ -63,6 +63,11 @@ export function overlayPresentation(i: PresentationInput): OverlayPresentation {
 	};
 }
 
+/** The z-order right now. macOS keeps an overlay behind other windows even while it has the keyboard, so
+ *  editing lifts it above them there. */
+export const layerNow = (layer: OverlayLayer, editMode: boolean, mac: boolean): OverlayLayer =>
+	mac && editMode ? 'top' : layer;
+
 /** Whether THIS window's whole surface is interactive (so the per-widget click-through rects are
  *  unnecessary and should be cleared). The complement of `clickThrough`. Pure. */
 export function isWholeWindowInteractive(i: PresentationInput): boolean {

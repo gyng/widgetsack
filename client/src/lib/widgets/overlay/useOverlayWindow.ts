@@ -7,10 +7,11 @@ import type { Rect } from '../../core/layout';
 import type { Renderable, Solved } from '../../core/solve';
 import { getMeta } from '../../core/widget';
 import { applyOverlayPresentation, setOverlayFocusable, syncInteractiveRects } from '../../overlay';
+import { onMac } from '../../keyNames';
 import type { OverlayPrefs } from '../canvas/overlayPrefs';
 import { useLatest } from '../canvas/useLatest';
 import type { StageLayout } from '../stage/useStageLayout';
-import { isWholeWindowInteractive, overlayPresentation } from './overlayPresentation';
+import { isWholeWindowInteractive, layerNow, overlayPresentation } from './overlayPresentation';
 import { useOverlayFocus } from './useOverlayFocus';
 
 // What in a widget takes clicks. data-seekable is the now-playing seek bar; data-interactive opts in.
@@ -103,10 +104,10 @@ export function useOverlayWindow(options: Options) {
 	}, [worldRef, syncSoon]);
 
 	// --- how it presents itself --------------------------------------------------------------------
-	const present = useCallback(
-		() => applyOverlayPresentation(overlayPresentation({ windowed, layer, editMode }), layer),
-		[windowed, layer, editMode]
-	);
+	const present = useCallback(() => {
+		const now = layerNow(layer, editMode, onMac);
+		return applyOverlayPresentation(overlayPresentation({ windowed, layer: now, editMode }), now);
+	}, [windowed, layer, editMode]);
 	useEffect(() => {
 		void present();
 		syncRects();

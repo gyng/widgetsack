@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	overlayPresentation,
+	layerNow,
 	isWholeWindowInteractive,
 	isTextEntry,
 	insetVars,
@@ -49,6 +50,12 @@ describe('overlayPresentation', () => {
 			);
 			expect(isWholeWindowInteractive({ windowed: false, layer, editMode: false })).toBe(false);
 		}
+	});
+
+	it('editing lifts a Mac overlay above other windows, and Windows keeps its layer', () => {
+		expect(layerNow('bottom', true, true)).toBe('top');
+		expect(layerNow('bottom', false, true)).toBe('bottom');
+		expect(layerNow('bottom', true, false)).toBe('bottom');
 	});
 
 	it('edit mode makes any overlay whole-window interactive', () => {
