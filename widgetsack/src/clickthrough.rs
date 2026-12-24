@@ -5,8 +5,8 @@
 //! the click lands on the widget); otherwise it stays on (clicks pass through).
 
 use std::collections::HashMap;
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
@@ -39,9 +39,9 @@ impl ScreenRect {
     }
 }
 
-/// Interactive hit rects per overlay window label.
+/// Interactive hit rects per overlay window label, and the signal that some were added.
 #[derive(Default)]
-pub struct InteractiveRects(pub Mutex<HashMap<String, Vec<ScreenRect>>>);
+pub struct InteractiveRects(Mutex<HashMap<String, Vec<ScreenRect>>>, Condvar);
 
 /// Frontend → backend: the interactive widgets' screen rects for `label`. An empty
 /// list clears them (e.g. in edit mode, where the whole window is interactive).
@@ -94,6 +94,7 @@ fn store_rects(
         map.remove(&label);
     } else {
         map.insert(label, rects);
+        state.1.notify_one();
     }
 }
 
@@ -128,54 +129,73 @@ fn cursor_position<R: Runtime>(app: &AppHandle<R>) -> Option<(f64, f64)> {
     app.cursor_position().ok().map(|pos| (pos.x, pos.y))
 }
 
-/// Spawn the cursor watcher. Idles cheaply when no window has interactive rects;
-/// otherwise polls ~60 Hz and toggles each window's ignore-cursor-events only on
-/// transitions (entering/leaving that window's interactive rects).
+/// How often the cursor is read while it moves, and while it rests.
+const MOVING: Duration = Duration::from_millis(16);
+const RESTING: Duration = Duration::from_millis(50);
+/// The cursor rests once it has stayed put this long.
+const REST_AFTER: Duration = Duration::from_millis(500);
+
+/// PURE SEAM: the windows whose click-through must change for a cursor at `(x, y)`, with the new value.
+/// `ignoring` is what each window was last told.
+///
+/// A label that left the map (window destroyed / rects cleared) must not keep a cached verdict: a
+/// re-created window with the same label is born click-through and would otherwise never be told to
+/// take clicks while the cursor sits over a rect.
+fn transitions(
+    rects: &HashMap<String, Vec<ScreenRect>>,
+    ignoring: &mut HashMap<String, bool>,
+    (x, y): (f64, f64),
+) -> Vec<(String, bool)> {
+    ignoring.retain(|label, _| rects.contains_key(label));
+    let mut changes = Vec::new();
+    for (label, rects) in rects {
+        let ignore = !rects.iter().any(|r| r.contains(x, y));
+        if ignoring.get(label) != Some(&ignore) {
+            ignoring.insert(label.clone(), ignore);
+            changes.push((label.clone(), ignore));
+        }
+    }
+    changes
+}
+
+/// Spawn the cursor watcher. Waits while no window has interactive rects; otherwise reads the cursor
+/// up to 60 times a second and toggles each window's ignore-cursor-events only on transitions
+/// (entering/leaving that window's interactive rects).
 pub fn run_clickthrough_watcher<R: Runtime>(app: AppHandle<R>) {
     std::thread::spawn(move || {
+        let state = app.state::<InteractiveRects>();
+        // Recover a poisoned lock rather than panicking: a transient poison must not kill the watcher
+        // thread (which would silently break per-widget click-through).
+        let lock = || state.0.lock().unwrap_or_else(|e| e.into_inner());
         let mut ignoring: HashMap<String, bool> = HashMap::new();
+        let mut last = (f64::NAN, f64::NAN);
+        let mut moved = Instant::now();
         loop {
-            let map = {
-                let guard = app.state::<InteractiveRects>();
-                // Recover a poisoned lock rather than panicking — a transient poison must not kill
-                // the watcher thread (which would silently break per-widget click-through).
-                let map = guard.0.lock().unwrap_or_else(|e| e.into_inner());
-                map.clone()
-            };
-            if map.is_empty() {
+            let mut rects = lock();
+            while rects.is_empty() {
                 ignoring.clear();
-                std::thread::sleep(Duration::from_millis(200));
-                continue;
+                rects = state.1.wait(rects).unwrap_or_else(|e| e.into_inner());
             }
-            // A label that left the map (window destroyed / rects cleared) must not keep a cached
-            // "ignoring" verdict: a re-created window with the same label is born click-through and
-            // would otherwise get no set_ignore_cursor_events(false) while the cursor sits over a rect.
-            ignoring.retain(|label, _| map.contains_key(label));
-            std::thread::sleep(Duration::from_millis(16));
-
-            let Some((x, y)) = cursor_position(&app) else {
+            drop(rects);
+            std::thread::sleep(if moved.elapsed() < REST_AFTER {
+                MOVING
+            } else {
+                RESTING
+            });
+            let Some(cursor) = cursor_position(&app) else {
                 continue;
             };
-            // Re-read which labels still have rects: a rescue / whole-window-interactive call may have
-            // forgotten one during the sleep, and applying this stale snapshot's verdict would put
-            // click-through back on a window that was just made interactive.
-            let live: Vec<String> = {
-                let guard = app.state::<InteractiveRects>();
-                let map = guard.0.lock().unwrap_or_else(|e| e.into_inner());
-                map.keys().cloned().collect()
-            };
-            for (label, rects) in &map {
-                if !live.contains(label) {
-                    ignoring.remove(label);
-                    continue;
-                }
-                let over = rects.iter().any(|r| r.contains(x, y));
-                let want_ignore = !over;
-                if ignoring.get(label).copied() != Some(want_ignore) {
-                    if let Some(win) = app.get_webview_window(label) {
-                        let _ = win.set_ignore_cursor_events(want_ignore);
-                    }
-                    ignoring.insert(label.clone(), want_ignore);
+            if cursor != last {
+                last = cursor;
+                moved = Instant::now();
+            }
+            // Decided on the rects as they are now, after the sleep: a rescue / whole-window-interactive
+            // call may have forgotten a window meanwhile, and must not have click-through put back.
+            // Applied without the lock, which `store_rects` holds while it asks Tauri for a window.
+            let changes = transitions(&lock(), &mut ignoring, cursor);
+            for (label, ignore) in changes {
+                if let Some(win) = app.get_webview_window(&label) {
+                    let _ = win.set_ignore_cursor_events(ignore);
                 }
             }
         }
@@ -447,7 +467,8 @@ fn set_wallpaper_parent(_window: &tauri::WebviewWindow, _enabled: bool) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        InteractiveRects, ScreenRect, ShellProbe, WallpaperHost, store_rects, wallpaper_host,
+        InteractiveRects, ScreenRect, ShellProbe, WallpaperHost, store_rects, transitions,
+        wallpaper_host,
     };
 
     #[test]
@@ -526,6 +547,25 @@ mod tests {
         assert_eq!(state.0.lock().unwrap()["overlay-1"], vec![rect]);
         store_rects(&state, "overlay-1".into(), vec![], || true);
         assert!(state.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_window_is_told_once_and_again_after_it_was_forgotten() {
+        let rect = ScreenRect {
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+        };
+        let rects = std::collections::HashMap::from([("main".to_string(), vec![rect])]);
+        let mut ignoring = Default::default();
+        let mut at = |rects: &_, x| transitions(rects, &mut ignoring, (x, 5.0));
+        assert_eq!(at(&rects, 5.0), [("main".to_string(), false)]);
+        assert!(at(&rects, 6.0).is_empty());
+        assert_eq!(at(&rects, 50.0), [("main".to_string(), true)]);
+        // Forgotten, so what it was told no longer counts.
+        assert!(at(&Default::default(), 50.0).is_empty());
+        assert_eq!(at(&rects, 50.0), [("main".to_string(), true)]);
     }
 
     #[test]
