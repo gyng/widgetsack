@@ -1,4 +1,4 @@
-//! The configurable global edit-mode hotkey. The default stays `Ctrl+Alt+E`, but on Windows AltGr is
+//! The configurable global edit-mode hotkey. The default is `Ctrl+Alt+E` (`Ctrl+Alt+W` on macOS), but on Windows AltGr is
 //! reported as Ctrl+Alt, so that chord swallows AltGr+E (ę / €) system-wide on Polish, German, French
 //! and similar layouts. The accelerator lives in `prefs.json` (`AppPrefs::edit_hotkey`, update.rs);
 //! "Off" registers nothing. The studio changes it at runtime (`set_edit_hotkey`): the old shortcut is
@@ -18,7 +18,13 @@ use crate::{command, update};
 use widgetsack_core::log;
 
 /// The edit hotkey a fresh install (or an unreadable stored value) uses.
-pub const DEFAULT_EDIT_HOTKEY: &str = "Ctrl+Alt+E";
+/// Mirrors `defaultEditHotkey` in client/src/lib/core/editHotkey.ts: on a Mac, window managers such as
+/// Rectangle and Magnet already use Ctrl+Option+E.
+pub const DEFAULT_EDIT_HOTKEY: &str = if cfg!(target_os = "macos") {
+    "Ctrl+Alt+W"
+} else {
+    "Ctrl+Alt+E"
+};
 /// The stored value meaning "register no edit hotkey".
 pub const EDIT_HOTKEY_OFF: &str = "Off";
 
@@ -217,10 +223,18 @@ mod tests {
     }
 
     #[test]
-    fn default_is_ctrl_alt_e() {
+    fn the_default_is_valid_and_shared_with_the_client() {
+        let key = if cfg!(target_os = "macos") {
+            Code::KeyW
+        } else {
+            Code::KeyE
+        };
         assert_eq!(
             parse_edit_hotkey(DEFAULT_EDIT_HOTKEY),
-            Ok(chord(Modifiers::CONTROL | Modifiers::ALT, Code::KeyE))
+            Ok(Some(Shortcut::new(
+                Some(Modifiers::CONTROL | Modifiers::ALT),
+                key
+            )))
         );
     }
 

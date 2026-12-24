@@ -2,7 +2,7 @@
 // settings go. A pick shows on the canvas and the desktop at once; Save keeps it.
 import { useEffect, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
-import { DEFAULT_EDIT_HOTKEY } from '../core/editHotkey';
+import { defaultEditHotkey } from '../core/editHotkey';
 import { desktopWords } from '../core/platform';
 import { WELCOME_SETS, type WelcomeSet } from '../core/welcome';
 import { anyAppKeys, onMac } from '../keyNames';
@@ -40,7 +40,7 @@ type Props = {
 
 export default function Welcome({ welcome, onSave, onAgent }: Props) {
 	const { picked, pick, close } = welcome;
-	const [hotkey, setHotkey] = useState(DEFAULT_EDIT_HOTKEY);
+	const [hotkey, setHotkey] = useState(defaultEditHotkey(onMac));
 	useEffect(() => {
 		void getEditHotkey().then((status) => {
 			if (status) setHotkey(status.active ? status.hotkey : '');

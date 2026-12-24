@@ -6,7 +6,7 @@
 // (it live-reloads).
 import { useEffect, useMemo, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
-import { DEFAULT_EDIT_HOTKEY, editHotkeyLabel, type EditHotkeyStatus } from '../core/editHotkey';
+import { defaultEditHotkey, editHotkeyLabel, type EditHotkeyStatus } from '../core/editHotkey';
 import {
 	detectConflicts,
 	formatTrigger,
@@ -18,7 +18,7 @@ import {
 	type ControlOverrides,
 	type Trigger
 } from '../core/controls';
-import { anyAppKeys, keys } from '../keyNames';
+import { anyAppKeys, keys, onMac } from '../keyNames';
 import { Action, Actions, Label } from '../studio/kit';
 import { Line, Lines } from './settingsRows';
 
@@ -97,7 +97,7 @@ export default function ControlsPanel({ overrides, onRebind, onReset, onResetAll
 		};
 	}, []);
 	const globalShortcuts = [
-		{ ...EDIT_SHORTCUT, keys: editHotkey ? editHotkeyLabel(editHotkey) : DEFAULT_EDIT_HOTKEY },
+		{ ...EDIT_SHORTCUT, keys: editHotkey ? editHotkeyLabel(editHotkey) : defaultEditHotkey(onMac) },
 		...BUILTIN_SHORTCUTS
 	];
 	const all = listControls();

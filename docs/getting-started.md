@@ -25,7 +25,7 @@ See [Layout and My widgets](studio-workflows.md) for rows, columns, grids and re
 
 ## Edit on the desktop
 
-Press **Ctrl+Alt+E** to turn desktop edit mode on or off, from any app. To change the shortcut or turn it off,
+Press **Ctrl+Alt+E** (**Ctrl+Option+W** on a Mac) to turn desktop edit mode on or off, from any app. To change the shortcut or turn it off,
 open **Settings**, **Edit shortcut**. On some keyboard layouts AltGr is the same as Ctrl+Alt, so the default can
 block characters such as ę or €.
 

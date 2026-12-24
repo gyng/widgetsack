@@ -159,7 +159,7 @@ function EditHotkeySetting() {
 			<Field
 				label="Edit shortcut"
 				help={
-					status?.hotkey === DEFAULT_EDIT_HOTKEY
+					!onMac && status?.hotkey === DEFAULT_EDIT_HOTKEY
 						? 'Edits widgets on the desktop, from any app. If AltGr no longer types ę or €, pick another.'
 						: 'Edits widgets on the desktop, from any app.'
 				}
@@ -167,7 +167,7 @@ function EditHotkeySetting() {
 				{status ? (
 					<Select
 						value={status.hotkey}
-						options={editHotkeyOptions(status.hotkey).map((o) => ({
+						options={editHotkeyOptions(status.hotkey, onMac).map((o) => ({
 							...o,
 							label: anyAppKeys(o.label)
 						}))}

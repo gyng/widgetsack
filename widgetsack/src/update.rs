@@ -407,10 +407,10 @@ mod tests {
         assert!(parse_prefs(r#"{"update_check":true}"#).update_check);
         // Unknown fields (a newer build's prefs) are ignored, not fatal.
         assert!(parse_prefs(r#"{"update_check":true,"future":1}"#).update_check);
-        // A prefs file from before the edit-hotkey setting keeps the Ctrl+Alt+E default.
+        // A prefs file from before the edit-hotkey setting keeps the default.
         assert_eq!(
             parse_prefs(r#"{"update_check":true}"#).edit_hotkey,
-            "Ctrl+Alt+E"
+            crate::hotkey::DEFAULT_EDIT_HOTKEY
         );
         assert_eq!(parse_prefs(r#"{"edit_hotkey":"Off"}"#).edit_hotkey, "Off");
         assert!(!tray_label_off().enabled);

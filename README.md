@@ -40,7 +40,7 @@ Drag widgets where you want them. Add more from the list. Select one to change w
 </p>
 
 Changes show on your desktop as you make them. **Save** keeps them and **Revert** goes back. Each monitor has
-its own layout. To edit right on the desktop, press **Ctrl+Alt+E**.
+its own layout. To edit right on the desktop, press **Ctrl+Alt+E**, or **Ctrl+Option+W** on a Mac.
 
 ## Change the look
 

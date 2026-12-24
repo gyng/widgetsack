@@ -16,6 +16,7 @@ import {
 	type AppUpdate,
 	type AppUpdateWire
 } from './core/updateNotice';
+import { onMac } from './keyNames';
 import { editExitKeys, type EditHotkeyStatus } from './core/editHotkey';
 import { COMMANDS, EVENTS } from './bridge/contract';
 
@@ -98,7 +99,7 @@ export function useEditExitKeys(enabled = true): string {
 			alive = false;
 		};
 	}, [enabled]);
-	return editExitKeys(status);
+	return editExitKeys(status, onMac);
 }
 
 /** Open a project release page in the default browser (backend `open_url`, ShellExecuteW). The
