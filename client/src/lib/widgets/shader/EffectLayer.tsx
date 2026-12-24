@@ -28,7 +28,7 @@ import { frameLoop } from './frameLoop';
 import { loadPicture, paintPicture, samplePicture, type LoadedPicture } from './picture';
 import { registerStill } from './stills';
 import { setTone } from './tone';
-import './shaderLayer.css';
+import './ShaderLayer.css';
 
 /** Looking up where the widgets are costs layout, and they rarely move. */
 const LOOK_EVERY = 250;

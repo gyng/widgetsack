@@ -23,7 +23,7 @@ import { frameLoop } from './frameLoop';
 import { MAX_WAVES, ShaderRenderer, type Wave } from './renderer';
 import { registerStill } from './stills';
 import { TRACE_EVENT } from './traces';
-import './shaderLayer.css';
+import './ShaderLayer.css';
 
 /** Reading the page costs layout: at most this often, in ms. Dragging still looks continuous. */
 const READ_EVERY = 33;
