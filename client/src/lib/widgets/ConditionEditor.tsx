@@ -3,7 +3,7 @@
 // See core/condition.ts for the schema and how it is evaluated.
 import { COMPARE_OPS, type CompareOp, type Condition } from '../core/condition';
 import { Field, Input, Switch } from '../studio/kit';
-import Select from './Select';
+import Select, { type SelectOption } from './Select';
 
 const OP_LABELS: Record<CompareOp, string> = {
 	'>': 'Greater than',
@@ -16,7 +16,7 @@ const OP_LABELS: Record<CompareOp, string> = {
 
 type Props = {
 	value?: Condition;
-	sensors?: string[];
+	sensors?: SelectOption[];
 	onChange: (condition: Condition | undefined) => void;
 	dirty?: boolean;
 };
@@ -26,9 +26,8 @@ export default function ConditionEditor({ value, sensors = [], onChange, dirty }
 
 	const setKind = (kind: string) => {
 		if (kind === 'always') onChange(undefined);
-		// A sensor condition needs a real sensor: with none, it would be dropped on the next load.
-		else if (kind === 'sensor' && sensors.length > 0)
-			onChange({ kind: 'sensor', sensorId: sensors[0], op: '>', value: '', negate });
+		else if (kind === 'sensor')
+			onChange({ kind: 'sensor', sensorId: sensors[0].value, op: '>', value: '', negate });
 		else onChange(value ? { kind: 'appOpen', negate } : { kind: 'appOpen' });
 	};
 
@@ -60,7 +59,10 @@ export default function ConditionEditor({ value, sensors = [], onChange, dirty }
 					options={[
 						{ value: 'always', label: 'Always' },
 						{ value: 'appOpen', label: 'When an app is open' },
-						{ value: 'sensor', label: 'By a sensor value' }
+						// Needs a real sensor: with none, it would be dropped on the next load.
+						...(sensors.length || value?.kind === 'sensor'
+							? [{ value: 'sensor', label: 'By a sensor value' }]
+							: [])
 					]}
 					onChange={setKind}
 					aria-label="condition type"
@@ -88,7 +90,7 @@ export default function ConditionEditor({ value, sensors = [], onChange, dirty }
 					<Field label="Sensor">
 						<Select
 							value={value.sensorId}
-							options={sensors.map((s) => ({ value: s, label: s }))}
+							options={sensors}
 							placeholder="Pick a sensor"
 							onChange={(sensorId) => onChange({ ...value, sensorId })}
 							aria-label="condition sensor"

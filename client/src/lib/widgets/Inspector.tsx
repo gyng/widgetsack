@@ -342,6 +342,7 @@ export default function Inspector({
 								box={containerBox}
 								isGridCell={isGridCell}
 								sensors={sensors}
+								sensorMeta={sensorMeta}
 								code={code}
 								onAddInside={() => {
 									onSetAddTarget?.(container.id);

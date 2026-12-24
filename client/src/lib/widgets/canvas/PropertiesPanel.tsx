@@ -97,17 +97,17 @@ export default function PropertiesPanel(props: PropertiesProps) {
 }
 
 /** The sensors to choose from, and names for them: "Kitchen Light" and not ha.light.kitchen. A catalog
- * walk, so only while there is a widget to pick one for, and afresh for each. */
-function useSensorChoices(widgetId: string | null, hub: TelemetryHub) {
+ * walk, so only while something that can use one is selected, and afresh for each. */
+function useSensorChoices(id: string | null, hub: TelemetryHub) {
 	return useMemo(() => {
-		if (widgetId === null) return { sensors: [], sensorMeta: {} };
+		if (id === null) return { sensors: [], sensorMeta: {} };
 		const entries = sourceCatalogEntries();
 		const named = entries.filter((e) => e.label || e.unit);
 		return {
 			sensors: sensorCatalog([...hub.sensorIds(), ...entries.map((e) => e.id)]),
 			sensorMeta: Object.fromEntries(named.map(({ id, label, unit }) => [id, { label, unit }]))
 		};
-	}, [widgetId, hub]);
+	}, [id, hub]);
 }
 
 function One(props: PropertiesProps): ReactNode {
@@ -125,7 +125,7 @@ function One(props: PropertiesProps): ReactNode {
 	const saved = compare && selectedId ? lookup(selectedId, compare.monitor) : null;
 	const base = parts(saved);
 
-	const choices = useSensorChoices(widget ? selectedId : null, hub);
+	const choices = useSensorChoices(widget || container ? selectedId : null, hub);
 	const placement = !selectedId
 		? null
 		: monitor.floating.some((l) => l.id === selectedId)

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import ConditionEditor from './ConditionEditor';
 import type { Condition } from '../core/condition';
 
+const CPU = { value: 'cpu.total', label: 'CPU load' };
 const pick = (name: string, option: string) => {
 	fireEvent.click(screen.getByRole('combobox', { name }));
 	fireEvent.click(screen.getByText(option, { selector: '.np-select-opt-label' }));
@@ -43,7 +44,7 @@ describe('ConditionEditor', () => {
 	it('switching to a sensor condition seeds a sensor shape, keeping negate', () => {
 		const onChange = vi.fn();
 		const value: Condition = { kind: 'appOpen', matchExe: 'a.exe', negate: true };
-		render(<ConditionEditor value={value} sensors={['cpu.total']} onChange={onChange} />);
+		render(<ConditionEditor value={value} sensors={[CPU]} onChange={onChange} />);
 		pick('condition type', 'By a sensor value');
 		expect(onChange).toHaveBeenCalledWith({
 			kind: 'sensor',
@@ -57,7 +58,7 @@ describe('ConditionEditor', () => {
 	it('renders sensor fields and commits the value on blur', () => {
 		const onChange = vi.fn();
 		const value: Condition = { kind: 'sensor', sensorId: 'cpu.total', op: '>', value: '' };
-		render(<ConditionEditor value={value} sensors={['cpu.total']} onChange={onChange} />);
+		render(<ConditionEditor value={value} sensors={[CPU]} onChange={onChange} />);
 		const val = screen.getByLabelText('Value');
 		fireEvent.change(val, { target: { value: '80' } });
 		fireEvent.blur(val);
@@ -69,18 +70,13 @@ describe('ConditionEditor', () => {
 		});
 	});
 
-	it('does not switch to a sensor condition when no sensors exist (avoids losing the condition)', () => {
-		const onChange = vi.fn();
-		render(
-			<ConditionEditor
-				value={{ kind: 'appOpen', matchExe: 'a.exe' }}
-				sensors={[]}
-				onChange={onChange}
-			/>
-		);
-		pick('condition type', 'By a sensor value');
-		// Never emits a sensor condition with an empty sensorId (which would be dropped on reload).
-		for (const call of onChange.mock.calls) expect(call[0]?.kind).not.toBe('sensor');
+	it('offers a sensor condition only when there is a sensor for it', () => {
+		render(<ConditionEditor onChange={() => undefined} />);
+		fireEvent.click(screen.getByRole('combobox', { name: 'condition type' }));
+		expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+			'Always',
+			'When an app is open'
+		]);
 	});
 
 	it('commits a window-title match on blur, and clears it to undefined when emptied', () => {
@@ -121,9 +117,13 @@ describe('ConditionEditor', () => {
 		const onChange = vi.fn();
 		const value: Condition = { kind: 'sensor', sensorId: 'cpu.total', op: '>', value: '' };
 		render(
-			<ConditionEditor value={value} sensors={['cpu.total', 'gpu.total']} onChange={onChange} />
+			<ConditionEditor
+				value={value}
+				sensors={[CPU, { value: 'gpu.total', label: 'GPU load' }]}
+				onChange={onChange}
+			/>
 		);
-		pick('condition sensor', 'gpu.total');
+		pick('condition sensor', 'GPU load');
 		expect(onChange).toHaveBeenCalledWith({ ...value, sensorId: 'gpu.total' });
 
 		onChange.mockClear();

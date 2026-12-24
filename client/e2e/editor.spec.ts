@@ -283,3 +283,18 @@ test('a small window aims the catalog at a row, and still announces the save sta
 	await expect(leftColumn(page)).toContainText(/Adding (in)?to/i);
 	await expect(page.locator('.st-bottom').getByRole('status')).toContainText('until you save');
 });
+
+test('a row can be shown by a sensor value', async ({ page }) => {
+	const child = { id: 'inner', kind: 'row', children: [] };
+	const root = { id: 'root', kind: 'col', children: [child] };
+	const layout = { version: 2, monitors: { default: { root, floating: [] } } };
+	await page.goto(`/?mockLayout=${encodeURIComponent(JSON.stringify(layout))}`);
+	await row(page, /^Row/).click();
+	await openPart(properties(page), 'Visibility');
+	await properties(page).getByRole('combobox', { name: 'condition type' }).click();
+	await page.getByRole('option', { name: 'By a sensor value' }).click();
+	const sensor = properties(page).getByRole('combobox', { name: 'condition sensor' });
+	await expect(sensor).toBeVisible();
+	await sensor.click();
+	expect(await page.getByRole('option').count()).toBeGreaterThan(5);
+});
