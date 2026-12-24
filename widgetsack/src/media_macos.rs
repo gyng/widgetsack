@@ -3,7 +3,7 @@
 //! macOS closed its system-wide now-playing interface to other apps in 15.4, so this asks each player
 //! through its public AppleScript interface. The first request makes macOS ask the user whether
 //! widgetsack may control that player. To never prompt (or poll) needlessly, a player is only asked
-//! while it is already running AND a saved layout contains a now-playing widget.
+//! while it is already running AND a saved layout or the menu bar panel contains a now-playing widget.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -282,11 +282,11 @@ async fn fetch_cover(player: Player, track: &Track) -> Option<ImageWrapper> {
     Some(ImageWrapper::new(content_type.into(), bytes))
 }
 
-fn layout_wants_media(app: &AppHandle) -> bool {
-    crate::file_io::config_root(app)
-        .ok()
-        .and_then(|dir| std::fs::read_to_string(dir.join("widgets.json")).ok())
-        .is_some_and(|layout| layout.contains("\"nowplaying\""))
+/// PURE SEAM: whether a layout, or the panel under the menu bar icon, contains a now-playing widget.
+fn wants_media(dir: &std::path::Path) -> bool {
+    ["widgets.json", "menubar.json"].iter().any(|file| {
+        std::fs::read_to_string(dir.join(file)).is_ok_and(|text| text.contains("\"nowplaying\""))
+    })
 }
 
 /// What was last reported for one player.
@@ -302,7 +302,8 @@ pub async fn run(app: AppHandle, _source: SessionSource, tx: mpsc::Sender<NpSess
     let mut sessions = [Session::default(), Session::default()];
     while !tx.is_closed() {
         let running = Player::ALL.map(Player::is_running);
-        let wanted = running.contains(&true) && layout_wants_media(&app);
+        let wanted = running.contains(&true)
+            && crate::file_io::config_root(&app).is_ok_and(|dir| wants_media(&dir));
         for ((player, session), running) in Player::ALL.into_iter().zip(&mut sessions).zip(running)
         {
             poll(player, session, running && wanted, &tx).await;
@@ -440,6 +441,17 @@ mod tests {
 
     fn reply(fields: [&str; 11]) -> String {
         format!("{}\n", fields.join("\u{1f}"))
+    }
+
+    #[test]
+    fn players_are_asked_only_when_a_widget_shows_them() {
+        let dir = std::env::temp_dir().join(format!("widgetsack-media-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("widgets.json"), r#"{ "type": "clock" }"#).unwrap();
+        assert!(!wants_media(&dir));
+        std::fs::write(dir.join("menubar.json"), r#"{ "type": "nowplaying" }"#).unwrap();
+        assert!(wants_media(&dir));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

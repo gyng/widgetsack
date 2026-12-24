@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
-use tauri::{AppHandle, Listener, Manager, PhysicalPosition, Rect, WebviewUrl, WindowEvent};
+use tauri::{AppHandle, Listener, Manager, Rect, WebviewUrl, WindowEvent};
 
 use crate::{bridge, log, sensors};
 
@@ -95,27 +95,62 @@ impl MenuBar {
     }
 }
 
-/// PURE SEAM: a reading short enough for the menu bar. Units follow the sensor id's naming.
+/// PURE SEAM: a reading short enough for the menu bar. What each id means follows
+/// `guessSensorFormat` and `guessSensorUnit` in client/src/lib/core/format.ts. Only our own ids say
+/// anything: "ha.sensor.backup" is not a transfer rate.
 fn format_value(sensor: &str, value: f64) -> String {
+    let (source, name) = sensor.split_once('.').unwrap_or((sensor, ""));
     let ends = |suffixes: &[&str]| suffixes.iter().any(|suffix| sensor.ends_with(suffix));
-    if ends(&["down", "up", ".read", ".write"]) {
-        return format!("{}/s", bytes(value));
-    }
-    if ends(&[".temp"]) {
-        return format!("{value:.0}°");
-    }
-    if ends(&[".bytes", ".total", ".free", ".available", "vram.used"]) && sensor != "cpu.total"
-        || sensor.starts_with("disk.") && ends(&[".used"])
-    {
-        return bytes(value);
-    }
-    if ends(&[".pct", ".percent", ".util"]) || ["cpu.total", "mem.used"].contains(&sensor) {
-        return format!("{value:.0}%");
+    let hardware = [
+        "cpu", "mem", "swap", "gpu", "disk", "net", "host", "battery",
+    ]
+    .contains(&source)
+        && !name.starts_with("ping.")
+        && !name.starts_with("conn.");
+    if hardware {
+        match sensor {
+            "net.down" | "net.up" | "net.total" | "net.linkspeed.rx" | "net.linkspeed.tx" => {
+                return format!("{}/s", bytes(value));
+            }
+            "cpu.total" | "mem.used" | "swap.used" | "gpu.util" | "gpu.vram" | "gpu.mem.util"
+            | "gpu.fan" | "battery.percent" | "net.wifi.signal" => return format!("{value:.0}%"),
+            "host.uptime" | "host.idle" | "battery.time" => return duration(value),
+            "gpu.temp" => return format!("{value:.0}°"),
+            "gpu.power" | "gpu.power.limit" => return format!("{value:.0}W"),
+            "gpu.clock.core" | "gpu.clock.mem" => return format!("{value:.0}MHz"),
+            "net.wifi.rssi" => return format!("{value:.0}dBm"),
+            _ if ends(&[".read", ".write"]) => return format!("{}/s", bytes(value)),
+            _ if ends(&[".pct"]) => return format!("{value:.0}%"),
+            _ if ends(&[".freq", "cpu.freq.current", "cpu.freq.max"]) => {
+                return format!("{value:.0}MHz");
+            }
+            _ if sensor.starts_with("cpu.core.") => return format!("{value:.0}%"),
+            _ if ends(&[".total", ".free", ".available", ".used", ".used.bytes"])
+                || ["mem.commit.", "mem.cached", "mem.kernel."]
+                    .iter()
+                    .any(|prefix| sensor.starts_with(prefix)) =>
+            {
+                return bytes(value);
+            }
+            _ => {}
+        }
     }
     if value.fract() == 0.0 {
         format!("{value:.0}")
     } else {
         format!("{value:.1}")
+    }
+}
+
+/// The two largest units: "3d 4h", "2h 5m", "45s".
+fn duration(seconds: f64) -> String {
+    let seconds = seconds.max(0.0) as u64;
+    let (days, hours, minutes) = (seconds / 86_400, seconds / 3_600 % 24, seconds / 60 % 60);
+    match (days, hours, minutes) {
+        (0, 0, 0) => format!("{seconds}s"),
+        (0, 0, m) => format!("{m}m"),
+        (0, h, m) => format!("{h}h {m}m"),
+        (d, h, _) => format!("{d}d {h}h"),
     }
 }
 
@@ -168,6 +203,22 @@ fn panel_height(widgets: &[PanelWidget]) -> f64 {
         .map(|widget| widget.height.clamp(20.0, 600.0) + PANEL_GAP)
         .sum();
     content + 2.0 * PANEL_PADDING + PANEL_FOOTER
+}
+
+/// A display in points, the unit all displays share.
+#[derive(Clone, Copy, Debug)]
+struct Display {
+    scale: f64,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl Display {
+    fn contains(&self, (x, y): (f64, f64)) -> bool {
+        (self.x..self.x + self.width).contains(&x) && (self.y..self.y + self.height).contains(&y)
+    }
 }
 
 /// PURE SEAM: the panel's top-left, centred under the icon and kept on its display.
@@ -297,29 +348,53 @@ fn show_panel(
         Some(panel) => panel,
         None => build_panel(app)?,
     };
-    let (at, size) = (
-        icon.position.to_physical::<f64>(1.0),
-        icon.size.to_physical::<f64>(1.0),
-    );
-    let monitor = app
-        .monitor_from_point(at.x + size.width / 2.0, at.y)?
-        .or(app.primary_monitor()?);
-    let (scale, screen, screen_height) = monitor.map_or((1.0, (0.0, f64::MAX), f64::MAX), |m| {
-        (
-            m.scale_factor(),
-            (f64::from(m.position().x), f64::from(m.size().width)),
-            f64::from(m.size().height) / m.scale_factor(),
-        )
-    });
+    // Positions are scaled by the display they are on, which does not compare across displays of
+    // different scales. Points do, and the cursor is on the icon that was just pressed.
+    let cursor = crate::macos::cursor_position().unwrap_or_default();
+    let displays: Vec<Display> = app
+        .available_monitors()?
+        .iter()
+        .map(|m| {
+            let scale = m.scale_factor();
+            let (at, size) = (m.position(), m.size());
+            Display {
+                scale,
+                x: f64::from(at.x) / scale,
+                y: f64::from(at.y) / scale,
+                width: f64::from(size.width) / scale,
+                height: f64::from(size.height) / scale,
+            }
+        })
+        .collect();
+    let display = displays
+        .iter()
+        .find(|display| display.contains(cursor))
+        .or(displays.first())
+        .copied()
+        .unwrap_or(Display {
+            scale: 1.0,
+            x: 0.0,
+            y: 0.0,
+            width: f64::MAX,
+            height: f64::MAX,
+        });
+    let at = icon.position.to_physical::<f64>(1.0);
+    let size = icon.size.to_physical::<f64>(1.0);
+    let points = |value: f64| value / display.scale;
     // Leave room for the menu bar and a margin; the panel scrolls past that.
-    let height = height.min(screen_height - 80.0);
+    let height = height.min(display.height - 80.0);
     panel.set_size(tauri::LogicalSize::new(PANEL_WIDTH, height))?;
     let (x, y) = panel_position(
-        (at.x, at.y, size.width, size.height),
-        PANEL_WIDTH * scale,
-        screen,
+        (
+            points(at.x),
+            points(at.y),
+            points(size.width),
+            points(size.height),
+        ),
+        PANEL_WIDTH,
+        (display.x, display.width),
     );
-    panel.set_position(PhysicalPosition::new(x, y + 4.0 * scale))?;
+    panel.set_position(tauri::LogicalPosition::new(x, y + 4.0))?;
     panel.show()?;
     panel.set_focus()
 }
@@ -373,6 +448,9 @@ fn check(config: &Config) -> Result<(), String> {
 /// Write `config`, or go back to the defaults without one. A file that cannot be read was edited by
 /// hand, so it is kept as `menubar.json.bak` rather than lost.
 fn store(dir: &std::path::Path, config: Option<&Config>) -> Result<(), String> {
+    if let Some(config) = config {
+        check(config)?;
+    }
     let path = dir.join("menubar.json");
     if let Ok(text) = std::fs::read_to_string(&path)
         && serde_json::from_str::<Config>(&text).is_err()
@@ -381,7 +459,6 @@ fn store(dir: &std::path::Path, config: Option<&Config>) -> Result<(), String> {
     }
     match config {
         Some(config) => {
-            check(config)?;
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
             crate::file_io::atomic_write(&path, &text)
@@ -433,6 +510,20 @@ mod tests {
             ("disk.system.used.pct", 57.0, "57%"),
             ("gpu.util", 33.0, "33%"),
             ("ha.sensor.room", 21.45, "21.4"),
+            ("ha.sensor.backup", 3.0, "3"),
+            ("mqtt.energy.total", 12.5, "12.5"),
+            ("net.ping.1.1.1.1.up", 1.0, "1"),
+            ("net.conn.established", 12.0, "12"),
+            ("swap.used", 40.0, "40%"),
+            ("gpu.vram", 40.0, "40%"),
+            ("gpu.power", 87.4, "87W"),
+            ("cpu.core.3", 9.0, "9%"),
+            ("cpu.core.3.freq", 3200.0, "3200MHz"),
+            ("mem.cached", 2048.0, "2K"),
+            ("host.uptime", 273_600.0, "3d 4h"),
+            ("host.uptime", 7_500.0, "2h 5m"),
+            ("battery.time", 1_800.0, "30m"),
+            ("host.idle", 45.0, "45s"),
         ] {
             assert_eq!(format_value(sensor, value), text, "{sensor}");
         }

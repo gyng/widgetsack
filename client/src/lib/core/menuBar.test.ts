@@ -49,6 +49,8 @@ describe('menu bar', () => {
 		]);
 		const two = addPanelWidget([{ ...one[0], id: 'widget2' }], 'gauge');
 		expect(two[1]).toMatchObject({ id: 'widget3', type: 'gauge', sensor: 'cpu.total' });
+		expect(addPanelWidget([], 'sparkline')[0].sensor).toBe('cpu.total');
+		expect(addPanelWidget([], 'clock')[0].sensor).toBeUndefined();
 		expect(addPanelWidget([], 'from-a-plugin')[0].height).toBe(60);
 	});
 

@@ -89,7 +89,7 @@ export function addPanelWidget(
 	while (widgets.some(({ id }) => id === `widget${n}`)) n++;
 	const meta = getMeta(type);
 	const widget: MenuBarWidget = { type, height: meta?.defaultSize?.h ?? 60, config: {} };
-	if ((meta?.binds ?? 'scalar') === 'scalar') widget.sensor = 'cpu.total';
+	if (['scalar', 'series'].includes(meta?.binds ?? 'scalar')) widget.sensor = 'cpu.total';
 	return [
 		...widgets,
 		{ ...widget, height: panelFit(widget, read) ?? widget.height, id: `widget${n}` }
