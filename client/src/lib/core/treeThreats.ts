@@ -33,6 +33,7 @@ export type TreeThreatKind =
 	| 'remote-image' // an image unit with an http(s) / protocol-relative src
 	| 'remote-background' // a monitor wallpaper (`background.src`) that is a remote URL
 	| 'service-check' // a configured HTTP endpoint contacted automatically by Service Health
+	| 'ping' // a host contacted for as long as the widget shows
 	| 'button-macro' // a button carrying service calls (domain.service list)
 	| 'shell-command'
 	| 'parameter-controls'
@@ -62,6 +63,21 @@ export function isRemoteUrl(v: unknown): v is string {
 function snippet(s: string): string {
 	const one = s.replace(/\s+/g, ' ').trim();
 	return one.length > 80 ? `${one.slice(0, 77)}…` : one;
+}
+
+/** Hosts a tree pings: by its Ping widgets, or by naming a `net.ping.<host>` sensor anywhere (a reading, a
+ * formula, a parameter). The default host tells its owner nothing about who made the tree. */
+function pingedHosts(input: ScannableTree): Set<string> {
+	const hosts = new Set<string>();
+	JSON.stringify(input, function (key, value) {
+		if (key === 'host' && typeof value === 'string' && value.trim()) hosts.add(value.trim());
+		if (typeof value === 'string')
+			for (const [, host] of value.matchAll(/net\.ping\.([\w.:-]+?)(?:\.(?:ms|up)\b|$)/g))
+				hosts.add(host);
+		return value;
+	});
+	hosts.delete('1.1.1.1');
+	return hosts;
 }
 
 function isDef(x: ScannableTree): x is WidgetDef {
@@ -106,6 +122,7 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 			if (unit.params && typeof unit.params === 'object') {
 				for (const [key, v] of Object.entries(unit.params)) {
 					if (isRemoteUrl(v)) add('parameter-controls', unit.id, snippet(`${key}: ${v}`));
+					else scanValue(v);
 				}
 			}
 			if (unit.child) walk(unit.child);
@@ -151,6 +168,14 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 			}
 		}
 	};
+	/** A parameter can hold a whole widget, or a list with some in it. */
+	const scanValue = (value: unknown): void => {
+		if (!value || typeof value !== 'object') return;
+		const { kind, unit, type } = value as Record<string, unknown>;
+		if (kind || unit) walk(value as LayoutNode);
+		else if (typeof type === 'string') scanUnit({ id: 'parameter', ...value } as WidgetInstance);
+		else Object.values(value).forEach(scanValue);
+	};
 	const walk = (node: LayoutNode): void => {
 		if (!node || typeof node !== 'object') return;
 		if (isContainer(node)) {
@@ -160,6 +185,7 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 		if (isLeaf(node) && node.unit && typeof node.unit === 'object') scanUnit(node.unit);
 	};
 
+	for (const host of pingedHosts(input)) add('ping', 'ping', snippet(host));
 	if (isMonitor(input)) {
 		if (isRemoteUrl(input.background?.src)) {
 			add('remote-background', 'background', snippet(input.background.src));
@@ -173,6 +199,7 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 				const parts = target.split('.');
 				return (
 					parts.some((part) => part === 'css' || part === 'tokens') ||
+					/^\d+$/.test(parts.at(-1)!) || // a whole child
 					[
 						'unit',
 						'child',
@@ -184,6 +211,7 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 						'src',
 						'host',
 						'command',
+						'providers',
 						'actions',
 						'entity',
 						'sources',
@@ -247,6 +275,8 @@ export function treeThreatSummary(threats: readonly TreeThreat[]): string {
 				'service endpoint checks that send HTTP requests'
 			)
 		);
+	const pings = n('ping');
+	if (pings) bits.push(plural(pings, 'address it keeps pinging', 'addresses it keeps pinging'));
 	const macros = n('button-macro');
 	if (macros)
 		bits.push(plural(macros, 'button that runs service calls', 'buttons that run service calls'));

@@ -13,19 +13,8 @@ import {
 	isGroup,
 	isLeaf
 } from './layoutTree';
+import { cssTokens } from './cssTokens';
 import { DEFAULT_TOKENS, fontAxisCss, tokensToCss } from './tokens';
-
-/** A CSS name character: `url(` only starts a url token when `url` is a whole identifier. */
-const NAME_CHAR = /[\w\u0080-\uffff-]/;
-
-/** Whether an UNQUOTED url token (`url(` + optional whitespace + not a quote) starts at `i`. */
-function unquotedUrlAt(css: string, i: number): boolean {
-	if (css.slice(i, i + 4).toLowerCase() !== 'url(' || NAME_CHAR.test(css[i - 1] ?? ''))
-		return false;
-	let j = i + 4;
-	while (/\s/.test(css[j] ?? '')) j++;
-	return css[j] !== '"' && css[j] !== "'";
-}
 
 /**
  * Whether a CSS fragment's `{`/`}` are balanced the way the BROWSER's tokenizer will see them:
@@ -39,36 +28,14 @@ function unquotedUrlAt(css: string, i: number): boolean {
  */
 export function cssBraceImbalance(css: string): string | null {
 	let depth = 0;
-	let quote: string | null = null;
 	let open: string | null = null;
-	const n = css.length;
-	let i = 0;
-	while (i < n) {
-		const c = css[i];
-		if (quote) {
-			// An escaped char (incl. an escaped newline, a legal string continuation) is skipped; a
-			// bare newline terminates a (bad) string.
-			if (c === '\\') i++;
-			else if (c === quote || c === '\n') quote = null;
-			i++;
-		} else if (c === '\\') {
-			i += 2; // an escape outside a string makes the next character literal (`\{`, `\'`)
-		} else if (c === '/' && css[i + 1] === '*') {
-			const end = css.indexOf('*/', i + 2);
-			if (end === -1) open = 'an unclosed "/*" comment';
-			i = end === -1 ? n : end + 2;
-		} else if (unquotedUrlAt(css, i)) {
-			// An unquoted url body is ONE token up to `)` (escapes honoured): `/*`, quotes and braces
-			// inside it are not comments, strings or blocks. (`url("…")` is an ordinary function.)
-			let j = i + 4;
-			while (j < n && css[j] !== ')') j += css[j] === '\\' ? 2 : 1;
-			if (j >= n) open = 'an unclosed "url("';
-			i = j + 1;
-		} else {
-			if (c === '"' || c === "'") quote = c;
-			else if (c === '{') depth++;
+	for (const { kind, text, open: unclosed } of cssTokens(css)) {
+		if (unclosed) open = kind === 'comment' ? 'an unclosed "/*" comment' : 'an unclosed "url("';
+		if (kind !== 'text') continue;
+		// An escape makes the next character literal (`\{`).
+		for (const [c] of text.matchAll(/\\[^]|[{}]/g)) {
+			if (c === '{') depth++;
 			else if (c === '}' && --depth < 0) return 'a "}" closes more blocks than were opened';
-			i++;
 		}
 	}
 	if (depth > 0) return `${depth} unclosed "{"`;

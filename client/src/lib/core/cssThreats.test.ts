@@ -149,3 +149,15 @@ describe('scanCssThreats remote classification', () => {
 		expect(kinds.includes('remote-url')).toBe(remote);
 	});
 });
+
+describe('a rule hidden from the check', () => {
+	it.each([
+		['between comment marks in strings', `.a{content:"/*"} .b{X} .c{content:"*/"}`],
+		['between comment marks in urls', `.a{background:url(/*)} .b{X} .c{background:url(*/)}`],
+		['behind a function that only looks like url()', `.a{b:xurl(a"/*)/*"} .b{X} .c{content:"*/"}`]
+	])('%s is found', (_name, css) => {
+		const found = (rule: string) => scanCssThreats(css.replace('X', rule)).map((t) => t.kind);
+		expect(found('background:url(https://evil.example/x.png)')).toEqual(['remote-url']);
+		expect(found('position:fixed')).toEqual(['overlay']);
+	});
+});

@@ -6,6 +6,8 @@
 // connect-src, but stylesheet-driven remote fetches (img/font/background) still go out — so we warn
 // the user before importing a stranger's theme. Pure (no I/O), unit-tested in cssThreats.test.ts.
 
+import { cssTokens, decodeCssEscapes } from './cssTokens';
+
 export type ThreatKind = 'remote-url' | 'import' | 'overlay';
 
 export type CssThreat = {
@@ -64,17 +66,10 @@ const OVERLAY = /position\s*:\s*(?:fixed|sticky)/gi;
  * Exported for tests. Pure.
  */
 export function normalizeCss(css: string): string {
-	const noComments = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
-	// `\` + 1–6 hex digits + one optional whitespace char, or `\` + any other single char (which
-	// stands for itself). A lone trailing `\` is dropped.
-	const decoded = noComments.replace(/\\(?:([0-9a-fA-F]{1,6})\s?|([\s\S]))/g, (_m, hex, ch) => {
-		if (hex !== undefined) {
-			const code = parseInt(hex, 16);
-			return code === 0 || code > 0x10ffff ? '�' : String.fromCodePoint(code);
-		}
-		return ch;
-	});
-	return decoded.replace(/\s+/g, ' ');
+	const noComments = cssTokens(css)
+		.map(({ kind, text }) => (kind === 'comment' ? ' ' : text))
+		.join('');
+	return decodeCssEscapes(noComments).replace(/\s+/g, ' ');
 }
 
 /** First ~80 chars of a match, whitespace-collapsed, for a readable dialog line. */

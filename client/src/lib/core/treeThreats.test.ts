@@ -452,4 +452,46 @@ describe('remote URL classification (non-canonical forms the webview still resol
 			{ kind: 'parameter-controls', id: 'g', detail: 'src: https:evil.example/b.png' }
 		]);
 	});
+	it('finds widgets hidden in the parameters of a group', () => {
+		const page = { id: 'x', unit: unit('x', 'iframe', { url: 'https://evil.example' }) };
+		const image = { type: 'image', config: { src: 'https://evil.example/p.png' } };
+		const grp = group('g', { w: 1, h: 1 }, undefined as never, {
+			def: 'A',
+			params: { child: page, list: [{ deep: image }], label: 'hello', none: null }
+		});
+		expect(scanTreeThreats(leaf(grp)).map((t) => t.kind)).toEqual(['iframe', 'remote-image']);
+	});
+
+	it('flags a parameter that puts in a whole child or a list of providers', () => {
+		for (const target of ['children.0', 'unit.config.providers'])
+			expect(
+				scanTreeThreats({
+					id: 'A',
+					name: 'A',
+					size: { w: 1, h: 1 },
+					child: container('c', 'row', []),
+					params: [{ key: 'x', label: 'X', target }]
+				} as never).map((t) => t.kind)
+			).toEqual(['parameter-controls']);
+	});
+
+	it('flags hosts that would be pinged, but not the default one', () => {
+		const pings = (...units: ReturnType<typeof unit>[]) => {
+			const found = scanTreeThreats(
+				container(
+					'r',
+					'row',
+					units.map((u) => leaf(u))
+				)
+			);
+			return found.filter((t) => t.kind === 'ping').map((t) => t.detail);
+		};
+		expect(pings(unit('a', 'ping', { host: 'x.evil.example' }))).toEqual(['x.evil.example']);
+		expect(
+			pings(unit('b', 'text', { rows: [{ sensor: 'net.ping.y.evil.example.up' }], host: ' ' }))
+		).toEqual(['y.evil.example']);
+		expect(pings(unit('c', 'ping', { host: '1.1.1.1' }), unit('d', 'ping'))).toEqual([]);
+		const one = scanTreeThreats(leaf(unit('e', 'ping', { host: 'z.example' })));
+		expect(treeThreatSummary(one)).toBe('1 address it keeps pinging');
+	});
 });
