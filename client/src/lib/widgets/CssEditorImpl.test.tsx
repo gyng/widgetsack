@@ -79,14 +79,22 @@ describe('CssEditorImpl', () => {
 		expect(onChange).not.toHaveBeenCalled();
 	});
 
-	it('fires onBlur with the current doc when the content blurs', async () => {
+	it('fires onBlur with the edited doc when the content blurs, and only if it was edited', async () => {
 		const onBlur = vi.fn();
 		const { container } = render(<CssEditorImpl value="x: 1" onBlur={onBlur} />);
 		await waitFor(() => expect(cmEditor(container)).toBeTruthy());
+		const blur = () =>
+			act(() => {
+				cmContent(container)!.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+			});
+		blur();
+		expect(onBlur).not.toHaveBeenCalled();
 		act(() => {
-			cmContent(container)!.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+			view(container).dispatch({ changes: { from: 4, insert: '2' } });
 		});
-		expect(onBlur).toHaveBeenCalledWith('x: 1');
+		blur();
+		blur();
+		expect(onBlur.mock.calls).toEqual([['x: 12']]);
 	});
 
 	it('commits an uncommitted edit through its last onBlur when it unmounts', async () => {

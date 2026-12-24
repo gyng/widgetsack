@@ -1,10 +1,44 @@
+import { useState } from 'react';
 import type { UsageItem } from '../core/aiUsage';
 import type { UsageSettings } from '../core/aiUsageSettings';
 import { Field, Input, Switch } from '../studio/kit';
+import { typedNumber } from '../studio/properties/fields';
 import { sentence } from '../studio/properties/text';
 import Select from './Select';
 
 type NumberKey = 'graphHours' | 'rateHours' | 'warning' | 'critical';
+
+/** A number that is only saved while it is in range, so it can be cleared and typed a digit at a time. */
+function RangeInput({
+	value,
+	min,
+	max,
+	step,
+	onCommit
+}: {
+	value: number;
+	min: number;
+	max: number;
+	step?: number;
+	onCommit: (value: number) => void;
+}) {
+	const [draft, setDraft] = useState<string | null>(null);
+	return (
+		<Input
+			type="number"
+			min={min}
+			max={max}
+			step={step}
+			value={draft ?? value}
+			onChange={(e) => {
+				setDraft(e.currentTarget.value);
+				const next = typedNumber(e.currentTarget);
+				if (next !== null && next >= min && next <= max) onCommit(next);
+			}}
+			onBlur={() => setDraft(null)}
+		/>
+	);
+}
 
 /** The settings of one reading of an AI Usage provider. */
 export default function UsageItemSettingsEditor({
@@ -33,13 +67,12 @@ export default function UsageItemSettingsEditor({
 	);
 	const number = (label: string, key: NumberKey, min: number, max: number, step?: number) => (
 		<Field label={label}>
-			<Input
-				type="number"
+			<RangeInput
 				min={min}
 				max={max}
 				step={step}
 				value={value[key]}
-				onChange={(e) => onChange({ [key]: Number(e.currentTarget.value) })}
+				onCommit={(next) => onChange({ [key]: next })}
 			/>
 		</Field>
 	);

@@ -63,8 +63,12 @@ export default function CssEditorImpl({
 					}),
 					EditorView.domEventHandlers({
 						blur: (_e, v) => {
-							committedRef.current = v.state.doc.toString();
-							cbRef.current.onBlur?.(committedRef.current);
+							// Unchanged: another commit would only add an empty undo step.
+							const doc = v.state.doc.toString();
+							if (doc !== committedRef.current) {
+								committedRef.current = doc;
+								cbRef.current.onBlur?.(doc);
+							}
 							return false;
 						}
 					}),

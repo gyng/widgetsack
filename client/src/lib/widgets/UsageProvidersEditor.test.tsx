@@ -178,6 +178,22 @@ describe('readings', () => {
 		expect(name).toHaveValue('');
 	});
 
+	it('take a number once it is in range, and can be cleared while typing', () => {
+		render(<Editor />);
+		press(open('Codex'), 'Settings for Codex eta');
+		const rate = screen.getByLabelText('Rate over (h)');
+		for (const partial of ['', '0', '99']) {
+			type(rate, partial);
+			expect(rate).toHaveDisplayValue(partial);
+		}
+		expect(changed).not.toHaveBeenCalled();
+		type(rate, '0.5');
+		expect(saved()[0].settings).toMatchObject({ eta: { rateHours: 0.5 } });
+		type(rate, '');
+		fireEvent.blur(rate);
+		expect(rate).toHaveDisplayValue('0.5');
+	});
+
 	it('have their own settings, one open at a time', () => {
 		render(<Editor />);
 		const codex = open('Codex');

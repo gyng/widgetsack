@@ -563,7 +563,11 @@ describe('node as text', () => {
 		['{ not json', /JSON/],
 		['[1, 2]', 'Expected a JSON object.'],
 		['null', 'Expected a JSON object.'],
-		['{"foo":1}', /Expected a widget .* or a container/]
+		['{"foo":1}', /Expected a widget .* or a container/],
+		['{"kind":"row"}', 'A container needs a "children" list.'],
+		['{"kind":"row","children":[{"kind":"col","children":[]}]}', /needs an "id"/],
+		['{"kind":"row","children":[{"foo":1}]}', /Expected a widget/],
+		['{"unit":{"id":"g","kind":"group","child":{"kind":"col","id":"c"}}}', /"children" list/]
 	])('refuses %s and says why', (text, message) => {
 		render(<Column widget={clock} node={node} />);
 		edit(text);
@@ -573,6 +577,14 @@ describe('node as text', () => {
 		press('Revert');
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(JSON.parse(json().value)).toEqual(node);
+	});
+
+	it('refuses nesting that loading the layout would cut off', () => {
+		render(<Column widget={clock} node={node} />);
+		edit('{"kind":"row","id":"x","children":['.repeat(66) + ']}'.repeat(66));
+		press('Apply');
+		expect(screen.getByRole('alert')).toHaveTextContent('nested too deep');
+		expect(onOp).not.toHaveBeenCalled();
 	});
 
 	it('follows the selection', () => {
@@ -609,9 +621,11 @@ describe('raw config', () => {
 	it('is written on blur, once, and only when it parses', () => {
 		render(<Column widget={at('w1', 'A')} />);
 		fireEvent.blur(area());
-		edit('{ not json');
-		fireEvent.blur(area());
-		expect(area()).toHaveAttribute('aria-invalid', 'true');
+		for (const text of ['{ not json', 'null', '[1]', '3']) {
+			edit(text);
+			fireEvent.blur(area());
+			expect(area()).toHaveAttribute('aria-invalid', 'true');
+		}
 		expect(onOp).not.toHaveBeenCalled();
 		edit('{ "label": "RAM" }');
 		fireEvent.blur(area());

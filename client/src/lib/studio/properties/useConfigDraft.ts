@@ -3,6 +3,14 @@ import type { WidgetInstance } from '../../core/layoutTree';
 
 type Config = Record<string, unknown>;
 
+/** Throws unless `text` is a JSON object: anything else would leave the widget without settings. */
+function parseConfig(text: string): Config {
+	const parsed: unknown = JSON.parse(text);
+	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+		throw new Error('Not an object');
+	return parsed as Config;
+}
+
 /**
  * The raw config JSON of the selected widget. It follows the config, so a commit here can never undo
  * an edit made in a field. A draft belongs to the widget it was typed for: selecting another widget
@@ -27,9 +35,9 @@ export function useConfigDraft(
 			if (owner.current === null || owner.current !== id) return;
 			owner.current = null;
 			try {
-				latest.current.onCommit(id, JSON.parse(latest.current.text) as Config);
+				latest.current.onCommit(id, parseConfig(latest.current.text));
 			} catch {
-				// Not valid JSON: there is nothing to commit.
+				// Not a valid config: there is nothing to commit.
 			}
 		},
 		[id]
@@ -51,7 +59,7 @@ export function useConfigDraft(
 			// Nothing typed since the last commit: another patch would only add an empty undo step.
 			if (owner.current === null) return;
 			try {
-				const config = JSON.parse(text) as Config;
+				const config = parseConfig(text);
 				setError(false);
 				owner.current = null;
 				onCommit(id!, config);
