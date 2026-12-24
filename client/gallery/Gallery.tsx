@@ -73,7 +73,7 @@ const OVERRIDES: Record<string, { sensor?: string; h?: number; config?: Record<s
 		text: { sensor: 'net.down', config: { format: 'rate', label: '↓ ' } },
 		cpu: { config: { mode: 'cores', cols: 6 } },
 		readings: {
-			h: 160,
+			h: 166,
 			config: {
 				rows: [
 					{ id: 'cpu', show: 'bar', sensor: 'cpu.total' },
