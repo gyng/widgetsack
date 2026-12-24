@@ -1,6 +1,7 @@
 # Architecture
 
-Widgetsack is a Windows desktop overlay with a Rust/Tauri backend and a React client.
+Widgetsack is a desktop overlay for Windows, with a macOS version in development. It has a Rust/Tauri
+backend and a React client.
 Read [AGENTS.md](../../AGENTS.md) for repository conventions and testing requirements.
 
 ## Windows and roles
@@ -89,7 +90,8 @@ Settings operations prevent stale loads or tests from replacing newer edits.
 
 ## Media and audio
 
-Windows GSMTC events pass through wrappers into the session reducer.
+Windows GSMTC events pass through wrappers into the session reducer. On macOS, Spotify and Music are asked
+over AppleScript when they announce a change.
 Bridge events update the frontend media store.
 The now-playing widget reads the selected session from that store.
 Album art uses the backend URI handler instead of embedding image bytes in JSON events.

@@ -85,6 +85,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - Home Assistant tiles say On and Off instead of ON and OFF.
 - Select boxes always show an outline and an arrow.
 - The theme CSS editor is wider, and a new theme starts from the default look.
+- Widgetsack does less in the background: an overlay loads only what it shows, system readings are taken
+  and sent only while a widget uses them, and the check for clickable widgets rests when nothing moves.
 
 ### Removed
 
@@ -102,6 +104,9 @@ Notable changes per release. Older releases are described by their auto-generate
 - In Studio, Delete and the arrow keys no longer change a widget hidden behind a page or dialog, and number
   fields accept negative values while you type.
 - Air Quality and History text is readable with every theme: their colors are now small dots.
+- **Visibility** for a row, column or grid offers **By a sensor value** again, with sensors listed by name.
+- Zooming the canvas with a trackpad is gradual, and scrolling sideways no longer zooms out.
+- Clicking a divider between widgets, or leaving a condition field as it was, no longer adds an undo step.
 
 ## 0.0.74
 

@@ -26,6 +26,8 @@ buttons and controls.
 
 GPU readings currently support NVIDIA GPUs. Media controls work with apps that support Windows media sessions.
 
+A macOS version is in development and has no installer yet. See [macOS notes](docs/dev/development.md#macos-notes).
+
 See the [widget reference](docs/widgets.md) for the full list of widgets and their settings.
 
 ## Getting started
@@ -114,7 +116,7 @@ bind available sensors, and adjust layout, labels, and CSS in Studio.
    > Build a compact CPU and memory row with percentages and sparklines. Match my theme,
    > use readable text, and keep it within a 360 px sidebar. Check for clipping afterward.
 
-4. Review the result. Use **Undo** to reverse a batch or **Save** to keep it.
+4. Review the result. Use **Undo** to reverse a batch or **Save** to keep it. Layout edits stay unsaved until then.
 
 To create a reusable widget, use **My widgets**, or select items in **Layout** and choose **Save to My widgets**.
 Agents can configure Home Assistant, AI providers and other integrations through MCP after you request setup. Saved credentials remain write-only; integration settings save immediately outside layout Undo. Commands still require local activation. The layout tools work with
@@ -122,11 +124,7 @@ existing widget types. For a fully custom renderer, add **Custom HTML** and let 
 write portable HTML/CSS/JavaScript with selected sensors, theme tokens and responsive sizing.
 See the [Custom HTML guide](docs/custom-html.md). Adding a new sensor source requires development.
 
-You can also use an external agent through **Settings → Agent connection (MCP)**. Follow the
-[connection guide](docs/mcp.md), then ask it to read, edit, verify, and screenshot your layout.
 For scheduled prompts and interactive chat widgets, see [AI widgets](docs/ai-widgets.md).
-
-Keep Studio open. MCP layout edits are undoable and remain unsaved until you select **Save**.
 
 Choose reusable [widget design presets](docs/design-presets.md): Transparent, Instrument, or Soft, with Compact, Comfortable, or Large typography. Apply them globally or to one widget/group; manual overrides are preserved by default.
 

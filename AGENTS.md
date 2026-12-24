@@ -134,8 +134,8 @@ widgetsack/                 The Tauri app
     windowmgr.rs            Foreign-window enumeration + landing-zone snapping (Win32 edge)
     macos.rs                macOS edge: window levels, Spaces, activation, cursor, display identity
     macos_audio.rs          macOS output devices, volume and mute (CoreAudio)
-    media_macos.rs          macOS now playing: polls Spotify/Music over AppleScript, only while running
-    menubar.rs              macOS menu bar text + widget panel (client: MenuBarPanel.tsx); prototype
+    media_macos.rs          macOS now playing: asks Spotify/Music over AppleScript when they announce a change
+    menubar.rs              macOS menu bar text + widget panel (client: MenuBarPanel.tsx, MenuBarSettings.tsx)
     display.rs              Friendly monitor names via the Windows CCD API
     desktop_picture.rs      The desktop picture as a texture for GPU effects: `desktoppicture` URI scheme,
                             change watcher; OS calls in desktop_picture_{macos,windows}.rs
@@ -254,7 +254,7 @@ for the Tauri commands below.
 | Task | Command |
 |------|---------|
 | Build | `cargo build` |
-| Test | `cargo test` |
+| Test (all crates) | `cargo test`; one crate: `cargo test -p widgetsack-telemetry` |
 | Lint | `cargo clippy` |
 | Format (check / fix) | `cargo fmt --check` / `cargo fmt` (default rustfmt) |
 | Run full app (dev) | `cargo tauri dev` |
