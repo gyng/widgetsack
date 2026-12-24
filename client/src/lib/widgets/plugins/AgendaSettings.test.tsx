@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 
 // Mock the Agenda Tauri command adapter so the panel runs without a backend. Each fn is a spy so we can
 // assert call args + ordering (Save must save → restart). The feed URL is a secret held
@@ -26,17 +26,13 @@ import {
 	saveAgendaConfig
 } from './agenda-commands';
 import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { feed, renderWithHub } from '../testHub';
 
 let hub: TelemetryHub;
 
 function renderPanel() {
 	hub = createTelemetryHub();
-	return render(
-		<TelemetryHubContext.Provider value={hub}>
-			<AgendaSettings />
-		</TelemetryHubContext.Provider>
-	);
+	return renderWithHub(<AgendaSettings />, hub);
 }
 
 beforeEach(() => {
@@ -247,9 +243,7 @@ describe('AgendaSettings', () => {
 		await waitFor(() => expect(agendaConfigStatus).toHaveBeenCalled());
 		// Default badge before any sample is "Not connected".
 		expect(getByText(/Not connected/)).toBeTruthy();
-		act(() => {
-			hub.ingest({ sensor: 'agenda.status', ts_ms: 0, value: { kind: 'text', value: 'error' } });
-		});
+		feed(hub, { 'agenda.status': 'error' });
 		expect(getByText(/Error/)).toBeTruthy();
 	});
 });

@@ -119,6 +119,7 @@ export default defineConfig({
 			exclude: [
 				'src/**/*.{test,spec}.{ts,tsx}',
 				'src/test-setup.ts',
+				'src/lib/widgets/testHub.tsx',
 				'src/**/*.d.ts',
 				// bootstrap / dev-only
 				'src/main.tsx',

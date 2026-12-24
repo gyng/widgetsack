@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MAX_READINGS, type ReadingRow } from '../../core/readings';
 import { createTelemetryHub } from '../../core/telemetry';
 import { initFormulaEngine } from '../../formula/engine';
-import { TelemetryHubContext } from '../../widgets/telemetryContext';
 import ReadingsEditor from './ReadingsEditor';
+import { feed, renderWithHub } from '../../widgets/testHub';
 
 const changed = vi.fn<(rows: ReadingRow[], typed?: boolean) => void>();
 const options = ['cpu.total', 'net.down', 'mem.used'].map((id) => ({ value: id, label: id }));
@@ -48,13 +48,12 @@ beforeEach(() => changed.mockClear());
 it('lists each reading with what it reads now', async () => {
 	await initFormulaEngine();
 	const hub = createTelemetryHub();
-	render(
-		<TelemetryHubContext value={hub}>
-			<Editor initial={[...START, { id: 'd', show: 'number', formula: 'cpu.total / 2' }]} />
-		</TelemetryHubContext>
+	renderWithHub(
+		<Editor initial={[...START, { id: 'd', show: 'number', formula: 'cpu.total / 2' }]} />,
+		hub
 	);
 	expect(item(/^CPU —/)).toHaveAttribute('aria-expanded', 'false');
-	act(() => hub.ingest({ sensor: 'cpu.total', ts_ms: 1, value: { kind: 'scalar', value: 40 } }));
+	feed(hub, { 'cpu.total': 40 }, 1);
 	expect(item(/^CPU 40%/)).toBeVisible();
 	await waitFor(() => expect(item(/^cpu.total \/ 2 20/)).toBeVisible());
 	expect(item(/^CPU cores/)).toBeVisible();

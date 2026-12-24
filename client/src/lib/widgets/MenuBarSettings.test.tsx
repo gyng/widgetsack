@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { MenuBarConfig } from '../core/menuBar';
 import { registerSource, unregisterSource } from '../core/plugin';
 import { createTelemetryHub } from '../core/telemetry';
-import { TelemetryHubContext } from './telemetryContext';
 
 const { loadMenuBarConfig, saveMenuBarConfig } = vi.hoisted(() => ({
 	loadMenuBarConfig: vi.fn(),
@@ -12,6 +11,7 @@ const { loadMenuBarConfig, saveMenuBarConfig } = vi.hoisted(() => ({
 vi.mock('../bridge/menubar', () => ({ loadMenuBarConfig, saveMenuBarConfig }));
 
 import MenuBarSettings from './MenuBarSettings';
+import { renderWithHub } from './testHub';
 
 const START: MenuBarConfig = {
 	enabled: true,
@@ -27,11 +27,7 @@ const open = async () => {
 	const hub = createTelemetryHub();
 	for (const sensor of ['cpu.total', 'gpu.util'])
 		hub.ingest({ sensor, ts_ms: 1, value: { kind: 'scalar', value: 7 } });
-	const view = render(
-		<TelemetryHubContext value={hub}>
-			<MenuBarSettings />
-		</TelemetryHubContext>
-	);
+	const view = renderWithHub(<MenuBarSettings />, hub);
 	await settle();
 	return view;
 };

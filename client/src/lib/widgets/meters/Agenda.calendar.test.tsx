@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Agenda from './Agenda';
 import AlertsHost from '../AlertsHost';
 import { createTelemetryHub } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { renderWithHub } from '../testHub';
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
@@ -19,11 +19,7 @@ function setup() {
 			value: { kind: 'json', value: { pending: true, warnings: [] } }
 		}
 	]);
-	render(
-		<TelemetryHubContext.Provider value={hub}>
-			<Agenda />
-		</TelemetryHubContext.Provider>
-	);
+	renderWithHub(<Agenda />, hub);
 	return hub;
 }
 describe('calendar feedback', () => {

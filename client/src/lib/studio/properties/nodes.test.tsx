@@ -1,11 +1,12 @@
 // Widgets, containers and groups in the properties column: which fields show, and the op each sends.
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { container, group, leaf, type Container, type WidgetDef } from '../../core/layoutTree';
 import { createWidget, type ConfigField } from '../../core/widget';
 import { createTelemetryHub } from '../../core/telemetry';
 import Inspector from '../../widgets/Inspector';
 import { TelemetryHubContext } from '../../widgets/telemetryContext';
+import { feed } from '../../widgets/testHub';
 
 // CodeMirror never loads in happy-dom. This stand-in keeps the contract: the text arrives on blur.
 vi.mock('../../widgets/CssEditor', () => ({
@@ -157,7 +158,7 @@ describe('widget', () => {
 		);
 		const view = render(ui(['cpu.total']));
 		expect(screen.getByText('No reading yet')).toBeVisible();
-		act(() => hub.ingest({ sensor: 'cpu.total', ts_ms: 1, value: { kind: 'scalar', value: 42 } }));
+		feed(hub, { 'cpu.total': 42 }, 1);
 		expect(screen.getByText('Now 42%')).toBeVisible();
 		view.rerender(ui(['mem.used']));
 		expect(screen.getByRole('status')).toHaveTextContent('Unknown sensor');

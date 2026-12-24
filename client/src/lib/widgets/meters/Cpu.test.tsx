@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import Cpu from './Cpu';
 import { TelemetryHubContext } from '../telemetryContext';
 import { createTelemetryHub, type SensorSample, type TelemetryHub } from '../../core/telemetry';
+import { renderWithHub } from '../testHub';
 
 // The per-core grid is now drawn into a <canvas> (CpuCoresCanvas), which has no queryable DOM and no 2D
 // context under happy-dom. So we mock it and capture the props Cpu feeds it — that's where the meaningful
@@ -68,11 +69,7 @@ describe('Cpu (per-core grid)', () => {
 			ts_ms: 1,
 			value: { kind: 'series', value: [0, 0, 1, 1] }
 		});
-		render(
-			<TelemetryHubContext.Provider value={hub}>
-				<Cpu per="core" />
-			</TelemetryHubContext.Provider>
-		);
+		renderWithHub(<Cpu per="core" />, hub);
 		expect(cap.props!.cores).toEqual([
 			[10.5, 10.5],
 			[12.5, 12.5]
@@ -95,11 +92,7 @@ describe('Cpu (per-core grid)', () => {
 			]);
 		tick(1000, 4);
 		cap.props = null;
-		render(
-			<TelemetryHubContext.Provider value={hub}>
-				<Cpu />
-			</TelemetryHubContext.Provider>
-		);
+		renderWithHub(<Cpu />, hub);
 		expect((cap.props!.cores as number[][]).length).toBe(4);
 		// Cores 2–3 go silent; the grid keeps them only while they're within the window…
 		act(() => tick(3000, 2));
@@ -132,11 +125,7 @@ describe('Cpu (combined gauge)', () => {
 
 	it('shows a dash in combined mode before any cpu.total sample arrives', () => {
 		cap.props = null;
-		const { container } = render(
-			<TelemetryHubContext.Provider value={createTelemetryHub()}>
-				<Cpu mode="combined" />
-			</TelemetryHubContext.Provider>
-		);
+		const { container } = renderWithHub(<Cpu mode="combined" />, createTelemetryHub());
 		// Gauge renders the en-dash placeholder for a null value.
 		expect(container.querySelector('[data-part="value"]')?.textContent).toBe('–%');
 	});
@@ -146,11 +135,7 @@ describe('Cpu (no hub)', () => {
 	it('renders an empty gauge without throwing when there is no telemetry hub', () => {
 		// Outside a provider the context is null; the effect bails (no subscription) and combined mode
 		// still renders the null-value placeholder gauge.
-		const { container } = render(
-			<TelemetryHubContext.Provider value={null}>
-				<Cpu mode="combined" />
-			</TelemetryHubContext.Provider>
-		);
+		const { container } = renderWithHub(<Cpu mode="combined" />, null);
 		expect(container.querySelector('[data-part="value"]')?.textContent).toBe('–%');
 	});
 });

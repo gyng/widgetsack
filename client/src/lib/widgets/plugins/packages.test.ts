@@ -111,6 +111,13 @@ const sidecarJson = (over: Record<string, unknown> = {}): string =>
 		...over
 	});
 
+// A package folder as the backend lists it.
+const pack = (over: Record<string, unknown> = {}, install: string | null = null): PkgFile => ({
+	id: String(over.id ?? 'pack-a'),
+	manifest: manifestJson(over),
+	install
+});
+
 // Register a single package on disk (and optionally its assets), then re-scan.
 function setFiles(files: PkgFile[]): void {
 	listFiles = files;
@@ -161,13 +168,7 @@ describe('refreshPackages → packagesStore rows', () => {
 		expect(enabledPackages.getSnapshot()).not.toContain('pack-a');
 	});
 	it('publishes a row per discovered manifest with parsed metadata', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ description: 'desc', version: '2.3.4' }),
-				install: null
-			}
-		]);
+		setFiles([pack({ description: 'desc', version: '2.3.4' })]);
 		await refreshPackages();
 
 		const row = rowFor('pack-a')!;
@@ -195,14 +196,8 @@ describe('refreshPackages → packagesStore rows', () => {
 		const second = refreshPackages();
 		await Promise.resolve(); // let the queue start its first scan
 		expect(listCalls).toBe(1);
-		setFiles([
-			{
-				id: 'pack-b',
-				manifest: manifestJson({ id: 'pack-b', name: 'Newest' }),
-				install: null
-			}
-		]);
-		releaseFirst([{ id: 'pack-a', manifest: manifestJson({ name: 'Stale' }), install: null }]);
+		setFiles([pack({ id: 'pack-b', name: 'Newest' })]);
+		releaseFirst([pack({ name: 'Stale' })]);
 
 		await first;
 		await second;
@@ -231,15 +226,11 @@ describe('refreshPackages → packagesStore rows', () => {
 
 	it('surfaces theme/source/host metadata from the manifest', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					theme: { name: 'Midnight', file: 'theme.css' },
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp', label: 'Temp' }]
-				}),
-				install: null
-			}
+			pack({
+				theme: { name: 'Midnight', file: 'theme.css' },
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp', label: 'Temp' }]
+			})
 		]);
 		await refreshPackages();
 
@@ -250,13 +241,7 @@ describe('refreshPackages → packagesStore rows', () => {
 	});
 
 	it('reads provenance from a valid install sidecar', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson(),
-				install: sidecarJson({ source: 'gh/owner', version: '0.9.0' })
-			}
-		]);
+		setFiles([pack({}, sidecarJson({ source: 'gh/owner', version: '0.9.0' }))]);
 		await refreshPackages();
 
 		const row = rowFor('pack-a')!;
@@ -266,15 +251,14 @@ describe('refreshPackages → packagesStore rows', () => {
 
 	it('does not publish credentials or private paths in package rows', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson(),
-				install: sidecarJson({
+			pack(
+				{},
+				sidecarJson({
 					source:
 						'https://user:synthetic-secret@packages.example/synthetic-secret/plugin.json?token=synthetic-secret',
 					ref: 'direct'
 				})
-			}
+			)
 		]);
 		await refreshPackages();
 		expect(rowFor('pack-a')!.installedFrom).toBe('https://packages.example');
@@ -282,7 +266,7 @@ describe('refreshPackages → packagesStore rows', () => {
 	});
 
 	it('treats a malformed sidecar as a hand-dropped (local) package', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: '{bad sidecar' }]);
+		setFiles([pack({}, '{bad sidecar')]);
 		await refreshPackages();
 
 		const row = rowFor('pack-a')!;
@@ -291,7 +275,7 @@ describe('refreshPackages → packagesStore rows', () => {
 	});
 
 	it('drops rows for packages that vanished from disk on the next scan', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: null }]);
+		setFiles([pack()]);
 		await refreshPackages();
 		expect(rowFor('pack-a')).toBeDefined();
 
@@ -305,12 +289,12 @@ describe('refreshPackages → packagesStore rows', () => {
 
 describe('initPackages', () => {
 	it('discovers on first call and is idempotent on subsequent calls', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: null }]);
+		setFiles([pack()]);
 		await initPackages(hub);
 		expect(rowFor('pack-a')).toBeDefined();
 
 		// A second init must NOT re-scan: change disk, re-init, rows stay as-was.
-		setFiles([{ id: 'pack-b', manifest: manifestJson({ id: 'pack-b' }), install: null }]);
+		setFiles([pack({ id: 'pack-b' })]);
 		await initPackages(hub);
 		expect(rowFor('pack-b')).toBeUndefined();
 		expect(rowFor('pack-a')).toBeDefined();
@@ -321,7 +305,7 @@ describe('initPackages', () => {
 
 describe('togglePackage — enabling a plain package', () => {
 	beforeEach(async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: null }]);
+		setFiles([pack()]);
 		await initPackages(hub);
 	});
 
@@ -342,14 +326,7 @@ describe('togglePackage — enabling a plain package', () => {
 	});
 
 	it('keeps two enabled packages with the same display name independently registered', async () => {
-		setFiles([
-			{ id: 'pack-a', manifest: manifestJson(), install: null },
-			{
-				id: 'pack-b',
-				manifest: manifestJson({ id: 'pack-b', name: 'Pack A', templates: [template('t2')] }),
-				install: null
-			}
-		]);
+		setFiles([pack(), pack({ id: 'pack-b', name: 'Pack A', templates: [template('t2')] })]);
 		await refreshPackages();
 		await togglePackage('pack-a', true);
 		await togglePackage('pack-b', true);
@@ -368,13 +345,7 @@ describe('togglePackage — theme CSS consent', () => {
 	const REMOTE_CSS = 'body { background: url(https://evil.example.com/pixel.png); }';
 
 	beforeEach(async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ theme: { name: 'T', file: 'theme.css' } }),
-				install: null
-			}
-		]);
+		setFiles([pack({ theme: { name: 'T', file: 'theme.css' } })]);
 		assets.set('pack-a/theme.css', REMOTE_CSS);
 		await initPackages(hub);
 	});
@@ -468,13 +439,7 @@ describe('togglePackage — theme CSS consent', () => {
 		expect(styleTagFor('pack-a')).toBeNull();
 
 		// Re-discovering the same package must RE-PROMPT — trust was cleared with the remove.
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ theme: { name: 'T', file: 'theme.css' } }),
-				install: null
-			}
-		]);
+		setFiles([pack({ theme: { name: 'T', file: 'theme.css' } })]);
 		assets.set('pack-a/theme.css', REMOTE_CSS);
 		await refreshPackages();
 		const confirm = vi.fn(() => true);
@@ -487,7 +452,7 @@ describe('togglePackage — theme CSS consent', () => {
 
 describe('enabled marker (set_package_enabled)', () => {
 	beforeEach(async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: null }]);
+		setFiles([pack()]);
 		await initPackages(hub);
 	});
 
@@ -525,13 +490,7 @@ describe('togglePackage — template consent', () => {
 	});
 
 	beforeEach(async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ templates: [iframeTemplate(false)] }),
-				install: null
-			}
-		]);
+		setFiles([pack({ templates: [iframeTemplate(false)] })]);
 		await initPackages(hub);
 	});
 
@@ -564,29 +523,25 @@ describe('togglePackage — template consent', () => {
 	it('re-prompts when a refreshed manifest adds a new capability, and forgets consent on remove', async () => {
 		await togglePackage('pack-a', true, () => true);
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					templates: [
-						iframeTemplate(true),
-						{
-							id: 'pic',
-							name: 'Pic',
-							size: { w: 1, h: 1 },
-							tree: {
+			pack({
+				templates: [
+					iframeTemplate(true),
+					{
+						id: 'pic',
+						name: 'Pic',
+						size: { w: 1, h: 1 },
+						tree: {
+							id: 'im',
+							unit: {
 								id: 'im',
-								unit: {
-									id: 'im',
-									type: 'image',
-									rect: { x: 0, y: 0, w: 1, h: 1 },
-									config: { src: 'https://evil.example/b.png' }
-								}
+								type: 'image',
+								rect: { x: 0, y: 0, w: 1, h: 1 },
+								config: { src: 'https://evil.example/b.png' }
 							}
 						}
-					]
-				}),
-				install: null
-			}
+					}
+				]
+			})
 		]);
 		await refreshPackages();
 		await togglePackage('pack-a', false);
@@ -609,14 +564,10 @@ describe('togglePackage — template consent', () => {
 describe('togglePackage — network source consent', () => {
 	beforeEach(async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp', label: 'Temp' }]
-				}),
-				install: null
-			}
+			pack({
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp', label: 'Temp' }]
+			})
 		]);
 		await initPackages(hub);
 	});
@@ -677,16 +628,12 @@ describe('togglePackage — network source consent', () => {
 
 	it('catalogs a label-less sensor bare and carries a declared unit through', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					// No templates key at all — a source-only package registers no palette group.
-					templates: undefined,
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'raw' }, { id: 'load', label: 'Load', unit: '%' }]
-				}),
-				install: null
-			}
+			pack({
+				// No templates key at all — a source-only package registers no palette group.
+				templates: undefined,
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'raw' }, { id: 'load', label: 'Load', unit: '%' }]
+			})
 		]);
 		await refreshPackages();
 		await togglePackage('pack-a', true, () => true);
@@ -719,22 +666,18 @@ describe('togglePackage — network source consent', () => {
 
 	it('drops capabilities removed by a valid same-id manifest refresh', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					theme: { name: 'T', file: 'theme.css' },
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp' }]
-				}),
-				install: null
-			}
+			pack({
+				theme: { name: 'T', file: 'theme.css' },
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp' }]
+			})
 		]);
 		assets.set('pack-a/theme.css', 'body { color: red; }');
 		await refreshPackages();
 		await togglePackage('pack-a', true, () => true);
 		expect(styleTagFor('pack-a')).not.toBeNull();
 
-		setFiles([{ id: 'pack-a', manifest: manifestJson({ templates: [] }), install: null }]);
+		setFiles([pack({ templates: [] })]);
 		sourceStops.length = 0;
 		await refreshPackages();
 
@@ -751,7 +694,7 @@ describe('installPackage', () => {
 	it('installs then re-scans, returning ok (fresh install lands disabled)', async () => {
 		installImpl = (source) => {
 			expect(source).toBe('owner/repo');
-			setFiles([{ id: 'pack-a', manifest: manifestJson(), install: sidecarJson() }]);
+			setFiles([pack({}, sidecarJson())]);
 			return Promise.resolve({ id: 'pack-a', version: '1.0.0' });
 		};
 		const r = await installPackage('owner/repo');
@@ -811,9 +754,7 @@ describe('checkPackageUpdate', () => {
 describe('updatePackage', () => {
 	it('updates with the original direct URL while exposing only its origin', async () => {
 		const source = 'https://user:synthetic-secret@packages.example/private/plugin.json';
-		setFiles([
-			{ id: 'pack-a', manifest: manifestJson(), install: sidecarJson({ source, ref: 'direct' }) }
-		]);
+		setFiles([pack({}, sidecarJson({ source, ref: 'direct' }))]);
 		await initPackages(hub);
 		expect(rowFor('pack-a')!.installedFrom).toBe('https://packages.example');
 		expect(await updatePackage('pack-a')).toEqual({ ok: true });
@@ -821,7 +762,7 @@ describe('updatePackage', () => {
 		expect(replaceCalls).toEqual(['pack-a']);
 	});
 	it('bumps the synced package revision on a successful update, not on a failed one', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: sidecarJson() }]);
+		setFiles([pack({}, sidecarJson())]);
 		await initPackages(hub);
 		installImpl = () => Promise.reject(new Error('network down'));
 		await updatePackage('pack-a');
@@ -834,7 +775,7 @@ describe('updatePackage', () => {
 	});
 
 	it('refuses a hand-dropped (no-sidecar) package', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: null }]);
+		setFiles([pack()]);
 		await initPackages(hub);
 
 		const r = await updatePackage('pack-a');
@@ -844,7 +785,7 @@ describe('updatePackage', () => {
 	});
 
 	it('re-installs from the recorded source and re-scans on success', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: sidecarJson() }]);
+		setFiles([pack({}, sidecarJson())]);
 		await initPackages(hub);
 
 		const r = await updatePackage('pack-a');
@@ -854,7 +795,7 @@ describe('updatePackage', () => {
 	});
 
 	it('feeds reinstallSource a pinned-ref URL', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: sidecarJson({ ref: 'v2' }) }]);
+		setFiles([pack({}, sidecarJson({ ref: 'v2' }))]);
 		await initPackages(hub);
 
 		await updatePackage('pack-a');
@@ -863,7 +804,7 @@ describe('updatePackage', () => {
 	});
 
 	it('restores the old registration and returns an error when the re-install fails', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: sidecarJson() }]);
+		setFiles([pack({}, sidecarJson())]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true);
 		expect(listTemplateGroups().find((g) => g.group === 'Pack A')).toBeDefined();
@@ -878,14 +819,13 @@ describe('updatePackage', () => {
 
 	it('drops stale network consent when the update changes the hosts list', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
+			pack(
+				{
 					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
 					sensors: [{ id: 'temp' }]
-				}),
-				install: sidecarJson()
-			}
+				},
+				sidecarJson()
+			)
 		]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true); // consent for api.example.com
@@ -894,14 +834,13 @@ describe('updatePackage', () => {
 		// The update ships a manifest with a DIFFERENT host — the install writes it to disk.
 		installImpl = () => {
 			setFiles([
-				{
-					id: 'pack-a',
-					manifest: manifestJson({
+				pack(
+					{
 						source: { file: 'src.js', pollSeconds: 30, hosts: ['other.example.com'] },
 						sensors: [{ id: 'temp' }]
-					}),
-					install: sidecarJson({ version: '2.0.0' })
-				}
+					},
+					sidecarJson({ version: '2.0.0' })
+				)
 			]);
 			return Promise.resolve({ id: 'pack-a', version: '2.0.0' });
 		};
@@ -921,13 +860,7 @@ describe('updatePackage', () => {
 	it('does not inherit CSS consent when an update changes a threat-flagged stylesheet', async () => {
 		const oldCss = 'body { background: url(https://old.example/pixel); }';
 		const newCss = 'body { background: url(https://new.example/pixel); }';
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ theme: { name: 'T', file: 'theme.css' } }),
-				install: sidecarJson()
-			}
-		]);
+		setFiles([pack({ theme: { name: 'T', file: 'theme.css' } }, sidecarJson())]);
 		assets.set('pack-a/theme.css', oldCss);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true);
@@ -936,14 +869,13 @@ describe('updatePackage', () => {
 		installImpl = () => {
 			assets.set('pack-a/theme.css', newCss);
 			setFiles([
-				{
-					id: 'pack-a',
-					manifest: manifestJson({
+				pack(
+					{
 						version: '2.0.0',
 						theme: { name: 'T', file: 'theme.css' }
-					}),
-					install: sidecarJson({ version: '2.0.0' })
-				}
+					},
+					sidecarJson({ version: '2.0.0' })
+				)
 			]);
 			return Promise.resolve({ id: 'pack-a', version: '2.0.0' });
 		};
@@ -965,13 +897,7 @@ describe('updatePackage', () => {
 
 describe('removePackage', () => {
 	it('clears the enable + consent allowlists, deletes, and re-scans on success', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ theme: { name: 'T', file: 'theme.css' } }),
-				install: null
-			}
-		]);
+		setFiles([pack({ theme: { name: 'T', file: 'theme.css' } })]);
 		assets.set('pack-a/theme.css', 'body { color: red; }');
 		await initPackages(hub);
 		await togglePackage('pack-a', true);
@@ -993,14 +919,10 @@ describe('removePackage', () => {
 
 	it('clears stored network consent on remove', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp' }]
-				}),
-				install: null
-			}
+			pack({
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp' }]
+			})
 		]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true); // stores net consent + starts the loop
@@ -1015,14 +937,10 @@ describe('removePackage', () => {
 
 		// Re-discovering the same package and re-enabling must re-prompt — consent was cleared.
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp' }]
-				}),
-				install: null
-			}
+			pack({
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp' }]
+			})
 		]);
 		await refreshPackages();
 		const confirm = vi.fn(() => true);
@@ -1033,15 +951,11 @@ describe('removePackage', () => {
 	it('returns an error and re-scans (restoring the row) when the delete fails', async () => {
 		const remoteCss = 'body { background: url(https://example.com/pixel.png); }';
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					theme: { name: 'T', file: 'theme.css' },
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp' }]
-				}),
-				install: null
-			}
+			pack({
+				theme: { name: 'T', file: 'theme.css' },
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp' }]
+			})
 		]);
 		assets.set('pack-a/theme.css', remoteCss);
 		await initPackages(hub);
@@ -1079,13 +993,7 @@ describe('removePackage', () => {
 
 describe('resetPackagesForTest', () => {
 	it('clears rows, the enabled allowlist, and any registered groups/styles', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ theme: { name: 'T', file: 'theme.css' } }),
-				install: null
-			}
-		]);
+		setFiles([pack({ theme: { name: 'T', file: 'theme.css' } })]);
 		assets.set('pack-a/theme.css', 'body { color: red; }');
 		await initPackages(hub);
 		await togglePackage('pack-a', true);
@@ -1100,14 +1008,10 @@ describe('resetPackagesForTest', () => {
 
 	it('stops running package sources before clearing module state', async () => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp' }]
-				}),
-				install: null
-			}
+			pack({
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp' }]
+			})
 		]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true);
@@ -1137,14 +1041,10 @@ describe('netConsent persisted map parsing', () => {
 		vi.resetModules();
 		const m = await import('./packages');
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp', label: 'Temp' }]
-				}),
-				install: null
-			}
+			pack({
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp', label: 'Temp' }]
+			})
 		]);
 		await m.initPackages(createTelemetryHub());
 		const confirm = vi.fn(() => true);
@@ -1171,13 +1071,7 @@ describe('CSS consent persisted map parsing', () => {
 		);
 		vi.resetModules();
 		const m = await import('./packages');
-		setFiles([
-			{
-				id: 'valid',
-				manifest: manifestJson({ id: 'valid', theme: { name: 'T', file: 'theme.css' } }),
-				install: null
-			}
-		]);
+		setFiles([pack({ id: 'valid', theme: { name: 'T', file: 'theme.css' } })]);
 		assets.set('valid/theme.css', css);
 		await m.initPackages(createTelemetryHub());
 		const confirm = vi.fn(() => true);
@@ -1192,13 +1086,7 @@ describe('CSS consent persisted map parsing', () => {
 });
 
 it('orders a disable after an enable that is still applying its marker', async () => {
-	setFiles([
-		{
-			id: 'pack-a',
-			manifest: manifestJson({ theme: { name: 'Theme', file: 'theme.css' } }),
-			install: null
-		}
-	]);
+	setFiles([pack({ theme: { name: 'Theme', file: 'theme.css' } })]);
 	assets.set('pack-a/theme.css', '.x { color: red }');
 	await refreshPackages();
 	let release!: () => void;
@@ -1244,19 +1132,13 @@ describe('template consent on refresh and update', () => {
 	const hasGroup = (): boolean => listTemplateGroups().some((g) => g.group === 'Pack A');
 
 	it('keeps a refreshed manifest that adds an embedded page unregistered until re-consented', async () => {
-		setFiles([{ id: 'pack-a', manifest: manifestJson(), install: null }]);
+		setFiles([pack()]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true);
 		expect(hasGroup()).toBe(true);
 		expect(rowFor('pack-a')!.pendingConsent).toEqual([]);
 
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ templates: [iframeTpl('https://dash.example')] }),
-				install: null
-			}
-		]);
+		setFiles([pack({ templates: [iframeTpl('https://dash.example')] })]);
 		await refreshPackages();
 
 		// Still enabled, but the never-approved iframe template must not reach the palette.
@@ -1274,27 +1156,20 @@ describe('template consent on refresh and update', () => {
 	});
 
 	it('drops stale template consent when an update changes what the templates embed', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ templates: [iframeTpl('https://old.example')] }),
-				install: sidecarJson()
-			}
-		]);
+		setFiles([pack({ templates: [iframeTpl('https://old.example')] }, sidecarJson())]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true);
 		expect(hasGroup()).toBe(true);
 
 		installImpl = () => {
 			setFiles([
-				{
-					id: 'pack-a',
-					manifest: manifestJson({
+				pack(
+					{
 						version: '2.0.0',
 						templates: [iframeTpl('https://new.example')]
-					}),
-					install: sidecarJson({ version: '2.0.0' })
-				}
+					},
+					sidecarJson({ version: '2.0.0' })
+				)
 			]);
 			return Promise.resolve({ id: 'pack-a', version: '2.0.0' });
 		};
@@ -1306,13 +1181,7 @@ describe('template consent on refresh and update', () => {
 	});
 
 	it('drops template consent when an update leaves an unparsable manifest', async () => {
-		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({ templates: [iframeTpl('https://old.example')] }),
-				install: sidecarJson()
-			}
-		]);
+		setFiles([pack({ templates: [iframeTpl('https://old.example')] }, sidecarJson())]);
 		await initPackages(hub);
 		await togglePackage('pack-a', true, () => true);
 		installImpl = () => {
@@ -1357,15 +1226,11 @@ describe('cross-window package changes', () => {
 
 	beforeEach(() => {
 		setFiles([
-			{
-				id: 'pack-a',
-				manifest: manifestJson({
-					theme: { name: 'T', file: 'theme.css' },
-					source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
-					sensors: [{ id: 'temp' }]
-				}),
-				install: null
-			}
+			pack({
+				theme: { name: 'T', file: 'theme.css' },
+				source: { file: 'src.js', pollSeconds: 30, hosts: ['api.example.com'] },
+				sensors: [{ id: 'temp' }]
+			})
 		]);
 		assets.set('pack-a/theme.css', 'body { color: red; }');
 	});

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 // Mock the stocks command adapter (no backend). Spies so we can assert args + the save → disconnect
 // → connect → refresh ordering. Yahoo is keyless, so nothing here is secret.
@@ -38,17 +38,13 @@ import {
 import { refreshStocksCatalog, stocksSource } from './stocks-source';
 import { copyToClipboard } from '../../overlay';
 import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { feed, renderWithHub } from '../testHub';
 
 let hub: TelemetryHub;
 
 function renderPanel() {
 	hub = createTelemetryHub();
-	return render(
-		<TelemetryHubContext.Provider value={hub}>
-			<StocksSettings />
-		</TelemetryHubContext.Provider>
-	);
+	return renderWithHub(<StocksSettings />, hub);
 }
 
 // Opens one of the form's nested sections.
@@ -164,13 +160,7 @@ describe('StocksSettings', () => {
 	it('reflects the live stocks.status sample in the badge', async () => {
 		const { getByText } = renderPanel();
 		await waitFor(() => expect(stocksConfigStatus).toHaveBeenCalled());
-		act(() => {
-			hub.ingest({
-				sensor: 'stocks.status',
-				ts_ms: 0,
-				value: { kind: 'text', value: 'connected' }
-			});
-		});
+		feed(hub, { 'stocks.status': 'connected' });
 		expect(getByText(/Connected/)).toBeTruthy();
 	});
 

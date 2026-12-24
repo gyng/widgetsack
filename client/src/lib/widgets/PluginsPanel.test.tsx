@@ -37,6 +37,7 @@ import {
 } from './plugins/packages';
 import { pluginLoadErrors } from './plugins';
 import { createTelemetryHub, type TelemetryHub } from '../core/telemetry';
+import { feed } from './testHub';
 
 let hub: TelemetryHub;
 
@@ -106,9 +107,7 @@ describe('PluginsPanel plugin list', () => {
 		];
 		const { getByRole } = renderPanel({ plugins });
 		expect(getByRole('button', { name: 'Home Assistant Not connected' })).toBeTruthy();
-		act(() => {
-			hub.ingest({ sensor: 'ha.status', ts_ms: 0, value: { kind: 'text', value: 'connected' } });
-		});
+		feed(hub, { 'ha.status': 'connected' });
 		expect(getByRole('button', { name: 'Home Assistant Connected' })).toBeTruthy();
 	});
 

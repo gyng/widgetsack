@@ -2,8 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import NetConnections from './NetConnections';
 import { createTelemetryHub, type SensorSample } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
 import type { ProcConn } from '../../core/netconn';
+import { renderWithHub } from '../testHub';
 
 afterEach(cleanup);
 
@@ -19,14 +19,8 @@ const list = (rows: Partial<ProcConn>[]): SensorSample => ({
 });
 
 const renderWith = async (hub: ReturnType<typeof createTelemetryHub>, props = {}) => {
-	let container!: HTMLElement;
-	await act(async () => {
-		container = render(
-			<TelemetryHubContext.Provider value={hub}>
-				<NetConnections {...props} />
-			</TelemetryHubContext.Provider>
-		).container;
-	});
+	const { container } = renderWithHub(<NetConnections {...props} />, hub);
+	await act(async () => {});
 	return container;
 };
 

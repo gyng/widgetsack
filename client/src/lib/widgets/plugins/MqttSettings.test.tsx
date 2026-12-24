@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 // Mock the MQTT command adapter (the source it drives uses these too). Password is write-only.
 vi.mock('./mqtt-commands', () => ({
@@ -37,17 +37,13 @@ import {
 } from './mqtt-commands';
 import { copyToClipboard } from '../../overlay';
 import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { feed, renderWithHub } from '../testHub';
 
 let hub: TelemetryHub;
 
 function renderPanel() {
 	hub = createTelemetryHub();
-	return render(
-		<TelemetryHubContext.Provider value={hub}>
-			<MqttSettings />
-		</TelemetryHubContext.Provider>
-	);
+	return renderWithHub(<MqttSettings />, hub);
 }
 
 // Opens one of the form's nested sections.
@@ -92,9 +88,7 @@ describe('MqttSettings', () => {
 	it('reflects the live mqtt.status sample in the badge', async () => {
 		const { getByText } = renderPanel();
 		await waitFor(() => expect(mqttConfigStatus).toHaveBeenCalled());
-		act(() => {
-			hub.ingest({ sensor: 'mqtt.status', ts_ms: 0, value: { kind: 'text', value: 'connected' } });
-		});
+		feed(hub, { 'mqtt.status': 'connected' });
 		expect(getByText(/Connected/)).toBeTruthy();
 	});
 

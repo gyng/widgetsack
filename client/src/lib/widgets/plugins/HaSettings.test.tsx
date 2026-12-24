@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 // Mock the Tauri command adapter so the panel (and the ha-source it drives) can be exercised
 // without a backend. Each fn is a spy so we can assert call args + ordering (Save must save →
@@ -58,17 +58,13 @@ import {
 import { copyToClipboard } from '../../overlay';
 import { haExposedStore } from './ha-exposed-store';
 import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { feed, renderWithHub } from '../testHub';
 
 let hub: TelemetryHub;
 
 function renderPanel() {
 	hub = createTelemetryHub();
-	return render(
-		<TelemetryHubContext.Provider value={hub}>
-			<HaSettings />
-		</TelemetryHubContext.Provider>
-	);
+	return renderWithHub(<HaSettings />, hub);
 }
 
 // Opens one of the form's nested sections.
@@ -140,9 +136,7 @@ describe('HaSettings', () => {
 	it('reflects the live ha.status sample in the badge', async () => {
 		const { getByText } = renderPanel();
 		await waitFor(() => expect(haConfigStatus).toHaveBeenCalled());
-		act(() => {
-			hub.ingest({ sensor: 'ha.status', ts_ms: 0, value: { kind: 'text', value: 'connected' } });
-		});
+		feed(hub, { 'ha.status': 'connected' });
 		expect(getByText(/Connected/)).toBeTruthy();
 	});
 

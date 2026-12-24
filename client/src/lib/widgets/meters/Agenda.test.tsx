@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup, act } from '@testing-library/react';
+import { cleanup, act } from '@testing-library/react';
 import Agenda from './Agenda';
 import { createTelemetryHub, type SensorSample } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { renderWithHub } from '../testHub';
 
 afterEach(() => {
 	cleanup();
@@ -19,14 +19,8 @@ const renderWith = async (
 	hub: ReturnType<typeof createTelemetryHub> | null,
 	props: Record<string, unknown> = {}
 ) => {
-	let container!: HTMLElement;
-	await act(async () => {
-		container = render(
-			<TelemetryHubContext.Provider value={hub}>
-				<Agenda {...props} />
-			</TelemetryHubContext.Provider>
-		).container;
-	});
+	const { container } = renderWithHub(<Agenda {...props} />, hub);
+	await act(async () => {});
 	return container;
 };
 

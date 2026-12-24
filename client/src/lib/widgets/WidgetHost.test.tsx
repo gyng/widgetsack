@@ -8,6 +8,7 @@ import type { MeterProps } from './meterProps';
 import type { WidgetInstance } from '../core/layout';
 import { createWidget } from '../core/widget';
 import { initFormulaEngine } from '../formula/engine';
+import { feed } from './testHub';
 
 // A binds:'json' widget type for the test (reuses the HA sensor meter as the renderer —
 // registerWidget is generic over the meter's props, so no cast).
@@ -59,16 +60,18 @@ registerWidget(
 	ExprProbe
 );
 
+const widget = (id: string, type: string, over: Partial<WidgetInstance> = {}): WidgetInstance => ({
+	id,
+	type,
+	rect: { x: 0, y: 0, w: 150, h: 44 },
+	config: {},
+	...over
+});
+
 describe('WidgetHost binds-driven value passing', () => {
 	it('forwards the raw JSON SensorValue payload to a binds:json meter', () => {
 		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'w1',
-			type: 'test.json',
-			sensor: 'x',
-			rect: { x: 0, y: 0, w: 150, h: 44 },
-			config: {}
-		};
+		const instance = widget('w1', 'test.json', { sensor: 'x' });
 		const { getByText } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 
 		// ingest happens OUTSIDE React's render — wrap in act() so the useSyncExternalStore subscriber
@@ -87,13 +90,7 @@ describe('WidgetHost binds-driven value passing', () => {
 
 	it('hands ha.* tiles the connection status: waiting (no ha.status yet) → offline → ok', () => {
 		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'w-ha',
-			type: 'ha.testtile',
-			sensor: 'ha.sensor.x',
-			rect: { x: 0, y: 0, w: 150, h: 44 },
-			config: {}
-		};
+		const instance = widget('w-ha', 'ha.testtile', { sensor: 'ha.sensor.x' });
 		const { container } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 		// No `ha.status` sample in this window yet (haStatus === null) → the tile waits; it must
 		// NOT claim the plugin is unconfigured (a late-mounted window is primed with the status).
@@ -101,15 +98,11 @@ describe('WidgetHost binds-driven value passing', () => {
 			'waiting'
 		);
 		// Only the backend's explicit `unconfigured` status sends the user to the Plugins panel.
-		act(() => {
-			hub.ingest({ sensor: 'ha.status', ts_ms: 0, value: { kind: 'text', value: 'unconfigured' } });
-		});
+		feed(hub, { 'ha.status': 'unconfigured' });
 		expect(container.querySelector('[data-tile-state]')?.getAttribute('data-tile-state')).toBe(
 			'unconfigured'
 		);
-		act(() => {
-			hub.ingest({ sensor: 'ha.status', ts_ms: 0, value: { kind: 'text', value: 'offline' } });
-		});
+		feed(hub, { 'ha.status': 'offline' });
 		expect(container.querySelector('[data-tile-state]')?.getAttribute('data-tile-state')).toBe(
 			'offline'
 		);
@@ -125,9 +118,7 @@ describe('WidgetHost binds-driven value passing', () => {
 		expect(container.querySelector('[data-tile-state]')).toBeNull();
 		expect(container.textContent).toContain('Bar');
 		// A non-text `ha.status` (never produced by the backend) reads as "no status" → waiting.
-		act(() => {
-			hub.ingest({ sensor: 'ha.status', ts_ms: 2, value: { kind: 'scalar', value: 1 } });
-		});
+		feed(hub, { 'ha.status': 1 }, 2);
 		expect(container.querySelector('[data-tile-state]')?.getAttribute('data-tile-state')).toBe(
 			'waiting'
 		);
@@ -135,13 +126,7 @@ describe('WidgetHost binds-driven value passing', () => {
 
 	it('content-fit mode renders the box at max-content instead of the fixed rect size', () => {
 		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'w2',
-			type: 'test.json',
-			sensor: 'x',
-			rect: { x: 0, y: 0, w: 150, h: 44 },
-			config: {}
-		};
+		const instance = widget('w2', 'test.json', { sensor: 'x' });
 		const { container } = render(
 			<WidgetHost hub={hub} instance={instance} contentSize editMode={false} />
 		);
@@ -171,19 +156,11 @@ describe('WidgetHost multi-sensor binding (meta.sensors)', () => {
 
 	it('derives the id map from the config, subscribes, and passes a live `sensors` prop', () => {
 		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'w3',
-			type: 'test.multi',
-			rect: { x: 0, y: 0, w: 100, h: 40 },
-			config: { id: 'x' }
-		};
+		const instance = widget('w3', 'test.multi', { config: { id: 'x' } });
 		const { getByTestId } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 		expect(getByTestId('probe').textContent).toBe('a:–/b:–');
 
-		act(() => {
-			hub.ingest({ sensor: 't.x.a', ts_ms: 0, value: { kind: 'scalar', value: 42 } });
-			hub.ingest({ sensor: 't.x.b', ts_ms: 0, value: { kind: 'text', value: 'hi' } });
-		});
+		feed(hub, { 't.x.a': 42, 't.x.b': 'hi' });
 		expect(getByTestId('probe').textContent).toBe('42/hi');
 	});
 });
@@ -194,13 +171,7 @@ describe('WidgetHost selection vs drag (multi-select group drag)', () => {
 		Element.prototype.setPointerCapture = () => undefined;
 	});
 
-	const inst: WidgetInstance = {
-		id: 'w1',
-		type: 'test.json',
-		sensor: 'x',
-		rect: { x: 0, y: 0, w: 150, h: 44 },
-		config: {}
-	};
+	const inst = widget('w1', 'test.json', { sensor: 'x' });
 	const overlayOf = (el: HTMLElement) => el.querySelector('.drag-overlay') as HTMLElement;
 
 	it('selects an unselected widget immediately on press', () => {
@@ -274,13 +245,7 @@ describe('WidgetHost scalar/text/expr value passing', () => {
 
 	it('passes the scalar value + history and bubbles an onControl with the widget identity', () => {
 		const onControl = vi.fn();
-		const instance: WidgetInstance = {
-			id: 'sc',
-			type: 'test.scalar',
-			sensor: 's',
-			rect: { x: 0, y: 0, w: 80, h: 40 },
-			config: {}
-		};
+		const instance = widget('sc', 'test.scalar', { sensor: 's' });
 		const { getByText, getByTestId } = render(
 			<WidgetHost hub={hub} instance={instance} editMode={false} onControl={onControl} />
 		);
@@ -301,30 +266,16 @@ describe('WidgetHost scalar/text/expr value passing', () => {
 	});
 
 	it('marks an interactive meta type catchable on the passive overlay', () => {
-		const instance: WidgetInstance = {
-			id: 'sc2',
-			type: 'test.scalar',
-			sensor: 's',
-			rect: { x: 0, y: 0, w: 80, h: 40 },
-			config: {}
-		};
+		const instance = widget('sc2', 'test.scalar', { sensor: 's' });
 		const { container } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 		// `interactive` comes from the meta (the instance doesn't set it) → the box catches clicks.
 		expect(container.querySelector('.widget')?.classList.contains('catch')).toBe(true);
 	});
 
 	it('passes the raw value to a binds:text meter', () => {
-		const instance: WidgetInstance = {
-			id: 'tx',
-			type: 'test.text',
-			sensor: 't',
-			rect: { x: 0, y: 0, w: 80, h: 40 },
-			config: {}
-		};
+		const instance = widget('tx', 'test.text', { sensor: 't' });
 		const { getByTestId } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
-		act(() => {
-			hub.ingest({ sensor: 't', ts_ms: 0, value: { kind: 'text', value: 'hello' } });
-		});
+		feed(hub, { t: 'hello' });
 		expect(getByTestId('text').textContent).toBe('hello');
 	});
 
@@ -335,29 +286,19 @@ describe('WidgetHost scalar/text/expr value passing', () => {
 		instance.config = { rows: [{ id: 'half', show: 'number', formula: 'cpu.total / 2' }] };
 		const { container } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 		expect(container.querySelector('[data-part=half]')).toHaveTextContent('—');
-		act(() => hub.ingest({ sensor: 'cpu.total', ts_ms: 1, value: { kind: 'scalar', value: 50 } }));
+		feed(hub, { 'cpu.total': 50 }, 1);
 		expect(container.querySelector('[data-part=half]')).toHaveTextContent('25');
 	});
 
 	it('strips a formula field’s raw source from the meter config', () => {
-		const instance: WidgetInstance = {
-			id: 'ex',
-			type: 'test.expr',
-			rect: { x: 0, y: 0, w: 80, h: 40 },
-			config: { foo: 'cpu.total / 2' }
-		};
+		const instance = widget('ex', 'test.expr', { config: { foo: 'cpu.total / 2' } });
 		const { getByTestId } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 		// The expr key is removed before reaching the meter (the literal formula must never render).
 		expect(getByTestId('expr').textContent).toBe('stripped');
 	});
 
 	it('renders a placeholder for an unregistered widget type', () => {
-		const instance: WidgetInstance = {
-			id: 'missing',
-			type: 'nope.unregistered',
-			rect: { x: 0, y: 0, w: 80, h: 40 },
-			config: {}
-		};
+		const instance = widget('missing', 'nope.unregistered');
 		const { getByText } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
 		expect(getByText('?nope.unregistered')).toBeTruthy();
 	});
@@ -365,13 +306,7 @@ describe('WidgetHost scalar/text/expr value passing', () => {
 
 describe('WidgetHost presentation flags', () => {
 	const hub = createTelemetryHub();
-	const inst: WidgetInstance = {
-		id: 'w',
-		type: 'test.json',
-		sensor: 'x',
-		rect: { x: 5, y: 6, w: 150, h: 44 },
-		config: {}
-	};
+	const inst = widget('w', 'test.json', { sensor: 'x' });
 
 	it('flow mode fills the slot (width/height 100%) and adds the flow class', () => {
 		const { container } = render(<WidgetHost hub={hub} instance={inst} flow editMode={false} />);
@@ -407,13 +342,7 @@ describe('WidgetHost presentation flags', () => {
 
 describe('WidgetHost context menu', () => {
 	const hub = createTelemetryHub();
-	const inst: WidgetInstance = {
-		id: 'w',
-		type: 'test.json',
-		sensor: 'x',
-		rect: { x: 0, y: 0, w: 150, h: 44 },
-		config: {}
-	};
+	const inst = widget('w', 'test.json', { sensor: 'x' });
 
 	it('selects + opens the context menu in edit mode', () => {
 		const onSelect = vi.fn();
@@ -489,13 +418,7 @@ describe('WidgetHost drag interactions', () => {
 		Element.prototype.setPointerCapture = () => undefined;
 	});
 	const hub = createTelemetryHub();
-	const inst: WidgetInstance = {
-		id: 'w',
-		type: 'test.json',
-		sensor: 'x',
-		rect: { x: 0, y: 0, w: 150, h: 44 },
-		config: {}
-	};
+	const inst = widget('w', 'test.json', { sensor: 'x' });
 	const overlayOf = (el: HTMLElement) => el.querySelector('.drag-overlay') as HTMLElement;
 
 	it('in-flow widget ghost-drags then drops (reparent/reorder)', () => {
@@ -779,13 +702,7 @@ describe('WidgetHost content-fit measurement (ResizeObserver)', () => {
 		globalThis.ResizeObserver = FakeRO;
 
 		const hub = createTelemetryHub();
-		const instance: WidgetInstance = {
-			id: 'cf',
-			type: 'test.json',
-			sensor: 'x',
-			rect: { x: 0, y: 0, w: 150, h: 44 },
-			config: {}
-		};
+		const instance = widget('cf', 'test.json', { sensor: 'x' });
 		const onMeasure = vi.fn();
 		const { container } = render(
 			<WidgetHost
@@ -812,12 +729,7 @@ describe('WidgetHost content-fit measurement (ResizeObserver)', () => {
 
 describe('WidgetHost keyboard tab stops + zoom-independent resize handles', () => {
 	const hub = createTelemetryHub();
-	const instance: WidgetInstance = {
-		id: 'w1',
-		type: 'test.scalar',
-		rect: { x: 0, y: 0, w: 100, h: 50 },
-		config: {}
-	};
+	const instance = widget('w1', 'test.scalar');
 
 	it('exposes ONE tab stop per unselected widget: the overlay; handles are tabIndex -1', () => {
 		const { container } = render(<WidgetHost hub={hub} instance={instance} editMode />);
@@ -871,13 +783,7 @@ it('cancels a stationary floating gesture without requesting a commit', () => {
 
 it('preserves modifier selection through a pointer click and keyboard activation', () => {
 	const hub = createTelemetryHub();
-	const instance: WidgetInstance = {
-		id: 'modifier',
-		type: 'test.json',
-		sensor: 'x',
-		rect: { x: 0, y: 0, w: 100, h: 30 },
-		config: {}
-	};
+	const instance = widget('modifier', 'test.json', { sensor: 'x' });
 	for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
 		for (const selected of [false, true]) {
 			const onSelect = vi.fn();

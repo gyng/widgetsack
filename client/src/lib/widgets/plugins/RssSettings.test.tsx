@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 
 // Mock the RSS Tauri command adapter so the panel runs without a backend. Each fn is a spy so we
 // can assert call args + ordering (Save must save → restart to apply the new config
@@ -22,17 +22,13 @@ vi.mock('./rss-commands', () => ({
 import RssSettings from './RssSettings';
 import { rssConfigStatus, rssConnect, rssReconnect, saveRssConfig } from './rss-commands';
 import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { TelemetryHubContext } from '../telemetryContext';
+import { feed, renderWithHub } from '../testHub';
 
 let hub: TelemetryHub;
 
 function renderPanel() {
 	hub = createTelemetryHub();
-	return render(
-		<TelemetryHubContext.Provider value={hub}>
-			<RssSettings />
-		</TelemetryHubContext.Provider>
-	);
+	return renderWithHub(<RssSettings />, hub);
 }
 
 beforeEach(() => {
@@ -168,9 +164,7 @@ describe('RssSettings', () => {
 	it('reflects the live rss.status sample in the badge', async () => {
 		const { getByText } = renderPanel();
 		await waitFor(() => expect(rssConfigStatus).toHaveBeenCalled());
-		act(() => {
-			hub.ingest({ sensor: 'rss.status', ts_ms: 0, value: { kind: 'text', value: 'connected' } });
-		});
+		feed(hub, { 'rss.status': 'connected' });
 		expect(getByText(/Connected/)).toBeTruthy();
 	});
 
