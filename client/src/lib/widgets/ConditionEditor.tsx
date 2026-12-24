@@ -45,7 +45,9 @@ export default function ConditionEditor({ value, sensors = [], onChange, dirty }
 				aria-label={label}
 				defaultValue={current}
 				placeholder={placeholder}
-				onBlur={(e) => commit(e.currentTarget.value)}
+				onBlur={(e) => {
+					if (e.currentTarget.value !== current) commit(e.currentTarget.value);
+				}}
 			/>
 		</Field>
 	);
