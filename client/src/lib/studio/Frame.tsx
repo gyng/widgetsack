@@ -6,6 +6,7 @@ import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
 import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
 import { Action, Item } from './kit';
+import { Wordmark } from './Wordmark';
 
 export type FrameMenu = {
 	open: boolean;
@@ -41,7 +42,7 @@ export function TopBar({
 				aria-controls={menuId}
 				onClick={() => menu.onOpenChange(!menu.open)}
 			>
-				widgetsack
+				<Wordmark />
 			</button>
 			{menu.open && (
 				<>

@@ -1,0 +1,113 @@
+/* Each letter starts at its own time and runs at its own speed, so they never change together. ELSH
+   is the shape of the font's dots (PIXEL_SHAPES). */
+.st-name > span {
+	display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.st-name > span {
+		--speed: calc(480ms + mod(var(--i) * 5, 7) * 60ms);
+		--start: calc(mod(var(--i) * 3, 8) * 45ms);
+		animation: st-arrive var(--speed) step-end var(--start) backwards;
+	}
+	.st-name > span:nth-child(3n + 2) {
+		animation-name: st-arrive-low;
+	}
+	/* The arrival stays listed, or leaving would play it again. */
+	.st-wordmark:hover .st-name > span {
+		animation:
+			st-arrive var(--speed) step-end var(--start) backwards,
+			st-flicker calc(420ms + mod(var(--i) * 5, 7) * 70ms) step-end
+				calc(mod(var(--i) * 3, 8) * 25ms) infinite;
+	}
+	.st-wordmark:hover .st-name > span:nth-child(3n + 2) {
+		animation-name: st-arrive-low, st-flicker-low;
+	}
+}
+@keyframes st-arrive {
+	0% {
+		opacity: 0;
+		font-variation-settings: 'ELSH' 80;
+	}
+	12% {
+		opacity: 1;
+		translate: 3px 0;
+		font-variation-settings: 'ELSH' 80;
+	}
+	24% {
+		opacity: 0;
+	}
+	34% {
+		opacity: 1;
+		translate: -2px -2px;
+		font-variation-settings: 'ELSH' 60;
+	}
+	50% {
+		translate: 1px 0;
+		font-variation-settings: 'ELSH' 40;
+	}
+	66% {
+		opacity: 0.4;
+		translate: 0;
+		font-variation-settings: 'ELSH' 20;
+	}
+	80% {
+		opacity: 1;
+		translate: -1px 0;
+		font-variation-settings: 'ELSH' 80;
+	}
+}
+@keyframes st-arrive-low {
+	0% {
+		opacity: 0;
+		font-variation-settings: 'ELSH' 40;
+	}
+	18% {
+		opacity: 1;
+		translate: -3px 2px;
+		font-variation-settings: 'ELSH' 60;
+	}
+	32% {
+		translate: 2px 0;
+		font-variation-settings: 'ELSH' 80;
+	}
+	46% {
+		opacity: 0;
+	}
+	58% {
+		opacity: 1;
+		translate: 0 2px;
+		font-variation-settings: 'ELSH' 20;
+	}
+	78% {
+		translate: 0;
+		font-variation-settings: 'ELSH' 60;
+	}
+}
+@keyframes st-flicker {
+	0% {
+		translate: 1px 0;
+		font-variation-settings: 'ELSH' 80;
+	}
+	30% {
+		translate: -1px 0;
+		font-variation-settings: 'ELSH' 60;
+	}
+	60% {
+		translate: 0;
+		font-variation-settings: 'ELSH' 40;
+	}
+}
+@keyframes st-flicker-low {
+	0% {
+		translate: 0 1px;
+		font-variation-settings: 'ELSH' 20;
+	}
+	40% {
+		translate: 0 -1px;
+		font-variation-settings: 'ELSH' 80;
+	}
+	70% {
+		translate: 0;
+		font-variation-settings: 'ELSH' 60;
+	}
+}
