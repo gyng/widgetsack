@@ -25,7 +25,7 @@ use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 use tauri::{ActivationPolicy, AppHandle, Manager, Webview, WebviewWindow};
 
 use crate::display::DisplayName;
-use crate::log;
+use widgetsack_core::log;
 
 const STUDIO: &str = "studio";
 

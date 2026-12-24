@@ -8,15 +8,16 @@
 //! Outer-ring adapter: the pure host-parsing + sample-shaping seams are unit-tested without Win32 or a
 //! network; the ICMP/DNS calls live at the edge, cfg-gated to Windows.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 #[cfg(target_os = "windows")]
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use widgetsack_core::clock::now_ms;
 
-use crate::clock::now_ms;
-use crate::sensors::{ActiveSensors, SensorSample, TELEMETRY_EVENT};
+use crate::Telemetry;
+use crate::demand::{Demand, DemandMap};
+use crate::samples::SensorSample;
 
 /// How often to ping the mounted hosts. "Is my internet up" doesn't need sub-second resolution.
 const INTERVAL: Duration = Duration::from_secs(3);
@@ -35,7 +36,7 @@ fn host_of(id: &str) -> Option<&str> {
 
 /// The distinct hosts named by the active `net.ping.*` ids (sorted, deduped). The `*` wildcard is
 /// ignored — it can't enumerate hosts. Pure.
-pub fn hosts_from_active(active: &HashMap<String, HashSet<String>>) -> Vec<String> {
+pub fn hosts_from_active(active: &DemandMap) -> Vec<String> {
     let mut set: HashSet<&str> = HashSet::new();
     for ids in active.values() {
         for id in ids {
@@ -173,24 +174,16 @@ fn ping_host(_host: &str) -> Option<f64> {
     None
 }
 
-/// Run the demand-gated ping poller until the app exits. Idle (no pings, just a cheap lock-and-check)
-/// while no Ping widget is mounted. Each mounted host is pinged concurrently on a blocking thread so a
-/// slow/unreachable host never stalls the others or the runtime.
-pub async fn run_ping_source<R: Runtime>(app: AppHandle<R>) {
-    let timings = app.state::<crate::timings::SubsystemTimings>();
-    let mut ticker = tokio::time::interval(INTERVAL);
+/// Ping the hosts named by mounted Ping widgets until the app exits; waits while there are none. Each
+/// host is pinged concurrently on a blocking thread so a slow/unreachable host never stalls the others
+/// or the runtime.
+pub async fn run(t: Telemetry) {
+    let hosts = |demand: &Demand| {
+        Some(demand.read(|map, _| hosts_from_active(map))).filter(|hosts| !hosts.is_empty())
+    };
     loop {
-        ticker.tick().await;
-
-        let hosts = {
-            let active: State<ActiveSensors> = app.state();
-            let g = active.0.lock().unwrap_or_else(|e| e.into_inner());
-            hosts_from_active(&g)
-        };
-        if hosts.is_empty() {
-            continue;
-        }
-
+        let hosts = t.demand.until(hosts).await;
+        let round = tokio::time::Instant::now();
         // Ping every host concurrently on blocking threads (ICMP is wait, not CPU).
         let mut tasks = Vec::with_capacity(hosts.len());
         for host in hosts {
@@ -202,34 +195,24 @@ pub async fn run_ping_source<R: Runtime>(app: AppHandle<R>) {
 
         let ts = now_ms();
         let mut batch = Vec::new();
-        for t in tasks {
-            if let Ok((host, rtt)) = t.await {
+        for task in tasks {
+            if let Ok((host, rtt)) = task.await {
                 batch.extend(samples_for(&host, rtt, ts));
             }
         }
         if !batch.is_empty() {
             // The CPU cost here is just building + emitting the batch (the wait happened above).
-            let _t = timings.start("plugin.ping");
-            let _ = app.emit(TELEMETRY_EVENT, &batch);
+            let _t = t.timings.start("plugin.ping");
+            t.emit(&batch);
         }
+        tokio::time::sleep_until(round + INTERVAL).await;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn active(entries: &[(&str, &[&str])]) -> HashMap<String, HashSet<String>> {
-        entries
-            .iter()
-            .map(|(label, ids)| {
-                (
-                    label.to_string(),
-                    ids.iter().map(|s| s.to_string()).collect(),
-                )
-            })
-            .collect()
-    }
+    use crate::demand::demand_map as active;
 
     #[test]
     fn ping_summary_gives_the_average_round_trip() {

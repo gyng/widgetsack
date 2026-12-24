@@ -3,8 +3,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::{bridge, clickthrough, log};
+use crate::clickthrough;
 use tauri::{Emitter, Manager};
+use widgetsack_core::{bridge, log};
 
 // --- overlay edit mode (authoritative, app-wide) ------------------------------------------------------
 // Every overlay window follows ONE edit state owned here. Broadcasting a bare "toggle" let a window

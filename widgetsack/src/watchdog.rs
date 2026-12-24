@@ -104,12 +104,12 @@ pub fn run_main_thread_watchdog(app: tauri::AppHandle) {
                             let ms = sent.elapsed().as_millis() as u64;
                             match tracker.acked(ms) {
                                 Some(StallEvent::Ended { total_ms }) => {
-                                    crate::log::warn("watchdog", "main thread recovered")
+                                    widgetsack_core::log::warn("watchdog", "main thread recovered")
                                         .field("stall_ms", total_ms)
                                         .emit();
                                 }
                                 Some(StallEvent::Slow { round_trip_ms }) => {
-                                    crate::log::info("watchdog", "main thread slow")
+                                    widgetsack_core::log::info("watchdog", "main thread slow")
                                         .field("round_trip_ms", round_trip_ms)
                                         .emit();
                                 }
@@ -120,7 +120,7 @@ pub fn run_main_thread_watchdog(app: tauri::AppHandle) {
                         Err(mpsc::RecvTimeoutError::Timeout) => {
                             let ms = sent.elapsed().as_millis() as u64;
                             if let Some(StallEvent::Began { pending_ms }) = tracker.pending(ms) {
-                                crate::log::warn("watchdog", "main thread unresponsive")
+                                widgetsack_core::log::warn("watchdog", "main thread unresponsive")
                                     .field("pending_ms", pending_ms)
                                     .emit();
                             }

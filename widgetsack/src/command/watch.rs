@@ -1,10 +1,10 @@
-use crate::log;
 use notify::Watcher;
 use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
 use tauri::Emitter;
+use widgetsack_core::log;
 
 /// Where a watched-file change came from — the app's own `save_layout` (ignored by the watcher:
 /// the save emitted `layout_changed` itself) or something else (an editor, a manual hot-fix, a

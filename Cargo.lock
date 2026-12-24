@@ -4824,14 +4824,11 @@ dependencies = [
 name = "widgetsack"
 version = "0.0.74"
 dependencies = [
- "aes-gcm",
  "block2",
  "fontdb",
  "futures-util",
  "getrandom 0.4.4",
- "native-tls",
  "notify",
- "nvml-wrapper",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
@@ -4840,8 +4837,6 @@ dependencies = [
  "objc2-web-kit",
  "realfft",
  "reqwest",
- "rumqttc",
- "security-framework",
  "serde",
  "serde_json",
  "sysinfo",
@@ -4852,13 +4847,49 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
  "tokio",
- "tokio-tungstenite",
  "wasapi",
  "webview2-com",
+ "widgetsack-core",
+ "widgetsack-telemetry",
  "win-gsmtc",
  "windows 0.62.2",
  "windows-core",
  "winreg",
+]
+
+[[package]]
+name = "widgetsack-core"
+version = "0.0.0"
+dependencies = [
+ "aes-gcm",
+ "futures-util",
+ "getrandom 0.4.4",
+ "reqwest",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "tokio",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "widgetsack-telemetry"
+version = "0.0.0"
+dependencies = [
+ "futures-util",
+ "native-tls",
+ "nvml-wrapper",
+ "objc2",
+ "objc2-foundation",
+ "reqwest",
+ "rumqttc",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+ "tokio-tungstenite",
+ "widgetsack-core",
+ "windows 0.62.2",
 ]
 
 [[package]]

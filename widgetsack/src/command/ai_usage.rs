@@ -565,7 +565,7 @@ pub async fn read_ai_usage(
         .map_or(Duration::from_secs(60), |e| e.cache_for);
     let result = result.map_err(|e| e.message);
     if let Ok(snapshot) = &result {
-        crate::log::info("ai-usage", "usage refreshed")
+        widgetsack_core::log::info("ai-usage", "usage refreshed")
             .field("provider", &request.source)
             .field(
                 "readings",

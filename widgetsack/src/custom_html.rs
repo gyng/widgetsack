@@ -25,7 +25,7 @@ impl HtmlRegistry {
         if !self.documents.contains_key(&token) && self.documents.len() >= MAX_DOCUMENTS {
             return Err("Too many custom HTML documents".into());
         }
-        let url = crate::local_url::local_url("customhtml", &token);
+        let url = widgetsack_core::local_url::local_url("customhtml", &token);
         self.documents.insert(token, document);
         Ok(url)
     }
@@ -103,7 +103,7 @@ mod tests {
         );
         assert_eq!(
             registry.insert(TOKEN.into(), "hello".into()).unwrap(),
-            crate::local_url::local_url("customhtml", TOKEN)
+            widgetsack_core::local_url::local_url("customhtml", TOKEN)
         );
         for i in 1..MAX_DOCUMENTS {
             registry.insert(format!("{i:036x}"), "x".into()).unwrap();

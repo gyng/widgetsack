@@ -2,10 +2,10 @@ use std::{collections::HashMap, time::SystemTime};
 
 use serde::Serialize;
 
-use crate::bridge::{SESSION_CREATE_EVENT, SESSION_DELETE_EVENT, SESSION_UPDATE_EVENT};
 use crate::event::NpSessionEvent;
 use crate::listener::{ManagerEventWrapper, SessionUpdateEventWrapper};
-use crate::log;
+use widgetsack_core::bridge::{SESSION_CREATE_EVENT, SESSION_DELETE_EVENT, SESSION_UPDATE_EVENT};
+use widgetsack_core::log;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SessionRecord {

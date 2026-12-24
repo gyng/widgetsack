@@ -8,20 +8,15 @@
 //! `<entry>` (Atom) blocks and pulls the title (CDATA- + entity-aware) and link — unit-tested without
 //! network. Demand-gated (default OFF) like the other external-fetch sources.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use widgetsack_core::clock::now_ms;
 
-use crate::clock::now_ms;
-use crate::integration_task::poll_wait;
-use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
+use crate::Telemetry;
+use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Poll, read_config, write_config};
+use crate::samples::{SensorSample, SensorValue};
 
-/// Poll cadence guardrails (seconds). Feeds update slowly, so the floor is generous.
-const MIN_INTERVAL: u64 = 300; // 5 min
-const MAX_INTERVAL: u64 = 21_600; // 6 h
-const IDLE_RECHECK: Duration = Duration::from_secs(5);
 const MAX_ITEMS_CAP: u32 = 30;
 
 fn default_interval() -> u64 {
@@ -61,15 +56,6 @@ pub struct RssStatus {
 pub struct FeedItem {
     pub title: String,
     pub link: String,
-}
-
-/// Managed state: the running poll task.
-#[derive(Default)]
-pub struct RssState {
-    task: crate::integration_task::IntegrationTask,
-    /// The latest emitted batch (incl. `rss.status`), to prime windows that mount between
-    /// polls (`prime_window`).
-    latest: crate::sample_cache::SampleCache,
 }
 
 // ---- pure seams (unit-tested, no I/O) ----
@@ -161,59 +147,19 @@ fn feed_to_samples(items: &[FeedItem], ts: u64) -> Vec<SensorSample> {
 
 // ---- config I/O (server-side) ----
 
-fn rss_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
-    Ok(dir.join("plugins").join("rss.json"))
-}
-
-pub fn load_rss_config<R: Runtime>(app: &AppHandle<R>) -> Result<Option<RssConfig>, String> {
-    let path = rss_config_path(app)?;
-    match std::fs::read_to_string(&path) {
-        Ok(txt) => serde_json::from_str(&txt)
-            .map(Some)
-            .map_err(|e| e.to_string()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err.to_string()),
-    }
+fn load(t: &Telemetry) -> Result<RssConfig, String> {
+    let saved = read_config(&t.plugin_config("rss")?)?;
+    Ok(saved.unwrap_or_else(|| RssConfig {
+        url: String::new(),
+        count: default_count(),
+        title: String::new(),
+        poll_interval_secs: default_interval(),
+    }))
 }
 
 fn has_feed(cfg: &RssConfig) -> bool {
     let u = cfg.url.trim();
     u.starts_with("http://") || u.starts_with("https://")
-}
-
-// ---- telemetry emission + demand gate ----
-
-fn emit_status<R: Runtime>(app: &AppHandle<R>, status: &str) {
-    emit_batch(app, &[SensorSample::text("rss.status", now_ms(), status)]);
-}
-
-/// Emit `batch` app-wide and remember it, so a window that starts consuming these ids before the
-/// next poll is primed at once (`prime_window`) instead of staying blank for a whole interval.
-fn emit_batch<R: Runtime>(app: &AppHandle<R>, batch: &[SensorSample]) {
-    if let Some(state) = app.try_state::<RssState>() {
-        state.latest.remember(batch);
-    }
-    let _ = app.emit(TELEMETRY_EVENT, batch);
-}
-
-/// Send `window` the cached `rss.*` samples among the ids it just started consuming (called from
-/// `set_active_sensors` with the ADDED ids only). A no-op when nothing is cached.
-pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[String]) {
-    if let Some(state) = window.app_handle().try_state::<RssState>() {
-        crate::sample_cache::prime_window(window, &state.latest, added);
-    }
-}
-
-/// True while any window is consuming an `rss.*` sensor (an RSS widget is mounted). Default OFF — an
-/// all-empty active map (nobody reported yet) must NOT poll the external feed.
-fn rss_wanted<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let active: State<ActiveSensors> = app.state();
-    let guard = active.0.lock().unwrap_or_else(|e| e.into_inner());
-    if guard.values().all(|ids| ids.is_empty()) {
-        return false;
-    }
-    crate::sensors::any_wanted(&guard, |id| id.starts_with("rss."))
 }
 
 // ---- connection / poll task ----
@@ -234,7 +180,7 @@ pub(crate) const FEED_BODY_CAP: usize = 1024 * 1024;
 /// checked first, then every chunk — a chunked/lying server can't exceed it either). Shared by
 /// the RSS and Agenda pollers.
 fn feed_request_error(error: reqwest::Error) -> String {
-    crate::http_response::request_error(error)
+    widgetsack_core::http_response::request_error(error)
 }
 
 pub(crate) async fn fetch_text_capped(
@@ -276,154 +222,80 @@ async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, Strin
     fetch_text_capped(client, url, FEED_BODY_CAP).await
 }
 
-/// Poll the configured feed on the interval, emitting `rss.*` telemetry. Demand-gated: idles (no
-/// network) while no RSS widget is mounted, and skips when no feed URL is set. Backs off on failures.
-pub async fn run_rss_client<R: Runtime>(app: AppHandle<R>, cfg: RssConfig) {
-    // A new worker (or a new config) starts without the previous one's values.
-    if let Some(state) = app.try_state::<RssState>() {
-        state.latest.clear();
+/// Poll the configured feed while an RSS widget is mounted. Runs until stopped.
+async fn run(t: Telemetry, cfg: RssConfig) {
+    let feed = &t.rss;
+    let mut poll = Poll::new(&t, feed, cfg.poll_interval_secs);
+    if !has_feed(&cfg) {
+        return std::future::pending().await; // a saved address restarts the worker
     }
     let client = match http_client() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("rss: client build failed: {err}");
-            emit_status(&app, "error");
+            feed.emit_status(&t, "error");
             return;
         }
     };
-    let interval = Duration::from_secs(cfg.poll_interval_secs.clamp(MIN_INTERVAL, MAX_INTERVAL));
-    let url = cfg.url.trim().to_string();
+    let url = cfg.url.trim();
     let max = cfg.count.clamp(1, MAX_ITEMS_CAP) as usize;
-    let configured = has_feed(&cfg);
-    let timings = app.state::<crate::timings::SubsystemTimings>();
-
-    let mut idle = true;
-    let mut fails: u32 = 0;
     loop {
-        if !configured || !rss_wanted(&app) {
-            idle = true;
-            tokio::time::sleep(IDLE_RECHECK).await;
-            continue;
-        }
-        if idle {
-            emit_status(&app, "connecting");
-            idle = false;
-        }
-        match fetch_text(&client, &url).await {
+        poll.ready().await;
+        let body = fetch_text(&client, url).await;
+        poll.settle(body.is_ok());
+        match body {
             Ok(body) => {
                 {
                     // Time the CPU work (parse + emit) only — the fetch above is network wait.
-                    let _t = timings.start("plugin.rss");
+                    let _t = t.timings.start("plugin.rss");
                     let items = parse_feed_items(&body, max);
-                    emit_batch(&app, &feed_to_samples(&items, now_ms()));
+                    feed.emit(&t, &feed_to_samples(&items, now_ms()));
                 }
-                emit_status(&app, "connected");
-                fails = 0;
+                feed.emit_status(&t, "connected");
             }
             Err(err) => {
                 eprintln!("rss: fetch {err}");
-                emit_status(&app, "error");
-                fails = (fails + 1).min(5);
+                feed.emit_status(&t, "error");
             }
         }
-        tokio::time::sleep(poll_wait(
-            interval,
-            fails,
-            Duration::from_secs(MAX_INTERVAL),
-        ))
-        .await;
     }
 }
 
-// ---- Tauri commands ----
+// ---- what the app calls ----
 
-/// Persist `plugins/rss.json` (creates `plugins/`). Studio-window-guarded like the other plugin configs.
-#[tauri::command]
-pub async fn save_rss_config(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
+/// Persist `plugins/rss.json`.
+pub fn save(
+    t: &Telemetry,
     url: String,
     count: u32,
     title: String,
     poll_seconds: u64,
 ) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("save_rss_config is only allowed from the studio window".into());
-    }
-    let path = rss_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let cfg = RssConfig {
         url: url.trim().to_string(),
         count: count.clamp(1, MAX_ITEMS_CAP),
         title,
         poll_interval_secs: poll_seconds.clamp(MIN_INTERVAL, MAX_INTERVAL),
     };
-    let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    crate::file_io::atomic_write(&path, &txt)
+    write_config(&t.plugin_config("rss")?, &cfg)
 }
 
-#[tauri::command]
-pub async fn rss_config_status<R: Runtime>(app: AppHandle<R>) -> Result<RssStatus, String> {
-    // The file read + DPAPI decrypt run on the blocking pool: a sync command would do them on
-    // the UI thread, and this is polled by every window's settings/status probe.
-    let cfg = tokio::task::spawn_blocking(move || load_rss_config(&app))
-        .await
-        .map_err(|e| e.to_string())??;
-    match cfg {
-        Some(cfg) => Ok(RssStatus {
-            configured: has_feed(&cfg),
-            url: cfg.url,
-            count: cfg.count,
-            title: cfg.title,
-            poll_seconds: cfg.poll_interval_secs,
-        }),
-        None => Ok(RssStatus {
-            configured: false,
-            url: String::new(),
-            count: default_count(),
-            title: String::new(),
-            poll_seconds: default_interval(),
-        }),
-    }
+/// The (non-secret) config.
+pub async fn status(t: &Telemetry) -> Result<RssStatus, String> {
+    let cfg = crate::load_blocking(t, load).await?;
+    Ok(RssStatus {
+        configured: has_feed(&cfg),
+        url: cfg.url,
+        count: cfg.count,
+        title: cfg.title,
+        poll_seconds: cfg.poll_interval_secs,
+    })
 }
 
-/// Start the poll task if not already running. Idempotent + demand-gated.
-#[tauri::command]
-pub async fn rss_connect<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    app: AppHandle<R>,
-    state: State<'_, RssState>,
-    restart: Option<bool>,
-) -> Result<(), String> {
-    let restart = restart.unwrap_or(false);
-    if restart && window.label() != "studio" {
-        return Err("integration restart is only allowed from the studio window".into());
-    }
-    state
-        .task
-        .start(restart, || {
-            let cfg = load_rss_config(&app)?.unwrap_or_else(|| RssConfig {
-                url: String::new(),
-                count: default_count(),
-                title: String::new(),
-                poll_interval_secs: default_interval(),
-            });
-            let app_for_task = app.clone();
-
-            Ok(Some(async move {
-                run_rss_client(app_for_task, cfg).await;
-            }))
-        })
-        .await
-}
-
-#[tauri::command]
-pub async fn rss_disconnect(state: State<'_, RssState>) -> Result<(), String> {
-    state.task.stop().await;
-    state.latest.clear();
-    Ok(())
+/// Start the poll task if not already running, or replace it with `restart`.
+pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
+    let make = || load(t).map(|cfg| Some(run(t.clone(), cfg)));
+    t.rss.task.start(restart, make).await
 }
 
 #[cfg(test)]

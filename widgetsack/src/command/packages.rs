@@ -1,11 +1,12 @@
 use super::http::{fetch_text_capped, install_http_client, read_body_capped};
 use super::public_addr::{pinned_client, resolve_public};
-use crate::file_io::{atomic_write, config_root, valid_name};
+use crate::config_root;
 use serde::Serialize;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+use widgetsack_core::file_io::{atomic_write, valid_name};
 
 // The app-config `plugins/` dir already holds first-party config FILES (ha.json, llm.json, …);
 // a third-party package is a SUBDIRECTORY containing a `plugin.json`, so the two coexist
@@ -460,7 +461,7 @@ pub async fn install_plugin_package(
         "source": resolved.display_source,
         "ref": resolved.reff,
         "version": version,
-        "installedAt": crate::clock::now_ms(),
+        "installedAt": widgetsack_core::clock::now_ms(),
     });
     let _guard = plugin_install_lock().lock().await;
     install_package_directory(
@@ -674,7 +675,7 @@ async fn fetch_package_response(
     let resp = client.get(&url).send().await.map_err(|e| {
         format!(
             "package request failed: {}",
-            crate::http_response::request_error(e)
+            widgetsack_core::http_response::request_error(e)
         )
     })?;
     let status = resp.status().as_u16();

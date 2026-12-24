@@ -15,7 +15,7 @@
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Runtime, Url};
 
-use crate::log;
+use widgetsack_core::log;
 
 /// The Vite dev server `devUrl` from tauri.conf.json — only honoured in debug builds.
 const DEV_HOST: &str = "localhost";

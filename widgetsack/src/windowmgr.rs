@@ -507,11 +507,14 @@ fn apply_drag_action(action: DragAction) {
     let Some(app) = DRAG_APP.get() else { return };
     match action {
         DragAction::Start(id) => {
-            let _ = app.emit(crate::bridge::WIN_DRAG_START_EVENT, DragEvent { hwnd: id });
+            let _ = app.emit(
+                widgetsack_core::bridge::WIN_DRAG_START_EVENT,
+                DragEvent { hwnd: id },
+            );
         }
         DragAction::End(id) => {
             let _ = app.emit(
-                crate::bridge::WIN_DRAG_END_EVENT,
+                widgetsack_core::bridge::WIN_DRAG_END_EVENT,
                 DragEndEvent {
                     hwnd: id,
                     pointer: release_pointer(),

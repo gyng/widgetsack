@@ -14,7 +14,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use crate::{command, log, update};
+use crate::{command, update};
+use widgetsack_core::log;
 
 /// The edit hotkey a fresh install (or an unreadable stored value) uses.
 pub const DEFAULT_EDIT_HOTKEY: &str = "Ctrl+Alt+E";

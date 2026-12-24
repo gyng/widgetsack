@@ -20,7 +20,7 @@ use tauri::menu::MenuItem;
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::command::application::{AppUpdate, fetch_app_update};
-use crate::log;
+use widgetsack_core::log;
 
 /// Tauri event carrying the latest successful `AppUpdate` to every webview. Mirrored in
 /// client/src/lib/bridge/contract.ts (`EVENTS.appUpdate`) — keep both in sync (AGENTS.md §5).
@@ -78,9 +78,7 @@ pub fn parse_prefs(json: &str) -> AppPrefs {
 }
 
 fn prefs_path(app: &AppHandle) -> Option<std::path::PathBuf> {
-    crate::file_io::config_root(app)
-        .ok()
-        .map(|d| d.join(PREFS_FILE))
+    crate::config_root(app).ok().map(|d| d.join(PREFS_FILE))
 }
 
 /// The persisted preferences (defaults when the file is absent or unreadable).
@@ -116,7 +114,7 @@ fn modify_prefs_at(
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(&prefs).map_err(|e| e.to_string())?;
-    crate::file_io::atomic_write(path, &json)?;
+    widgetsack_core::file_io::atomic_write(path, &json)?;
     Ok(prefs)
 }
 

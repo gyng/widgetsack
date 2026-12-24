@@ -52,7 +52,10 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-Tauri embeds `client/build`, so build the frontend before Rust checks.
+Both cover the whole workspace. While working on a sensor source, `cargo test -p widgetsack-telemetry`
+(or `-p widgetsack-core`) skips Tauri and needs no built client.
+
+Tauri embeds `client/build`, so build the frontend before checking the app itself.
 Use `npx --yes @tauri-apps/cli@2.12.4 build` to create an installer.
 See [CI checks](../../.github/workflows/test.yml) for the current gate configuration.
 [macOS CI](../../.github/workflows/test-macos.yml) runs one job, only on pull requests that change the

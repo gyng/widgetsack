@@ -5,9 +5,9 @@ use tauri::Emitter;
 
 use crate::{
     listener::{ManagerEventWrapper, SessionUpdateEventWrapper},
-    log,
     state::SessionRecord,
 };
+use widgetsack_core::log;
 
 pub fn emit_to_bridge<R: tauri::Runtime>(
     emitter: &impl Emitter<R>,

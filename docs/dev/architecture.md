@@ -27,6 +27,15 @@ External Windows and library types stay in adapters.
 Pure reducers, parsers, and calculation functions use application types.
 Update both Rust and TypeScript when a serialized bridge contract changes.
 
+| Crate                                       | Holds                                                       | Knows Tauri |
+| ------------------------------------------- | ----------------------------------------------------------- | ----------- |
+| `crates/core` (`widgetsack-core`)           | Event names, logging, files, credentials, HTTP reads, tasks | No          |
+| `crates/telemetry` (`widgetsack-telemetry`) | Every sensor source and the demand map                      | No          |
+| `widgetsack`                                | The app: windows, commands, media, audio, MCP               | Yes         |
+
+A crate below the app takes a closure or a path instead of an `AppHandle`.
+Its commands are thin wrappers in the app, such as `widgetsack/src/telemetry.rs`.
+
 ## Layouts
 
 The frontend owns layout, widget, theme-token, and sack schemas.
@@ -57,7 +66,8 @@ System sources include CPU, memory, disks, network, battery, and uptime.
 NVIDIA GPU readings use NVML when available.
 Unsupported readings remain unavailable.
 
-Cheap baseline sources keep their normal cadence.
+Cheap baseline sources keep their normal cadence while any window shows a system reading, or Studio is open.
+A system batch goes only to those windows. Sampling stops when there are none.
 Expensive sources run only when demanded.
 Studio discovers IDs through `get_system_sensor_catalog` without starting expensive reads.
 Visible sensor rows subscribe to readings. Hidden Studio releases its demand.

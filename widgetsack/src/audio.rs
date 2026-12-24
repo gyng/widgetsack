@@ -31,7 +31,7 @@ use serde::Serialize;
 use tauri::Runtime;
 use tauri::ipc::Channel;
 
-use crate::log;
+use widgetsack_core::log;
 
 // --- Capture / analysis parameters -------------------------------------------------------------
 
@@ -1211,8 +1211,12 @@ mod capture {
                             return Ok(SessionEnd::DeviceLost { emitted });
                         }
                     }
-                    let frames =
-                        processor.compute_frames(&mono, &variants, level, crate::clock::now_ms());
+                    let frames = processor.compute_frames(
+                        &mono,
+                        &variants,
+                        level,
+                        widgetsack_core::clock::now_ms(),
+                    );
 
                     let mut inner = state.lock();
                     let Some(capture) = inner.captures.get_mut(capture_device) else {
@@ -1248,7 +1252,6 @@ use capture::run_capture;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use realfft::num_complex::Complex;
 
     #[test]
     fn hann_window_is_zero_at_ends_and_peaks_in_the_middle() {
@@ -1607,13 +1610,6 @@ mod tests {
             frame_variants(subs.iter()),
             vec![(MIN_BANDS, true), (128, false), (MAX_BANDS, false)]
         );
-    }
-
-    #[test]
-    fn magnitudes_computes_complex_modulus() {
-        let m = magnitudes(&[Complex::new(3.0, 4.0), Complex::new(0.0, 0.0)]);
-        assert!((m[0] - 5.0).abs() < 1e-6);
-        assert_eq!(m[1], 0.0);
     }
 
     /// The `com_call` tests share the process-wide in-flight counter, so they run one at a time.

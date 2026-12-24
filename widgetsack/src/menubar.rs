@@ -11,9 +11,11 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
-use tauri::{AppHandle, Listener, Manager, Rect, WebviewUrl, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, Rect, WebviewUrl, WindowEvent};
 
-use crate::{bridge, log, sensors};
+use widgetsack_core::{bridge, log};
+use widgetsack_telemetry::Telemetry;
+use widgetsack_telemetry::samples::{SensorSample, SensorValue};
 
 pub const PANEL: &str = "menubar";
 pub const TRAY: &str = "main";
@@ -84,6 +86,8 @@ struct State {
     values: BTreeMap<String, String>,
     title: String,
     hidden_at: Option<Instant>,
+    /// What the hidden panel showed, kept here so nothing is read for it.
+    panel_demand: Option<HashSet<String>>,
 }
 
 #[derive(Default)]
@@ -188,18 +192,15 @@ fn title(items: &[Item], values: &BTreeMap<String, String>) -> String {
 }
 
 /// PURE SEAM: fold a telemetry batch into `values`, keeping only the shown sensors.
-fn absorb(items: &[Item], values: &mut BTreeMap<String, String>, batch: &serde_json::Value) {
-    for sample in batch.as_array().into_iter().flatten() {
-        let Some(sensor) = sample["sensor"].as_str() else {
-            continue;
-        };
+fn absorb(items: &[Item], values: &mut BTreeMap<String, String>, batch: &[SensorSample]) {
+    for sample in batch {
+        let sensor = sample.sensor.as_str();
         if !items.iter().any(|item| item.sensor == sensor) {
             continue;
         }
-        let value = &sample["value"]["value"];
-        let text = match (value.as_f64(), value.as_str()) {
-            (Some(number), _) => format_value(sensor, number),
-            (_, Some(text)) => text.chars().take(24).collect(),
+        let text = match &sample.value {
+            SensorValue::Scalar(number) if number.is_finite() => format_value(sensor, *number),
+            SensorValue::Text(text) => text.chars().take(24).collect(),
             _ => continue,
         };
         values.insert(sensor.to_string(), text);
@@ -239,7 +240,7 @@ fn panel_position(icon: (f64, f64, f64, f64), width: f64, screen: (f64, f64)) ->
 }
 
 fn load(app: &AppHandle) -> Config {
-    let Ok(dir) = crate::file_io::config_root(app) else {
+    let Ok(dir) = crate::config_root(app) else {
         return Config::default();
     };
     match std::fs::read_to_string(dir.join("menubar.json")) {
@@ -264,11 +265,8 @@ fn apply(app: &AppHandle, config: Config) {
     } else {
         HashSet::new()
     };
-    sensors::set_internal_demand(
-        &app.state::<sensors::ActiveSensors>(),
-        "menubar-text",
-        demand,
-    );
+    app.state::<Telemetry>()
+        .set_demand("menubar-text", demand, || true);
     app.state::<MenuBar>().lock().config = config;
     redraw(app);
 }
@@ -295,23 +293,22 @@ fn redraw(app: &AppHandle) {
 
 pub fn init(app: &AppHandle) {
     apply(app, load(app));
-    // Every source (hardware, Home Assistant, MQTT, …) reports on this one event.
-    let handle = app.clone();
-    app.listen_any(bridge::TELEMETRY_EVENT, move |event| {
-        {
-            let menubar = handle.state::<MenuBar>();
-            let mut state = menubar.lock();
-            if !state.config.enabled || state.config.items.is_empty() {
-                return;
-            }
-            let Ok(batch) = serde_json::from_str(event.payload()) else {
-                return;
-            };
-            let State { config, values, .. } = &mut *state;
-            absorb(&config.items, values, &batch);
+}
+
+/// Every batch of every source (hardware, Home Assistant, MQTT, …) passes here on its way to the windows.
+pub fn observe(app: &AppHandle, batch: &[SensorSample]) {
+    let Some(menubar) = app.try_state::<MenuBar>() else {
+        return;
+    };
+    {
+        let mut state = menubar.lock();
+        if !state.config.enabled || state.config.items.is_empty() {
+            return;
         }
-        redraw(&handle);
-    });
+        let State { config, values, .. } = &mut *state;
+        absorb(&config.items, values, batch);
+    }
+    redraw(app);
 }
 
 /// The icon was pressed. Returns false when the menu bar is switched off, so the caller can fall back
@@ -337,6 +334,7 @@ pub fn toggle_panel(app: &AppHandle, icon: Rect) -> bool {
         && panel.is_visible().unwrap_or(false)
     {
         let _ = panel.hide();
+        rest_panel(app);
         return true;
     }
     if let Err(err) = show_panel(app, existing, icon, height) {
@@ -404,8 +402,32 @@ fn show_panel(
         (display.x, display.width),
     );
     panel.set_position(tauri::LogicalPosition::new(x, y + 4.0))?;
+    wake_panel(app, &panel);
     panel.show()?;
     panel.set_focus()
+}
+
+/// The panel was hidden: its widgets keep their webview but need no readings.
+fn rest_panel(app: &AppHandle) {
+    let ids = app.state::<Telemetry>().demand.remove(PANEL);
+    let menubar = app.state::<MenuBar>();
+    let mut state = menubar.lock();
+    state.panel_demand = ids.or(state.panel_demand.take());
+}
+
+/// The panel is about to show: ask for its readings again, unless it has just reported them itself.
+fn wake_panel(app: &AppHandle, panel: &tauri::WebviewWindow) {
+    let Some(ids) = app.state::<MenuBar>().lock().panel_demand.take() else {
+        return;
+    };
+    let telemetry = app.state::<Telemetry>();
+    if telemetry.demand.reports(PANEL) {
+        return;
+    }
+    let known = telemetry.set_demand(PANEL, ids, || true);
+    if !known.is_empty() {
+        let _ = panel.emit_to(PANEL, bridge::TELEMETRY_EVENT, &known);
+    }
 }
 
 fn build_panel(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
@@ -431,6 +453,7 @@ fn build_panel(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     panel.on_window_event(move |event| {
         if matches!(event, WindowEvent::Focused(false)) && window.is_visible().unwrap_or(false) {
             let _ = window.hide();
+            rest_panel(&app);
             app.state::<MenuBar>().lock().hidden_at = Some(Instant::now());
         }
     });
@@ -470,7 +493,7 @@ fn store(dir: &std::path::Path, config: Option<&Config>) -> Result<(), String> {
         Some(config) => {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
-            crate::file_io::atomic_write(&path, &text)
+            widgetsack_core::file_io::atomic_write(&path, &text)
         }
         None => match std::fs::remove_file(&path) {
             Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.to_string()),
@@ -489,7 +512,7 @@ pub fn menubar_save(
     if window.label() != "studio" {
         return Err("only Studio can change the menu bar".into());
     }
-    store(&crate::file_io::config_root(&app)?, config.as_ref())?;
+    store(&crate::config_root(&app)?, config.as_ref())?;
     let config = load(&app);
     apply(&app, config.clone());
     Ok(config)
@@ -554,10 +577,7 @@ mod tests {
         absorb(
             &items,
             &mut values,
-            &serde_json::json!([
-                { "sensor": "cpu.total", "ts_ms": 1, "value": { "kind": "scalar", "value": 7.0 } },
-                { "sensor": "unrelated", "ts_ms": 1, "value": { "kind": "scalar", "value": 7.0 } }
-            ]),
+            &["cpu.total", "unrelated"].map(|id| SensorSample::scalar(id, 1, 7.0)),
         );
         assert_eq!(title(&items, &values), "CPU 7%  MEM –");
         assert_eq!(values.len(), 1);

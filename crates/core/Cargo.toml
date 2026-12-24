@@ -1,0 +1,37 @@
+[package]
+name = "widgetsack-core"
+version = "0.0.0"
+description = "What every widgetsack backend crate shares: logging, files, credentials, HTTP reads, worker tasks"
+license = "MIT OR Apache-2.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+doctest = false # there are none, and an empty run still costs a rustdoc start
+
+# No Tauri here (or in widgetsack-telemetry): that is what keeps these crates quick to check and test.
+[dependencies]
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "net", "io-util"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Credential configs: sealed with AES-GCM (pure Rust) under a key kept in the login Keychain (keychain.rs).
+aes-gcm = "0.11"
+getrandom = "0.4"
+security-framework = "3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    # Per-user DPAPI encryption for the credential-bearing config files.
+    "Win32_Security_Cryptography",
+    # MoveFileExW: replace a file in one step (file_io.rs).
+    "Win32_Storage_FileSystem",
+] }

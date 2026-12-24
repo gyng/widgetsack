@@ -94,7 +94,7 @@ fn spawn_display_pump() {
             // window, so there's nothing to pump. Bail (keepalive's 30s path still covers recovery),
             // but SAY SO: a silently-dead watcher is indistinguishable from a healthy one.
             if RegisterClassW(&wc) == 0 {
-                crate::log::warn(
+                widgetsack_core::log::warn(
                     "displaywatch",
                     "RegisterClassW failed; display-change fast path disabled (30s keepalive still covers recovery)",
                 )
@@ -122,7 +122,7 @@ fn spawn_display_pump() {
             let hwnd = match hwnd {
                 Ok(hwnd) => hwnd,
                 Err(err) => {
-                    crate::log::warn(
+                    widgetsack_core::log::warn(
                         "displaywatch",
                         "CreateWindowExW failed; display-change fast path disabled (30s keepalive still covers recovery)",
                     )
@@ -138,7 +138,7 @@ fn spawn_display_pump() {
             ) {
                 Ok(handle) => Some(handle),
                 Err(err) => {
-                    crate::log::warn("displaywatch", "display-on notification registration failed")
+                    widgetsack_core::log::warn("displaywatch", "display-on notification registration failed")
                         .field("error", err)
                         .emit();
                     None
@@ -187,7 +187,7 @@ unsafe extern "system" fn display_wndproc(
         let setting = unsafe { &*(lparam.0 as *const POWERBROADCAST_SETTING) };
         if setting.PowerSetting == CONSOLE_DISPLAY_STATE && setting.DataLength >= 4 {
             let state = unsafe { setting.Data.as_ptr().cast::<u32>().read_unaligned() };
-            crate::log::info("displaywatch", "console display state")
+            widgetsack_core::log::info("displaywatch", "console display state")
                 .field("state", state)
                 .emit();
             if should_refit_on_display_state(state) {
@@ -242,10 +242,12 @@ fn recover_overlays(app: &tauri::AppHandle, reason: &'static str) {
     }
     // This reaches surviving overlays even when topology and their outer rect are identical
     // after wake. Their refit handler also reapplies click-through and the selected layer.
-    let refit_emitted = app.emit(crate::bridge::REFIT_OVERLAYS_EVENT, ()).is_ok();
+    let refit_emitted = app
+        .emit(widgetsack_core::bridge::REFIT_OVERLAYS_EVENT, ())
+        .is_ok();
     // Always leave a trace: a display change is exactly the moment a hang or a mis-fit
     // happens, and the log file (unlike the webview) survives it.
-    crate::log::info("displaywatch", "display recovery")
+    widgetsack_core::log::info("displaywatch", "display recovery")
         .field("reason", reason)
         .field("window_count", labels.len())
         .field("respawn_main_requested", respawn)

@@ -4,6 +4,8 @@ resolver = "2"
 
 members = [
     "widgetsack",
+    "crates/core",
+    "crates/telemetry",
 ]
 
 # Dependencies carry no debug info, and this crate only line numbers: backtraces still name

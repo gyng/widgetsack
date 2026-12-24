@@ -8,19 +8,15 @@
 //! unit-tested without network. DTSTART is reformatted to an ISO-8601 string so the frontend can
 //! `new Date()` it directly (JS doesn't parse the ICS basic format); no epoch/leap-year math here.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use widgetsack_core::clock::now_ms;
+use widgetsack_core::secure_config;
 
-use crate::clock::now_ms;
-use crate::integration_task::poll_wait;
-use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
-
-const MIN_INTERVAL: u64 = 300; // 5 min
-const MAX_INTERVAL: u64 = 21_600; // 6 h
-const IDLE_RECHECK: Duration = Duration::from_secs(5);
+use crate::Telemetry;
+use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Poll};
+use crate::samples::{SensorSample, SensorValue};
 
 fn default_interval() -> u64 {
     1800 // 30 min — calendars change slowly
@@ -63,14 +59,6 @@ pub struct AgendaEvent {
     pub start: String,
     pub all_day: bool,
     pub location: String,
-}
-
-#[derive(Default)]
-pub struct AgendaState {
-    task: crate::integration_task::IntegrationTask,
-    /// The latest emitted batch (incl. `agenda.status`), to prime windows that mount between
-    /// polls (`prime_window`).
-    latest: crate::sample_cache::SampleCache,
 }
 
 // ---- pure seams (unit-tested, no I/O) ----
@@ -543,18 +531,17 @@ fn feed_to_samples(body: &str, ts: u64) -> Vec<SensorSample> {
 
 // ---- config I/O ----
 
-fn agenda_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
-    Ok(dir.join("plugins").join("agenda.json"))
-}
-
 /// Load the config. `secure_config::read` decrypts a protected file and MIGRATES a legacy plaintext
 /// `agenda.json` (written before the URL was treated as a secret) to the protected form on first read.
-pub fn load_agenda_config<R: Runtime>(app: &AppHandle<R>) -> Result<Option<AgendaConfig>, String> {
-    let path = agenda_config_path(app)?;
-    crate::secure_config::read(&path)?
-        .map(|txt| serde_json::from_str(&txt).map_err(|e| e.to_string()))
-        .transpose()
+fn load(t: &Telemetry) -> Result<AgendaConfig, String> {
+    match secure_config::read(&t.plugin_config("agenda")?)? {
+        Some(txt) => serde_json::from_str(&txt).map_err(|e| e.to_string()),
+        None => Ok(AgendaConfig {
+            url: String::new(),
+            title: String::new(),
+            poll_interval_secs: default_interval(),
+        }),
+    }
 }
 
 /// The hostname of a feed URL for the status line (`webcal://` normalised like the poller does), or
@@ -583,41 +570,6 @@ fn normalize_url(url: &str) -> String {
     }
 }
 
-// ---- telemetry + demand gate ----
-
-fn emit_status<R: Runtime>(app: &AppHandle<R>, status: &str) {
-    emit_batch(
-        app,
-        &[SensorSample::text("agenda.status", now_ms(), status)],
-    );
-}
-
-/// Emit `batch` app-wide and remember it, so a window that starts consuming these ids before the
-/// next poll is primed at once (`prime_window`) instead of staying blank for a whole interval.
-fn emit_batch<R: Runtime>(app: &AppHandle<R>, batch: &[SensorSample]) {
-    if let Some(state) = app.try_state::<AgendaState>() {
-        state.latest.remember(batch);
-    }
-    let _ = app.emit(TELEMETRY_EVENT, batch);
-}
-
-/// Send `window` the cached `agenda.*` samples among the ids it just started consuming (called from
-/// `set_active_sensors` with the ADDED ids only). A no-op when nothing is cached.
-pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[String]) {
-    if let Some(state) = window.app_handle().try_state::<AgendaState>() {
-        crate::sample_cache::prime_window(window, &state.latest, added);
-    }
-}
-
-fn agenda_wanted<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let active: State<ActiveSensors> = app.state();
-    let guard = active.0.lock().unwrap_or_else(|e| e.into_inner());
-    if guard.values().all(|ids| ids.is_empty()) {
-        return false;
-    }
-    crate::sensors::any_wanted(&guard, |id| id.starts_with("agenda."))
-}
-
 // ---- poll task ----
 
 fn http_client() -> Result<reqwest::Client, String> {
@@ -636,39 +588,27 @@ async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, Strin
     crate::rss::fetch_text_capped(client, url, CALENDAR_BODY_CAP).await
 }
 
-pub async fn run_agenda_client<R: Runtime>(app: AppHandle<R>, cfg: AgendaConfig) {
-    // A new worker (or a new config) starts without the previous one's values.
-    if let Some(state) = app.try_state::<AgendaState>() {
-        state.latest.clear();
+/// Poll the configured calendar while an Agenda widget is mounted. Runs until stopped.
+async fn run(t: Telemetry, cfg: AgendaConfig) {
+    let feed = &t.agenda;
+    let mut poll = Poll::new(&t, feed, cfg.poll_interval_secs);
+    if !has_feed(&cfg) {
+        return std::future::pending().await; // a saved address restarts the worker
     }
     let client = match http_client() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("agenda: client build failed: {err}");
-            emit_status(&app, "error");
+            feed.emit_status(&t, "error");
             return;
         }
     };
-    let interval = Duration::from_secs(cfg.poll_interval_secs.clamp(MIN_INTERVAL, MAX_INTERVAL));
     let url = normalize_url(&cfg.url);
-    let configured = has_feed(&cfg);
-    let timings = app.state::<crate::timings::SubsystemTimings>();
-
-    let mut idle = true;
-    let mut fails: u32 = 0;
     loop {
-        if !configured || !agenda_wanted(&app) {
-            idle = true;
-            tokio::time::sleep(IDLE_RECHECK).await;
-            continue;
-        }
-        if idle {
-            emit_status(&app, "connecting");
-            idle = false;
-        }
+        poll.ready().await;
         match fetch_text(&client, &url).await {
             Ok(body) => {
-                let _t = timings.start("plugin.agenda");
+                let _t = t.timings.start("plugin.agenda");
                 // Parsing/pruning a body of up to 16 MiB is CPU work: keep it off the async
                 // workers that also drive every other integration and IPC command.
                 let ts = now_ms();
@@ -684,48 +624,28 @@ pub async fn run_agenda_client<R: Runtime>(app: AppHandle<R>, cfg: AgendaConfig)
                     sample.sensor == "agenda.status"
                         && matches!(&sample.value, SensorValue::Text(status) if status == "error")
                 });
-                fails = if invalid { (fails + 1).min(5) } else { 0 };
-                emit_batch(&app, &batch);
+                poll.settle(!invalid);
+                feed.emit(&t, &batch);
             }
             Err(err) => {
                 eprintln!("agenda: fetch {err}");
-                emit_status(&app, "error");
-                fails = (fails + 1).min(5);
+                feed.emit_status(&t, "error");
+                poll.settle(false);
             }
         }
-        tokio::time::sleep(poll_wait(
-            interval,
-            fails,
-            Duration::from_secs(MAX_INTERVAL),
-        ))
-        .await;
     }
 }
 
-// ---- commands ----
+// ---- what the app calls ----
 
-/// Persist the config (DPAPI-protected). The URL is write-only: a BLANK `url` keeps the previously
-/// saved one (the settings field never shows it), mirroring the HA token rule. Studio-only.
-#[tauri::command]
-pub async fn save_agenda_config(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-    url: String,
-    title: String,
-    poll_seconds: u64,
-) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("save_agenda_config is only allowed from the studio window".into());
-    }
-    let path = agenda_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let url = url.trim().to_string();
-    let url = if url.is_empty() {
-        load_agenda_config(&app)?.map(|c| c.url).unwrap_or_default()
-    } else {
-        url
+/// Persist the config, sealed. The URL is write-only: a BLANK `url` keeps the previously saved one
+/// (the settings field never shows it), mirroring the HA token rule.
+pub fn save(t: &Telemetry, url: String, title: String, poll_seconds: u64) -> Result<(), String> {
+    let path = t.plugin_config("agenda")?;
+    crate::ensure_parent(&path)?;
+    let url = match url.trim() {
+        "" => load(t)?.url,
+        url => url.to_string(),
     };
     let cfg = AgendaConfig {
         url,
@@ -736,65 +656,24 @@ pub async fn save_agenda_config(
         return Err("Enter a valid HTTP, HTTPS, or webcal calendar address".into());
     }
     let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    crate::secure_config::write(&path, &txt)
+    secure_config::write(&path, &txt)
 }
 
-#[tauri::command]
-pub async fn agenda_config_status<R: Runtime>(app: AppHandle<R>) -> Result<AgendaStatus, String> {
-    // The file read + DPAPI decrypt run on the blocking pool: a sync command would do them on
-    // the UI thread, and this is polled by every window's settings/status probe.
-    let cfg = tokio::task::spawn_blocking(move || load_agenda_config(&app))
-        .await
-        .map_err(|e| e.to_string())??;
-    match cfg {
-        Some(cfg) => Ok(AgendaStatus {
-            configured: has_feed(&cfg),
-            host: feed_host(&cfg.url),
-            title: cfg.title,
-            poll_seconds: cfg.poll_interval_secs,
-        }),
-        None => Ok(AgendaStatus {
-            configured: false,
-            host: String::new(),
-            title: String::new(),
-            poll_seconds: default_interval(),
-        }),
-    }
+/// The config without the address itself.
+pub async fn status(t: &Telemetry) -> Result<AgendaStatus, String> {
+    let cfg = crate::load_blocking(t, load).await?;
+    Ok(AgendaStatus {
+        configured: has_feed(&cfg),
+        host: feed_host(&cfg.url),
+        title: cfg.title,
+        poll_seconds: cfg.poll_interval_secs,
+    })
 }
 
-#[tauri::command]
-pub async fn agenda_connect<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    app: AppHandle<R>,
-    state: State<'_, AgendaState>,
-    restart: Option<bool>,
-) -> Result<(), String> {
-    let restart = restart.unwrap_or(false);
-    if restart && window.label() != "studio" {
-        return Err("integration restart is only allowed from the studio window".into());
-    }
-    state
-        .task
-        .start(restart, || {
-            let cfg = load_agenda_config(&app)?.unwrap_or_else(|| AgendaConfig {
-                url: String::new(),
-                title: String::new(),
-                poll_interval_secs: default_interval(),
-            });
-            let app_for_task = app.clone();
-
-            Ok(Some(async move {
-                run_agenda_client(app_for_task, cfg).await;
-            }))
-        })
-        .await
-}
-
-#[tauri::command]
-pub async fn agenda_disconnect(state: State<'_, AgendaState>) -> Result<(), String> {
-    state.task.stop().await;
-    state.latest.clear();
-    Ok(())
+/// Start the poll task if not already running, or replace it with `restart`.
+pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
+    let make = || load(t).map(|cfg| Some(run(t.clone(), cfg)));
+    t.agenda.task.start(restart, make).await
 }
 
 #[cfg(test)]

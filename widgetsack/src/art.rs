@@ -30,8 +30,8 @@ use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager, Runtime, UriSchemeContext};
 
 use crate::listener::{ImageWrapper, SessionUpdateEventWrapper};
-use crate::local_url::local_url;
 use crate::state::SessionRecord;
+use widgetsack_core::local_url::local_url;
 
 /// How many distinct covers to retain in memory. Covers dedupe by content hash (same album → one
 /// entry), so this bounds the registry to the recently-referenced set; a generous handful keeps an

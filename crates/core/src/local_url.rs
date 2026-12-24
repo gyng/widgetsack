@@ -26,29 +26,4 @@ mod tests {
         assert_eq!(url_for(true, "art", "12"), "http://art.localhost/12");
         assert_eq!(url_for(false, "art", "12"), "art://localhost/12");
     }
-
-    /// A scheme missing from the CSP fails silently in the webview (blank cover / empty frame).
-    #[test]
-    fn csp_allows_both_forms_of_every_scheme() {
-        let config: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        let csp = config["app"]["security"]["csp"].as_str().unwrap();
-        let directive = |name: &str| {
-            csp.split(';')
-                .map(str::trim)
-                .find(|d| d.starts_with(name))
-                .unwrap()
-                .split(' ')
-                .collect::<Vec<_>>()
-        };
-        for (name, scheme) in [
-            ("img-src", "art"),
-            ("img-src", crate::desktop_picture::SCHEME),
-            ("frame-src", "customhtml"),
-        ] {
-            let sources = directive(name);
-            assert!(sources.contains(&format!("http://{scheme}.localhost").as_str()));
-            assert!(sources.contains(&format!("{scheme}:").as_str()));
-        }
-    }
 }

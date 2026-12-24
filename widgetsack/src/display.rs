@@ -238,31 +238,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wide_to_string_stops_at_first_nul() {
-        // "DELL\0XX\0" → only the run before the first NUL.
-        let buf: [u16; 8] = [
-            b'D' as u16,
-            b'E' as u16,
-            b'L' as u16,
-            b'L' as u16,
-            0,
-            b'X' as u16,
-            b'X' as u16,
-            0,
-        ];
-        assert_eq!(wide_to_string(&buf), "DELL");
-    }
-
-    #[test]
-    fn wide_to_string_trims_and_tolerates_no_nul() {
-        let buf: [u16; 4] = [b' ' as u16, b'L' as u16, b'G' as u16, b' ' as u16];
-        assert_eq!(wide_to_string(&buf), "LG");
-    }
-
-    #[test]
-    fn wide_to_string_empty_is_empty() {
-        assert_eq!(wide_to_string(&[0u16]), "");
-        assert_eq!(wide_to_string(&[]), "");
+    fn wide_to_string_ends_at_the_first_nul_if_any_and_trims() {
+        for (raw, text) in [("DELL\0XX\0", "DELL"), (" LG ", "LG"), ("\0", ""), ("", "")] {
+            let buf: Vec<u16> = raw.encode_utf16().collect();
+            assert_eq!(wide_to_string(&buf), text);
+        }
     }
 
     #[test]

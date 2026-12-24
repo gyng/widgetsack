@@ -87,7 +87,7 @@ pub fn on_zero_windows(app: &tauri::AppHandle) {
         return;
     }
     let delay = current_respawn_delay();
-    crate::log::info(
+    widgetsack_core::log::info(
         "keepalive",
         "all windows closed; app kept alive, main respawn scheduled",
     )

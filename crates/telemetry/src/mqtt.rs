@@ -11,8 +11,7 @@
 //! `catalog_insert`) hold the logic and are unit-tested without a broker.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::{Mutex as StdMutex, MutexGuard};
 use std::time::Duration;
 
 use rumqttc::{
@@ -21,11 +20,12 @@ use rumqttc::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use widgetsack_core::clock::now_ms;
+use widgetsack_core::integration_task::IntegrationTask;
+use widgetsack_core::{log, secure_config};
 
-use crate::clock::now_ms;
-use crate::log;
-use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
+use crate::Telemetry;
+use crate::samples::{SensorSample, SensorValue, primed_samples};
 
 /// The conventional HA MQTT discovery topic prefix (`homeassistant/<component>/.../config`).
 const DISCOVERY_PREFIX: &str = "homeassistant";
@@ -102,11 +102,11 @@ pub struct MqttCatalogEntry {
 /// `mqtt_catalog` command). The catalog is a plain Mutex map so the command reads it cheaply.
 #[derive(Default)]
 pub struct MqttState {
-    task: crate::integration_task::IntegrationTask,
-    catalog: Arc<StdMutex<BTreeMap<String, MqttCatalogEntry>>>,
+    task: IntegrationTask,
+    catalog: StdMutex<BTreeMap<String, MqttCatalogEntry>>,
     /// Newest sample per sensor id, so a window that starts binding a topic is primed at once
     /// instead of waiting for the next publish (hours, for a retained door sensor).
-    latest: Arc<StdMutex<HashMap<String, SensorSample>>>,
+    latest: StdMutex<HashMap<String, SensorSample>>,
 }
 
 /// Upper bound on cached sensor ids (a JSON payload flattens into one id per key).
@@ -125,44 +125,21 @@ fn remember_samples(
     }
 }
 
-/// The cached samples a window that just started wanting `added` should receive. Pure.
-fn primed_samples(cache: &HashMap<String, SensorSample>, added: &[String]) -> Vec<SensorSample> {
-    if added.iter().any(|id| id == "*") {
-        return cache.values().cloned().collect();
+impl MqttState {
+    fn latest(&self) -> MutexGuard<'_, HashMap<String, SensorSample>> {
+        self.latest.lock().unwrap_or_else(|e| e.into_inner())
     }
-    added
-        .iter()
-        .filter_map(|id| cache.get(id).cloned())
-        .collect()
-}
 
-/// Send `window` the cached value of every MQTT id it just started consuming (see ha::prime_window).
-pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[String]) {
-    if added.is_empty() {
-        return;
-    }
-    let Some(state) = window.app_handle().try_state::<MqttState>() else {
-        return;
-    };
-    let batch = primed_samples(
-        &state.latest.lock().unwrap_or_else(|e| e.into_inner()),
-        added,
-    );
-    if !batch.is_empty() {
-        let _ = window.emit_to(window.label(), TELEMETRY_EVENT, &batch);
+    /// The cached value of every MQTT id among those a window just started consuming.
+    pub(crate) fn primed(&self, added: &[String]) -> Vec<SensorSample> {
+        primed_samples(&self.latest(), added)
     }
 }
 
 // ---- config I/O (server-side; password never leaves) ----
 
-fn mqtt_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
-    Ok(dir.join("plugins").join("mqtt.json"))
-}
-
-pub fn load_mqtt_config<R: Runtime>(app: &AppHandle<R>) -> Result<Option<MqttConfig>, String> {
-    let path = mqtt_config_path(app)?;
-    crate::secure_config::read(&path)?
+fn load(t: &Telemetry) -> Result<Option<MqttConfig>, String> {
+    secure_config::read(&t.plugin_config("mqtt")?)?
         .map(|txt| serde_json::from_str(&txt).map_err(|e| e.to_string()))
         .transpose()
 }
@@ -346,15 +323,10 @@ fn try_subscribe_many(client: &AsyncClient, topics: &[String]) -> bool {
 /// `mqtt.status` shows it) — mirrors ha.rs's single-status-transport design.
 /// Remembered in `MqttState::latest` (like ha.rs's status) so a window that mounts later is primed
 /// with it — status is only emitted on transitions.
-fn emit_status<R: Runtime>(app: &AppHandle<R>, status: &str) {
-    let batch = vec![status_sample(status, now_ms())];
-    if let Some(state) = app.try_state::<MqttState>() {
-        remember_status(
-            &mut state.latest.lock().unwrap_or_else(|e| e.into_inner()),
-            &batch[0],
-        );
-    }
-    let _ = app.emit(TELEMETRY_EVENT, &batch);
+fn emit_status(t: &Telemetry, status: &str) {
+    let sample = status_sample(status, now_ms());
+    remember_status(&mut t.mqtt.latest(), &sample);
+    t.emit(&[sample]);
 }
 
 fn status_sample(status: &str, ts_ms: u64) -> SensorSample {
@@ -375,15 +347,11 @@ fn remember_status(cache: &mut HashMap<String, SensorSample>, sample: &SensorSam
 
 /// Reconnecting MQTT client loop. rumqttc's EventLoop reconnects on the next `poll()` after a
 /// drop, so the loop simply keeps polling; on each ConnAck it (re)subscribes (subscriptions are
-/// per-connection). Runs until the task is aborted by `mqtt_disconnect`.
-pub async fn run_mqtt_client<R: Runtime>(
-    app: AppHandle<R>,
-    cfg: MqttConfig,
-    catalog: Arc<StdMutex<BTreeMap<String, MqttCatalogEntry>>>,
-    latest: Arc<StdMutex<HashMap<String, SensorSample>>>,
-) {
+/// per-connection). Runs until the task is aborted by `disconnect`.
+async fn run(t: Telemetry, cfg: MqttConfig) {
     // A new connection (or broker) starts without old values.
-    latest.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    t.mqtt.latest().clear();
+    let catalog = &t.mqtt.catalog;
     // Seed the catalog with concrete configured topics so the dropdown lists them immediately.
     if let Ok(mut cat) = catalog.lock() {
         for t in cfg.topics.iter().filter(|t| is_concrete_topic(t)) {
@@ -430,7 +398,7 @@ pub async fn run_mqtt_client<R: Runtime>(
     }
 
     let (client, mut eventloop) = AsyncClient::new(opts, REQUEST_CAP);
-    emit_status(&app, "connecting");
+    emit_status(&t, "connecting");
 
     // Subscriptions are queued with `try_subscribe_many` — never an awaited `subscribe` — because
     // THIS task also drives `eventloop.poll()`, the only thing that drains the request channel.
@@ -444,7 +412,7 @@ pub async fn run_mqtt_client<R: Runtime>(
     loop {
         match eventloop.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
-                emit_status(&app, "connected");
+                emit_status(&t, "connected");
                 // Subscriptions are per-connection: re-queue everything (configured + discovered).
                 subscribed.clear();
                 pending.clear();
@@ -503,24 +471,19 @@ pub async fn run_mqtt_client<R: Runtime>(
                     // A busy `#` subscription publishes many times a second: only what some window
                     // wants crosses the bridge, the rest is cached for priming.
                     let samples = payload_to_samples(&p.topic, &payload, now_ms());
-                    remember_samples(
-                        &mut latest.lock().unwrap_or_else(|e| e.into_inner()),
-                        &samples,
-                        MAX_LATEST_SAMPLES,
-                    );
-                    let active = app.state::<ActiveSensors>();
+                    remember_samples(&mut t.mqtt.latest(), &samples, MAX_LATEST_SAMPLES);
                     let batch: Vec<SensorSample> = samples
                         .into_iter()
-                        .filter(|sample| active.wanted(|id| id == sample.sensor))
+                        .filter(|sample| t.demand.wanted(|id| id == sample.sensor))
                         .collect();
                     if !batch.is_empty() {
-                        let _ = app.emit(TELEMETRY_EVENT, &batch);
+                        t.emit(&batch);
                     }
                 }
             }
             Ok(_) => {}
             Err(err) => {
-                emit_status(&app, "error");
+                emit_status(&t, "error");
                 log::warn("mqtt", "client error; reconnecting")
                     .field("error", err)
                     .emit();
@@ -537,50 +500,24 @@ pub async fn run_mqtt_client<R: Runtime>(
     }
 }
 
-// ---- Tauri commands ----
+// ---- what the app calls ----
 
-/// Persist `plugins/mqtt.json` (creates `plugins/`). A blank `password` keeps the saved one for the
-/// same broker (write-only over the bridge, like HA's token; see `password_fallback`).
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn save_mqtt_config(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-    host: String,
-    port: u16,
-    username: String,
-    password: String,
-    client_id: String,
-    topics: Vec<String>,
-    tls: bool,
-    insecure: bool,
-    discovery: bool,
-) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("save_mqtt_config is only allowed from the studio window".into());
+/// Persist `plugins/mqtt.json`, sealed. A blank `password` keeps the saved one for the same broker
+/// (write-only over the bridge, like HA's token; see `password_fallback`).
+pub fn save(t: &Telemetry, mut cfg: MqttConfig) -> Result<(), String> {
+    let path = t.plugin_config("mqtt")?;
+    crate::ensure_parent(&path)?;
+    if cfg.password.is_empty() {
+        cfg.password = password_fallback(
+            load(t)?.as_ref(),
+            &cfg.host,
+            cfg.port,
+            cfg.tls,
+            cfg.insecure,
+        )?;
     }
-    let path = mqtt_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let password = if password.is_empty() {
-        password_fallback(load_mqtt_config(&app)?.as_ref(), &host, port, tls, insecure)?
-    } else {
-        password
-    };
-    let cfg = MqttConfig {
-        host,
-        port,
-        username,
-        password,
-        client_id,
-        topics,
-        tls,
-        insecure,
-        discovery,
-    };
     let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    crate::secure_config::write(&path, &txt)
+    secure_config::write(&path, &txt)
 }
 
 /// The password a BLANK incoming password stands for: the saved one, but only for the saved broker
@@ -609,14 +546,8 @@ fn password_fallback(
 }
 
 /// The non-secret config (everything except the password).
-#[tauri::command]
-pub async fn mqtt_config_status<R: Runtime>(app: AppHandle<R>) -> Result<MqttStatus, String> {
-    // The file read + DPAPI decrypt run on the blocking pool: a sync command would do them on
-    // the UI thread, and this is polled by every window's settings/status probe.
-    let cfg = tokio::task::spawn_blocking(move || load_mqtt_config(&app))
-        .await
-        .map_err(|e| e.to_string())??;
-    match cfg {
+pub async fn status(t: &Telemetry) -> Result<MqttStatus, String> {
+    match crate::load_blocking(t, load).await? {
         Some(cfg) => Ok(MqttStatus {
             configured: true,
             host: cfg.host,
@@ -642,51 +573,25 @@ pub async fn mqtt_config_status<R: Runtime>(app: AppHandle<R>) -> Result<MqttSta
     }
 }
 
-/// Start the MQTT client iff configured and not already running. Idempotent.
-#[tauri::command]
-pub async fn mqtt_connect<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    app: AppHandle<R>,
-    state: State<'_, MqttState>,
-    restart: Option<bool>,
-) -> Result<(), String> {
-    let restart = restart.unwrap_or(false);
-    if restart && window.label() != "studio" {
-        return Err("integration restart is only allowed from the studio window".into());
-    }
-    state
-        .task
-        .start(restart, || {
-            let cfg = match load_mqtt_config(&app)? {
-                Some(cfg) if !cfg.host.is_empty() => cfg,
-                _ => return Ok(None), // not configured: nothing to connect
-            };
-            let app_for_task = app.clone();
-            let catalog = state.catalog.clone();
-            let latest = state.latest.clone();
-            Ok(Some(async move {
-                run_mqtt_client(app_for_task, cfg, catalog, latest).await;
-            }))
-        })
-        .await
+/// Start the MQTT client iff configured and not already running, or replace it with `restart`.
+pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
+    let make = || {
+        let cfg = load(t)?.filter(|cfg| !cfg.host.is_empty());
+        Ok(cfg.map(|cfg| run(t.clone(), cfg)))
+    };
+    t.mqtt.task.start(restart, make).await
 }
 
 /// Stop the MQTT client (if any).
-#[tauri::command]
-pub async fn mqtt_disconnect<R: Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, MqttState>,
-) -> Result<(), String> {
-    if state.task.stop().await {
-        emit_status(&app, "disconnected");
+pub async fn disconnect(t: &Telemetry) {
+    if t.mqtt.task.stop().await {
+        emit_status(t, "disconnected");
     }
-    Ok(())
 }
 
 /// The catalog of seen + discovered topics (id + friendly label + unit) for the inspector dropdown.
-#[tauri::command]
-pub fn mqtt_catalog(state: State<'_, MqttState>) -> Result<Vec<MqttCatalogEntry>, String> {
-    let cat = state.catalog.lock().map_err(|e| e.to_string())?;
+pub fn catalog(t: &Telemetry) -> Result<Vec<MqttCatalogEntry>, String> {
+    let cat = t.mqtt.catalog.lock().map_err(|e| e.to_string())?;
     Ok(cat.values().cloned().collect())
 }
 

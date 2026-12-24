@@ -8,8 +8,8 @@ use tokio::sync::mpsc;
 
 use crate::event::NpSessionEvent;
 use crate::listener::{ImageWrapper, ManagerEventWrapper, SessionUpdateEventWrapper};
-use crate::log;
 use crate::media_model as model;
+use widgetsack_core::log;
 
 pub type SessionSource = mpsc::UnboundedReceiver<ManagerEvent>;
 

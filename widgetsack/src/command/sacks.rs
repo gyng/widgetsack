@@ -1,5 +1,6 @@
-use crate::file_io::{atomic_write, atomic_write_new, config_root, list_named_files, valid_name};
+use crate::config_root;
 use std::{fs, path::PathBuf};
+use widgetsack_core::file_io::{atomic_write, atomic_write_new, list_named_files, valid_name};
 
 // ---- sacks: shareable bundles (`sacks/<name>.sack.json` in the app config dir) ----
 // A "sack" packs the widget library + active theme CSS + token overrides as one JSON file so a
