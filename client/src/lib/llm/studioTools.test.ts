@@ -87,6 +87,7 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 		redo: vi.fn(() => false),
 		save: vi.fn(async () => true),
 		region: vi.fn<StudioActions['region']>(() => ({ x: 1, y: 2, w: 3, h: 4 })),
+		menuBar: null as StudioActions['menuBar'],
 		makeId: (type: string) => `${type}-${++n}`
 	} satisfies StudioActions;
 	const integrations = vi.fn(async () => ({ integrations: [] }));
@@ -293,6 +294,24 @@ it('finds what to capture, measures, searches and passes integrations on', async
 	await call('studio_integrations', {});
 	expect(integrations).toHaveBeenCalledOnce();
 	await expect(call('shell')).rejects.toThrow('Unknown studio tool');
+});
+
+it('edits the menu bar where there is one', async () => {
+	const { call, studio } = setup();
+	await expect(call('studio_menu_bar')).rejects.toThrow('macOS only');
+	let config = { enabled: true, items: [{ sensor: 'cpu.total', label: 'CPU' }], widgets: [] };
+	const save = vi.fn(async (next) => (config = next));
+	studio.menuBar = { read: async () => config, save };
+	expect(await call('studio_menu_bar', {})).toEqual(config);
+	expect(save).not.toHaveBeenCalled();
+	expect(
+		await call('studio_menu_bar', { items: [{ sensor: 'cpu.totl' }, { sensor: 'cpu.total' }] })
+	).toMatchObject({
+		items: [{ sensor: 'cpu.totl' }, { sensor: 'cpu.total' }],
+		warnings: [expect.stringMatching(/cpu\.totl.*cpu\.total/)]
+	});
+	await expect(call('studio_menu_bar', { items: 3 })).rejects.toThrow('Nothing was changed');
+	expect(save).toHaveBeenCalledOnce();
 });
 
 it('publishes exactly the edits Studio accepts', () => {

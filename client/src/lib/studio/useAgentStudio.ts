@@ -2,11 +2,13 @@
 // the editor as it is then, so a request that takes several renders never works on an old one.
 import { useEffect, useRef, type RefObject } from 'react';
 import { listenMcpStudio, mcpStudioPorts } from '../bridge/mcp';
+import { loadMenuBarConfig, saveMenuBarConfig } from '../bridge/menubar';
 import { loadThemeCss } from '../bridge/themes';
 import type { Effect } from '../core/effect';
 import type { Rect } from '../core/layout';
 import type { Library, MonitorLayout } from '../core/layoutTree';
 import { screenRectToLayout } from '../core/measureMath';
+import { isMacWebview } from '../core/platform';
 import { sourceCatalogIds } from '../core/plugin';
 import { verifyStudioLayout, type StudioMeasurement } from '../core/studioVerification';
 import type { TelemetryHub } from '../core/telemetry';
@@ -193,6 +195,9 @@ function actions(live: RefObject<Options>): StudioActions {
 			const box = element?.getBoundingClientRect();
 			return box?.width && box.height ? { x: box.x, y: box.y, w: box.width, h: box.height } : null;
 		},
+		menuBar: isMacWebview(navigator.userAgent)
+			? { read: loadMenuBarConfig, save: saveMenuBarConfig }
+			: null,
 		makeId: (type) => `${type}-${rand()}`
 	};
 }

@@ -31,10 +31,13 @@ Describe the result, not the steps. For example:
 - "Make everything look like an oscilloscope, with long persistence."
 - "Turn this block into a saved widget called Server, and add one for each of my disks."
 - "Set up weather for Singapore and show the next three days."
+- "Put clear glass behind my clock, to match my Mac's own widgets."
+- "Show CPU and memory in the menu bar, and my calendar in its panel."
 - "Make a theme where soft leaf shadows fall on my wallpaper."
 
 Changes appear on the desktop at once. Use **Undo** in Studio to reverse them, one batch at a time. They are kept
-when you press **Save**, or when you tell the agent to save. Choosing another theme and changing an integration are not part of Undo.
+when you press **Save**, or when you tell the agent to save. Choosing another theme, changing an integration and
+changing the menu bar are not part of Undo.
 
 ## Tools
 
@@ -46,6 +49,7 @@ when you press **Save**, or when you tell the agent to save. Choosing another th
 | `studio_screenshot` | A picture of the canvas or of one widget. |
 | `studio_verify` | Find missing, collapsed, clipped, hidden or failed widgets. |
 | `studio_theme` | Choose a theme, change its font, colors, style, size and settings, save a stylesheet as your own theme, or write a [GPU effect](effects.md) for one. |
+| `studio_menu_bar` | On macOS, read or change the menu bar's readings and its panel. |
 | `studio_open` | Switch monitor, edit a saved widget, or start a new one. |
 | `studio_history` | Undo, redo or save. |
 | `studio_integrations` | List integrations, their fields and saved settings. Secrets are never returned. |

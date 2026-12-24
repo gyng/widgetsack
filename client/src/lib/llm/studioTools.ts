@@ -11,6 +11,8 @@ import {
 	type StudioOp,
 	type StudioOpsResult
 } from '../core/studioOps';
+import type { MenuBarConfig } from '../core/menuBar';
+import { editMenuBar } from '../core/studioMenuBar';
 import { outlineNode, readNode } from '../core/studioOutline';
 import {
 	describeTheme,
@@ -56,6 +58,11 @@ export type StudioActions = {
 	/** Where a node, or the canvas, is in the Studio window, in CSS pixels. */
 	region(id?: string): { x: number; y: number; w: number; h: number } | null;
 	makeId(type: string): string;
+	/** Null where there is no menu bar to edit. */
+	menuBar: {
+		read(): Promise<MenuBarConfig>;
+		save(config: MenuBarConfig): Promise<MenuBarConfig>;
+	} | null;
 };
 
 export type McpStudioTools = {
@@ -264,6 +271,18 @@ export function createStudioTools(
 		return { done: action, ...read({}, revision) };
 	};
 
+	const menuBar = async (args: Record<string, unknown>) => {
+		if (!studio.menuBar) throw new Error('The menu bar can be set up on macOS only.');
+		const now = await studio.menuBar.read();
+		if (!Object.keys(args).length) return now;
+		const { sensorIds, readSensor } = studio.catalog();
+		const next = await studio.menuBar.save(editMenuBar(now, args, readSensor));
+		const warnings = [...next.items, ...next.widgets]
+			.flatMap(({ sensor }) => (sensor && !sensorIds.includes(sensor) ? [sensor] : []))
+			.map((id) => `No sensor "${id}" has been seen.${didYouMean(id, sensorIds)}`);
+		return { ...next, warnings };
+	};
+
 	return {
 		forget: (revision) => void revisions.delete(revision),
 		async call(name, raw, signal, requestId) {
@@ -283,6 +302,8 @@ export function createStudioTools(
 					return open(args, signal, requestId);
 				case 'studio_history':
 					return history(args.action, signal, requestId);
+				case 'studio_menu_bar':
+					return menuBar(args);
 				case 'studio_region': {
 					await studio.ready(signal);
 					const region = studio.region(text(args.id) ? args.id : undefined);

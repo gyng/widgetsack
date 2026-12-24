@@ -120,3 +120,26 @@ test('MCP builds a Readings widget from scratch, corrects a bad reading and chan
 	await expect(labels.first()).toHaveText('Free memory');
 	expect(log.errors).toEqual([]);
 });
+
+test('MCP puts glass behind one widget, and says where there is no menu bar', async ({ page }) => {
+	const log = watchConsole(page);
+	await gotoStudio(page);
+	const request = await mcpClient(page);
+	await request('r1', 'studio_read', {});
+	const made = (await request('made', 'studio_apply', {
+		revision: 'r1',
+		ops: [
+			{
+				op: 'insert',
+				rect: { x: 40, y: 40, w: 200, h: 80 },
+				node: { ref: 'clock', type: 'clock' }
+			},
+			{ op: 'setTokens', id: '$clock', tokens: { '--np-glass': 'clear' } }
+		]
+	})) as { refs: Record<string, string> };
+	const clock = page.locator(`[data-w="${made.refs.clock}"]`);
+	await expect(clock).toHaveCSS('--np-glass', 'clear');
+	const refused = (await request('bar', 'studio_menu_bar', {})) as { error: string };
+	expect(refused.error).toContain('macOS only');
+	expect(log.errors).toEqual([]);
+});

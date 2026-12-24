@@ -1767,7 +1767,7 @@ mod tests {
             .iter()
             .map(|tool| tool["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names.len(), 11);
+        assert_eq!(names.len(), 12);
         assert!(names.iter().all(|name| is_tool(name)));
         assert!(!is_tool("shell"));
         assert_eq!(

@@ -12,6 +12,8 @@ Choosing what to build with:
 - Use "customhtml" only when no built-in widget can show it. It takes html, css, javascript and sensorIds, and cannot reach the network.
 - For something the user will reuse, start it with studio_open {"create":"Name"}.
 - Change the look with studio_theme first, then tokens, then css on one widget.
+- For a pane of glass behind one widget or group, set its token --np-glass to "regular" or "clear". It works with any theme and suits a desktop that also has Apple's glass widgets.
+- For the macOS menu bar, use studio_menu_bar. It is saved at once, so ask first unless the user requested the change.
 - Only when the user asks for an effect behind the widgets, write a small shader: read studio_catalog {"topic":"effects"}, then send it with studio_theme. Keep it slow, quiet and preferably still.
 
 Design: widgets sit on the wallpaper, so keep backgrounds transparent. Use few sizes, align edges, group with space, and use --np-* tokens instead of fixed colors so themes keep working.

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoStudio, watchConsole } from './helpers';
+import { gotoStudio, mcpClient, watchConsole } from './helpers';
 
 // The Mac app's webview: Studio shows its macOS settings.
 test.use({
@@ -30,5 +30,27 @@ test('the menu bar is set up in Settings, and keeps its changes', async ({ page 
 	await nav('settings').click();
 	await expect(readings).toHaveText([/^CPU/, /^MEM/, /^Net/]);
 	await expect(widgets).toHaveText(['Battery', 'Readings', 'Volume']);
+	expect(log.errors).toEqual([]);
+});
+
+test('an agent sets up the menu bar over MCP', async ({ page }) => {
+	const log = watchConsole(page);
+	await gotoStudio(page);
+	const request = await mcpClient(page);
+	const now = (await request('look', 'studio_menu_bar', {})) as { items: unknown[] };
+	expect(now.items.length).toBeGreaterThan(0);
+	const wrong = (await request('wrong', 'studio_menu_bar', {
+		widgets: [{ type: 'calender' }]
+	})) as { error: string };
+	expect(wrong.error).toContain('calendar');
+	await request('set', 'studio_menu_bar', {
+		items: [{ sensor: 'cpu.total', label: 'CPU' }],
+		widgets: [{ type: 'calendar' }]
+	});
+	await page.locator('.st-nav [data-section="settings"]').click();
+	await page.getByRole('button', { name: 'Menu bar', exact: true }).click();
+	await expect(page.getByRole('list', { name: 'Panel widgets' }).getByRole('listitem')).toHaveText([
+		'Calendar'
+	]);
 	expect(log.errors).toEqual([]);
 });
