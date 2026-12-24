@@ -140,7 +140,7 @@ pub fn reconcile(app: &tauri::AppHandle) {
     let current = match manager.is_enabled() {
         Ok(v) => v,
         Err(err) => {
-            crate::log::warn("startup", "autostart is_enabled failed")
+            widgetsack_core::log::warn("startup", "autostart is_enabled failed")
                 .field("error", err)
                 .emit();
             return;
@@ -155,7 +155,7 @@ pub fn reconcile(app: &tauri::AppHandle) {
         manager.disable().map_err(|e| e.to_string())
     };
     if let Err(err) = result {
-        crate::log::error("startup", "failed to reconcile autostart from preference")
+        widgetsack_core::log::error("startup", "failed to reconcile autostart from preference")
             .field("enable", want)
             .field("error", err)
             .emit();

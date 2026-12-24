@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "widgetsack/**"
+      - "crates/**"
       - "!widgetsack/windows/**"
       - "Cargo.toml"
       - "Cargo.lock"

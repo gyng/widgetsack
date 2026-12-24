@@ -1,16 +1,47 @@
-//! Latest-sample cache for the poll-driven peer sources (weather / rss / agenda / stocks). Those
-//! workers emit a batch once per fetch (every 15–30 min for some), and their status only on
-//! transitions — so a window that mounts in between (studio from the tray, a late secondary overlay,
-//! a reload) would stay blank until the next poll. Each worker remembers what it emitted here, and
-//! `sensors::set_active_sensors` primes a window from it for the ids it just started consuming —
-//! the same shape as `ha::prime_window` / `mqtt::prime_window`.
+//! One reading of one sensor, and a cache of the latest ones. Sources that emit once per fetch (every
+//! 15–30 min for some) remember what they emitted here, so a window that opens in between is filled at
+//! once instead of staying blank until the next poll.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tauri::{Emitter, Runtime};
+use serde::Serialize;
 
-use crate::sensors::{SensorSample, TELEMETRY_EVENT};
+/// A single metric value. Mirrors `SensorValue` in `core/telemetry.ts`.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "lowercase")]
+pub enum SensorValue {
+    Scalar(f64),
+    Text(String),
+    Series(Vec<f64>),
+    Json(serde_json::Value),
+}
+
+/// One sample from one sensor. Mirrors `SensorSample` in `core/telemetry.ts`.
+#[derive(Clone, Debug, Serialize)]
+pub struct SensorSample {
+    pub sensor: String,
+    pub ts_ms: u64,
+    pub value: SensorValue,
+}
+
+impl SensorSample {
+    pub fn scalar(sensor: impl Into<String>, ts_ms: u64, value: f64) -> Self {
+        SensorSample {
+            sensor: sensor.into(),
+            ts_ms,
+            value: SensorValue::Scalar(value),
+        }
+    }
+
+    pub fn text(sensor: impl Into<String>, ts_ms: u64, value: impl Into<String>) -> Self {
+        SensorSample {
+            sensor: sensor.into(),
+            ts_ms,
+            value: SensorValue::Text(value.into()),
+        }
+    }
+}
 
 /// Newest sample per sensor id (including the source's `<prefix>.status`).
 #[derive(Default)]
@@ -54,7 +85,10 @@ impl SampleCache {
 }
 
 /// The cached samples for `added` (all of them for the studio's `*` wildcard). Pure.
-fn primed_samples(cache: &HashMap<String, SensorSample>, added: &[String]) -> Vec<SensorSample> {
+pub(crate) fn primed_samples(
+    cache: &HashMap<String, SensorSample>,
+    added: &[String],
+) -> Vec<SensorSample> {
     if added.iter().any(|id| id == "*") {
         return cache.values().cloned().collect();
     }
@@ -64,24 +98,30 @@ fn primed_samples(cache: &HashMap<String, SensorSample>, added: &[String]) -> Ve
         .collect()
 }
 
-/// Send `window` (alone) the cached value of every id in `added` that `cache` holds.
-pub fn prime_window<R: Runtime>(
-    window: &tauri::WebviewWindow<R>,
-    cache: &SampleCache,
-    added: &[String],
-) {
-    if added.is_empty() {
-        return;
-    }
-    let batch = cache.primed(added);
-    if !batch.is_empty() {
-        let _ = window.emit_to(window.label(), TELEMETRY_EVENT, &batch);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scalar_sample_serializes_to_bridge_contract() {
+        let sample = SensorSample::scalar("cpu.total", 1_700_000_000_000, 12.5);
+        let json = serde_json::to_value(&sample).unwrap();
+
+        assert_eq!(json["sensor"], "cpu.total");
+        assert_eq!(json["ts_ms"], 1_700_000_000_000u64);
+        assert_eq!(json["value"]["kind"], "scalar");
+        assert_eq!(json["value"]["value"], 12.5);
+    }
+
+    #[test]
+    fn text_sample_serializes_to_bridge_contract() {
+        let sample = SensorSample::text("cpu.brand", 1_700_000_000_000, "AMD Ryzen 9 7950X");
+        let json = serde_json::to_value(&sample).unwrap();
+
+        assert_eq!(json["sensor"], "cpu.brand");
+        assert_eq!(json["value"]["kind"], "text");
+        assert_eq!(json["value"]["value"], "AMD Ryzen 9 7950X");
+    }
 
     #[test]
     fn primes_the_newest_value_of_requested_ids_only() {

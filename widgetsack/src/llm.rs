@@ -28,11 +28,11 @@ use serde_json::{Value, json};
 use tauri::async_runtime::{JoinHandle, Mutex};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
-use crate::log;
+use widgetsack_core::log;
 
 /// Streamed tokens ride their OWN event (not `telemetry`) because a chat transcript is a growing
 /// whole-value, not a per-id sensor sample. The frontend `lib/llm/source.ts` listens here.
-use crate::bridge::LLM_DELTA_EVENT;
+use widgetsack_core::bridge::LLM_DELTA_EVENT;
 
 fn default_provider() -> String {
     "openai".to_string()
@@ -276,7 +276,7 @@ pub struct LlmState {
 // ---- config I/O (server-side; api_key never leaves) ----
 
 fn llm_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
+    let dir = crate::config_root(app)?;
     Ok(dir.join("plugins").join("llm.json"))
 }
 
@@ -284,7 +284,7 @@ fn llm_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
 /// exist.
 pub fn load_llm_file<R: Runtime>(app: &AppHandle<R>) -> Result<Option<LlmFile>, String> {
     let path = llm_config_path(app)?;
-    crate::secure_config::read(&path)?
+    widgetsack_core::secure_config::read(&path)?
         .map(|txt| parse_config_json(&txt))
         .transpose()
 }
@@ -677,7 +677,7 @@ const AI_ERROR_LIMIT: usize = 256 * 1024;
 const AI_AUDIO_LIMIT: usize = 32 * 1024 * 1024;
 
 async fn read_ai_body(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, String> {
-    crate::http_response::read_body(response, limit).await
+    widgetsack_core::http_response::read_body(response, limit).await
 }
 
 async fn read_ai_text(response: reqwest::Response, limit: usize) -> Result<String, String> {
@@ -686,7 +686,7 @@ async fn read_ai_text(response: reqwest::Response, limit: usize) -> Result<Strin
 }
 
 fn ai_request_error(error: reqwest::Error) -> String {
-    crate::http_response::request_error(error)
+    widgetsack_core::http_response::request_error(error)
 }
 
 // ---- HTTP ----
@@ -948,7 +948,7 @@ pub async fn set_agent_control(
     let mut file = load_llm_file(&app)?.unwrap_or_else(LlmFile::empty);
     file.agent_control = enabled;
     let txt = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    crate::secure_config::write(&path, &txt)
+    widgetsack_core::secure_config::write(&path, &txt)
 }
 
 /// Persist one provider's entry in `plugins/llm.json` and make it the ACTIVE provider (creates
@@ -1030,8 +1030,8 @@ pub async fn save_llm_config(
         file.agent_control = a;
     }
     let txt = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    crate::secure_config::write(&path, &txt)?;
-    let _ = app.emit(crate::bridge::LLM_CONFIG_CHANGED_EVENT, ());
+    widgetsack_core::secure_config::write(&path, &txt)?;
+    let _ = app.emit(widgetsack_core::bridge::LLM_CONFIG_CHANGED_EVENT, ());
     Ok(())
 }
 
@@ -1065,8 +1065,8 @@ pub async fn llm_clear_key(
         return Ok(());
     }
     let txt = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    crate::secure_config::write(&llm_config_path(&app)?, &txt)?;
-    let _ = app.emit(crate::bridge::LLM_CONFIG_CHANGED_EVENT, ());
+    widgetsack_core::secure_config::write(&llm_config_path(&app)?, &txt)?;
+    let _ = app.emit(widgetsack_core::bridge::LLM_CONFIG_CHANGED_EVENT, ());
     Ok(())
 }
 

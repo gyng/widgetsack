@@ -11,7 +11,7 @@
 //! Outer-ring adapter: the pure decode seams (`rssi_from_quality`, `band_from_channel`, `phy_label`,
 //! `ssid_to_string`, `wifi_samples_from`) hold the logic + tests; the WLAN calls live at the edge.
 
-use crate::sensors::SensorSample;
+use crate::samples::SensorSample;
 
 /// The connected interface's decoded Wi-Fi facts (raw numbers, before sample-shaping). Public so the
 /// Windows reader and the pure sample-builder share it.

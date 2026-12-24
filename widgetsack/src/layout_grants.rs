@@ -210,7 +210,7 @@ pub fn authorize(
 pub async fn read_saved_layout<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<Option<String>, String> {
-    let path = crate::file_io::config_root(app)?.join("widgets.json");
+    let path = crate::config_root(app)?.join("widgets.json");
     match tokio::fs::read_to_string(&path).await {
         Ok(text) => Ok(Some(text)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),

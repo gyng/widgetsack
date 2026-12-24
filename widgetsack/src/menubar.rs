@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{AppHandle, Listener, Manager, Rect, WebviewUrl, WindowEvent};
 
-use crate::{bridge, log, sensors};
+use widgetsack_core::{bridge, log};
+use widgetsack_telemetry::Telemetry;
 
 pub const PANEL: &str = "menubar";
 pub const TRAY: &str = "main";
@@ -239,7 +240,7 @@ fn panel_position(icon: (f64, f64, f64, f64), width: f64, screen: (f64, f64)) ->
 }
 
 fn load(app: &AppHandle) -> Config {
-    let Ok(dir) = crate::file_io::config_root(app) else {
+    let Ok(dir) = crate::config_root(app) else {
         return Config::default();
     };
     match std::fs::read_to_string(dir.join("menubar.json")) {
@@ -264,11 +265,8 @@ fn apply(app: &AppHandle, config: Config) {
     } else {
         HashSet::new()
     };
-    sensors::set_internal_demand(
-        &app.state::<sensors::ActiveSensors>(),
-        "menubar-text",
-        demand,
-    );
+    app.state::<Telemetry>()
+        .set_demand("menubar-text", demand, || true);
     app.state::<MenuBar>().lock().config = config;
     redraw(app);
 }
@@ -470,7 +468,7 @@ fn store(dir: &std::path::Path, config: Option<&Config>) -> Result<(), String> {
         Some(config) => {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
-            crate::file_io::atomic_write(&path, &text)
+            widgetsack_core::file_io::atomic_write(&path, &text)
         }
         None => match std::fs::remove_file(&path) {
             Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.to_string()),
@@ -489,7 +487,7 @@ pub fn menubar_save(
     if window.label() != "studio" {
         return Err("only Studio can change the menu bar".into());
     }
-    store(&crate::file_io::config_root(&app)?, config.as_ref())?;
+    store(&crate::config_root(&app)?, config.as_ref())?;
     let config = load(&app);
     apply(&app, config.clone());
     Ok(config)

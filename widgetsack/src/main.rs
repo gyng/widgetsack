@@ -14,19 +14,18 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tokio::sync::mpsc;
+use widgetsack_core::{bridge, log};
+use widgetsack_telemetry::Telemetry;
 
 use crate::command::sessions::get_initial_sessions;
 use crate::event::emit_to_bridge;
 use crate::state::updater;
 
-pub mod agenda;
 pub mod art;
 pub mod audio;
 pub mod audio_mixer;
 pub mod autostart;
-pub mod bridge;
 pub mod clickthrough;
-mod clock;
 pub mod command;
 pub mod control;
 pub mod custom_html;
@@ -41,25 +40,15 @@ pub mod diag;
 pub mod display;
 pub mod displaywatch;
 pub mod event;
-mod file_io;
-pub mod ha;
 pub mod hotkey;
-mod http_response;
-mod integration_task;
 pub mod keepalive;
-#[cfg(target_os = "macos")]
-mod keychain;
 mod layout_grants;
 pub mod listener;
 pub mod llm;
-mod local_url;
-pub mod log;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 mod macos_audio;
-#[cfg(target_os = "macos")]
-mod macos_sensors;
 pub mod mcp;
 pub mod media;
 #[cfg(target_os = "macos")]
@@ -69,28 +58,17 @@ pub mod media_model;
 mod media_windows;
 #[cfg(target_os = "macos")]
 mod menubar;
-pub mod mqtt;
 pub mod navguard;
-pub mod netconn;
 pub mod overlay_diag;
 mod overlay_recovery;
-pub mod ping;
 pub mod process_diag;
 #[cfg(windows)]
 mod process_job;
-pub mod recyclebin;
-pub mod rss;
-mod sample_cache;
-pub mod secure_config;
-pub mod sensors;
 pub mod service_health;
 pub mod state;
-pub mod stocks;
-pub mod timings;
+pub mod telemetry;
 pub mod update;
 pub mod watchdog;
-pub mod weather;
-pub mod wifi;
 pub mod windowmgr;
 
 pub struct AppState {
@@ -182,7 +160,7 @@ mod launch_tests {
 /// Whether this process should run as an independent EXTRA instance — typically a dev/debug build run
 /// alongside the installed release. When set, the single-instance lock is skipped (so this process
 /// doesn't just focus the already-running one and exit) AND the config dir is isolated to a `multi/`
-/// subfolder (see `file_io::config_root`), so it never clobbers the release's widgets.json / themes /
+/// subfolder (see `config_root`), so it never clobbers the release's widgets.json / themes /
 /// layouts. Enabled by the `--multi` flag or `WIDGETSACK_MULTI=1`. Memoized — args/env are fixed for
 /// the process lifetime.
 pub fn multi_instance() -> bool {
@@ -193,6 +171,19 @@ pub fn multi_instance() -> bool {
             || std::env::var("WIDGETSACK_MULTI")
                 .map(|v| !v.is_empty() && v != "0")
                 .unwrap_or(false)
+    })
+}
+
+/// The app config dir — isolated into a `multi/` subfolder for an extra dev instance
+/// (`multi_instance`), so a dev build run alongside the installed release never reads or writes the
+/// release's widgets.json / themes / layouts / sacks. The real config dir otherwise. All the
+/// config/theme/layout/sack/wallpaper/plugin paths (and their file watchers) go through this.
+fn config_root<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<std::path::PathBuf, String> {
+    let base = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    Ok(if multi_instance() {
+        base.join("multi")
+    } else {
+        base
     })
 }
 
@@ -330,8 +321,8 @@ async fn main() -> Result<(), ()> {
                 overlay_recovery::closed(window.label());
                 #[cfg(target_os = "macos")]
                 macos::window_destroyed(window.app_handle(), window.label());
-                let active = window.app_handle().state::<sensors::ActiveSensors>();
-                sensors::remove_active_window(&active, window.label());
+                let telemetry = window.app_handle().state::<Telemetry>();
+                telemetry.demand.remove(window.label());
                 // Its interactive rects die with it, or the cursor watcher never idles again.
                 let rects = window
                     .app_handle()
@@ -363,6 +354,7 @@ async fn main() -> Result<(), ()> {
         // Every webview's top frame may only navigate to the app's own origin (navguard.rs) — an
         // embedded iframe widget can never steer the overlay/studio (and its IPC bridge) elsewhere.
         .plugin(navguard::init())
+        .plugin(telemetry::init())
         .manage(AppState {
             sessions: Default::default(),
         })
@@ -378,15 +370,7 @@ async fn main() -> Result<(), ()> {
         .manage(command::windows::QuitFlush::default())
         .manage(control::ControlState::default())
         .manage(mcp::McpState::new(browser_port))
-        .manage(ha::HaState::default())
         .manage(llm::LlmState::default())
-        .manage(mqtt::MqttState::default())
-        .manage(stocks::StocksState::default())
-        .manage(weather::WeatherState::default())
-        .manage(rss::RssState::default())
-        .manage(agenda::AgendaState::default())
-        .manage(timings::SubsystemTimings::default())
-        .manage(sensors::ActiveSensors::default())
         .manage(audio::SpectrumState::default())
         .manage(process_diag::ProcDiag::default())
         // Serve album art from memory over `art` (URL form: local_url.rs).
@@ -476,8 +460,8 @@ async fn main() -> Result<(), ()> {
             desktop_layer::set_overlay_desktop,
             desktop_picture::desktop_picture,
             desktop_picture::watch_desktop_picture,
-            sensors::set_active_sensors,
-            sensors::get_system_sensor_catalog,
+            telemetry::set_active_sensors,
+            telemetry::get_system_sensor_catalog,
             audio::start_spectrum,
             audio::stop_spectrum,
             audio::list_audio_outputs,
@@ -492,40 +476,40 @@ async fn main() -> Result<(), ()> {
             audio::set_audio_mute,
             media::media_control,
             media::media_capabilities,
-            log::get_logs,
-            ha::ha_connect,
-            ha::ha_disconnect,
-            ha::list_ha_entities,
-            ha::ha_registry_snapshot,
-            ha::ha_call_service,
-            ha::ha_history,
-            ha::ha_media_art,
-            ha::save_ha_config,
-            ha::ha_config_status,
-            ha::ha_test_connection,
-            mqtt::save_mqtt_config,
-            mqtt::mqtt_config_status,
-            mqtt::mqtt_connect,
-            mqtt::mqtt_disconnect,
-            mqtt::mqtt_catalog,
-            stocks::save_stocks_config,
-            stocks::stocks_config_status,
-            stocks::stocks_connect,
-            stocks::stocks_disconnect,
-            weather::save_weather_config,
-            weather::weather_config_status,
-            weather::weather_connect,
-            weather::weather_disconnect,
-            rss::save_rss_config,
-            rss::rss_config_status,
-            rss::rss_connect,
-            rss::rss_disconnect,
-            agenda::save_agenda_config,
-            agenda::agenda_config_status,
-            agenda::agenda_connect,
-            agenda::agenda_disconnect,
-            timings::set_subsystem_profiling,
-            timings::subsystem_timings,
+            command::logging::get_logs,
+            telemetry::ha_connect,
+            telemetry::ha_disconnect,
+            telemetry::list_ha_entities,
+            telemetry::ha_registry_snapshot,
+            telemetry::ha_call_service,
+            telemetry::ha_history,
+            telemetry::ha_media_art,
+            telemetry::save_ha_config,
+            telemetry::ha_config_status,
+            telemetry::ha_test_connection,
+            telemetry::save_mqtt_config,
+            telemetry::mqtt_config_status,
+            telemetry::mqtt_connect,
+            telemetry::mqtt_disconnect,
+            telemetry::mqtt_catalog,
+            telemetry::save_stocks_config,
+            telemetry::stocks_config_status,
+            telemetry::stocks_connect,
+            telemetry::stocks_disconnect,
+            telemetry::save_weather_config,
+            telemetry::weather_config_status,
+            telemetry::weather_connect,
+            telemetry::weather_disconnect,
+            telemetry::save_rss_config,
+            telemetry::rss_config_status,
+            telemetry::rss_connect,
+            telemetry::rss_disconnect,
+            telemetry::save_agenda_config,
+            telemetry::agenda_config_status,
+            telemetry::agenda_connect,
+            telemetry::agenda_disconnect,
+            telemetry::set_subsystem_profiling,
+            telemetry::subsystem_timings,
             llm::save_llm_config,
             llm::llm_clear_key,
             llm::set_agent_control,
@@ -550,7 +534,7 @@ async fn main() -> Result<(), ()> {
         ])
         .setup(|app| {
             // Wire structured logging to the app so records also stream to the webview (`log` event).
-            log::init(app.handle().clone());
+            command::logging::init(app.handle());
 
             // Re-assert "launch at login" from the durable preference. The NSIS uninstaller wipes
             // the OS Run key on every manual upgrade, so this is what makes the setting survive an
@@ -589,18 +573,6 @@ async fn main() -> Result<(), ()> {
                     }
                     emit_to_bridge(&app_handle, delta);
                 }
-            });
-
-            let sensors_handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                sensors::run_system_sensors(sensors_handle).await;
-            });
-
-            // Ping / "is my internet up?" poller — always running, but demand-gated: it pings only the
-            // hosts named by mounted net.ping.* sensors, so it's free until a Ping widget is placed.
-            let ping_handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                ping::run_ping_source(ping_handle).await;
             });
 
             let mcp_handle = app.handle().clone();

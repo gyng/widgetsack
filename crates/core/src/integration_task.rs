@@ -1,12 +1,11 @@
 //! App-owned integration worker: ensure and restart share one transition lock.
 use std::future::Future;
 use std::time::Duration;
-use tauri::async_runtime::JoinHandle;
-use tokio::sync::Mutex;
+use tokio::{sync::Mutex, task::JoinHandle};
 
 /// How long a polling integration waits before its next request: `interval` after a success, then
 /// 2× … 16× that on a run of `fails` failures, capped at `max`.
-pub(crate) fn poll_wait(interval: Duration, fails: u32, max: Duration) -> Duration {
+pub fn poll_wait(interval: Duration, fails: u32, max: Duration) -> Duration {
     if fails == 0 {
         return interval;
     }
@@ -25,11 +24,7 @@ impl IntegrationTask {
         make: impl FnOnce() -> Result<Option<F>, String>,
     ) -> Result<(), String> {
         let mut handle = self.handle.lock().await;
-        if !restart
-            && handle
-                .as_ref()
-                .is_some_and(|task| !task.inner().is_finished())
-        {
+        if !restart && handle.as_ref().is_some_and(|task| !task.is_finished()) {
             return Ok(());
         }
         // Validate/load the replacement before interrupting the current worker.
@@ -38,7 +33,7 @@ impl IntegrationTask {
             old.abort();
             let _ = old.await;
         }
-        *handle = future.map(tauri::async_runtime::spawn);
+        *handle = future.map(tokio::spawn);
         Ok(())
     }
 
@@ -81,15 +76,7 @@ mod tests {
         task.start(false, || Ok(Some(async {}))).await.unwrap();
         tokio::time::timeout(std::time::Duration::from_secs(2), async {
             loop {
-                if task
-                    .handle
-                    .lock()
-                    .await
-                    .as_ref()
-                    .unwrap()
-                    .inner()
-                    .is_finished()
-                {
+                if task.handle.lock().await.as_ref().unwrap().is_finished() {
                     break;
                 }
                 tokio::task::yield_now().await;

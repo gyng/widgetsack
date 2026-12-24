@@ -26,7 +26,7 @@ pub(super) async fn fetch_text_capped(
     let resp = client.get(url).send().await.map_err(|e| {
         format!(
             "package download failed: {}",
-            crate::http_response::request_error(e)
+            widgetsack_core::http_response::request_error(e)
         )
     })?;
     if !resp.status().is_success() {
@@ -40,7 +40,7 @@ pub(super) async fn fetch_text_capped(
 
 /// Read a response under the shared cap. Status policy belongs to the caller.
 pub(super) async fn read_body_capped(response: reqwest::Response) -> Result<Vec<u8>, String> {
-    crate::http_response::read_body(response, FETCH_CAP).await
+    widgetsack_core::http_response::read_body(response, FETCH_CAP).await
 }
 
 #[cfg(test)]

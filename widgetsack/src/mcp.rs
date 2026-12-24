@@ -94,7 +94,7 @@ fn only_studio(window: &tauri::WebviewWindow) -> Result<(), String> {
     }
 }
 fn prefs_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(crate::file_io::config_root(app)?.join("mcp.json"))
+    Ok(crate::config_root(app)?.join("mcp.json"))
 }
 pub fn read_prefs(app: &AppHandle) -> Prefs {
     prefs_path(app)
@@ -104,7 +104,7 @@ pub fn read_prefs(app: &AppHandle) -> Prefs {
         .unwrap_or_default()
 }
 fn descriptor(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(crate::file_io::config_root(app)?.join("mcp/server.json"))
+    Ok(crate::config_root(app)?.join("mcp/server.json"))
 }
 fn status(prefs: Prefs, server: Option<&Server>, browser_port: Option<u16>) -> Value {
     let command = std::env::current_exe()
@@ -152,7 +152,7 @@ pub async fn mcp_set_preferences(
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    if let Err(error) = crate::file_io::atomic_write(
+    if let Err(error) = widgetsack_core::file_io::atomic_write(
         &path,
         &serde_json::to_string(&prefs).map_err(|e| e.to_string())?,
     ) {
@@ -196,7 +196,7 @@ pub async fn restore(app: AppHandle) {
         if guard.is_none() {
             match start_server(app.clone()).await {
                 Ok(server) => *guard = Some(server),
-                Err(error) => crate::log::error("mcp", "could not start MCP")
+                Err(error) => widgetsack_core::log::error("mcp", "could not start MCP")
                     .field("error", error)
                     .emit(),
             }
@@ -219,7 +219,7 @@ async fn start_server(app: AppHandle) -> Result<Server, String> {
     let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     let path = descriptor(&app)?;
     std::fs::create_dir_all(path.parent().ok_or("Invalid MCP path")?).map_err(|e| e.to_string())?;
-    crate::file_io::atomic_write(
+    widgetsack_core::file_io::atomic_write(
         &path,
         &json!({"endpoint": endpoint, "token": token}).to_string(),
     )?;
@@ -490,7 +490,11 @@ async fn call_studio(app: &AppHandle, name: &str, args: Value) -> Result<Value, 
     let deliver = async {
         // A window that is still loading hears nothing, so ask again until Studio claims the request.
         while state.is_unclaimed(&id) {
-            let _ = app.emit_to("studio", crate::bridge::MCP_STUDIO_REQUEST, &request);
+            let _ = app.emit_to(
+                "studio",
+                widgetsack_core::bridge::MCP_STUDIO_REQUEST,
+                &request,
+            );
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
         std::future::pending::<()>().await
@@ -507,7 +511,7 @@ async fn call_studio(app: &AppHandle, name: &str, args: Value) -> Result<Value, 
 fn emit_studio_cancellation(app: &AppHandle, id: &str) {
     let _ = app.emit_to(
         "studio",
-        crate::bridge::MCP_STUDIO_REQUEST,
+        widgetsack_core::bridge::MCP_STUDIO_REQUEST,
         json!({"id":id,"cancelled":true}),
     );
 }
@@ -692,7 +696,7 @@ fn stdio_http_client() -> Result<reqwest::Client, String> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(crate::http_response::request_error)
+        .map_err(widgetsack_core::http_response::request_error)
 }
 
 /// The installed executable is also the stdio MCP bridge. It forwards to the running app's authenticated endpoint.
@@ -1019,9 +1023,9 @@ async fn post_stdio_request(
     }
     let response = request.send().await.map_err(|error| {
         if error.is_connect() {
-            PostError::Stale(crate::http_response::request_error(error))
+            PostError::Stale(widgetsack_core::http_response::request_error(error))
         } else {
-            PostError::Failed(crate::http_response::request_error(error))
+            PostError::Failed(widgetsack_core::http_response::request_error(error))
         }
     })?;
     if !response.status().is_success() {
@@ -1041,7 +1045,7 @@ async fn post_stdio_request(
         None
     } else {
         Some(
-            crate::http_response::read_body(response, STDIO_RESPONSE_LIMIT)
+            widgetsack_core::http_response::read_body(response, STDIO_RESPONSE_LIMIT)
                 .await
                 .map_err(PostError::Failed)?,
         )

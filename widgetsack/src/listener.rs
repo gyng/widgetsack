@@ -27,7 +27,7 @@ mod no_source {
     pub enum SessionSource {}
 
     pub async fn connect() -> Option<SessionSource> {
-        crate::log::info("startup", "no media-session source on this platform").emit();
+        widgetsack_core::log::info("startup", "no media-session source on this platform").emit();
         None
     }
 

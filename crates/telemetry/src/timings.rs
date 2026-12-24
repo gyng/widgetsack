@@ -7,14 +7,13 @@
 //! `ms_per_sec` (avg block time × how often it runs) is the headline number: the real load a subsystem
 //! imposes — e.g. a 5 ms process refresh at 1 Hz = 5 ms/s ≈ 0.5% of one core.
 
-use crate::clock::now_ms;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use widgetsack_core::clock::now_ms;
 
 use serde::Serialize;
-use tauri::State;
 
 #[derive(Default)]
 struct Accum {
@@ -38,7 +37,7 @@ impl SubsystemTimings {
         self.enabled.load(Ordering::Relaxed)
     }
 
-    fn set_enabled(&self, v: bool) {
+    pub fn set_enabled(&self, v: bool) {
         self.enabled.store(v, Ordering::Relaxed);
         if !v {
             self.map.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -70,7 +69,7 @@ impl SubsystemTimings {
         a.last_ms = t;
     }
 
-    fn snapshot(&self) -> Vec<SubsystemTiming> {
+    pub fn snapshot(&self) -> Vec<SubsystemTiming> {
         let m = self.map.lock().unwrap_or_else(|e| e.into_inner());
         let mut out: Vec<SubsystemTiming> = m
             .iter()
@@ -135,28 +134,6 @@ pub struct SubsystemTiming {
     pub per_sec: f64,
     /// The headline load: avg_ms × per_sec — ms of CPU this subsystem uses per second.
     pub ms_per_sec: f64,
-}
-
-/// Enable/disable the timing instrumentation (the Diagnostics panel turns it on while open). Disabling
-/// clears the accumulators. Studio-window-guarded like the other diagnostics commands.
-#[tauri::command]
-pub fn set_subsystem_profiling(
-    window: tauri::WebviewWindow,
-    enabled: bool,
-    state: State<SubsystemTimings>,
-) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("set_subsystem_profiling is only allowed from the studio window".into());
-    }
-    state.set_enabled(enabled);
-    Ok(())
-}
-
-/// The per-subsystem timings, busiest (most ms/sec) first. Empty until profiling is enabled + a few
-/// ticks have run.
-#[tauri::command]
-pub fn subsystem_timings(state: State<SubsystemTimings>) -> Vec<SubsystemTiming> {
-    state.snapshot()
 }
 
 #[cfg(test)]

@@ -10,22 +10,15 @@
 //! Outer-ring adapter: the pure seams (`open_meteo_url`, `weather_to_samples`) hold the logic and are
 //! unit-tested without network.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use widgetsack_core::clock::now_ms;
 
-use crate::clock::now_ms;
-use crate::integration_task::poll_wait;
-use crate::sensors::{ActiveSensors, SensorSample, TELEMETRY_EVENT};
-
-/// Poll cadence guardrails (seconds). Weather changes slowly, so the floor is generous.
-const MIN_INTERVAL: u64 = 300; // 5 min — Open-Meteo updates ~every 15 min; don't hammer it
-const MAX_INTERVAL: u64 = 21_600; // 6 h
-/// While no `weather.*` widget is mounted we don't fetch; re-check the demand gate this often.
-const IDLE_RECHECK: Duration = Duration::from_secs(5);
+use crate::Telemetry;
+use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Poll, read_config, write_config};
+use crate::samples::SensorSample;
 
 fn default_interval() -> u64 {
     900 // 15 min
@@ -60,33 +53,16 @@ pub struct WeatherStatus {
     pub poll_seconds: u64,
 }
 
-/// Managed state: the running poll task.
-#[derive(Default)]
-pub struct WeatherState {
-    task: crate::integration_task::IntegrationTask,
-    /// The latest emitted batch (incl. `weather.status`), to prime windows that mount between
-    /// polls (`prime_window`).
-    latest: crate::sample_cache::SampleCache,
-}
-
 // ---- config I/O (server-side) ----
 
-fn weather_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
-    Ok(dir.join("plugins").join("weather.json"))
-}
-
-pub fn load_weather_config<R: Runtime>(
-    app: &AppHandle<R>,
-) -> Result<Option<WeatherConfig>, String> {
-    let path = weather_config_path(app)?;
-    match std::fs::read_to_string(&path) {
-        Ok(txt) => serde_json::from_str(&txt)
-            .map(Some)
-            .map_err(|e| e.to_string()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err.to_string()),
-    }
+fn load(t: &Telemetry) -> Result<WeatherConfig, String> {
+    let saved = read_config(&t.plugin_config("weather")?)?;
+    Ok(saved.unwrap_or_else(|| WeatherConfig {
+        latitude: 0.0,
+        longitude: 0.0,
+        unit: default_unit(),
+        poll_interval_secs: default_interval(),
+    }))
 }
 
 /// A location is usable if it isn't the (0,0) null-island default. Pure.
@@ -207,43 +183,6 @@ fn unit_letter(unit: &str) -> &'static str {
     }
 }
 
-// ---- telemetry emission + demand gate ----
-
-fn emit_status<R: Runtime>(app: &AppHandle<R>, status: &str) {
-    emit_batch(
-        app,
-        &[SensorSample::text("weather.status", now_ms(), status)],
-    );
-}
-
-/// Emit `batch` app-wide and remember it, so a window that starts consuming these ids before the
-/// next poll is primed at once (`prime_window`) instead of staying blank for a whole interval.
-fn emit_batch<R: Runtime>(app: &AppHandle<R>, batch: &[SensorSample]) {
-    if let Some(state) = app.try_state::<WeatherState>() {
-        state.latest.remember(batch);
-    }
-    let _ = app.emit(TELEMETRY_EVENT, batch);
-}
-
-/// Send `window` the cached `weather.*` samples among the ids it just started consuming (called from
-/// `set_active_sensors` with the ADDED ids only). A no-op when nothing is cached.
-pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[String]) {
-    if let Some(state) = window.app_handle().try_state::<WeatherState>() {
-        crate::sample_cache::prime_window(window, &state.latest, added);
-    }
-}
-
-/// True while any window is consuming a `weather.*` sensor (a Weather widget is mounted). Default OFF
-/// (like stocks): an all-empty active map — nobody has reported yet — must NOT poll the external API.
-fn weather_wanted<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let active: State<ActiveSensors> = app.state();
-    let guard = active.0.lock().unwrap_or_else(|e| e.into_inner());
-    if guard.values().all(|ids| ids.is_empty()) {
-        return false;
-    }
-    crate::sensors::any_wanted(&guard, |id| id.starts_with("weather."))
-}
-
 // ---- connection / poll task ----
 
 fn http_client() -> Result<reqwest::Client, String> {
@@ -258,105 +197,68 @@ async fn fetch_forecast(client: &reqwest::Client, url: &str) -> Result<Value, St
         .get(url)
         .send()
         .await
-        .map_err(crate::http_response::request_error)?;
+        .map_err(widgetsack_core::http_response::request_error)?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
-    crate::http_response::read_json(resp, 8 * 1024 * 1024).await
+    widgetsack_core::http_response::read_json(resp, 8 * 1024 * 1024).await
 }
 
-/// Poll the configured location on the interval, emitting `weather.*` telemetry. Demand-gated: idles
-/// (no network) while no Weather widget is mounted, and skips when no location is set. Backs off on
-/// consecutive failures. Runs until aborted by `weather_disconnect`.
-pub async fn run_weather_client<R: Runtime>(app: AppHandle<R>, cfg: WeatherConfig) {
-    // A new worker (or a new config) starts without the previous one's values.
-    if let Some(state) = app.try_state::<WeatherState>() {
-        state.latest.clear();
+/// Poll the configured location while a Weather widget is mounted. Runs until stopped.
+async fn run(t: Telemetry, cfg: WeatherConfig) {
+    let feed = &t.weather;
+    let mut poll = Poll::new(&t, feed, cfg.poll_interval_secs);
+    if !has_location(&cfg) {
+        return std::future::pending().await; // a saved location restarts the worker
     }
     let client = match http_client() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("weather: client build failed: {err}");
-            emit_status(&app, "error");
+            feed.emit_status(&t, "error");
             return;
         }
     };
-    let interval = Duration::from_secs(cfg.poll_interval_secs.clamp(MIN_INTERVAL, MAX_INTERVAL));
     let url = open_meteo_url(cfg.latitude, cfg.longitude, &cfg.unit);
     let air_url = air_quality_url(cfg.latitude, cfg.longitude);
     let letter = unit_letter(&cfg.unit);
-    let located = has_location(&cfg);
-    let timings = app.state::<crate::timings::SubsystemTimings>();
-
-    let mut idle = true;
-    let mut fails: u32 = 0;
     loop {
-        if !located || !weather_wanted(&app) {
-            idle = true;
-            tokio::time::sleep(IDLE_RECHECK).await;
-            continue;
-        }
-        if idle {
-            emit_status(&app, "connecting");
-            idle = false;
-        }
-        match fetch_forecast(&client, &url).await {
+        poll.ready().await;
+        let forecast = fetch_forecast(&client, &url).await;
+        poll.settle(forecast.is_ok());
+        match forecast {
             Ok(json) => {
                 {
                     // Time the CPU work (parse + emit) only — the fetch above is network wait.
-                    let _t = timings.start("plugin.weather");
-                    let batch = weather_to_samples(&json, letter, now_ms());
-                    if !batch.is_empty() {
-                        emit_batch(&app, &batch);
-                    }
+                    let _t = t.timings.start("plugin.weather");
+                    feed.emit(&t, &weather_to_samples(&json, letter, now_ms()));
                 }
-                emit_status(&app, "connected");
-                fails = 0;
+                feed.emit_status(&t, "connected");
                 // Air quality is a SEPARATE Open-Meteo endpoint — best-effort, so a failure here never
-                // affects the (already-emitted) forecast. Only the parse/emit is timed (fetch is wait).
+                // affects the (already-emitted) forecast.
                 if let Ok(air) = fetch_forecast(&client, &air_url).await {
-                    let _t = timings.start("plugin.weather");
-                    let batch = air_to_samples(&air, now_ms());
-                    if !batch.is_empty() {
-                        emit_batch(&app, &batch);
-                    }
+                    let _t = t.timings.start("plugin.weather");
+                    feed.emit(&t, &air_to_samples(&air, now_ms()));
                 }
             }
             Err(err) => {
                 eprintln!("weather: fetch {err}");
-                emit_status(&app, "error");
-                fails = (fails + 1).min(5);
+                feed.emit_status(&t, "error");
             }
         }
-        tokio::time::sleep(poll_wait(
-            interval,
-            fails,
-            Duration::from_secs(MAX_INTERVAL),
-        ))
-        .await;
     }
 }
 
-// ---- Tauri commands ----
+// ---- what the app calls ----
 
-/// Persist `plugins/weather.json` (creates `plugins/`). Studio-window-guarded like the other plugin
-/// configs. No secret to preserve (Open-Meteo is keyless), so this is a straight write.
-#[tauri::command]
-pub async fn save_weather_config(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
+/// Persist `plugins/weather.json`.
+pub fn save(
+    t: &Telemetry,
     latitude: f64,
     longitude: f64,
     unit: String,
     poll_seconds: u64,
 ) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("save_weather_config is only allowed from the studio window".into());
-    }
-    let path = weather_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let cfg = WeatherConfig {
         latitude,
         longitude,
@@ -367,73 +269,25 @@ pub async fn save_weather_config(
         },
         poll_interval_secs: poll_seconds.clamp(MIN_INTERVAL, MAX_INTERVAL),
     };
-    let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    crate::file_io::atomic_write(&path, &txt)
+    write_config(&t.plugin_config("weather")?, &cfg)
 }
 
 /// The (non-secret) config.
-#[tauri::command]
-pub async fn weather_config_status<R: Runtime>(app: AppHandle<R>) -> Result<WeatherStatus, String> {
-    // The file read + DPAPI decrypt run on the blocking pool: a sync command would do them on
-    // the UI thread, and this is polled by every window's settings/status probe.
-    let cfg = tokio::task::spawn_blocking(move || load_weather_config(&app))
-        .await
-        .map_err(|e| e.to_string())??;
-    match cfg {
-        Some(cfg) => Ok(WeatherStatus {
-            configured: has_location(&cfg),
-            latitude: cfg.latitude,
-            longitude: cfg.longitude,
-            unit: cfg.unit,
-            poll_seconds: cfg.poll_interval_secs,
-        }),
-        None => Ok(WeatherStatus {
-            configured: false,
-            latitude: 0.0,
-            longitude: 0.0,
-            unit: default_unit(),
-            poll_seconds: default_interval(),
-        }),
-    }
+pub async fn status(t: &Telemetry) -> Result<WeatherStatus, String> {
+    let cfg = crate::load_blocking(t, load).await?;
+    Ok(WeatherStatus {
+        configured: has_location(&cfg),
+        latitude: cfg.latitude,
+        longitude: cfg.longitude,
+        unit: cfg.unit,
+        poll_seconds: cfg.poll_interval_secs,
+    })
 }
 
-/// Start the poll task if not already running. Idempotent. The loop is demand-gated (`weather_wanted`)
-/// and skips the network while nothing is mounted / no location is set, so an idle task is cheap.
-#[tauri::command]
-pub async fn weather_connect<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    app: AppHandle<R>,
-    state: State<'_, WeatherState>,
-    restart: Option<bool>,
-) -> Result<(), String> {
-    let restart = restart.unwrap_or(false);
-    if restart && window.label() != "studio" {
-        return Err("integration restart is only allowed from the studio window".into());
-    }
-    state
-        .task
-        .start(restart, || {
-            let cfg = load_weather_config(&app)?.unwrap_or_else(|| WeatherConfig {
-                latitude: 0.0,
-                longitude: 0.0,
-                unit: default_unit(),
-                poll_interval_secs: default_interval(),
-            });
-            let app_for_task = app.clone();
-
-            Ok(Some(async move {
-                run_weather_client(app_for_task, cfg).await;
-            }))
-        })
-        .await
-}
-
-/// Stop the poll task (if any).
-#[tauri::command]
-pub async fn weather_disconnect(state: State<'_, WeatherState>) -> Result<(), String> {
-    state.task.stop().await;
-    state.latest.clear();
-    Ok(())
+/// Start the poll task if not already running, or replace it with `restart`.
+pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
+    let make = || load(t).map(|cfg| Some(run(t.clone(), cfg)));
+    t.weather.task.start(restart, make).await
 }
 
 #[cfg(test)]

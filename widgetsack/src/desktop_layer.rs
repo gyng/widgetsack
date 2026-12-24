@@ -307,7 +307,7 @@ mod imp {
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
             );
             if hook.is_invalid() {
-                crate::log::warn(
+                widgetsack_core::log::warn(
                     "desktop_layer",
                     "foreground hook failed; Show Desktop is detected by polling only",
                 )
@@ -499,7 +499,7 @@ mod imp {
         };
         unsafe { SetTimer(Some(sentinel), TIMER_ID, interval, None) };
         if was != shown {
-            crate::log::info("desktop_layer", "show desktop state changed")
+            widgetsack_core::log::info("desktop_layer", "show desktop state changed")
                 .field("shown", shown)
                 .field("overlays", overlays.len())
                 .emit();

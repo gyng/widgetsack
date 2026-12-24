@@ -27,11 +27,6 @@ use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
-
-/// Tauri event name carrying one `LogRecord` to the webview (the logs UI's live stream).
-/// The string itself lives in bridge.rs with the rest of the bridge contract.
-pub use crate::bridge::LOG_EVENT;
 
 /// Most recent entries retained for a UI that opens after the fact. Oldest drop past this.
 const BUFFER_CAP: usize = 1000;
@@ -90,7 +85,10 @@ pub struct LogRecord {
 }
 
 static BUFFER: OnceLock<Mutex<VecDeque<LogRecord>>> = OnceLock::new();
-static APP: OnceLock<AppHandle> = OnceLock::new();
+static SINK: OnceLock<Sink> = OnceLock::new();
+/// Receives every record, for the studio's logs UI. The app decides whether anyone is listening.
+pub type Sink = Box<dyn Fn(&LogRecord) + Send + Sync>;
+
 /// Absolute path of the on-disk log, resolved in `init` from the app log dir. Serialized writes
 /// (append/rotate) are guarded by the inner `Mutex` so the writer thread and the panic hook's
 /// direct write don't interleave.
@@ -113,13 +111,11 @@ pub fn log_file_path() -> Option<PathBuf> {
         .map(|path| path.clone())
 }
 
-/// Wire the logger to the app so records also stream to the webview AND append to a rotating file
-/// under the app log dir (via the `log-writer` thread started here). Call once in `setup`. Logging
-/// works before this (console + buffer + the panic hook's eprintln) — it just can't emit the `log`
-/// event or write the file until wired.
-pub fn init(app: AppHandle) {
-    // Resolve + ensure the log dir before storing the handle (file logging needs the path).
-    if let Ok(dir) = app.path().app_log_dir() {
+/// Wire the logger to the app: `sink` gets every record from now on, and records are appended to a
+/// rotating file in `dir` (via the `log-writer` thread started here). Call once at startup. Logging
+/// works before this (console + buffer + the panic hook's eprintln).
+pub fn init(dir: Option<PathBuf>, sink: Sink) {
+    if let Some(dir) = dir {
         let _ = std::fs::create_dir_all(&dir);
         if LOG_FILE.set(Mutex::new(dir.join(LOG_FILE_NAME))).is_ok() {
             let (tx, rx) = sync_channel::<String>(LOG_QUEUE_CAP);
@@ -128,7 +124,7 @@ pub fn init(app: AppHandle) {
             }
         }
     }
-    let _ = APP.set(app);
+    let _ = SINK.set(sink);
 }
 
 /// The dedicated file-append thread: drains the queue for the app's lifetime. The only place a
@@ -283,20 +279,10 @@ fn log_panic_inner(info: &std::panic::PanicHookInfo<'_>) {
     }
     // And to the webview, if it is up (a panic on a worker thread can still be surfaced in-app) —
     // from a fresh thread, so a panic inside Tauri's own event machinery can't deadlock on itself.
-    if let Some(app) = APP.get() {
-        let app = app.clone();
+    if let Some(sink) = SINK.get() {
         let _ = std::thread::Builder::new()
             .name("panic-emit".to_string())
-            .spawn(move || emit_to_studio(&app, &record));
-    }
-}
-
-/// Stream a record to the studio window's logs UI. Only the studio subscribes (the overlays never
-/// show logs), so nothing is emitted at all while it is closed — no serialization, no per-webview
-/// dispatch for a record nobody listens to.
-fn emit_to_studio(app: &AppHandle, record: &LogRecord) {
-    if app.get_webview_window("studio").is_some() {
-        let _ = app.emit_to("studio", LOG_EVENT, record);
+            .spawn(move || sink(&record));
     }
 }
 
@@ -438,14 +424,13 @@ fn dispatch(record: LogRecord) {
     }
 
     // 4. live stream to the studio, once wired (no-op before `init`, e.g. early startup / tests).
-    if let Some(app) = APP.get() {
-        emit_to_studio(app, &record);
+    if let Some(sink) = SINK.get() {
+        sink(&record);
     }
 }
 
 /// The buffered log backlog, oldest first — for a logs UI that opens after entries were produced.
-#[tauri::command]
-pub fn get_logs() -> Vec<LogRecord> {
+pub fn backlog() -> Vec<LogRecord> {
     buffer()
         .lock()
         .map(|b| b.iter().cloned().collect())

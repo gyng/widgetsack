@@ -1,13 +1,10 @@
 //! Bounded HTTP response IO shared by native adapters.
 
-pub(crate) fn request_error(error: reqwest::Error) -> String {
+pub fn request_error(error: reqwest::Error) -> String {
     error.without_url().to_string()
 }
 
-pub(crate) async fn read_body(
-    response: reqwest::Response,
-    limit: usize,
-) -> Result<Vec<u8>, String> {
+pub async fn read_body(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, String> {
     use futures_util::StreamExt;
     let length = response.content_length();
     let stream = response
@@ -16,7 +13,7 @@ pub(crate) async fn read_body(
     read_bounded_stream(stream, length, limit).await
 }
 
-pub(crate) async fn read_json<T: serde::de::DeserializeOwned>(
+pub async fn read_json<T: serde::de::DeserializeOwned>(
     response: reqwest::Response,
     limit: usize,
 ) -> Result<T, String> {

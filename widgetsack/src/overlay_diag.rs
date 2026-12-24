@@ -106,7 +106,7 @@ fn log_snapshot_windows(app: &tauri::AppHandle, reason: &'static str) {
 
     let windows = app.webview_windows();
     let snapshot_id = SNAPSHOT_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
-    crate::log::info("overlay_diag", "native snapshot")
+    widgetsack_core::log::info("overlay_diag", "native snapshot")
         .field("snapshot_id", snapshot_id)
         .field("pid", std::process::id())
         .field("reason", reason)
@@ -115,7 +115,7 @@ fn log_snapshot_windows(app: &tauri::AppHandle, reason: &'static str) {
         .field("window_count", windows.len())
         .emit();
     for (index, (monitor, box_px)) in available.iter().zip(&monitors).enumerate() {
-        crate::log::info("overlay_diag", "monitor geometry")
+        widgetsack_core::log::info("overlay_diag", "monitor geometry")
             .field("snapshot_id", snapshot_id)
             .field("pid", std::process::id())
             .field("reason", reason)
@@ -132,7 +132,7 @@ fn log_snapshot_windows(app: &tauri::AppHandle, reason: &'static str) {
             continue;
         }
         let Ok(raw) = window.hwnd() else {
-            crate::log::warn("overlay_diag", "window has no HWND")
+            widgetsack_core::log::warn("overlay_diag", "window has no HWND")
                 .field("snapshot_id", snapshot_id)
                 .field("pid", std::process::id())
                 .field("reason", reason)
@@ -201,7 +201,7 @@ fn log_snapshot_windows(app: &tauri::AppHandle, reason: &'static str) {
         .is_ok();
         // Exactly 16 fields: log.rs bounds records at 16, so do not add one without updating
         // that cap (or splitting this event). Presentation is a separate record for this reason.
-        crate::log::info("overlay_diag", "window geometry")
+        widgetsack_core::log::info("overlay_diag", "window geometry")
             .field("snapshot_id", snapshot_id)
             .field("pid", std::process::id())
             .field("reason", reason)
@@ -226,7 +226,7 @@ fn log_snapshot_windows(app: &tauri::AppHandle, reason: &'static str) {
                 .map_or_else(|| "unavailable".to_string(), |value| value.to_string()),
             )
             .emit();
-        crate::log::info("overlay_diag", "window presentation")
+        widgetsack_core::log::info("overlay_diag", "window presentation")
             .field("snapshot_id", snapshot_id)
             .field("pid", std::process::id())
             .field("reason", reason)

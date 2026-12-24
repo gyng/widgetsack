@@ -16,22 +16,14 @@ rust-version = "1.100"
 tauri-build = { version = "2.7.4", features = [] }
 
 [dependencies]
+widgetsack-core = { path = "../crates/core" }
+widgetsack-telemetry = { path = "../crates/telemetry" }
 futures-util = "0.3"
 # OS CSPRNG for the agent-control server's per-launch auth token (no NASM/cmake).
 # Already in the dependency tree transitively.
 getrandom = "0.4"
-# TLS for the HA client (wss/https) via the OS-native stack: SChannel on this Windows-only
-# build — no OpenSSL, and no aws-lc-rs/ring (so no NASM/cmake build tooling). Used directly
-# only to build the self-signed-cert connector; reqwest/tungstenite use it via their features.
-native-tls = "0.2"
 notify = "8"
-nvml-wrapper = "0.13"
-# HA control + entity catalog over REST. native-tls enables https; self-signed certs are an
-# explicit per-config opt-in (HaConfig.insecure → danger_accept_invalid_certs).
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream", "multipart"] }
-# Optional MQTT source (peer to HA). default-features=false + use-native-tls reuses the existing
-# native-tls=0.2 (SChannel) and pulls in NO rustls/aws-lc-rs/ring — keeping the no-NASM/cmake stance.
-rumqttc = { version = "0.25", default-features = false, features = ["use-native-tls"] }
 serde_json = "1.0"
 # "rc" lets `Arc<T>`/`Rc<T>` derive Serialize — used to hold album-art bytes behind an Arc so carrying
 # them forward across media timeline updates (state.rs) is a pointer copy, not a memcpy. Serialize-only
@@ -47,10 +39,7 @@ sysinfo = "0.39"
 # `macOSPrivateApi` in tauri.conf.json, which the Tauri build script checks on every platform.
 tauri = { version = "2", features = ["devtools", "macos-private-api", "protocol-asset", "tray-icon"] }
 tauri-plugin-global-shortcut = "2"
-tokio = { version = "1", features = ["full"] }
-# HA WebSocket stream. native-tls handles wss:// (valid certs transparently via connect_async;
-# self-signed via connect_async_tls_with_config with an explicit insecure connector).
-tokio-tungstenite = { version = "0.30", features = ["connect", "handshake", "native-tls"] }
+tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 fontdb = "0.24"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -61,9 +50,6 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# Credential configs: sealed with AES-GCM (pure Rust) under a key kept in the login Keychain (keychain.rs).
-aes-gcm = "0.11"
-security-framework = "3"
 # Window levels, Spaces behaviour, cursor and display identity (macos.rs). Same versions as Tauri's.
 block2 = "0.6"
 objc2 = "0.6"
@@ -102,33 +88,12 @@ windows = { version = "0.62", features = [
     # GDI device name (\\.\DISPLAYn) Tauri exposes to the EDID model name for the studio's switcher.
     "Win32_Devices_Display",
     "Win32_System_Com",
-    # Win32 system sensors: GetSystemPowerStatus (battery.*) + CallNtPowerInformation (live CPU MHz)
-    # live in Win32_System_Power; GetPerformanceInfo (commit/cache/kernel/handle/thread) in
-    # ProcessStatus; GetTickCount64 + GetLastInputInfo (host.idle) in SystemInformation +
-    # UI_Input_KeyboardAndMouse.
+    # Resume notices for the display watcher (displaywatch.rs).
     "Win32_System_Power",
-    "Win32_System_ProcessStatus",
-    # Toolhelp process snapshot (netconn.rs: pid → exe name for the active-connections panel).
-    "Win32_System_Diagnostics_ToolHelp",
-    "Win32_System_SystemInformation",
     "Win32_UI_Input_KeyboardAndMouse",
-    # Live disk I/O: DeviceIoControl(IOCTL_DISK_PERFORMANCE) on a volume handle — CreateFileW +
-    # FILE_SHARE_* / OPEN_EXISTING in Storage_FileSystem (CreateFileW pulls in Security for its
-    # SECURITY_ATTRIBUTES param), DeviceIoControl in System_IO, IOCTL_DISK_PERFORMANCE +
-    # DISK_PERFORMANCE in System_Ioctl.
     "Win32_Security",
-    # Per-user DPAPI encryption for HA/MQTT/LLM credential-bearing config files.
     "Win32_Security_Cryptography",
-    "Win32_Storage_FileSystem",
-    "Win32_System_IO",
-    "Win32_System_Ioctl",
-    # Network link speed / adapter state: GetIfTable2 + MIB_IF_ROW2 in IpHelper; the
-    # IF_OPER_STATUS / NET_IF_MEDIA_CONNECT_STATE enums (and the cfg-gated row struct) in Ndis.
-    "Win32_NetworkManagement_IpHelper",
-    "Win32_NetworkManagement_Ndis",
-    # Wi-Fi detail (wifi.rs): WlanOpenHandle/EnumInterfaces/QueryInterface(current_connection +
-    # channel_number) → SSID / signal / PHY / channel for the Wi-Fi widget.
-    "Win32_NetworkManagement_WiFi",
+    "Win32_Security_Cryptography",
     # Landing-zone foreign-window manager (windowmgr.rs): EnumWindows / GetWindowRect / SetWindowPos /
     # ShowWindow / GetWindow*W / GetWindowThreadProcessId / the WS_EX_*/SWP_*/SW_* constants + the
     # EVENT_SYSTEM_MOVESIZE* / WINEVENT_* / MSG / GetMessageW message-pump in WindowsAndMessaging;
@@ -140,7 +105,6 @@ windows = { version = "0.62", features = [
     # Display-change watcher (displaywatch.rs): GetModuleHandleW for the hidden watcher window's
     # class hInstance (RegisterClassW/CreateWindowExW live in WindowsAndMessaging above).
     "Win32_System_LibraryLoader",
-    # Recycle Bin contents (recyclebin.rs): SHQueryRecycleBinW → item count + total size.
     "Win32_UI_Shell",
     "Win32_System_Threading",
     "Win32_System_JobObjects",

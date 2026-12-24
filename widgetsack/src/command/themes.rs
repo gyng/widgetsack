@@ -1,9 +1,10 @@
 use super::watch::{ChangeOrigin, watch_and_emit};
-use crate::{
-    bridge::THEMES_CHANGED_EVENT,
-    file_io::{atomic_write, atomic_write_new, config_root, list_named_files, valid_name},
-};
+use crate::config_root;
 use std::{fs, path::PathBuf};
+use widgetsack_core::{
+    bridge::THEMES_CHANGED_EVENT,
+    file_io::{atomic_write, atomic_write_new, list_named_files, valid_name},
+};
 
 // ---- themes (Phase 7c): a `themes/<name>.css` plugin folder in the app config dir ----
 

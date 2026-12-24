@@ -14,23 +14,21 @@
 //! `change_pct`) hold the logic and are unit-tested without network. No secrets cross the bridge
 //! (Yahoo needs none); `StocksStatus` is fully non-secret.
 
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use widgetsack_core::clock::now_ms;
+use widgetsack_core::integration_task::{IntegrationTask, poll_wait};
 
-use crate::clock::now_ms;
-use crate::integration_task::poll_wait;
-use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
+use crate::Telemetry;
+use crate::demand::{Demand, wanted_after_report};
+use crate::feed::{read_config, write_config};
+use crate::samples::{SampleCache, SensorSample, SensorValue};
 
 /// Poll cadence guardrails (seconds). Clamped server-side so a bad config can't hammer the provider.
 const MIN_INTERVAL: u64 = 15;
 const MAX_INTERVAL: u64 = 3600;
-/// While no `stocks.*` widget is mounted we don't fetch; re-check the demand gate this often so a
-/// freshly-placed ticker gets data quickly without polling the network when idle.
-const IDLE_RECHECK: Duration = Duration::from_secs(3);
 /// An early wake (a newly demanded symbol) waits this long for demand to settle — typing `AAPL` in
 /// the Inspector demands `A`, `AA`, `AAP`, `AAPL` in quick succession — before fetching.
 const WAKE_DEBOUNCE: Duration = Duration::from_secs(3);
@@ -71,10 +69,10 @@ pub struct StocksStatus {
 /// Managed state: the running poll task.
 #[derive(Default)]
 pub struct StocksState {
-    task: crate::integration_task::IntegrationTask,
+    task: IntegrationTask,
     /// The latest emitted batch (incl. `stocks.status`), to prime windows that mount between
-    /// polls (`prime_window`).
-    latest: crate::sample_cache::SampleCache,
+    /// polls (`primed`).
+    latest: SampleCache,
     /// Cuts the poll sleep short when a window starts demanding a symbol the last fetch didn't
     /// cover (a freshly placed Ticker), so it isn't blank for a whole interval.
     wake: tokio::sync::Notify,
@@ -86,20 +84,13 @@ pub struct StocksState {
 
 // ---- config I/O (server-side) ----
 
-fn stocks_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
-    Ok(dir.join("plugins").join("stocks.json"))
-}
-
-pub fn load_stocks_config<R: Runtime>(app: &AppHandle<R>) -> Result<Option<StocksConfig>, String> {
-    let path = stocks_config_path(app)?;
-    match std::fs::read_to_string(&path) {
-        Ok(txt) => serde_json::from_str(&txt)
-            .map(Some)
-            .map_err(|e| e.to_string()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err.to_string()),
-    }
+fn load(t: &Telemetry) -> Result<StocksConfig, String> {
+    let saved = read_config(&t.plugin_config("stocks")?)?;
+    Ok(saved.unwrap_or_else(|| StocksConfig {
+        provider: default_provider(),
+        symbols: Vec::new(),
+        poll_interval_secs: default_interval(),
+    }))
 }
 
 // ---- pure seams (unit-tested, no I/O) ----
@@ -256,37 +247,37 @@ fn wake_fetch_at(now: Instant, fetch_started: Instant, deadline: Instant) -> Ins
 
 /// Surface the feed state to widgets as a `stocks.status` text sample (a Text meter / the settings
 /// badge bind it) — mirrors mqtt.rs / ha.rs's single-status-transport design.
-fn emit_status<R: Runtime>(app: &AppHandle<R>, status: &str) {
-    emit_batch(
-        app,
-        &[SensorSample::text("stocks.status", now_ms(), status)],
-    );
+fn emit_status(t: &Telemetry, status: &str) {
+    emit_batch(t, &[SensorSample::text("stocks.status", now_ms(), status)]);
 }
 
-/// Emit `batch` app-wide and remember it, so a window that starts consuming these ids before the
-/// next poll is primed at once (`prime_window`) instead of staying blank for a whole interval.
-fn emit_batch<R: Runtime>(app: &AppHandle<R>, batch: &[SensorSample]) {
-    if let Some(state) = app.try_state::<StocksState>() {
-        state.latest.remember(batch);
+/// Emit `batch` and remember it, for windows that open before the next poll.
+fn emit_batch(t: &Telemetry, batch: &[SensorSample]) {
+    if !batch.is_empty() {
+        t.stocks.latest.remember(batch);
+        t.emit(batch);
     }
-    let _ = app.emit(TELEMETRY_EVENT, batch);
 }
 
-/// Send `window` the cached `stocks.*` samples among the ids it just started consuming (called from
-/// `set_active_sensors` with the ADDED ids only). A no-op when nothing is cached.
-/// Also wakes the poll loop when a newly demanded symbol has nothing cached yet.
-pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[String]) {
-    if let Some(state) = window.app_handle().try_state::<StocksState>() {
-        crate::sample_cache::prime_window(window, &state.latest, added);
-        let attempted = state.attempted.lock().unwrap_or_else(|e| e.into_inner());
-        let wake = has_uncached_symbol(added, |sym| {
-            let prefix = format!("stocks.{sym}.");
-            attempted.contains(sym) || state.latest.any(|id| id.starts_with(&prefix))
-        });
-        drop(attempted);
+impl StocksState {
+    /// The cached samples among the ids a window just started consuming. Also wakes the poll loop
+    /// when a newly demanded symbol has nothing cached yet.
+    pub(crate) fn primed(&self, added: &[String]) -> Vec<SensorSample> {
+        let wake = {
+            let attempted = self.attempted();
+            has_uncached_symbol(added, |sym| {
+                let prefix = format!("stocks.{sym}.");
+                attempted.contains(sym) || self.latest.any(|id| id.starts_with(&prefix))
+            })
+        };
         if wake {
-            state.wake.notify_one();
+            self.wake.notify_one();
         }
+        self.latest.primed(added)
+    }
+
+    fn attempted(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
+        self.attempted.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -298,32 +289,14 @@ fn has_uncached_symbol(added: &[String], cached: impl Fn(&str) -> bool) -> bool 
         .any(|sym| !cached(sym))
 }
 
-/// True while any window is consuming a `stocks.*` sensor (a ticker is mounted). Lets the poll loop
-/// skip the network entirely when nothing is shown — reuses the demand-gating the sensors loop uses.
-fn stocks_wanted<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let active: State<ActiveSensors> = app.state();
-    let guard = active.0.lock().unwrap_or_else(|e| e.into_inner());
-    // Unlike system sensors, default OFF: `any_wanted` treats an all-empty map (nobody has reported
-    // yet, e.g. at startup before the overlay's first report lands) as "wanted" — which would poll the
-    // external API before any ticker exists. Require a real report first.
-    if guard.values().all(|ids| ids.is_empty()) {
-        return false;
-    }
-    crate::sensors::any_wanted(&guard, |id| id.starts_with("stocks."))
-}
-
-/// The symbols any window is currently demanding (a mounted Ticker subscribes `stocks.<SYM>.*` via
-/// the hub; the overlay reports those ids through `set_active_sensors`). Outer-ring wrapper that locks
-/// `ActiveSensors` and flattens it into the pure `symbols_from_active` seam.
-fn active_stock_symbols<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
-    let active: State<ActiveSensors> = app.state();
-    let guard = active.0.lock().unwrap_or_else(|e| e.into_inner());
-    symbols_from_active(
-        guard
-            .values()
-            .flat_map(|set| set.iter())
-            .map(String::as_str),
-    )
+/// What to fetch now: the saved symbols plus the ones a mounted Ticker subscribes to. `None` while no
+/// ticker is mounted, or when only the studio's `*` wildcard asks and names nothing concrete.
+fn wanted_symbols(demand: &Demand, configured: &[String]) -> Option<Vec<String>> {
+    let active = demand.read(|map, reported| {
+        wanted_after_report(map, reported, |id| id.starts_with("stocks."))
+            .then(|| symbols_from_active(map.values().flatten().map(String::as_str)))
+    })?;
+    Some(merge_symbols(configured, &active)).filter(|symbols| !symbols.is_empty())
 }
 
 // ---- connection / poll task ----
@@ -347,48 +320,31 @@ async fn fetch_chart(client: &reqwest::Client, symbol: &str) -> Result<Value, St
         .get(&url)
         .send()
         .await
-        .map_err(crate::http_response::request_error)?;
+        .map_err(widgetsack_core::http_response::request_error)?;
     if !resp.status().is_success() {
         return Err(format!("{symbol}: HTTP {}", resp.status()));
     }
-    crate::http_response::read_json(resp, 8 * 1024 * 1024).await
+    widgetsack_core::http_response::read_json(resp, 8 * 1024 * 1024).await
 }
 
-/// Poll the in-demand symbols on the interval, emitting `stocks.*` telemetry. The fetch list is the
-/// union of the persisted config and whatever symbols mounted widgets are demanding, recomputed each
-/// tick. Demand-gated: when nothing is mounted it idles (no network). Runs until aborted by
-/// `stocks_disconnect`.
-pub async fn run_stocks_client<R: Runtime>(app: AppHandle<R>, cfg: StocksConfig) {
+/// Poll the in-demand symbols on the interval, emitting `stocks.*` telemetry: the saved ones (for
+/// binding `stocks.*` onto Text/Gauge/Sparkline widgets) and whatever a mounted Ticker demands, so
+/// dropping a Ticker and typing a symbol works without a separate settings step. Waits, without
+/// touching the network, while nothing is mounted. Runs until stopped.
+async fn run(t: Telemetry, cfg: StocksConfig) {
+    let stocks = &t.stocks;
     // A new worker (or a new config) starts without the previous one's values.
-    if let Some(state) = app.try_state::<StocksState>() {
-        state.latest.clear();
-        state
-            .attempted
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
-    }
+    stocks.latest.clear();
+    stocks.attempted().clear();
     let client = match http_client() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("stocks: client build failed: {err}");
-            emit_status(&app, "error");
+            emit_status(&t, "error");
             return;
         }
     };
     let interval = Duration::from_secs(cfg.poll_interval_secs.clamp(MIN_INTERVAL, MAX_INTERVAL));
-    // Symbols come from TWO places: the persisted config (`plugins/stocks.json` — for binding
-    // `stocks.*` onto Text/Gauge/Sparkline widgets) AND, re-read every tick, whatever a mounted Ticker
-    // is actually demanding via the telemetry hub. So dropping a Ticker and typing a symbol "just
-    // works" with no separate plugin-list step; a freshly-placed or retargeted ticker is picked up
-    // within an interval. We therefore DON'T bail on an empty config here — the loop's per-tick merge
-    // (guarded by `stocks_wanted`) decides whether there's anything to fetch.
-    let configured: Vec<String> = cfg
-        .symbols
-        .iter()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
     if cfg.provider != "yahoo" {
         eprintln!(
             "stocks: provider '{}' is not implemented; using yahoo",
@@ -399,27 +355,20 @@ pub async fn run_stocks_client<R: Runtime>(app: AppHandle<R>, cfg: StocksConfig)
     // `idle` re-emits a fresh "connecting" when a ticker (re)mounts after an idle gap; `fails` drives
     // exponential backoff on consecutive fetch failures so a rate-limited / down provider isn't
     // hammered every interval.
-    let timings = app.state::<crate::timings::SubsystemTimings>();
-    let stocks = app.state::<StocksState>();
     let mut idle = true;
     let mut fails: u32 = 0;
     loop {
-        if !stocks_wanted(&app) {
-            idle = true;
-            tokio::time::sleep(IDLE_RECHECK).await;
-            continue;
-        }
-        let symbols = merge_symbols(&configured, &active_stock_symbols(&app));
-        if symbols.is_empty() {
-            // `stocks_wanted` was satisfied only by the studio's `*` wildcard with nothing concrete to
-            // fetch yet (no config, no mounted ticker). Idle without touching the network until a real
-            // symbol is demanded.
-            idle = true;
-            tokio::time::sleep(IDLE_RECHECK).await;
-            continue;
-        }
+        let symbols = match wanted_symbols(&t.demand, &cfg.symbols) {
+            Some(symbols) => symbols,
+            None => {
+                idle = true;
+                t.demand
+                    .until(|demand| wanted_symbols(demand, &cfg.symbols))
+                    .await
+            }
+        };
         if idle {
-            emit_status(&app, "connecting");
+            emit_status(&t, "connecting");
             idle = false;
         }
         // `fetched` = at least one request SUCCEEDED at the HTTP level, regardless of whether the
@@ -430,27 +379,20 @@ pub async fn run_stocks_client<R: Runtime>(app: AppHandle<R>, cfg: StocksConfig)
         // A wake stored before this fetch (Notify keeps one permit when nobody waits) is answered
         // by this fetch; drop it so it can't cut the next interval short.
         let _ = futures_util::FutureExt::now_or_never(stocks.wake.notified());
-        stocks
-            .attempted
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .extend(symbols.iter().cloned());
+        stocks.attempted().extend(symbols.iter().cloned());
         for symbol in &symbols {
             match fetch_chart(&client, symbol).await {
                 Ok(json) => {
                     fetched = true;
                     // Time the CPU work (parse + emit) only — the fetch above is network wait.
-                    let _t = timings.start("plugin.stocks");
-                    let batch = quote_to_samples(symbol, &json, now_ms());
-                    if !batch.is_empty() {
-                        emit_batch(&app, &batch);
-                    }
+                    let _t = t.timings.start("plugin.stocks");
+                    emit_batch(&t, &quote_to_samples(symbol, &json, now_ms()));
                 }
                 Err(err) => eprintln!("stocks: fetch {err}"),
             }
         }
         // Shared status vocabulary (haStatus.ts badge): connecting | connected | error.
-        emit_status(&app, if fetched { "connected" } else { "error" });
+        emit_status(&t, if fetched { "connected" } else { "error" });
         fails = if fetched { 0 } else { (fails + 1).min(5) };
         let wait = poll_wait(interval, fails, Duration::from_secs(1800));
         // A newly demanded, never-tried symbol ends the wait early — but never during a failure
@@ -471,25 +413,15 @@ pub async fn run_stocks_client<R: Runtime>(app: AppHandle<R>, cfg: StocksConfig)
     }
 }
 
-// ---- Tauri commands ----
+// ---- what the app calls ----
 
-/// Persist `plugins/stocks.json` (creates `plugins/`). Studio-window-guarded like the other plugin
-/// configs. No secret to preserve (Yahoo is keyless), so this is a straight write.
-#[tauri::command]
-pub async fn save_stocks_config(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
+/// Persist `plugins/stocks.json`.
+pub fn save(
+    t: &Telemetry,
     provider: String,
     symbols: Vec<String>,
     poll_seconds: u64,
 ) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("save_stocks_config is only allowed from the studio window".into());
-    }
-    let path = stocks_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let cfg = StocksConfig {
         provider: if provider.is_empty() {
             default_provider()
@@ -499,71 +431,31 @@ pub async fn save_stocks_config(
         symbols,
         poll_interval_secs: poll_seconds.clamp(MIN_INTERVAL, MAX_INTERVAL),
     };
-    let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    crate::file_io::atomic_write(&path, &txt)
+    write_config(&t.plugin_config("stocks")?, &cfg)
 }
 
 /// The (non-secret) config.
-#[tauri::command]
-pub async fn stocks_config_status<R: Runtime>(app: AppHandle<R>) -> Result<StocksStatus, String> {
-    // The file read + DPAPI decrypt run on the blocking pool: a sync command would do them on
-    // the UI thread, and this is polled by every window's settings/status probe.
-    let cfg = tokio::task::spawn_blocking(move || load_stocks_config(&app))
-        .await
-        .map_err(|e| e.to_string())??;
-    match cfg {
-        Some(cfg) => Ok(StocksStatus {
-            configured: cfg.symbols.iter().any(|s| !s.trim().is_empty()),
-            provider: cfg.provider,
-            symbols: cfg.symbols,
-            poll_seconds: cfg.poll_interval_secs,
-        }),
-        None => Ok(StocksStatus {
-            configured: false,
-            provider: default_provider(),
-            symbols: Vec::new(),
-            poll_seconds: default_interval(),
-        }),
-    }
+pub async fn status(t: &Telemetry) -> Result<StocksStatus, String> {
+    let cfg = crate::load_blocking(t, load).await?;
+    Ok(StocksStatus {
+        configured: cfg.symbols.iter().any(|s| !s.trim().is_empty()),
+        provider: cfg.provider,
+        symbols: cfg.symbols,
+        poll_seconds: cfg.poll_interval_secs,
+    })
 }
 
-/// Start the poll task if not already running. Idempotent. Starts even with no persisted symbols: a
-/// Ticker widget supplies its symbol purely via telemetry demand (`active_stock_symbols`), so the
-/// task must be live to pick it up. The loop is demand-gated (`stocks_wanted`) and skips the network
-/// while nothing concrete is mounted, so an always-running idle task is cheap.
-#[tauri::command]
-pub async fn stocks_connect<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    app: AppHandle<R>,
-    state: State<'_, StocksState>,
-    restart: Option<bool>,
-) -> Result<(), String> {
-    let restart = restart.unwrap_or(false);
-    if restart && window.label() != "studio" {
-        return Err("integration restart is only allowed from the studio window".into());
-    }
-    state
-        .task
-        .start(restart, || {
-            let cfg = load_stocks_config(&app)?.unwrap_or_else(|| StocksConfig {
-                provider: default_provider(),
-                symbols: Vec::new(),
-                poll_interval_secs: default_interval(),
-            });
-            let app_for_task = app.clone();
-            Ok(Some(async move {
-                run_stocks_client(app_for_task, cfg).await;
-            }))
-        })
-        .await
+/// Start the poll task if not already running, or replace it with `restart`. Starts even with no saved
+/// symbols: a Ticker widget supplies its symbol purely via telemetry demand.
+pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
+    let make = || load(t).map(|cfg| Some(run(t.clone(), cfg)));
+    t.stocks.task.start(restart, make).await
 }
 
 /// Stop the poll task (if any).
-#[tauri::command]
-pub async fn stocks_disconnect(state: State<'_, StocksState>) -> Result<(), String> {
-    state.task.stop().await;
-    state.latest.clear();
-    Ok(())
+pub async fn disconnect(t: &Telemetry) {
+    t.stocks.task.stop().await;
+    t.stocks.latest.clear();
 }
 
 #[cfg(test)]

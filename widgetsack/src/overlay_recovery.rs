@@ -119,7 +119,7 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
     let plan = state.fail(label, browser, Instant::now());
     let exhausted = state.pending.is_empty();
     drop(state);
-    crate::log::warn("overlay", reason)
+    widgetsack_core::log::warn("overlay", reason)
         .field("label", label)
         .field("rebuild", browser)
         .field("delay_s", plan.map_or(0, |(_, delay)| delay.as_secs()))
@@ -192,7 +192,7 @@ fn rebuild(app: &tauri::AppHandle) {
         if overlay(&label)
             && let Err(err) = window.destroy()
         {
-            crate::log::warn("overlay", "failed to destroy overlay")
+            widgetsack_core::log::warn("overlay", "failed to destroy overlay")
                 .field("label", label)
                 .field("error", err)
                 .emit();
@@ -284,12 +284,12 @@ fn subscribe(webview: &tauri::Webview, label: String) {
                 .and_then(|core| core.add_ProcessFailed(&handler, &mut token))
         };
         if let Err(err) = result {
-            crate::log::warn("overlay", "cannot subscribe to WebView2 failures")
+            widgetsack_core::log::warn("overlay", "cannot subscribe to WebView2 failures")
                 .field("error", err)
                 .emit();
         }
     }) {
-        crate::log::warn("overlay", "cannot access WebView2 controller")
+        widgetsack_core::log::warn("overlay", "cannot access WebView2 controller")
             .field("error", err)
             .emit();
     }

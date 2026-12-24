@@ -10,7 +10,7 @@ use objc2::runtime::{AnyObject, NSObject};
 use objc2::{class, msg_send};
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
-use crate::sensors::SensorSample;
+use crate::samples::SensorSample;
 use crate::wifi::WifiInfo;
 
 type Props = Retained<NSDictionary<NSString, AnyObject>>;
@@ -289,7 +289,7 @@ pub fn idle_seconds() -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sensors::SensorValue;
+    use crate::samples::SensorValue;
 
     fn scalar(samples: &[SensorSample], id: &str) -> Option<f64> {
         samples

@@ -1,11 +1,7 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
-use tauri::Manager;
+use std::{fs, path::Path};
 
 /// List supported files using case-insensitive suffixes and original filename stems.
-pub(crate) fn list_named_files(dir: &Path, suffix: &str) -> Result<Vec<String>, String> {
+pub fn list_named_files(dir: &Path, suffix: &str) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
@@ -34,30 +30,17 @@ pub(crate) fn list_named_files(dir: &Path, suffix: &str) -> Result<Vec<String>, 
     Ok(names)
 }
 
-/// The app config dir — isolated into a `multi/` subfolder for an extra dev instance
-/// (`crate::multi_instance`), so a dev build run alongside the installed release never reads or writes
-/// the release's widgets.json / themes / layouts / sacks. The real config dir otherwise. All the
-/// config/theme/layout/sack/wallpaper/plugin paths (and their file watchers) go through this.
-pub(crate) fn config_root<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
-    let base = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    Ok(if crate::multi_instance() {
-        base.join("multi")
-    } else {
-        base
-    })
-}
-
 /// Write `contents` to `path` atomically: write a sibling temp file, then rename it onto the target
 /// (a rename is atomic on the same volume), so a concurrent reader — or a crash mid-write — never
 /// sees a truncated/partial file. The temp name appends a process ID and sequence after `.tmp-`, so its
 /// extension is neither `css` nor `json`, and the directory watchers, which filter by filename,
 /// ignore it. Best-effort cleanup of the temp file on failure.
-pub(crate) fn atomic_write(path: &Path, contents: &str) -> Result<(), String> {
+pub fn atomic_write(path: &Path, contents: &str) -> Result<(), String> {
     atomic_write_mode(path, contents, true)
 }
 
 /// Publish a complete new file only if its destination is still unused.
-pub(crate) fn atomic_write_new(path: &Path, contents: &str) -> Result<(), String> {
+pub fn atomic_write_new(path: &Path, contents: &str) -> Result<(), String> {
     atomic_write_mode(path, contents, false)
 }
 
@@ -111,7 +94,7 @@ const REPLACE_RETRY_DELAYS_MS: [u64; 4] = [10, 20, 40, 80];
 /// The last error is returned once the delays run out or the error is not transient. Pure apart
 /// from the injected `sleep` (tested).
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn with_retries<T, E>(
+pub fn with_retries<T, E>(
     delays: &[u64],
     mut op: impl FnMut() -> Result<T, E>,
     is_transient: impl Fn(&E) -> bool,
@@ -170,7 +153,7 @@ fn replace_file(from: &Path, to: &Path, overwrite: bool) -> Result<(), String> {
 /// the explicit empty/`..`/separator checks below are kept as a defensive backstop. Leading/trailing
 /// spaces are rejected too — Windows silently trims trailing spaces/dots from filenames, so `"a "`
 /// and `"a"` would collide on disk and a delete-by-name could miss.
-pub(crate) fn valid_name(name: &str) -> bool {
+pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name == name.trim()
         && !name.contains('/')
@@ -183,7 +166,7 @@ pub(crate) fn valid_name(name: &str) -> bool {
         && !windows_device_name(name)
 }
 
-pub(crate) fn windows_device_name(name: &str) -> bool {
+pub fn windows_device_name(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
     if matches!(
         upper.as_str(),

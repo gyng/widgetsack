@@ -1,5 +1,6 @@
-use crate::file_io::{config_root, windows_device_name};
+use crate::config_root;
 use std::{fs, path::PathBuf};
+use widgetsack_core::file_io::windows_device_name;
 
 // ---- wallpapers: media for the per-monitor full-screen background layer ----
 // Same "dumb I/O to a fixed folder, no native picker" pattern as themes/sacks: the user drops image

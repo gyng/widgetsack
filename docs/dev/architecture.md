@@ -27,6 +27,15 @@ External Windows and library types stay in adapters.
 Pure reducers, parsers, and calculation functions use application types.
 Update both Rust and TypeScript when a serialized bridge contract changes.
 
+| Crate                                       | Holds                                                       | Knows Tauri |
+| ------------------------------------------- | ----------------------------------------------------------- | ----------- |
+| `crates/core` (`widgetsack-core`)           | Event names, logging, files, credentials, HTTP reads, tasks | No          |
+| `crates/telemetry` (`widgetsack-telemetry`) | Every sensor source and the demand map                      | No          |
+| `widgetsack`                                | The app: windows, commands, media, audio, MCP               | Yes         |
+
+A crate below the app takes a closure or a path instead of an `AppHandle`.
+Its commands are thin wrappers in the app, such as `widgetsack/src/telemetry.rs`.
+
 ## Layouts
 
 The frontend owns layout, widget, theme-token, and sack schemas.

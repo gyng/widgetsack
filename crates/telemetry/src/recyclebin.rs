@@ -2,7 +2,7 @@
 //! `SHQueryRecycleBin` call summed across all drives at most every ten seconds, demand-gated on `recyclebin.*` so
 //! nothing runs unless a widget or visible sensor row requests it. Emits `recyclebin.items` (count) + `recyclebin.bytes`.
 
-use crate::sensors::SensorSample;
+use crate::samples::SensorSample;
 
 /// Poll immediately on first demand, at most every ten seconds while demanded, and reset on idle.
 /// Cached values stay in the frontend hub between samples.

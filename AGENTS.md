@@ -20,7 +20,8 @@ built-in visual editor (the **studio**).
 > now as one registered widget type among many. If you find a stale `np` / `nowplaying-widget`
 > reference, it predates the rename.
 
-- **Backend** — Rust crate in [widgetsack/](widgetsack/), Tauri v2, edition 2024 (Rust 1.100+).
+- **Backend** — Rust: the app in [widgetsack/](widgetsack/) on two Tauri-free crates in
+  [crates/](crates/) (`core`, `telemetry`), Tauri v2, edition 2024 (Rust 1.100+).
   Media comes from `win-gsmtc`; system sensors from `sysinfo` + `nvml-wrapper` (NVIDIA,
   best-effort); Home Assistant via `tokio-tungstenite` + `reqwest`. All Windows-only.
 - **Frontend** — React 19 + TypeScript in [client/](client/), built with Vite, tested with
@@ -66,7 +67,7 @@ lib/components/NowPlaying/source.ts ── listen("session_update"|"session_dele
 
 ```
 sysinfo / nvml-wrapper (CPU, mem, swap, net, GPU)        Home Assistant (WebSocket + REST)
-   │  sensors.rs::run_system_sensors (1 Hz loop)            │  ha.rs::run_ha_client
+   │  crates/telemetry sensors.rs::run (1 Hz loop)          │  ha.rs::run
    ▼                                                        ▼
    └────────────▶ Vec<SensorSample { sensor, ts_ms, value: SensorValue }> ◀──── state_to_samples
                               │  tauri emit(TELEMETRY_EVENT = "telemetry", batch)
@@ -95,7 +96,24 @@ Themes (`themes/*.css`) follow the same write → watch → `themes_changed` →
 ## 2. Repository layout
 
 ```
-widgetsack/                 Rust / Tauri backend (the workspace member)
+crates/                     Backend code that knows no Tauri: quick to check and test on its own
+  core/src/                 What every backend crate shares
+    bridge.rs               Event names of the Rust/TypeScript bridge
+    log.rs                  Structured LogRecord logging (console, ring buffer, file, studio sink)
+    file_io.rs              Filename validation and atomic file replacement
+    secure_config.rs        Sealed credential configs (DPAPI; keychain.rs on macOS: AES-GCM, login Keychain key)
+    http_response.rs        Bounded HTTP body reads
+    integration_task.rs     App-owned worker with serialized ensure/restart/stop
+    local_url.rs            URLs of the app's own URI schemes (WebView2 vs WebKit form)
+  telemetry/src/            Every sensor source; the app hands it an emit function and the config folder
+    lib.rs                  Telemetry: the sources' state, and what a window showing new ids is sent
+    demand.rs               Which ids the open windows show; sources wait on it instead of polling it
+    samples.rs              SensorSample/SensorValue (mirrored by core/telemetry.ts) + latest-value cache
+    sensors.rs              System sensor loop (CPU/mem/net/GPU); macos_sensors.rs, netconn.rs, wifi.rs, …
+    ha.rs                   Home Assistant proxy (WS + REST); token stays server-side; pure seams
+    mqtt.rs / stocks.rs     Broker proxy / quote poller
+    feed.rs                 What weather.rs, rss.rs and agenda.rs share: worker, poll rhythm, config
+widgetsack/                 The Tauri app
   src/
     main.rs                 Entry point, AppState, wires channels + Tauri builder + tray + hotkeys
     hotkey.rs               Configurable global edit hotkey (prefs.json `edit_hotkey`, default Ctrl+Alt+E,
@@ -103,34 +121,27 @@ widgetsack/                 Rust / Tauri backend (the workspace member)
     listener.rs             Media-session events + the per-platform source (`connect` / `run`)
     event.rs                NpSessionEvent model + emit_to_bridge (Tauri adapter)
     state.rs                SessionRecord + updater() — the pure session reducer
-    sensors.rs              System sensor poll loop (CPU/mem/net/GPU) → "telemetry"; pure seams
-    ha.rs                   Home Assistant proxy (WS + REST); token stays server-side; pure seams
-    mqtt.rs / stocks.rs     Peer telemetry sources (broker proxy / quote poller) — same shape as ha.rs
+    telemetry.rs            Tauri side of crates/telemetry: its commands, and emitting batches to windows
     llm.rs                  AI-provider proxy (Anthropic/OpenAI/Ollama); API key stays server-side
     media_model.rs          Media-session domain types (mirrored by stores.ts); no platform types
     media_windows.rs        GSMTC adapter (Windows only): converts gsmtc types into media_model.rs
-    local_url.rs            URLs of the app's own URI schemes (WebView2 vs WebKit form)
     media.rs                Media transport control + per-session capability flags (GSMTC write side)
     art.rs                  Album-art store + `art` URI-scheme handler — serves covers to the webview
                             (URL form: local_url.rs) instead of shipping bytes through the JSON bridge
     audio.rs                WASAPI loopback FFT → spectrum widget frames over a Tauri Channel
     windowmgr.rs            Foreign-window enumeration + landing-zone snapping (Win32 edge)
     macos.rs                macOS edge: window levels, Spaces, activation, cursor, display identity
-    macos_sensors.rs        macOS battery + GPU (IORegistry), Wi-Fi (CoreWLAN), idle time
     macos_audio.rs          macOS output devices, volume and mute (CoreAudio)
     media_macos.rs          macOS now playing: polls Spotify/Music over AppleScript, only while running
     menubar.rs              macOS menu bar text + widget panel (client: MenuBarPanel.tsx); prototype
-    keychain.rs             macOS credential encryption (AES-GCM, key in the login Keychain)
     display.rs              Friendly monitor names via the Windows CCD API
     desktop_picture.rs      The desktop picture as a texture for GPU effects: `desktoppicture` URI scheme,
                             change watcher; OS calls in desktop_picture_{macos,windows}.rs
     control.rs              Opt-in localhost agent-control HTTP endpoint (media/HA actuation)
     clickthrough.rs         Per-widget interactive rects + click-through cursor watcher
     process_diag.rs         Host-process CPU/mem snapshot for the studio Diagnostics panel
-    log.rs                  Structured LogRecord logging (console + ring buffer)
     watchdog.rs             Main-thread stall watchdog → warn lines in the log when the UI thread stops answering
     command.rs / command/   Capability-specific Tauri handlers (layouts, themes, packages, windows, …)
-    file_io.rs              Shared config root, filename validation and atomic file replacement
   tauri.conf.json           Window config, build hooks, bundle settings (product "widgetsack")
   capabilities/             Tauri capability files
   Cargo.toml
@@ -189,7 +200,7 @@ client/                     React frontend
     stores/
       stores.ts             mediaStore + TS types mirroring Rust + handle* reducers
       createStore.ts        external-store adapter (useSyncExternalStore) — replaces svelte/store
-Cargo.toml                  Workspace root (members = ["widgetsack"])
+Cargo.toml                  Workspace root (widgetsack, crates/*) and build profiles
 docs/                       User guides and developer references (dev/architecture.md, dev/ideas.md)
 .github/workflows/          CI: test.yml (build+test+clippy+client), build.yml (release)
 ```
@@ -206,7 +217,7 @@ Generated / vendored — **do not hand-edit**: `client/node_modules/`, `target/`
 > **Build platforms: Windows (shipping) and macOS (in development, unreleased).** The backend
 > builds, tests and runs on both; `win-gsmtc`, WebView2 and Win32 code is `cfg`-gated to Windows, and
 > many features are still stubs on macOS. macOS window, Spaces and display code lives in `macos.rs`;
-> credentials are sealed with a login-Keychain key (`keychain.rs`). Widgets with no macOS backend are
+> credentials are sealed with a login-Keychain key (`crates/core/src/keychain.rs`). Widgets with no macOS backend are
 > hidden from the palette (`core/platform.ts`): remove a type there when you implement it. The macOS
 > build is unsigned, so don't distribute it yet. Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 > The React client and its tests run on any OS.
@@ -285,9 +296,9 @@ pass with the simplest code, then refactor under green.
   Tauri, GSMTC, sensors, or a window.
 - **Co-locate tests** next to source as `*.test.ts` / `*.test.tsx` (Vitest:
   `describe`/`it`/`expect`, globals enabled). Rust unit tests go in a
-  `#[cfg(test)] mod tests` block in the same file — see [sensors.rs](widgetsack/src/sensors.rs)
+  `#[cfg(test)] mod tests` block in the same file — see [sensors.rs](crates/telemetry/src/sensors.rs)
   (`percent`, `rate_per_sec`, `core_sensor_id`, sample serialization),
-  [ha.rs](widgetsack/src/ha.rs) (`ws_url_from`, `state_to_samples`, `entity_from_state`),
+  [ha.rs](crates/telemetry/src/ha.rs) (`ws_url_from`, `state_to_samples`, `entity_from_state`),
   and [clickthrough.rs](widgetsack/src/clickthrough.rs) (`ScreenRect::contains`).
 - **Component tests** use `@testing-library/react` with `happy-dom` (setup in
   [test-setup.ts](client/src/test-setup.ts); see
@@ -407,6 +418,8 @@ Inner rings know nothing about outer rings — the domain must not import framew
   (`ws_url_from`, `state_to_samples`, `entity_from_state`, `percent`, `rate_per_sec`) that
   hold the logic and the tests. Preserve this: domain code deals in `widgetsack`'s own
   types and `SensorSample`, never raw `gsmtc::*` / `sysinfo::*` / HA JSON.
+- **`crates/*` never depend on Tauri.** They take a closure or a path instead of an `AppHandle`; the
+  `#[tauri::command]` wrappers stay in the app. That boundary is what keeps them quick to rebuild.
 - **Domain stays pure.** Everything in [lib/core/](client/src/lib/core/), `priority.ts`, and
   `state::updater` takes data in and returns data out — **no I/O, no Tauri, no React, no DOM**.
   New business logic belongs here and should be unit-tested directly. If you reach for
@@ -435,7 +448,7 @@ Inner rings know nothing about outer rings — the domain must not import framew
   [state.rs](widgetsack/src/state.rs) / [listener.rs](widgetsack/src/listener.rs) /
   [media_model.rs](widgetsack/src/media_model.rs), and the
   `SensorSample`/`SensorValue` types in [core/telemetry.ts](client/src/lib/core/telemetry.ts)
-  mirror [sensors.rs](widgetsack/src/sensors.rs). Layout/widget/sack JSON is **frontend-owned**
+  mirror [samples.rs](crates/telemetry/src/samples.rs). Layout/widget/sack JSON is **frontend-owned**
   (`lib/core/`) — the backend only does dumb file I/O for `widgets.json`, `themes/*.css`, and
   `sacks/*.sack.json`. When you change a struct that crosses the bridge, **update both sides
   in the same change.**

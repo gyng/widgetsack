@@ -15,20 +15,22 @@
 //! (`ws_url_from`, `state_to_samples`, `entity_from_state`) are unit-tested without I/O.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{Connector, connect_async, connect_async_tls_with_config};
 
-use crate::clock::now_ms;
-use crate::log;
-use crate::sensors::{ActiveSensors, SensorSample, SensorValue, TELEMETRY_EVENT};
+use widgetsack_core::clock::now_ms;
+use widgetsack_core::integration_task::IntegrationTask;
+use widgetsack_core::{log, secure_config};
+
+use crate::Telemetry;
+use crate::demand::Demand;
+use crate::samples::{SensorSample, SensorValue};
 
 type BoxErr = Box<dyn std::error::Error + Send + Sync>;
 
@@ -121,11 +123,11 @@ pub struct HaRegistry {
 /// Managed state: the running WS task (None when disconnected). Guards against a second
 /// `ha_connect` spawning a duplicate socket / duplicate snapshot. `latest` is the newest state
 /// object per entity (from the snapshot + every `state_changed`, demanded or not), so a window
-/// that starts binding an entity later can be primed from it (`prime_window`) instead of waiting
+/// that starts binding an entity later can be primed from it (`primed`) instead of waiting
 /// for that entity's next change — which for a static sensor may be hours away.
 #[derive(Default)]
 pub struct HaState {
-    task: crate::integration_task::IntegrationTask,
+    task: IntegrationTask,
     latest: std::sync::Mutex<HashMap<String, Value>>,
     /// The last `ha.status` string emitted (`emit_status`). Status is emitted app-wide on
     /// transitions only, so a window that mounts afterwards (studio from the tray, a late
@@ -217,6 +219,19 @@ impl HaState {
         *self.latest.lock().unwrap_or_else(|e| e.into_inner()) = snapshot;
     }
 
+    /// The latest cached state of every entity among the ids a window just started consuming, plus the
+    /// connection status when `ha.status` is among them. The stream and snapshot only carry entities
+    /// some window already wanted, and status is only emitted on transitions, so a widget bound after
+    /// the fact would otherwise stay blank until its entity next changes.
+    pub(crate) fn primed(&self, added: &[String]) -> Vec<SensorSample> {
+        let ts_ms = now_ms();
+        let latest = self.latest.lock().unwrap_or_else(|e| e.into_inner());
+        let status = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        let mut batch = prime_samples(&latest, added, ts_ms);
+        batch.extend(prime_status_sample(status.as_deref(), added, ts_ms));
+        batch
+    }
+
     /// Forget every cached entity (a stopped or replaced worker's server is no longer current).
     fn forget_all(&self) {
         self.latest
@@ -278,34 +293,6 @@ fn prime_status_sample(
         ts_ms,
         value: SensorValue::Text(status.to_string()),
     })
-}
-
-/// Send `window` the latest cached state of every HA entity among the ids it just started
-/// consuming (called from `set_active_sensors` with the ADDED ids only), plus the current
-/// connection status when `ha.status` is among them. Closes the demand-gate gap: the stream and
-/// snapshot only carry entities some window already wanted, and status is only emitted on
-/// transitions, so a widget bound after the fact would otherwise stay blank until its entity next
-/// changes — and an HA tile in a late-mounted window would never learn the connection state.
-/// Emits to that window alone. A no-op when HA isn't managed / nothing is cached.
-pub fn prime_window<R: Runtime>(window: &tauri::WebviewWindow<R>, added: &[String]) {
-    if added.is_empty() {
-        return;
-    }
-    let Some(state) = window.app_handle().try_state::<HaState>() else {
-        return;
-    };
-    let batch = {
-        let ts_ms = now_ms();
-        let latest = state.latest.lock().unwrap_or_else(|e| e.into_inner());
-        let status = state.status.lock().unwrap_or_else(|e| e.into_inner());
-        let mut batch = prime_samples(&latest, added, ts_ms);
-        batch.extend(prime_status_sample(status.as_deref(), added, ts_ms));
-        batch
-    };
-    if !batch.is_empty() {
-        // `emit_to` this window's label: a plain `emit` broadcasts to every window.
-        let _ = window.emit_to(window.label(), TELEMETRY_EVENT, &batch);
-    }
 }
 
 /// How long `state_changed` samples are held before one coalesced telemetry emit. A busy HA
@@ -384,7 +371,7 @@ fn is_entity_sensor_id(sensor_id: &str, entity_id: &str) -> bool {
 /// wildcard forwards everything, and so does the pre-first-report startup window). A large HA
 /// install streams hundreds of entities nobody displays; without this every one was serialised
 /// and pushed to every overlay.
-fn entity_wanted(active: &ActiveSensors, entity_id: &str) -> bool {
+fn entity_wanted(active: &Demand, entity_id: &str) -> bool {
     active.wanted(|id| is_entity_sensor_id(id, entity_id))
 }
 
@@ -455,15 +442,9 @@ fn ping_frame(id: u64) -> String {
 
 // ---- config I/O (server-side; token never leaves) ----
 
-fn ha_config_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    let dir = crate::file_io::config_root(app)?;
-    Ok(dir.join("plugins").join("ha.json"))
-}
-
 /// Read `plugins/ha.json`, or `None` if it doesn't exist.
-pub fn load_ha_config<R: Runtime>(app: &AppHandle<R>) -> Result<Option<HaConfig>, String> {
-    let path = ha_config_path(app)?;
-    crate::secure_config::read(&path)?
+fn load(t: &Telemetry) -> Result<Option<HaConfig>, String> {
+    secure_config::read(&t.plugin_config("ha")?)?
         .map(|txt| serde_json::from_str(&txt).map_err(|e| e.to_string()))
         .transpose()
 }
@@ -571,7 +552,7 @@ pub(crate) fn valid_service_slug(s: &str) -> bool {
 /// mixed case: ASCII-lowercase first, then require a `valid_service_slug`. The returned value is the
 /// one to check (denylists) AND to send, so the two can never differ. ASCII-only lowercasing keeps a
 /// look-alike such as the Kelvin sign from folding into a real letter. Pure.
-pub(crate) fn normalize_service_slug(s: &str) -> Option<String> {
+pub fn normalize_service_slug(s: &str) -> Option<String> {
     let lower = s.to_ascii_lowercase();
     valid_service_slug(&lower).then_some(lower)
 }
@@ -748,42 +729,34 @@ fn entity_reg_from(v: &Value) -> Option<HaEntityReg> {
 /// telemetry event (a Text meter bound to `ha.status` shows it). Single status transport —
 /// no separate bridge event. One of `unconfigured` | `connecting` | `connected` | `disconnected`
 /// | `error` (mirrored by core/haTileState.ts + core/haStatus.ts). Remembered in `HaState` so
-/// windows that mount later can be primed with it (`prime_window`).
-fn emit_status<R: Runtime>(app: &AppHandle<R>, status: &str) {
-    if let Some(state) = app.try_state::<HaState>() {
-        *state.status.lock().unwrap_or_else(|e| e.into_inner()) = Some(status.to_string());
-    }
-    let batch = vec![SensorSample {
-        sensor: "ha.status".to_string(),
-        ts_ms: now_ms(),
-        value: SensorValue::Text(status.to_string()),
-    }];
-    let _ = app.emit(TELEMETRY_EVENT, &batch);
+/// windows that mount later can be primed with it (`primed`).
+fn emit_status(t: &Telemetry, status: &str) {
+    *t.ha.status.lock().unwrap_or_else(|e| e.into_inner()) = Some(status.to_string());
+    t.emit(&[SensorSample::text("ha.status", now_ms(), status)]);
 }
 
 /// Prime every DEMANDED entity from a `get_states` snapshot so widgets render immediately (same
 /// gate as the event stream — a window only ever receives entities it binds, or all with `*`).
-fn emit_snapshot<R: Runtime>(app: &AppHandle<R>, states: &Value) {
+fn emit_snapshot(t: &Telemetry, states: &Value) {
     let Some(arr) = states.as_array() else {
         return;
     };
-    let active = app.state::<ActiveSensors>();
     // Cached for later-binding windows regardless of current demand.
-    app.state::<HaState>().replace_snapshot(arr);
+    t.ha.replace_snapshot(arr);
     let ts = now_ms();
     let mut batch = Vec::new();
     for st in arr {
         let Some(eid) = st["entity_id"].as_str() else {
             continue;
         };
-        if entity_wanted(&active, eid)
+        if entity_wanted(&t.demand, eid)
             && let Some(mut samples) = state_to_samples(eid, st, ts)
         {
             batch.append(&mut samples);
         }
     }
     if !batch.is_empty() {
-        let _ = app.emit(TELEMETRY_EVENT, &batch);
+        t.emit(&batch);
     }
 }
 
@@ -917,8 +890,8 @@ async fn ws_request_many(
 
 /// One connection lifecycle: connect → auth → seed snapshot → subscribe → stream events.
 /// Returns `Ok` on a clean close, `Err` on any failure (the caller backs off + retries).
-async fn connect_and_stream<R: Runtime>(
-    app: &AppHandle<R>,
+async fn connect_and_stream(
+    t: &Telemetry,
     ws_url: &str,
     token: &str,
     insecure: bool,
@@ -930,7 +903,7 @@ async fn connect_and_stream<R: Runtime>(
     let auth = json!({ "type": "auth", "access_token": token }).to_string();
     ws.send(Message::text(auth)).await?;
     expect_type(&mut ws, "auth_ok").await?;
-    emit_status(app, "connected");
+    emit_status(t, "connected");
 
     // Command phase: per-connection ids must strictly increase (HA rejects reuse).
     let next_id = AtomicU64::new(1);
@@ -954,8 +927,6 @@ async fn connect_and_stream<R: Runtime>(
     let mut last_frame = tokio::time::Instant::now();
     // `state_changed` samples are coalesced into one emit per EVENT_BATCH_WINDOW (see EventBatcher).
     let mut batcher = EventBatcher::new(EVENT_BATCH_WINDOW);
-    let active = app.state::<ActiveSensors>();
-    let ha = app.state::<HaState>();
 
     loop {
         let idle = tokio::time::sleep_until(last_frame + WS_READ_TIMEOUT);
@@ -976,7 +947,7 @@ async fn connect_and_stream<R: Runtime>(
             }
             _ = tokio::time::sleep_until(flush_at.unwrap_or_else(tokio::time::Instant::now)), if flush_at.is_some() => {
                 if let Some(batch) = batcher.take_due(Instant::now()) {
-                    let _ = app.emit(TELEMETRY_EVENT, &batch);
+                    t.emit(&batch);
                 }
                 continue;
             }
@@ -993,7 +964,7 @@ async fn connect_and_stream<R: Runtime>(
                         let id = v["id"].as_u64();
                         if v["success"].as_bool().unwrap_or(false) {
                             if id == Some(snapshot_id) {
-                                emit_snapshot(app, &v["result"]);
+                                emit_snapshot(t, &v["result"]);
                             }
                         } else {
                             let code = v["error"]["code"].as_str().unwrap_or("unknown");
@@ -1011,8 +982,8 @@ async fn connect_and_stream<R: Runtime>(
                     Some("event") if v["event"]["event_type"] == "state_changed" => {
                         let data = &v["event"]["data"];
                         if let Some(eid) = data["entity_id"].as_str() {
-                            ha.remember(eid, &data["new_state"]);
-                            if entity_wanted(&active, eid)
+                            t.ha.remember(eid, &data["new_state"]);
+                            if entity_wanted(&t.demand, eid)
                                 && let Some(batch) =
                                     state_to_samples(eid, &data["new_state"], now_ms())
                             {
@@ -1031,7 +1002,7 @@ async fn connect_and_stream<R: Runtime>(
     // A clean close flushes whatever was still pending rather than dropping the last window.
     let rest = batcher.drain();
     if !rest.is_empty() {
-        let _ = app.emit(TELEMETRY_EVENT, &rest);
+        t.emit(&rest);
     }
     Ok(())
 }
@@ -1044,27 +1015,17 @@ fn is_rest_auth_rejection(status: reqwest::StatusCode) -> bool {
 /// Record that HA rejected the token of `epoch`: stop further attempts (`HaState::auth`) and tell
 /// every window, so the tiles show the auth failure instead of a generic error. A rejection of a
 /// token that has since been replaced (a newer epoch) is ignored.
-fn note_auth_rejected<R: Runtime>(app: &AppHandle<R>, epoch: u64) {
-    let latched = app
-        .try_state::<HaState>()
-        .is_none_or(|state| state.mark_auth_failed(epoch));
-    if latched {
-        emit_status(app, "auth_failed");
+fn note_auth_rejected(t: &Telemetry, epoch: u64) {
+    if t.ha.mark_auth_failed(epoch) {
+        emit_status(t, "auth_failed");
     }
 }
 
 /// Inspect a failed REST response's status; a 401 latches the auth failure (for `epoch`).
-fn note_rest_failure<R: Runtime>(app: &AppHandle<R>, epoch: u64, status: reqwest::StatusCode) {
+fn note_rest_failure(t: &Telemetry, epoch: u64, status: reqwest::StatusCode) {
     if is_rest_auth_rejection(status) {
-        note_auth_rejected(app, epoch);
+        note_auth_rejected(t, epoch);
     }
-}
-
-/// The REST guard for commands holding an `AppHandle` (see `HaState::rest_allowed`); `Ok` carries
-/// the token epoch the request starts in.
-fn rest_allowed<R: Runtime>(app: &AppHandle<R>) -> Result<u64, String> {
-    app.try_state::<HaState>()
-        .map_or(Ok(0), |state| state.rest_allowed())
 }
 
 /// PURE SEAM: a rejected token is fatal. Retrying it on the backoff schedule records a failed login
@@ -1080,10 +1041,8 @@ fn is_auth_rejection(error: &str) -> bool {
 /// (`auth_failed`, latched in `HaState`); only a saved config or a studio restart starts it again.
 /// `epoch` is the token epoch captured BEFORE `cfg` was loaded: a rejection only latches while it is
 /// still current.
-pub async fn run_ha_client<R: Runtime>(app: AppHandle<R>, cfg: HaConfig, epoch: u64) {
-    if let Some(state) = app.try_state::<HaState>() {
-        state.forget_all();
-    }
+async fn run(t: Telemetry, cfg: HaConfig, epoch: u64) {
+    t.ha.forget_all();
     let ws_url = ws_url_from(&cfg.url, &cfg.base_path);
     let mut backoff = Duration::from_secs(1);
     const STABLE: Duration = Duration::from_secs(30);
@@ -1091,25 +1050,22 @@ pub async fn run_ha_client<R: Runtime>(app: AppHandle<R>, cfg: HaConfig, epoch: 
     loop {
         // A REST 401 latched while this worker was streaming: reconnecting would replay the
         // rejected token, so stop here (keeping the auth failure as the status).
-        if app
-            .try_state::<HaState>()
-            .is_some_and(|s| s.is_auth_failed())
-        {
-            emit_status(&app, "auth_failed");
+        if t.ha.is_auth_failed() {
+            emit_status(&t, "auth_failed");
             return;
         }
-        emit_status(&app, "connecting");
+        emit_status(&t, "connecting");
         let started = Instant::now();
-        match connect_and_stream(&app, &ws_url, &cfg.token, cfg.insecure).await {
-            Ok(()) => emit_status(&app, "disconnected"),
+        match connect_and_stream(&t, &ws_url, &cfg.token, cfg.insecure).await {
+            Ok(()) => emit_status(&t, "disconnected"),
             Err(err) => {
                 let rejected = is_auth_rejection(&err.to_string());
                 log::warn("ha", "client error").field("error", err).emit();
                 if rejected {
-                    note_auth_rejected(&app, epoch);
+                    note_auth_rejected(&t, epoch);
                     return;
                 }
-                emit_status(&app, "error");
+                emit_status(&t, "error");
             }
         }
         if started.elapsed() >= STABLE {
@@ -1121,48 +1077,21 @@ pub async fn run_ha_client<R: Runtime>(app: AppHandle<R>, cfg: HaConfig, epoch: 
     }
 }
 
-// ---- Tauri commands ----
+// ---- what the app calls ----
 
-/// Persist `plugins/ha.json` (creates `plugins/`). The token is written server-side only.
-/// Studio-only: a settings WRITE must come from the designer window, not a click-through overlay.
-#[tauri::command]
-pub async fn save_ha_config(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-    url: String,
-    token: String,
-    insecure: Option<bool>,
-    base_path: Option<String>,
-) -> Result<(), String> {
-    if window.label() != "studio" {
-        return Err("save_ha_config is only allowed from the studio window".into());
+/// Persist `plugins/ha.json`, sealed. A blank token means "keep the existing one" — the UI never reads
+/// the token back (it is write-only), so editing just the insecure flag must not silently wipe a saved
+/// token. Only for the SAME server, though: a changed URL must not inherit the old server's credential.
+pub fn save(t: &Telemetry, mut cfg: HaConfig) -> Result<(), String> {
+    let path = t.plugin_config("ha")?;
+    crate::ensure_parent(&path)?;
+    if cfg.token.is_empty() {
+        cfg.token = token_fallback(load(t)?.as_ref(), &cfg.url, &cfg.base_path, cfg.insecure)?;
     }
-    let path = ha_config_path(&app)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let insecure = insecure.unwrap_or(false);
-    let base_path = base_path.unwrap_or_default();
-    // A blank token means "keep the existing one" — the UI never reads the token back (it is
-    // write-only), so editing just the insecure flag must not silently wipe a saved token. Only for
-    // the SAME server, though: a changed URL must not inherit the old server's credential.
-    let token = if token.is_empty() {
-        token_fallback(load_ha_config(&app)?.as_ref(), &url, &base_path, insecure)?
-    } else {
-        token
-    };
-    let cfg = HaConfig {
-        url,
-        token,
-        insecure,
-        base_path,
-    };
     let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    crate::secure_config::write(&path, &txt)?;
+    secure_config::write(&path, &txt)?;
     // A new config is a new chance for the token: lift the rejected-token latch.
-    if let Some(state) = app.try_state::<HaState>() {
-        state.clear_auth_failed();
-    }
+    t.ha.clear_auth_failed();
     Ok(())
 }
 
@@ -1170,32 +1099,19 @@ pub async fn save_ha_config(
 /// config UI can tell "bad token" / "cert not trusted" / "unreachable" apart before persisting.
 /// Takes params (not `ha.json`) and uses a throwaway socket that closes when this returns (the
 /// stream is dropped). Reuses the same `connect_ws` + `expect_type` seams as the live client.
-#[tauri::command]
-pub async fn ha_test_connection(
-    window: tauri::WebviewWindow,
-    app: AppHandle,
-    url: String,
-    token: String,
-    insecure: Option<bool>,
-    base_path: Option<String>,
-) -> Result<HaTestResult, String> {
-    if window.label() != "studio" {
-        return Err("ha_test_connection is only allowed from the studio window".into());
-    }
-    let insecure = insecure.unwrap_or(false);
-    let base_path = base_path.unwrap_or_default();
+pub async fn test_connection(t: &Telemetry, cfg: HaConfig) -> Result<HaTestResult, String> {
     // Blank token = "test with the already-saved token" (the UI can't hold it — write-only) — but
     // only against the saved server: a changed URL must not be sent the old server's credential.
-    let token = if token.is_empty() {
-        token_fallback(load_ha_config(&app)?.as_ref(), &url, &base_path, insecure)?
+    let token = if cfg.token.is_empty() {
+        token_fallback(load(t)?.as_ref(), &cfg.url, &cfg.base_path, cfg.insecure)?
     } else {
-        token
+        cfg.token
     };
     if token.is_empty() {
         return Err("no access token — enter one to test".into());
     }
-    let ws_url = ws_url_from(&url, &base_path);
-    let mut ws = connect_ws(&ws_url, insecure)
+    let ws_url = ws_url_from(&cfg.url, &cfg.base_path);
+    let mut ws = connect_ws(&ws_url, cfg.insecure)
         .await
         .map_err(|e| format!("could not connect: {e}"))?;
     expect_type(&mut ws, "auth_required")
@@ -1232,14 +1148,8 @@ where
 }
 
 /// Whether HA is configured + its URL — NEVER the token.
-#[tauri::command]
-pub async fn ha_config_status<R: Runtime>(app: AppHandle<R>) -> Result<HaStatus, String> {
-    // The file read + DPAPI decrypt run on the blocking pool: a sync command would do them on
-    // the UI thread, and this is polled by every window's settings/status probe.
-    let cfg = tokio::task::spawn_blocking(move || load_ha_config(&app))
-        .await
-        .map_err(|e| e.to_string())??;
-    match cfg {
+pub async fn status(t: &Telemetry) -> Result<HaStatus, String> {
+    match crate::load_blocking(t, load).await? {
         Some(cfg) => Ok(HaStatus {
             configured: true,
             url: Some(cfg.url),
@@ -1255,71 +1165,46 @@ pub async fn ha_config_status<R: Runtime>(app: AppHandle<R>) -> Result<HaStatus,
     }
 }
 
-/// Start the streaming WS task iff configured and not already running. Idempotent: a second
-/// call while running is a no-op (no duplicate socket).
-#[tauri::command]
-pub async fn ha_connect<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    app: AppHandle<R>,
-    state: State<'_, HaState>,
-    restart: Option<bool>,
-) -> Result<(), String> {
-    let restart = restart.unwrap_or(false);
-    if restart && window.label() != "studio" {
-        return Err("integration restart is only allowed from the studio window".into());
-    }
-    if !state.may_start(restart) {
+/// Start the streaming WS task iff configured and not already running, or replace it with `restart`.
+pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
+    if !t.ha.may_start(restart) {
         // The saved token was rejected: a window mount must not replay it (each try is a failed
         // login toward HA's IP ban). Re-announce the failure so this window's tiles show it.
-        emit_status(&app, "auth_failed");
+        emit_status(t, "auth_failed");
         return Ok(());
     }
     if restart {
         // The user explicitly asked to try again (e.g. after fixing the token in HA).
-        state.clear_auth_failed();
+        t.ha.clear_auth_failed();
     }
-    state
-        .task
-        .start(restart, || {
-            let epoch = state.auth_epoch();
-            let cfg = match load_ha_config(&app)? {
-                Some(cfg) => cfg,
-                None => {
-                    // Not configured: nothing to connect. Say so explicitly — the tiles show "not
-                    // configured" only on this status, never on the mere absence of one (a window that
-                    // simply hasn't heard yet must not send the user to the Plugins panel).
-                    emit_status(&app, "unconfigured");
-                    return Ok(None);
-                }
-            };
-            let app_for_task = app.clone();
-            Ok(Some(async move {
-                run_ha_client(app_for_task, cfg, epoch).await;
-            }))
-        })
-        .await
+    let make = || {
+        let epoch = t.ha.auth_epoch();
+        let Some(cfg) = load(t)? else {
+            // Not configured: nothing to connect. Say so explicitly — the tiles show "not
+            // configured" only on this status, never on the mere absence of one (a window that
+            // simply hasn't heard yet must not send the user to the Plugins panel).
+            emit_status(t, "unconfigured");
+            return Ok(None);
+        };
+        Ok(Some(run(t.clone(), cfg, epoch)))
+    };
+    t.ha.task.start(restart, make).await
 }
 
 /// Stop the streaming WS task (if any). Aborting skips the loop's own `disconnected` emit, so
 /// it is emitted here — otherwise the remembered status would stay `connected` for a dead task.
-#[tauri::command]
-pub async fn ha_disconnect<R: Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, HaState>,
-) -> Result<(), String> {
-    if state.task.stop().await {
-        state.forget_all();
-        emit_status(&app, "disconnected");
+pub async fn disconnect(t: &Telemetry) {
+    if t.ha.task.stop().await {
+        t.ha.forget_all();
+        emit_status(t, "disconnected");
     }
-    Ok(())
 }
 
 /// The HA entities (via REST `/api/states`), for the inspector's sensor dropdown. Its own
 /// fetch, so it works regardless of the WS task's timing.
-#[tauri::command]
-pub async fn list_ha_entities<R: Runtime>(app: AppHandle<R>) -> Result<Vec<HaEntity>, String> {
-    let epoch = rest_allowed(&app)?;
-    let cfg = load_ha_config(&app)?.ok_or("HA not configured")?;
+pub async fn entities(t: &Telemetry) -> Result<Vec<HaEntity>, String> {
+    let epoch = t.ha.rest_allowed()?;
+    let cfg = load(t)?.ok_or("HA not configured")?;
     let client = ha_http_client(cfg.insecure)?;
     let resp = client
         .get(format!(
@@ -1330,22 +1215,22 @@ pub async fn list_ha_entities<R: Runtime>(app: AppHandle<R>) -> Result<Vec<HaEnt
         .timeout(HTTP_TIMEOUT)
         .send()
         .await
-        .map_err(crate::http_response::request_error)?;
+        .map_err(widgetsack_core::http_response::request_error)?;
     if !resp.status().is_success() {
-        note_rest_failure(&app, epoch, resp.status());
+        note_rest_failure(t, epoch, resp.status());
         return Err(format!("GET /api/states failed: {}", resp.status()));
     }
-    let states: Vec<Value> = crate::http_response::read_json(resp, JSON_BODY_LIMIT).await?;
+    let states: Vec<Value> =
+        widgetsack_core::http_response::read_json(resp, JSON_BODY_LIMIT).await?;
     Ok(states.iter().filter_map(entity_from_state).collect())
 }
 
 /// The HA registries (areas, devices, entities) over a short-lived WS, for the area > device >
 /// entity browser. WS-only commands (no REST equivalent). Token stays server-side; the returned
 /// rows carry no secrets. The frontend joins these with live states into the tree.
-#[tauri::command]
-pub async fn ha_registry_snapshot<R: Runtime>(app: AppHandle<R>) -> Result<HaRegistry, String> {
-    let epoch = rest_allowed(&app)?;
-    let cfg = load_ha_config(&app)?.ok_or("HA not configured")?;
+pub async fn registry(t: &Telemetry) -> Result<HaRegistry, String> {
+    let epoch = t.ha.rest_allowed()?;
+    let cfg = load(t)?.ok_or("HA not configured")?;
     let ws_url = ws_url_from(&cfg.url, &cfg.base_path);
     let results = ws_request_many(
         &ws_url,
@@ -1361,7 +1246,7 @@ pub async fn ha_registry_snapshot<R: Runtime>(app: AppHandle<R>) -> Result<HaReg
     .map_err(|e| {
         let e = e.to_string();
         if is_auth_rejection(&e) {
-            note_auth_rejected(&app, epoch);
+            note_auth_rejected(t, epoch);
         }
         e
     })?;
@@ -1383,9 +1268,8 @@ pub async fn ha_registry_snapshot<R: Runtime>(app: AppHandle<R>) -> Result<HaReg
 /// (e.g. `{ "entity_id": "light.kitchen" }`). Domain/service must be plain HA slugs
 /// (`valid_service_slug`) so neither can inject path/query/fragment syntax. Returns HA's
 /// changed-states array.
-#[tauri::command]
-pub async fn ha_call_service<R: Runtime>(
-    app: AppHandle<R>,
+pub async fn call_service(
+    t: &Telemetry,
     domain: String,
     service: String,
     data: Value,
@@ -1396,8 +1280,8 @@ pub async fn ha_call_service<R: Runtime>(
     ) else {
         return Err("invalid domain/service".to_string());
     };
-    let epoch = rest_allowed(&app)?;
-    let cfg = load_ha_config(&app)?.ok_or("HA not configured")?;
+    let epoch = t.ha.rest_allowed()?;
+    let cfg = load(t)?.ok_or("HA not configured")?;
     let client = ha_http_client(cfg.insecure)?;
     let resp = client
         .post(format!(
@@ -1411,12 +1295,12 @@ pub async fn ha_call_service<R: Runtime>(
         .timeout(HTTP_TIMEOUT)
         .send()
         .await
-        .map_err(crate::http_response::request_error)?;
+        .map_err(widgetsack_core::http_response::request_error)?;
     if !resp.status().is_success() {
-        note_rest_failure(&app, epoch, resp.status());
+        note_rest_failure(t, epoch, resp.status());
         return Err(format!("HA service call failed: {}", resp.status()));
     }
-    crate::http_response::read_json(resp, JSON_BODY_LIMIT).await
+    widgetsack_core::http_response::read_json(resp, JSON_BODY_LIMIT).await
 }
 
 /// Fetch historical state for ONE entity over [start, end] (ISO-8601 UTC) via REST
@@ -1424,9 +1308,8 @@ pub async fn ha_call_service<R: Runtime>(
 /// backfill. `minimal_response` + `significant_changes_only` + numeric-only keep the payload small;
 /// the caller ingests the result into its OWN hub (no telemetry emit), so each window backfills once
 /// without double-counting. Errors never include the token.
-#[tauri::command]
-pub async fn ha_history<R: Runtime>(
-    app: AppHandle<R>,
+pub async fn history(
+    t: &Telemetry,
     entity_id: String,
     start: String,
     end: String,
@@ -1439,8 +1322,8 @@ pub async fn ha_history<R: Runtime>(
     if iso8601_to_ms(&start).is_none() || iso8601_to_ms(&end).is_none() {
         return Err("invalid time range".to_string());
     }
-    let epoch = rest_allowed(&app)?;
-    let cfg = load_ha_config(&app)?.ok_or("HA not configured")?;
+    let epoch = t.ha.rest_allowed()?;
+    let cfg = load(t)?.ok_or("HA not configured")?;
     let client = ha_http_client(cfg.insecure)?;
     // parse_with_params percent-encodes the query (the ISO `end_time` carries ':' and '+').
     let url = reqwest::Url::parse_with_params(
@@ -1463,13 +1346,13 @@ pub async fn ha_history<R: Runtime>(
         .timeout(std::time::Duration::from_secs(120))
         .send()
         .await
-        .map_err(crate::http_response::request_error)?;
+        .map_err(widgetsack_core::http_response::request_error)?;
     if !resp.status().is_success() {
-        note_rest_failure(&app, epoch, resp.status());
+        note_rest_failure(t, epoch, resp.status());
         return Err(format!("GET /api/history failed: {}", resp.status()));
     }
     // HA returns an array-of-arrays (one inner array per filtered entity); we filtered to one.
-    let data: Vec<Value> = crate::http_response::read_json(resp, JSON_BODY_LIMIT).await?;
+    let data: Vec<Value> = widgetsack_core::http_response::read_json(resp, JSON_BODY_LIMIT).await?;
     Ok(data
         .first()
         .map(|h| history_to_samples(&entity_id, h))
@@ -1477,17 +1360,13 @@ pub async fn ha_history<R: Runtime>(
 }
 
 /// Fetch an HA `entity_picture` (e.g. a media_player cover) over REST using the server-side token +
-/// insecure opt-in, store the bytes in the shared album-art registry, and return the
-/// `http://art.localhost/<hash>` URL the webview can `<img>`-load. Reuses the now-playing art scheme
-/// (already allowed by the CSP), so no bytes cross the JSON bridge and no CSP change is needed. The
-/// token never crosses the bridge; errors never include it.
-#[tauri::command]
-pub async fn ha_media_art<R: Runtime>(app: AppHandle<R>, path: String) -> Result<String, String> {
+/// insecure opt-in: its content type and bytes. Errors never include the token.
+pub async fn media_art(t: &Telemetry, path: String) -> Result<(String, Vec<u8>), String> {
     if !valid_art_path(&path) {
         return Err("invalid art path".to_string());
     }
-    let epoch = rest_allowed(&app)?;
-    let cfg = load_ha_config(&app)?.ok_or("HA not configured")?;
+    let epoch = t.ha.rest_allowed()?;
+    let cfg = load(t)?.ok_or("HA not configured")?;
     let client = ha_http_client(cfg.insecure)?;
     let resp = client
         .get(format!("{}{}", rest_base(&cfg.url, &cfg.base_path), path))
@@ -1495,9 +1374,9 @@ pub async fn ha_media_art<R: Runtime>(app: AppHandle<R>, path: String) -> Result
         .timeout(std::time::Duration::from_secs(20))
         .send()
         .await
-        .map_err(crate::http_response::request_error)?;
+        .map_err(widgetsack_core::http_response::request_error)?;
     if !resp.status().is_success() {
-        note_rest_failure(&app, epoch, resp.status());
+        note_rest_failure(t, epoch, resp.status());
         return Err(format!("GET art failed: {}", resp.status()));
     }
     let content_type = resp
@@ -1519,18 +1398,11 @@ pub async fn ha_media_art<R: Runtime>(app: AppHandle<R>, path: String) -> Result
     while let Some(chunk) = resp
         .chunk()
         .await
-        .map_err(crate::http_response::request_error)?
+        .map_err(widgetsack_core::http_response::request_error)?
     {
         accept_art_chunk(&mut bytes, &chunk, ART_MAX_BYTES)?;
     }
-    let img = std::sync::Arc::new(crate::listener::ImageWrapper::new(content_type, bytes));
-    let hash = img.hash;
-    app.state::<crate::art::ArtState>()
-        .0
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(hash, img);
-    Ok(crate::art::art_url(hash))
+    Ok((content_type, bytes))
 }
 
 #[cfg(test)]
@@ -1636,23 +1508,18 @@ mod tests {
 
     #[test]
     fn entity_wanted_follows_window_demand_and_the_wildcard() {
-        use std::collections::{HashMap, HashSet};
-        let active = ActiveSensors::default();
+        let demand = Demand::default();
+        let report = |label: &str, id: &str| {
+            demand.report(label, [id.to_string()].into(), || true);
+        };
         // Wait for demand before forwarding entity values; metadata discovery is separate.
-        assert!(!entity_wanted(&active, "light.kitchen"));
-        let set = |ids: &[&str]| ids.iter().map(|s| s.to_string()).collect::<HashSet<_>>();
-        *active.0.lock().unwrap() =
-            HashMap::from([("overlay-1".to_string(), set(&["ha.light.kitchen.state"]))]);
-        active.1.store(true, Ordering::Release);
-        assert!(entity_wanted(&active, "light.kitchen"));
-        assert!(!entity_wanted(&active, "switch.fan"));
+        assert!(!entity_wanted(&demand, "light.kitchen"));
+        report("overlay-1", "ha.light.kitchen.state");
+        assert!(entity_wanted(&demand, "light.kitchen"));
+        assert!(!entity_wanted(&demand, "switch.fan"));
         // The studio's wildcard wants every entity.
-        active
-            .0
-            .lock()
-            .unwrap()
-            .insert("studio".to_string(), set(&["*"]));
-        assert!(entity_wanted(&active, "switch.fan"));
+        report("studio", "*");
+        assert!(entity_wanted(&demand, "switch.fan"));
     }
 
     #[test]

@@ -16,9 +16,9 @@ use tokio::sync::mpsc;
 
 use crate::event::NpSessionEvent;
 use crate::listener::{ImageWrapper, ManagerEventWrapper, SessionUpdateEventWrapper};
-use crate::log;
 use crate::media::MediaCaps;
 use crate::media_model::*;
+use widgetsack_core::log;
 
 const INTERVAL: Duration = Duration::from_secs(2);
 /// After a refusal ("Don't Allow", or a script failure), leave the player alone for a while.
@@ -302,8 +302,8 @@ pub async fn run(app: AppHandle, _source: SessionSource, tx: mpsc::Sender<NpSess
     let mut sessions = [Session::default(), Session::default()];
     while !tx.is_closed() {
         let running = Player::ALL.map(Player::is_running);
-        let wanted = running.contains(&true)
-            && crate::file_io::config_root(&app).is_ok_and(|dir| wants_media(&dir));
+        let wanted =
+            running.contains(&true) && crate::config_root(&app).is_ok_and(|dir| wants_media(&dir));
         for ((player, session), running) in Player::ALL.into_iter().zip(&mut sessions).zip(running)
         {
             poll(player, session, running && wanted, &tx).await;

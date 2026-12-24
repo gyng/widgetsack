@@ -1,9 +1,7 @@
 use super::watch::{ChangeOrigin, event_changes_file, watch_and_emit};
-use crate::{
-    bridge::CONTROLS_CHANGED_EVENT,
-    file_io::{atomic_write, config_root},
-};
+use crate::config_root;
 use std::{fs, path::PathBuf};
+use widgetsack_core::{bridge::CONTROLS_CHANGED_EVENT, file_io::atomic_write};
 
 /// Path to the persisted control remaps (`controls.json` in the app config dir).
 fn controls_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {

@@ -31,7 +31,7 @@ use serde::Serialize;
 use tauri::Runtime;
 use tauri::ipc::Channel;
 
-use crate::log;
+use widgetsack_core::log;
 
 // --- Capture / analysis parameters -------------------------------------------------------------
 
@@ -1211,8 +1211,12 @@ mod capture {
                             return Ok(SessionEnd::DeviceLost { emitted });
                         }
                     }
-                    let frames =
-                        processor.compute_frames(&mono, &variants, level, crate::clock::now_ms());
+                    let frames = processor.compute_frames(
+                        &mono,
+                        &variants,
+                        level,
+                        widgetsack_core::clock::now_ms(),
+                    );
 
                     let mut inner = state.lock();
                     let Some(capture) = inner.captures.get_mut(capture_device) else {

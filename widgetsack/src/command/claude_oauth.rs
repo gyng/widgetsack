@@ -10,7 +10,6 @@
 //! `<config>.lock`; created with `mkdir`, stale after 60 s), then re-read the credentials inside
 //! the lock and skip the refresh if another process already renewed them.
 //! Tokens never leave Rust and are never logged.
-use crate::clock::now_ms;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -19,6 +18,7 @@ use std::{
     sync::{LazyLock, Mutex},
     time::{Duration, SystemTime},
 };
+use widgetsack_core::clock::now_ms;
 
 const TOKEN_URL: &str = "https://platform.claude.com/v1/oauth/token";
 /// Claude Code's public OAuth client ID.
@@ -216,7 +216,7 @@ async fn post_refresh(
     if status == reqwest::StatusCode::BAD_REQUEST || status == reqwest::StatusCode::UNAUTHORIZED {
         let raw = super::http::read_body_capped(response).await?;
         if REJECTED.lock().unwrap().record(dir, modified, &raw) {
-            crate::log::warn(
+            widgetsack_core::log::warn(
                 "ai-usage",
                 "Claude login rejected (invalid_grant). Sign in to Claude Code again.",
             )
@@ -264,7 +264,7 @@ pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, Stri
     let response = post_refresh(&refresh_body(oauth)?, dir, modified).await?;
     apply_refresh(&mut credentials["claudeAiOauth"], &response, now_ms())?;
     write_credentials(&path, &credentials).await?;
-    crate::log::info("ai-usage", "claude login refreshed").emit();
+    widgetsack_core::log::info("ai-usage", "claude login refreshed").emit();
     Ok(credentials["claudeAiOauth"]["accessToken"]
         .as_str()
         .unwrap_or_default()

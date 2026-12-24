@@ -12,7 +12,7 @@ const LOG_FILE_NAME: &str = "widgetsack.log";
 /// Absolute path of the app's log file: what log.rs resolved in `init`, or — before it is wired /
 /// if the log dir was unavailable then — the same app-log-dir join it would have made.
 fn resolve_log_file(app: &AppHandle) -> Result<PathBuf, String> {
-    if let Some(path) = crate::log::log_file_path() {
+    if let Some(path) = widgetsack_core::log::log_file_path() {
         return Ok(path);
     }
     let dir = app
@@ -70,7 +70,7 @@ pub fn reveal_log_dir(app: AppHandle) -> Result<(), String> {
 /// `invoke("reveal_sacks_dir")` from its "Open sacks folder" button.
 #[tauri::command(async)]
 pub fn reveal_sacks_dir(app: AppHandle) -> Result<(), String> {
-    let dir = crate::file_io::config_root(&app)?.join("sacks");
+    let dir = crate::config_root(&app)?.join("sacks");
     open_folder(&dir)
 }
 

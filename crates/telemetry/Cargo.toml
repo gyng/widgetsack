@@ -1,0 +1,67 @@
+[package]
+name = "widgetsack-telemetry"
+version = "0.0.0"
+description = "widgetsack's sensor sources: the system, Home Assistant, MQTT, stocks, weather, RSS, agenda, ping"
+license = "MIT OR Apache-2.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+doctest = false # there are none, and an empty run still costs a rustdoc start
+
+[dependencies]
+widgetsack-core = { path = "../core" }
+futures-util = "0.3"
+# TLS for the HA and MQTT clients via the OS-native stack: SChannel on Windows — no OpenSSL, and no
+# aws-lc-rs/ring (so no NASM/cmake build tooling). Used directly only to build the self-signed-cert
+# connector; reqwest/tungstenite use it via their features.
+native-tls = "0.2"
+nvml-wrapper = "0.13"
+# HA control + entity catalog over REST. native-tls enables https; self-signed certs are an
+# explicit per-config opt-in (HaConfig.insecure → danger_accept_invalid_certs).
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream"] }
+# default-features=false + use-native-tls reuses the existing native-tls=0.2 (SChannel) and pulls in
+# NO rustls/aws-lc-rs/ring — keeping the no-NASM/cmake stance.
+rumqttc = { version = "0.25", default-features = false, features = ["use-native-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sysinfo = "0.39"
+tokio = { version = "1", features = ["rt", "sync", "time", "macros", "net"] }
+# HA WebSocket stream. native-tls handles wss:// (valid certs transparently via connect_async;
+# self-signed via connect_async_tls_with_config with an explicit insecure connector).
+tokio-tungstenite = { version = "0.30", features = ["connect", "handshake", "native-tls"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "test-util"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSObject", "NSString", "NSURL", "NSValue"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    # Battery (GetSystemPowerStatus) and the live CPU clock (CallNtPowerInformation).
+    "Win32_System_Power",
+    # GetPerformanceInfo: commit/cache/kernel/handle/thread totals.
+    "Win32_System_ProcessStatus",
+    # netconn.rs: pid → exe name.
+    "Win32_System_Diagnostics_ToolHelp",
+    # host.idle: GetTickCount64 + GetLastInputInfo.
+    "Win32_System_SystemInformation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    # Live disk I/O: DeviceIoControl(IOCTL_DISK_PERFORMANCE) on a volume handle (CreateFileW needs
+    # Security for its SECURITY_ATTRIBUTES param).
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    # Link speed / adapter state (GetIfTable2), TCP connections and ping.
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    # wifi.rs: SSID / signal / PHY / channel.
+    "Win32_NetworkManagement_WiFi",
+    # recyclebin.rs: SHQueryRecycleBinW.
+    "Win32_UI_Shell",
+] }

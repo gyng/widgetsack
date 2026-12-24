@@ -2,11 +2,7 @@ use super::{
     watch::{ChangeOrigin, event_changes_file, watch_and_emit},
     windows::respawn_main_hidden,
 };
-use crate::{
-    bridge::LAYOUT_CHANGED_EVENT,
-    file_io::{atomic_write, atomic_write_new, config_root, list_named_files, valid_name},
-    log,
-};
+use crate::config_root;
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -15,6 +11,11 @@ use std::{
     path::PathBuf,
 };
 use tauri::{Emitter, Manager};
+use widgetsack_core::{
+    bridge::LAYOUT_CHANGED_EVENT,
+    file_io::{atomic_write, atomic_write_new, list_named_files, valid_name},
+    log,
+};
 
 /// Serializes widgets.json read/merge/write transactions across every webview in this process, and
 /// remembers what this process itself last wrote (`self_writes`) so the file watcher can tell the
@@ -84,7 +85,7 @@ pub async fn load_layout(
     let _transaction = state.lock.lock().await;
     let path = layout_path(&app)?;
     let result = tauri::async_runtime::spawn_blocking(move || {
-        crate::file_io::with_retries(
+        widgetsack_core::file_io::with_retries(
             &[10, 20, 40, 80],
             || fs::read_to_string(&path),
             |error| {

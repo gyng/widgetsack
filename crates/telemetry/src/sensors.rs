@@ -39,8 +39,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use nvml_wrapper::{
@@ -48,55 +46,15 @@ use nvml_wrapper::{
     enum_wrappers::device::{Clock, TemperatureSensor},
     error::NvmlError,
 };
-use serde::Serialize;
 use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use widgetsack_core::clock::now_ms;
+use widgetsack_core::log;
 
-use crate::clock::now_ms;
-use crate::log;
-
-/// The `telemetry` event name on the Tauri bridge (re-exported so ha/mqtt/stocks keep importing
-/// it from here; the string itself lives in bridge.rs with the rest of the contract).
-pub use crate::bridge::TELEMETRY_EVENT;
-
-/// A single metric value. Mirrors `SensorValue` in `core/telemetry.ts`.
-///
-/// `Json` is part of the bridge contract but not produced here, hence `dead_code` is allowed.
-#[allow(dead_code)]
-#[derive(Clone, Debug, Serialize)]
-#[serde(tag = "kind", content = "value", rename_all = "lowercase")]
-pub enum SensorValue {
-    Scalar(f64),
-    Text(String),
-    Series(Vec<f64>),
-    Json(serde_json::Value),
-}
-
-/// One sample from one sensor. Mirrors `SensorSample` in `core/telemetry.ts`.
-#[derive(Clone, Debug, Serialize)]
-pub struct SensorSample {
-    pub sensor: String,
-    pub ts_ms: u64,
-    pub value: SensorValue,
-}
-
-impl SensorSample {
-    pub fn scalar(sensor: impl Into<String>, ts_ms: u64, value: f64) -> Self {
-        SensorSample {
-            sensor: sensor.into(),
-            ts_ms,
-            value: SensorValue::Scalar(value),
-        }
-    }
-
-    pub fn text(sensor: impl Into<String>, ts_ms: u64, value: impl Into<String>) -> Self {
-        SensorSample {
-            sensor: sensor.into(),
-            ts_ms,
-            value: SensorValue::Text(value.into()),
-        }
-    }
-}
+use crate::Telemetry;
+use crate::demand::{DemandMap, wanted_after_report};
+#[cfg(target_os = "macos")]
+use crate::macos_sensors::{battery_samples, idle_seconds};
+use crate::samples::{SensorSample, SensorValue};
 
 /// Base sampling interval. Per-sensor intervals arrive later in Phase 1.
 const INTERVAL_MS: u64 = 1000;
@@ -241,7 +199,7 @@ fn proc_watch_name_of(id: &str) -> Option<&str> {
 }
 
 /// The distinct watched process names from the active set (sorted, deduped). Pure.
-fn proc_watch_names(active: &HashMap<String, HashSet<String>>) -> Vec<String> {
+fn proc_watch_names(active: &DemandMap) -> Vec<String> {
     let mut set: HashSet<&str> = HashSet::new();
     for ids in active.values() {
         for id in ids {
@@ -398,9 +356,6 @@ fn battery_samples(ts: u64) -> Vec<SensorSample> {
     }
     out
 }
-
-#[cfg(target_os = "macos")]
-use crate::macos_sensors::{battery_samples, idle_seconds};
 
 /// Other platforms have no battery source.
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -795,77 +750,9 @@ fn net_link_samples(_ts: u64) -> Vec<SensorSample> {
     Vec::new()
 }
 
-/// Per-window record of which sensor ids are currently being consumed, keyed by
-/// `window.label()`. Demand-gating reads this to decide whether the expensive NVML / disk /
-/// process queries are worth running this tick (see `any_wanted`).
-///
-/// A plain `std::sync::Mutex` (locks are brief and synchronous — never held across an
-/// `.await`). Managed in `main.rs` and updated by the `set_active_sensors` command.
-pub struct ActiveSensors(
-    pub Mutex<HashMap<String, HashSet<String>>>,
-    pub(crate) AtomicBool,
-);
-
-impl Default for ActiveSensors {
-    fn default() -> Self {
-        Self(Mutex::new(HashMap::new()), AtomicBool::new(false))
-    }
-}
-
-impl ActiveSensors {
-    fn has_reported(&self) -> bool {
-        self.1.load(Ordering::Acquire)
-    }
-
-    /// Does any window want a sensor matching `pred` (or hold the `*` wildcard)? Before the first
-    /// demand report the answer is `false` (wait for a consumer), exactly as the sensor loop's own
-    /// gates behave — so peer sources (ha.rs) can demand-gate with the same semantics. Locks briefly.
-    pub(crate) fn wanted(&self, pred: impl Fn(&str) -> bool) -> bool {
-        let map = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        wanted_after_report(&map, self.has_reported(), pred)
-    }
-}
-
-/// Drop a destroyed window's demand record so its wildcard or concrete ids cannot keep expensive
-/// polling alive after the webview is gone.
-pub(crate) fn remove_active_window(state: &ActiveSensors, label: &str) {
-    state
-        .0
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(label);
-}
-
-/// Store window `label`'s demand report and return the ids it newly wants — unless `alive()` says
-/// the window is gone. `alive` runs UNDER the demand lock: Tauri drops a window from its registry
-/// before the `Destroyed` handler's cleanup (`remove_active_window`) takes this lock, so a report
-/// still in flight from a dying webview either lands before that cleanup (and is cleared by it) or
-/// sees the window gone here and is dropped — it can never re-insert demand after the cleanup.
-fn record_window_demand(
-    state: &ActiveSensors,
-    label: &str,
-    ids: HashSet<String>,
-    alive: impl FnOnce() -> bool,
-) -> Option<Vec<String>> {
-    let mut map = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    if !alive() {
-        return None;
-    }
-    let added = newly_added(map.get(label), &ids);
-    map.insert(label.to_string(), ids);
-    state.1.store(true, Ordering::Release);
-    Some(added)
-}
-
-/// Demand from the backend itself rather than a window (the macOS menu bar text).
-#[cfg(target_os = "macos")]
-pub(crate) fn set_internal_demand(state: &ActiveSensors, key: &str, ids: HashSet<String>) {
-    record_window_demand(state, key, ids, || true);
-}
-
 /// Discover dynamic identifiers without refreshing disk capacity, I/O, clocks, or GPU values.
-#[tauri::command(async)] // lists the mounted volumes, and one may not answer
-pub fn get_system_sensor_catalog() -> Vec<String> {
+/// Lists the mounted volumes, and one may not answer: call it off the UI thread.
+pub fn catalog() -> Vec<String> {
     let cores = std::thread::available_parallelism()
         .map(usize::from)
         .unwrap_or(1);
@@ -903,73 +790,10 @@ fn hardware_sensor_catalog(cores: usize, drives: &[String]) -> Vec<String> {
     ids
 }
 
-/// Record the set of sensor ids window `window.label()` is currently consuming.
-///
-/// The frontend calls `invoke("set_active_sensors", { ids })` whenever its set of
-/// mounted sensors changes; a set containing `"*"` is a sentinel meaning "everything".
-#[tauri::command]
-pub async fn set_active_sensors<R: Runtime>(
-    window: tauri::WebviewWindow<R>,
-    state: tauri::State<'_, ActiveSensors>,
-    ids: Vec<String>,
-) -> Result<(), String> {
-    let ids: HashSet<String> = ids.into_iter().collect();
-    let Some(added) = record_window_demand(&state, window.label(), ids, || {
-        window
-            .app_handle()
-            .get_webview_window(window.label())
-            .is_some()
-    }) else {
-        return Ok(());
-    };
-    // Demand-gated peer sources only stream what some window wants, and the pollers emit once per
-    // fetch; a window that just started wanting an HA entity, MQTT topic or polled value is primed
-    // from the cached latest state so it isn't blank until that value next changes / is next polled.
-    crate::ha::prime_window(&window, &added);
-    crate::mqtt::prime_window(&window, &added);
-    crate::weather::prime_window(&window, &added);
-    crate::rss::prime_window(&window, &added);
-    crate::agenda::prime_window(&window, &added);
-    crate::stocks::prime_window(&window, &added);
-    Ok(())
-}
-
-/// The ids in `current` that were not in the window's `previous` report (all of them for a first
-/// report). Pure; sorted for a stable order.
-fn newly_added(previous: Option<&HashSet<String>>, current: &HashSet<String>) -> Vec<String> {
-    let mut added: Vec<String> = current
-        .iter()
-        .filter(|id| !previous.is_some_and(|p| p.contains(*id)))
-        .cloned()
-        .collect();
-    added.sort();
-    added
-}
-
-/// True if any window's active set wants a sensor matching `pred`. The caller separately decides
-/// whether a window has reported; once a report has arrived, an empty union
-/// correctly means no demand (including the zero-window state after every reporter was destroyed).
-pub(crate) fn any_wanted(
-    active: &HashMap<String, HashSet<String>>,
-    pred: impl Fn(&str) -> bool,
-) -> bool {
-    active
-        .values()
-        .any(|ids| ids.contains("*") || ids.iter().any(|id| pred(id)))
-}
-
-fn wanted_after_report(
-    active: &HashMap<String, HashSet<String>>,
-    reported: bool,
-    pred: impl Fn(&str) -> bool,
-) -> bool {
-    reported && any_wanted(active, pred)
-}
-
 /// Should the GPU be sampled this tick? Any active `gpu.*` id (or the `"*"` wildcard) turns the
 /// whole NVML block on; nothing else pays for it. A prefix test (not a fixed id list) so new
 /// `gpu.*` sensors are covered automatically.
-fn gpu_wanted(active: &HashMap<String, HashSet<String>>, reported: bool) -> bool {
+fn gpu_wanted(active: &DemandMap, reported: bool) -> bool {
     wanted_after_report(active, reported, |id| id.starts_with("gpu."))
 }
 
@@ -1036,7 +860,7 @@ fn is_wifi_id(id: &str) -> bool {
 /// an explicit consumer asked for `"*"`). CPU usage needs two refreshes spaced apart to be non-zero, so init
 /// primes it. NVML is optional: if init fails (no NVIDIA driver) GPU sensors are skipped without
 /// erroring. Runs until the app exits.
-pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
+pub async fn run(t: Telemetry) {
     let mut sys = System::new();
     sys.refresh_cpu_all(); // primes usage + frequency, and loads static CPU info (brand)
     sys.refresh_memory();
@@ -1074,7 +898,7 @@ pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
         .then(|| std::time::Instant::now() + GPU_RETRY);
 
     let mut sampler = Some(Sampler {
-        app,
+        t,
         sys,
         networks,
         networks_refreshed: None,
@@ -1090,7 +914,7 @@ pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
         recyclebin_cadence: crate::recyclebin::PollCadence::default(),
     });
     // The sample in progress (the sampler's state travels with it and comes back on completion).
-    let mut in_flight: Option<tokio::task::JoinHandle<Sampler<R>>> = None;
+    let mut in_flight: Option<tokio::task::JoinHandle<Sampler>> = None;
     let mut overrun = OverrunGuard::default();
 
     let mut ticker = tokio::time::interval(Duration::from_millis(INTERVAL_MS));
@@ -1143,9 +967,9 @@ pub async fn run_system_sensors<R: Runtime>(app: AppHandle<R>) {
 }
 
 /// Everything one sampling pass needs, bundled so it can move onto the blocking pool and back
-/// (`run_system_sensors`). `sample_once` is the former loop body, unchanged.
-struct Sampler<R: Runtime> {
-    app: AppHandle<R>,
+/// (`run`). `sample_once` is the former loop body, unchanged.
+struct Sampler {
+    t: Telemetry,
     sys: System,
     networks: Networks,
     /// When `networks` was last refreshed: its byte deltas span the time since then.
@@ -1170,11 +994,11 @@ struct Sampler<R: Runtime> {
     recyclebin_cadence: crate::recyclebin::PollCadence,
 }
 
-impl<R: Runtime> Sampler<R> {
+impl Sampler {
     /// One full sampling pass: refresh, build the batch, emit `telemetry`.
     fn sample_once(&mut self) {
         let Sampler {
-            app,
+            t,
             sys,
             networks,
             networks_refreshed,
@@ -1193,7 +1017,7 @@ impl<R: Runtime> Sampler<R> {
         let physical_cores = *physical_cores;
 
         // Opt-in per-subsystem CPU timing for the Diagnostics panel (inert unless the panel enabled it).
-        let timings = app.state::<crate::timings::SubsystemTimings>();
+        let timings = &t.timings;
 
         {
             let _t = timings.start("sensors.base");
@@ -1282,32 +1106,29 @@ impl<R: Runtime> Sampler<R> {
             want_conns,
             want_wifi,
             want_recyclebin,
-        ) = {
-            let active: tauri::State<ActiveSensors> = app.state();
-            let g = active.0.lock().unwrap_or_else(|e| e.into_inner());
-            let reported = active.has_reported();
-            let pw = |p: &str| wanted_after_report(&g, reported, |id| id.starts_with(p));
+        ) = t.demand.read(|g, reported| {
+            let pw = |p: &str| wanted_after_report(g, reported, |id| id.starts_with(p));
             (
-                gpu_wanted(&g, reported),
-                wanted_after_report(&g, reported, |id| id.starts_with("disk.")),
-                wanted_after_report(&g, reported, is_disk_io_id),
-                wanted_after_report(&g, reported, |id| id == "host.procs"),
+                gpu_wanted(g, reported),
+                wanted_after_report(g, reported, |id| id.starts_with("disk.")),
+                wanted_after_report(g, reported, is_disk_io_id),
+                wanted_after_report(g, reported, |id| id == "host.procs"),
                 ProcWants {
                     cpu: pw("proc.cpu.top"),
                     mem: pw("proc.mem.top"),
                     disk: pw("proc.disk.top"),
                     gpu: pw("proc.gpu.top"),
                 },
-                proc_watch_names(&g),
-                wanted_after_report(&g, reported, |id| id == "cpu.freq"),
-                wanted_after_report(&g, reported, is_perf_id),
-                wanted_after_report(&g, reported, is_cpufreq_id),
-                wanted_after_report(&g, reported, is_netlink_id),
-                wanted_after_report(&g, reported, |id| id.starts_with("net.conn")),
-                wanted_after_report(&g, reported, is_wifi_id),
-                wanted_after_report(&g, reported, |id| id.starts_with("recyclebin")),
+                proc_watch_names(g),
+                wanted_after_report(g, reported, |id| id == "cpu.freq"),
+                wanted_after_report(g, reported, is_perf_id),
+                wanted_after_report(g, reported, is_cpufreq_id),
+                wanted_after_report(g, reported, is_netlink_id),
+                wanted_after_report(g, reported, |id| id.starts_with("net.conn")),
+                wanted_after_report(g, reported, is_wifi_id),
+                wanted_after_report(g, reported, |id| id.starts_with("recyclebin")),
             )
-        };
+        });
         let want_proctop = proc_w.any();
 
         // host.idle is a single cheap syscall — always-on, like host.uptime / battery.
@@ -1613,17 +1434,14 @@ impl<R: Runtime> Sampler<R> {
         batch.extend(battery_samples(ts));
         batch.extend(battery_power_samples(ts));
 
-        if let Err(err) = app.emit(TELEMETRY_EVENT, &batch) {
-            log::error("sensors", "failed to emit telemetry")
-                .field("error", err)
-                .emit();
-        }
+        t.emit(&batch);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::demand::demand_map as active;
 
     #[test]
     fn hardware_catalog_discovers_ids_without_samples() {
@@ -1648,27 +1466,6 @@ mod tests {
         // Once it finishes, the run reports how many ticks were lost and the count resets.
         assert_eq!(g.plan(true), TickPlan::Run { recovered_after: 5 });
         assert_eq!(g.plan(true), TickPlan::Run { recovered_after: 0 });
-    }
-
-    #[test]
-    fn scalar_sample_serializes_to_bridge_contract() {
-        let sample = SensorSample::scalar("cpu.total", 1_700_000_000_000, 12.5);
-        let json = serde_json::to_value(&sample).unwrap();
-
-        assert_eq!(json["sensor"], "cpu.total");
-        assert_eq!(json["ts_ms"], 1_700_000_000_000u64);
-        assert_eq!(json["value"]["kind"], "scalar");
-        assert_eq!(json["value"]["value"], 12.5);
-    }
-
-    #[test]
-    fn text_sample_serializes_to_bridge_contract() {
-        let sample = SensorSample::text("cpu.brand", 1_700_000_000_000, "AMD Ryzen 9 7950X");
-        let json = serde_json::to_value(&sample).unwrap();
-
-        assert_eq!(json["sensor"], "cpu.brand");
-        assert_eq!(json["value"]["kind"], "text");
-        assert_eq!(json["value"]["value"], "AMD Ryzen 9 7950X");
     }
 
     #[test]
@@ -1899,65 +1696,6 @@ mod tests {
         assert!(!is_cpufreq_id("cpu.core.5")); // per-core usage, not frequency
     }
 
-    /// Build an `ActiveSensors` map from `(label, &[ids])` pairs.
-    fn active(entries: &[(&str, &[&str])]) -> HashMap<String, HashSet<String>> {
-        entries
-            .iter()
-            .map(|(label, ids)| {
-                (
-                    label.to_string(),
-                    ids.iter().map(|s| s.to_string()).collect(),
-                )
-            })
-            .collect()
-    }
-
-    #[test]
-    fn destroyed_window_drops_its_sensor_demand() {
-        let state = ActiveSensors(
-            Mutex::new(active(&[("studio", &["*"]), ("overlay-1", &["gpu.util"])])),
-            AtomicBool::new(true),
-        );
-        remove_active_window(&state, "studio");
-        let map = state.0.lock().unwrap();
-        assert!(!map.contains_key("studio"));
-        assert_eq!(map["overlay-1"], HashSet::from(["gpu.util".to_string()]));
-    }
-
-    #[test]
-    fn a_report_from_a_destroyed_window_cannot_reinsert_its_demand() {
-        let state = ActiveSensors(Mutex::new(HashMap::new()), AtomicBool::new(false));
-        let ids = HashSet::from(["gpu.util".to_string()]);
-        // The window is already gone (its cleanup ran): the late report is dropped.
-        assert_eq!(
-            record_window_demand(&state, "overlay-1", ids.clone(), || false),
-            None
-        );
-        assert!(state.0.lock().unwrap().is_empty());
-        assert!(!state.has_reported());
-        // A live window's report is recorded and diffed as before.
-        assert_eq!(
-            record_window_demand(&state, "overlay-1", ids.clone(), || true),
-            Some(vec!["gpu.util".to_string()])
-        );
-        assert_eq!(state.0.lock().unwrap()["overlay-1"], ids);
-        assert_eq!(
-            record_window_demand(&state, "overlay-1", ids, || true),
-            Some(vec![])
-        );
-    }
-
-    #[test]
-    fn destroying_the_last_reporter_keeps_expensive_demand_off() {
-        let state = ActiveSensors(
-            Mutex::new(active(&[("main", &["gpu.util"])])),
-            AtomicBool::new(true),
-        );
-        remove_active_window(&state, "main");
-        let map = state.0.lock().unwrap();
-        assert!(!gpu_wanted(&map, state.has_reported()));
-    }
-
     #[test]
     fn gpu_waits_for_the_first_demand_report() {
         // Before any webview reports, expensive sources wait for demand.
@@ -1992,60 +1730,6 @@ mod tests {
     #[test]
     fn gpu_wanted_true_for_star_sentinel() {
         assert!(gpu_wanted(&active(&[("studio", &["*"])]), true));
-    }
-
-    #[test]
-    fn newly_added_diffs_a_window_report_against_its_previous_one() {
-        let set = |ids: &[&str]| ids.iter().map(|s| s.to_string()).collect::<HashSet<_>>();
-        // A first report adds everything.
-        assert_eq!(
-            newly_added(None, &set(&["ha.light.a", "cpu.total"])),
-            ["cpu.total", "ha.light.a"]
-        );
-        // Only ids absent from the previous report count; removals are not "added".
-        assert_eq!(
-            newly_added(
-                Some(&set(&["cpu.total", "gone"])),
-                &set(&["cpu.total", "ha.light.a"])
-            ),
-            ["ha.light.a"]
-        );
-        assert!(newly_added(Some(&set(&["x"])), &set(&["x"])).is_empty());
-    }
-
-    #[test]
-    fn wanted_waits_for_a_report_then_uses_the_demand_map() {
-        let state = ActiveSensors::default();
-        // Nothing reported yet → no expensive work is requested.
-        assert!(!state.wanted(|id| id == "ha.light.kitchen"));
-        *state.0.lock().unwrap() = active(&[("overlay-1", &["ha.light.kitchen.state"])]);
-        state.1.store(true, Ordering::Release);
-        assert!(state.wanted(|id| id.starts_with("ha.light.kitchen")));
-        assert!(!state.wanted(|id| id.starts_with("ha.switch.")));
-        // The wildcard turns every gate on.
-        *state.0.lock().unwrap() = active(&[("studio", &["*"])]);
-        assert!(state.wanted(|id| id.starts_with("ha.switch.")));
-    }
-
-    #[test]
-    fn any_wanted_gates_disks_procs_and_freq() {
-        let disks = active(&[("main", &["cpu.total", "disk.c.free"])]);
-        assert!(any_wanted(&disks, |id| id.starts_with("disk.")));
-        assert!(!any_wanted(&disks, |id| id == "host.procs"));
-
-        let procs = active(&[("main", &["host.procs"])]);
-        assert!(any_wanted(&procs, |id| id == "host.procs"));
-        assert!(!any_wanted(&procs, |id| id.starts_with("disk.")));
-
-        // The wildcard turns every gate on.
-        let star = active(&[("studio", &["*"])]);
-        assert!(any_wanted(&star, |id| id == "cpu.freq"));
-        assert!(any_wanted(&star, |id| id.starts_with("disk.")));
-
-        // proc.* gating is independent of host.procs.
-        let proctop = active(&[("main", &["proc.cpu.top.name"])]);
-        assert!(any_wanted(&proctop, |id| id.starts_with("proc.")));
-        assert!(!any_wanted(&proctop, |id| id == "host.procs"));
     }
 
     #[test]

@@ -13,7 +13,7 @@
 //!   - `POST /ha` refuses physical-security services outright (`is_denied_service`: lock.unlock /
 //!     lock.open, alarm disarm/arm) — 403 + a warn log, regardless of the token.
 //!
-//! Reuses the existing command logic directly (`media::media_control`, `ha::ha_call_service`) — no new
+//! Reuses the existing command logic directly (`media::media_control`, `ha::call_service`) — no new
 //! control paths. Pure seams (`parse_head`, `bearer_ok`, `now_playing_from_records`) are unit-tested.
 
 use std::collections::HashMap;
@@ -28,7 +28,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 
 use crate::AppState;
-use crate::log;
+use widgetsack_core::log;
+use widgetsack_telemetry::Telemetry;
 
 const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 256 * 1024;
@@ -139,8 +140,8 @@ fn ha_target_rejection(domain: &str, service: &str) -> Option<(&'static str, Val
     // HA lowercases both parts, so the denylist must see (and `ha_call_service` sends) the same
     // lowercased slugs: `Lock.Unlock` is `lock.unlock`.
     let (Some(domain), Some(service)) = (
-        crate::ha::normalize_service_slug(domain),
-        crate::ha::normalize_service_slug(service),
+        widgetsack_telemetry::ha::normalize_service_slug(domain),
+        widgetsack_telemetry::ha::normalize_service_slug(service),
     ) else {
         return Some((
             "400 Bad Request",
@@ -198,7 +199,7 @@ fn now_playing_from_records(records: &[Value]) -> Vec<Value> {
 /// Under the config root (like `mcp/server.json`), so a `--multi` dev instance never overwrites or
 /// deletes the installed release's descriptor.
 fn control_path<R: Runtime>(app: &AppHandle<R>) -> Option<std::path::PathBuf> {
-    let dir = crate::file_io::config_root(app).ok()?;
+    let dir = crate::config_root(app).ok()?;
     Some(dir.join("mcp").join("control.json"))
 }
 
@@ -210,7 +211,7 @@ fn write_control_file<R: Runtime>(app: &AppHandle<R>, url: &str, token: &str) {
         let _ = std::fs::create_dir_all(parent);
     }
     let body = json!({ "url": url, "token": token }).to_string();
-    let _ = crate::file_io::atomic_write(&path, &body);
+    let _ = widgetsack_core::file_io::atomic_write(&path, &body);
 }
 
 fn remove_control_file<R: Runtime>(app: &AppHandle<R>) {
@@ -378,7 +379,14 @@ async fn handle_conn<R: Runtime>(app: AppHandle<R>, token: String, mut stream: T
                 return;
             }
             let data = v.get("data").cloned().unwrap_or_else(|| json!({}));
-            match crate::ha::ha_call_service(app.clone(), domain, service, data).await {
+            match widgetsack_telemetry::ha::call_service(
+                &app.state::<Telemetry>(),
+                domain,
+                service,
+                data,
+            )
+            .await
+            {
                 Ok(res) => {
                     write_resp(&mut stream, "200 OK", &json!({ "ok": true, "result": res })).await
                 }

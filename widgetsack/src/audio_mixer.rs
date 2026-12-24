@@ -95,7 +95,7 @@ mod platform {
     pub fn read() -> MixerSnapshot {
         // SAFETY: reads on the COM worker; strings are copied and freed before returning plain data.
         unsafe {
-            let names = crate::netconn::process_names();
+            let names = widgetsack_telemetry::process_names();
             let session_result = sessions().map_err(|e| e.to_string()).map(|sessions| {
                 sessions
                     .into_iter()
