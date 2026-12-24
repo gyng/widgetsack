@@ -20,6 +20,17 @@ export function gdiTag(name: string | null | undefined): string {
 	return (name ?? '').replace(/^[\\.?]+/, '').trim();
 }
 
+/** macOS names a display by its model only, the same for two of one model. Add where it is, in points,
+ * as the backend does (macos.rs `displays`), so each matches its own identity. */
+export function placedName(m: {
+	name: string | null;
+	position: { x: number; y: number };
+	scaleFactor: number;
+}): string {
+	const point = (value: number) => Math.round(value / m.scaleFactor);
+	return `${m.name ?? ''}@${point(m.position.x)},${point(m.position.y)}`;
+}
+
 /** A monitor's layout key: its stable identity when known, else its GDI device tag, else `m<i>`. */
 export function monitorDeviceKey(
 	name: string | null | undefined,

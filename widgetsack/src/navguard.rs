@@ -8,6 +8,9 @@
 //! else is denied and logged. Installed as a plugin so the one hook covers all webviews (Tauri v2
 //! has no builder-level `on_navigation`; `WebviewWindowBuilder::on_navigation` would miss the
 //! config-defined `main` window). The decision is a pure seam (`navigation_allowed`), unit-tested.
+//!
+//! WebView2 reports top-level navigations only. WKWebView reports every frame's, so there macos.rs says
+//! which one is being decided; what an iframe may load is up to the CSP and its sandbox on both.
 
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Runtime, Url};
@@ -42,6 +45,10 @@ pub fn navigation_allowed(url: &Url, dev: bool) -> bool {
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("navguard")
         .on_navigation(|webview, url| {
+            #[cfg(target_os = "macos")]
+            if crate::macos::deciding_for_iframe() {
+                return true;
+            }
             let ok = navigation_allowed(url, cfg!(debug_assertions));
             if !ok {
                 log::warn(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gdiTag, monitorByKey, monitorDeviceKey, type StableIds } from './monitorKey';
+import { gdiTag, monitorByKey, monitorDeviceKey, placedName, type StableIds } from './monitorKey';
 
 // GDI tag → stable identity (what list_display_names' `stable` field gives, keyed the way the
 // frontend joins it). Taken from the 2026-09-19 machine.
@@ -67,4 +67,13 @@ describe('monitorByKey', () => {
 		expect(monitorByKey(unnamed, 'm1')).toBe(unnamed[1]);
 		expect(monitorByKey(unnamed, 'm2')).toBeNull();
 	});
+});
+
+it('tells two displays of one model apart by where they are, in points', () => {
+	const at = (x: number, scaleFactor: number) =>
+		placedName({ name: 'Monitor #1', position: { x, y: 0 }, scaleFactor });
+	expect(at(0, 2)).toBe('Monitor #1@0,0');
+	expect(at(-3024, 2)).toBe('Monitor #1@-1512,0');
+	expect(at(1512, 1)).toBe('Monitor #1@1512,0');
+	expect(placedName({ name: null, position: { x: 0, y: 0 }, scaleFactor: 1 })).toBe('@0,0');
 });

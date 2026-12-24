@@ -8,6 +8,8 @@ import {
 	availableMonitors,
 	currentMonitor,
 	getCurrentWindow,
+	LogicalPosition,
+	LogicalSize,
 	primaryMonitor,
 	PhysicalPosition,
 	PhysicalSize,
@@ -17,8 +19,9 @@ import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWind
 import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import type { Rect } from './core/layout';
+import { isMacWebview } from './core/platform';
 import { compareMonitorOptions, monitorOptionLabel, tellApart } from './monitorLabel';
-import { gdiTag, monitorByKey, monitorDeviceKey, type StableIds } from './monitorKey';
+import { gdiTag, monitorByKey, monitorDeviceKey, placedName, type StableIds } from './monitorKey';
 import { migrateMonitorKeys } from './core/migration';
 import { decodeLayoutDocument } from './core/layoutDocument';
 import {
@@ -353,6 +356,44 @@ export async function monitorWorkArea(): Promise<Rect | null> {
 	}
 }
 
+// macOS scales a window's or monitor's physical geometry by the display it is on, so those numbers don't
+// compare between displays of different scales. Points are shared by all of them.
+const inPoints = (): boolean => isMacWebview(navigator.userAgent);
+
+type MeasuredWindow = {
+	outerPosition: () => Promise<{ x: number; y: number }>;
+	outerSize: () => Promise<{ width: number; height: number }>;
+	scaleFactor: () => Promise<number>;
+};
+
+function scaledBox(
+	{ x, y }: { x: number; y: number },
+	{ width, height }: { width: number; height: number },
+	scale: number
+): PhysicalBox {
+	return { x: x / scale, y: y / scale, w: width / scale, h: height / scale };
+}
+
+/** Where a monitor is, in the unit windows are placed in. */
+const monitorBox = (m: Monitor): PhysicalBox =>
+	scaledBox(m.position, m.size, inPoints() ? m.scaleFactor : 1);
+
+/** Where a window is, in the same unit. */
+async function windowBox(win: MeasuredWindow): Promise<PhysicalBox> {
+	const [pos, size, scale] = await Promise.all([
+		win.outerPosition(),
+		win.outerSize(),
+		inPoints() ? win.scaleFactor() : 1
+	]);
+	return scaledBox(pos, size, scale);
+}
+
+/** The connected monitors, each with a name of its own. */
+async function connectedMonitors(): Promise<Monitor[]> {
+	const monitors = await availableMonitors();
+	return inPoints() ? monitors.map((m) => ({ ...m, name: placedName(m) })) : monitors;
+}
+
 /** The window-side half of a monitor fit (core/windowFit.ts holds the pure retry policy): a
  * `Window`-like target (the current window or a `WebviewWindow` handle) is positioned + sized onto
  * `m` in PHYSICAL px, its outer geometry is read back, and the fit is re-applied while it differs.
@@ -362,20 +403,13 @@ export async function monitorWorkArea(): Promise<Rect | null> {
  * mismatch is logged with the observed rect so a stubborn case is diagnosable from the log file. */
 async function fitWindowToMonitor(
 	win: {
-		setPosition: (p: PhysicalPosition) => Promise<void>;
-		setSize: (s: PhysicalSize) => Promise<void>;
-		outerPosition: () => Promise<{ x: number; y: number }>;
-		outerSize: () => Promise<{ width: number; height: number }>;
-	},
+		setPosition: (p: PhysicalPosition | LogicalPosition) => Promise<void>;
+		setSize: (s: PhysicalSize | LogicalSize) => Promise<void>;
+	} & MeasuredWindow,
 	m: Monitor,
 	what: string
 ): Promise<void> {
-	const target: PhysicalBox = {
-		x: m.position.x,
-		y: m.position.y,
-		w: m.size.width,
-		h: m.size.height
-	};
+	const target = monitorBox(m);
 	// 'wallpaper' layer: the window is a CHILD of the desktop's WorkerW while parented, and tao's
 	// setPosition is then parent-relative (the WorkerW spans the virtual screen, whose origin is
 	// negative on a topology with monitors above the primary) while the read-back is in screen
@@ -388,12 +422,10 @@ async function fitWindowToMonitor(
 	}
 	const result = await fitWindowVerified(
 		{
-			setPosition: (x, y) => win.setPosition(new PhysicalPosition(x, y)),
-			setSize: (w, h) => win.setSize(new PhysicalSize(w, h)),
-			readBack: async () => {
-				const [pos, size] = await Promise.all([win.outerPosition(), win.outerSize()]);
-				return { x: pos.x, y: pos.y, w: size.width, h: size.height };
-			}
+			setPosition: (x, y) =>
+				win.setPosition(inPoints() ? new LogicalPosition(x, y) : new PhysicalPosition(x, y)),
+			setSize: (w, h) => win.setSize(inPoints() ? new LogicalSize(w, h) : new PhysicalSize(w, h)),
+			readBack: () => windowBox(win)
 		},
 		target,
 		{ sleep: (ms) => new Promise((r) => setTimeout(r, ms)) }
@@ -456,7 +488,7 @@ let ownRevealed = false;
 export async function fillOwnMonitor(key: string): Promise<void> {
 	try {
 		const [monitors, ids] = await displayIdsCache.snapshot(() =>
-			Promise.all([availableMonitors(), displayIds()])
+			Promise.all([connectedMonitors(), displayIds()])
 		);
 		const m = monitorByKey(monitors, key, ids.stable);
 		const win = getCurrentWindow();
@@ -512,7 +544,7 @@ export async function overlayDrift(key: string | null): Promise<string | null> {
 		let m: Monitor | null;
 		if (key) {
 			const [monitors, ids] = await displayIdsCache.snapshot(() =>
-				Promise.all([availableMonitors(), displayIds()])
+				Promise.all([connectedMonitors(), displayIds()])
 			);
 			m = monitorByKey(monitors, key, ids.stable);
 		} else {
@@ -520,18 +552,12 @@ export async function overlayDrift(key: string | null): Promise<string | null> {
 		}
 		if (!m) return null;
 		const win = getCurrentWindow();
-		const [pos, size, visible, minimized] = await Promise.all([
-			win.outerPosition(),
-			win.outerSize(),
+		const [box, visible, minimized] = await Promise.all([
+			windowBox(win),
 			win.isVisible(),
 			win.isMinimized()
 		]);
-		return overlayDriftMismatch(
-			{ x: m.position.x, y: m.position.y, w: m.size.width, h: m.size.height },
-			{ x: pos.x, y: pos.y, w: size.width, h: size.height },
-			visible,
-			minimized
-		);
+		return overlayDriftMismatch(monitorBox(m), box, visible, minimized);
 	} catch {
 		return null;
 	}
@@ -726,7 +752,7 @@ export async function studioMonitorOptions(): Promise<
 	{ key: string; label: string; name: string; friendly?: string; w: number; h: number }[]
 > {
 	const [all, primary, ids] = await displayIdsCache.snapshot(() =>
-		Promise.all([availableMonitors(), primaryMonitor(), displayIds()])
+		Promise.all([connectedMonitors(), primaryMonitor(), displayIds()])
 	);
 	const options = all.map((m, i) => {
 		const isPrimary =
@@ -740,10 +766,11 @@ export async function studioMonitorOptions(): Promise<
 		// PHYSICAL monitor the layout drives (the DISPLAYn number usually matches Windows' own). The
 		// Win32 backend supplies the friendly/EDID model name keyed on the same tag; it's appended to
 		// the label when known (blank on non-Windows / virtual panels → the tag stands alone).
-		const name = (m.name ?? '').replace(/^[\\.?]+/, '') || `Monitor ${i + 1}`;
+		const tag = gdiTag(m.name);
+		const name = tag.replace(/@-?\d+,-?\d+$/, '') || `Monitor ${i + 1}`;
 		// Case-insensitive merge: GDI device names are uppercase on both sides today, but normalizing the
 		// lookup key guards against the friendly name silently vanishing if either source ever differs.
-		const friendly = ids.friendly.get(name.toUpperCase()) ?? '';
+		const friendly = ids.friendly.get(tag.toUpperCase()) ?? '';
 		return {
 			// The KEY is the monitor's stable identity (monitorKey.ts) — NOT the DISPLAYn tag the label
 			// shows, which Windows re-numbers across re-enumerations, and not the enumeration index.
@@ -829,7 +856,7 @@ async function windowStateHints(): Promise<WindowGeometryHint[]> {
 async function reconcileOverlaysOnce(): Promise<void> {
 	const [monitors, primary, existing, ids, hints] = await displayIdsCache.snapshot(() =>
 		Promise.all([
-			availableMonitors(),
+			connectedMonitors(),
 			primaryMonitor(),
 			getAllWebviewWindows(),
 			displayIds(),
@@ -919,6 +946,8 @@ async function reconcileOverlaysOnce(): Promise<void> {
 			alwaysOnTop: layer === 'top',
 			skipTaskbar: true,
 			focus: false,
+			// macOS otherwise spends the first click on an inactive window on activating it.
+			acceptFirstMouse: true,
 			visible: false,
 			// Let HTML5 drag-and-drop work in edit mode (palette → canvas, Outline reparent); the app
 			// uses no OS file-drop, so Tauri's native handler is safe to disable here too.

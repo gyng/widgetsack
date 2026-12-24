@@ -864,7 +864,7 @@ pub(crate) fn set_internal_demand(state: &ActiveSensors, key: &str, ids: HashSet
 }
 
 /// Discover dynamic identifiers without refreshing disk capacity, I/O, clocks, or GPU values.
-#[tauri::command]
+#[tauri::command(async)] // lists the mounted volumes, and one may not answer
 pub fn get_system_sensor_catalog() -> Vec<String> {
     let cores = std::thread::available_parallelism()
         .map(usize::from)

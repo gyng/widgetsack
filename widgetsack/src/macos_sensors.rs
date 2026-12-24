@@ -132,7 +132,10 @@ fn read_battery() -> Option<Battery> {
         number(&props, key).or_else(|| data.as_ref().and_then(|data| number(data, key)))
     };
     Some(Battery {
-        percent: number(&props, "CurrentCapacity"),
+        percent: percent_of(
+            number(&props, "CurrentCapacity"),
+            number(&props, "MaxCapacity"),
+        ),
         charging: number(&props, "IsCharging") == Some(1),
         on_ac: number(&props, "ExternalConnected") == Some(1),
         minutes: number(&props, "TimeRemaining"),
@@ -141,6 +144,12 @@ fn read_battery() -> Option<Battery> {
         full_mah: either("AppleRawMaxCapacity"),
         remaining_mah: either("AppleRawCurrentCapacity"),
     })
+}
+
+/// PURE SEAM: Apple silicon reports these as percentages (of 100), Intel Macs in mAh.
+fn percent_of(current: Option<i64>, max: Option<i64>) -> Option<i64> {
+    let (current, max) = (current?, max.filter(|max| *max > 0)?);
+    Some((100 * current + max / 2) / max)
 }
 
 /// PURE SEAM: the `battery.*` ids (watts, watt-hours, seconds). `battery.time` is runtime LEFT, so it
@@ -342,6 +351,14 @@ mod tests {
         assert_eq!(scalar(&out, "battery.rate"), Some(-18.0));
         assert_eq!(scalar(&out, "battery.capacity.full"), Some(48.0));
         assert_eq!(scalar(&out, "battery.capacity.remaining"), Some(24.0));
+    }
+
+    #[test]
+    fn battery_percent_is_a_share_of_the_maximum() {
+        assert_eq!(percent_of(Some(87), Some(100)), Some(87));
+        assert_eq!(percent_of(Some(4_505), Some(4_700)), Some(96));
+        assert_eq!(percent_of(Some(50), Some(0)), None);
+        assert_eq!(percent_of(None, Some(100)), None);
     }
 
     #[test]

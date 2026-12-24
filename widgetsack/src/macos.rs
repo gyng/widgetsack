@@ -9,13 +9,15 @@
 //! app while the studio is open.
 
 use objc2::msg_send;
-use objc2::runtime::NSObjectProtocol;
+use objc2::runtime::{AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
     NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSScreen, NSWindow,
     NSWindowCollectionBehavior,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
-use objc2_core_graphics::{CGDisplayModelNumber, CGEvent, CGWindowLevelForKey, CGWindowLevelKey};
+use objc2_core_graphics::{
+    CGDisplayBounds, CGDisplayModelNumber, CGEvent, CGWindowLevelForKey, CGWindowLevelKey,
+};
 use objc2_foundation::{
     MainThreadMarker, NSDataBase64EncodingOptions, NSDictionary, NSError, NSNumber, ns_string,
 };
@@ -84,6 +86,7 @@ pub fn set_activates(window: &WebviewWindow, activates: bool) {
 
 /// Every new webview: give overlays their Spaces behaviour, or bring up the Dock icon for the studio.
 pub fn webview_ready(webview: &Webview) {
+    note_iframe_navigations(webview);
     let app = webview.app_handle();
     let window = app.get_webview_window(webview.label());
     if webview.label() == STUDIO {
@@ -116,6 +119,73 @@ pub fn webview_ready(webview: &Webview) {
         );
     });
     set_activates(&window, false);
+}
+
+thread_local! {
+    static IFRAME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+static DECIDE_NAVIGATION: std::sync::OnceLock<Imp> = std::sync::OnceLock::new();
+type DecideNavigation = unsafe extern "C-unwind" fn(
+    *mut AnyObject,
+    Sel,
+    *mut AnyObject,
+    *mut AnyObject,
+    *mut AnyObject,
+);
+
+/// Whether the navigation being decided right now is an iframe's (navguard.rs).
+pub fn deciding_for_iframe() -> bool {
+    IFRAME.get()
+}
+
+/// wry passes on every navigation without saying which frame it is for. Wrap its delegate method (once:
+/// all webviews share the class) to note that while the original runs.
+fn note_iframe_navigations(webview: &Webview) {
+    unsafe extern "C-unwind" fn decide(
+        this: *mut AnyObject,
+        cmd: Sel,
+        view: *mut AnyObject,
+        action: *mut AnyObject,
+        handler: *mut AnyObject,
+    ) {
+        // SAFETY: WebKit passes a valid WKNavigationAction; its targetFrame is null for a new window,
+        // which counts as top level.
+        let iframe = unsafe {
+            let target: *mut AnyObject = msg_send![action, targetFrame];
+            !target.is_null() && {
+                let main: bool = msg_send![target, isMainFrame];
+                !main
+            }
+        };
+        if let Some(original) = DECIDE_NAVIGATION.get() {
+            let before = IFRAME.replace(iframe);
+            // SAFETY: the implementation this one replaced, so the same signature and arguments.
+            unsafe {
+                let original: DecideNavigation = std::mem::transmute(*original);
+                original(this, cmd, view, action, handler);
+            }
+            IFRAME.set(before);
+        }
+    }
+    let _ = webview.with_webview(|view| {
+        // SAFETY: on the main thread, with the WKWebView alive for this call. The replacement has the
+        // method's signature, and the original is stored before it can be called.
+        unsafe {
+            let view: *mut AnyObject = view.inner().cast();
+            let delegate: *mut AnyObject = msg_send![view, navigationDelegate];
+            let Some(delegate) = delegate.as_ref() else {
+                return;
+            };
+            let method = delegate.class().instance_method(
+                objc2::sel!(webView:decidePolicyForNavigationAction:decisionHandler:),
+            );
+            if let Some(method) = method
+                && DECIDE_NAVIGATION.set(method.implementation()).is_ok()
+            {
+                method.set_implementation(std::mem::transmute::<DecideNavigation, Imp>(decide));
+            }
+        }
+    });
 }
 
 /// Keep a window drawing while other windows cover it. WebKit pauses covered pages, and an agent works
@@ -256,8 +326,8 @@ unsafe extern "C" {
     fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> Option<std::ptr::NonNull<CFUUID>>;
 }
 
-/// The active displays. `gdi` must equal tao's `Monitor.name` ("Monitor #<model>"), which is what the
-/// frontend joins on. `stable` is the UUID macOS itself keys per-display settings on. It is also what
+/// The active displays. tao names them "Monitor #<model>", the same for two of one model, so `gdi` adds
+/// where the display is; the frontend does the same to tao's names (monitorKey.ts `placedName`). `stable` is the UUID macOS itself keys per-display settings on. It is also what
 /// makes a secondary overlay possible at all: tao's name has characters a window label can't.
 pub fn displays() -> Vec<DisplayName> {
     let Some(mtm) = MainThreadMarker::new() else {
@@ -273,7 +343,15 @@ pub fn displays() -> Vec<DisplayName> {
                 .ok()?;
             let id = number.unsignedIntValue();
             Some(DisplayName {
-                gdi: format!("Monitor #{}", CGDisplayModelNumber(id)),
+                gdi: {
+                    let at = CGDisplayBounds(id).origin;
+                    format!(
+                        "Monitor #{}@{},{}",
+                        CGDisplayModelNumber(id),
+                        at.x.round() as i64,
+                        at.y.round() as i64
+                    )
+                },
                 friendly: screen.localizedName().to_string(),
                 stable: display_uuid(id).unwrap_or_default(),
             })
