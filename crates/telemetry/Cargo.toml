@@ -26,7 +26,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "nat
 rumqttc = { version = "0.25", default-features = false, features = ["use-native-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-sysinfo = "0.39"
+sysinfo = "0.40"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros", "net"] }
 # HA WebSocket stream. native-tls handles wss:// (valid certs transparently via connect_async;
 # self-signed via connect_async_tls_with_config with an explicit insecure connector).

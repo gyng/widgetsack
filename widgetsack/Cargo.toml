@@ -22,7 +22,7 @@ futures-util = "0.3"
 # OS CSPRNG for the agent-control server's per-launch auth token (no NASM/cmake).
 # Already in the dependency tree transitively.
 getrandom = "0.4"
-notify = "8"
+notify = "9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream", "multipart"] }
 serde_json = "1.0"
 # "rc" lets `Arc<T>`/`Rc<T>` derive Serialize — used to hold album-art bytes behind an Arc so carrying
@@ -34,7 +34,7 @@ serde = { version = "1.0", features = ["derive", "rc"] }
 # for real audio). Pure Rust, SIMD-accelerated, cross-platform — the DSP seams in audio.rs are
 # unit-tested on any OS even though capture (wasapi) is Windows-only.
 realfft = "3"
-sysinfo = "0.39"
+sysinfo = "0.40"
 # macos-private-api: transparent windows on macOS (no effect elsewhere). It must match
 # `macOSPrivateApi` in tauri.conf.json, which the Tauri build script checks on every platform.
 tauri = { version = "2", features = ["devtools", "macos-private-api", "protocol-asset", "tray-icon"] }

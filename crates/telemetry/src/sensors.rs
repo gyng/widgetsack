@@ -767,6 +767,7 @@ pub fn catalog() -> Vec<String> {
     };
     #[cfg(not(windows))]
     let drives: Vec<String> = sysinfo::Disks::new_with_refreshed_list()
+        .expect(SUPPORTED)
         .iter()
         .filter_map(shown_disk)
         .collect();
@@ -884,6 +885,8 @@ fn is_wifi_id(id: &str) -> bool {
     id.starts_with("net.wifi")
 }
 
+const SUPPORTED: &str = "sysinfo supports this system";
+
 /// Poll system sensors on an interval and emit a `telemetry` batch each tick.
 ///
 /// Cheap, always-on sensors (CPU usage + per-core, memory, swap, network, host counts/uptime) emit
@@ -893,11 +896,12 @@ fn is_wifi_id(id: &str) -> bool {
 /// primes it. NVML is optional: if init fails (no NVIDIA driver) GPU sensors are skipped without
 /// erroring. Runs until the app exits.
 pub async fn run(t: Telemetry) {
-    let mut sys = System::new();
+    // sysinfo fails only on systems it doesn't support at all.
+    let mut sys = System::new().expect(SUPPORTED);
     sys.refresh_cpu_all(); // primes usage + frequency, and loads static CPU info (brand)
     sys.refresh_memory();
-    let networks = Networks::new_with_refreshed_list();
-    let disks = Disks::new_with_refreshed_list();
+    let networks = Networks::new_with_refreshed_list().expect(SUPPORTED);
+    let disks = Disks::new_with_refreshed_list().expect(SUPPORTED);
 
     // Static host facts, read once.
     let cpu_brand = sys
@@ -906,7 +910,7 @@ pub async fn run(t: Telemetry) {
         .map(|c| c.brand().trim().to_string())
         .filter(|s| !s.is_empty());
     let logical_cores = sys.cpus().len();
-    let physical_cores = System::physical_core_count();
+    let physical_cores = System::physical_core_count().ok();
     let core_map = thread_cores(
         &core_masks(logical_cores, physical_cores.unwrap_or(0)),
         logical_cores,
@@ -1119,9 +1123,11 @@ impl Sampler {
             SensorSample::scalar("net.total", ts, rate_per_sec(down + up, net_ms)),
             SensorSample::scalar("net.down.total", ts, down_total as f64),
             SensorSample::scalar("net.up.total", ts, up_total as f64),
-            // Host
-            SensorSample::scalar("host.uptime", ts, System::uptime() as f64),
         ];
+
+        if let Ok(uptime) = System::uptime() {
+            batch.push(SensorSample::scalar("host.uptime", ts, uptime as f64));
+        }
 
         if let Some(p) = physical_cores {
             batch.push(SensorSample::scalar("cpu.cores.physical", ts, p as f64));
@@ -1141,7 +1147,7 @@ impl Sampler {
             batch.push(SensorSample::scalar(
                 core_sensor_id(i),
                 ts,
-                f64::from(cpu.cpu_usage()),
+                f64::from(cpu.usage()),
             ));
         }
 
@@ -1300,7 +1306,7 @@ impl Sampler {
         if want_disks || want_disk_io {
             let _t = timings.start("sensors.disk");
             disks.refresh(true);
-            for disk in disks.list() {
+            for disk in disks.iter() {
                 let Some(letter) = shown_disk(disk) else {
                     continue;
                 };

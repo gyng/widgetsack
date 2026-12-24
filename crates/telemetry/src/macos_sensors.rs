@@ -321,7 +321,7 @@ mod tests {
     #[test]
     #[ignore = "prints this Mac's mounted volumes"]
     fn print_disk_images() {
-        for disk in sysinfo::Disks::new_with_refreshed_list().list() {
+        for disk in sysinfo::Disks::new_with_refreshed_list().unwrap().iter() {
             let start = std::time::Instant::now();
             let image = is_disk_image(disk.mount_point());
             println!(

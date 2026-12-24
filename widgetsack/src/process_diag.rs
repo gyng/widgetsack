@@ -19,7 +19,7 @@ pub struct ProcDiag(pub Mutex<System>);
 
 impl Default for ProcDiag {
     fn default() -> Self {
-        let mut sys = System::new();
+        let mut sys = System::new().expect("sysinfo supports this system");
         sys.refresh_cpu_all(); // populate cpus() for the core count used below
         ProcDiag(Mutex::new(sys))
     }
@@ -36,7 +36,7 @@ pub struct ProcessDiag {
     pub cpu_percent: f64,
     /// Resident set size (physical memory) in bytes.
     pub mem_bytes: u64,
-    /// sysinfo's `virtual_memory()` in bytes. On Windows (sysinfo 0.39) this is the private commit
+    /// sysinfo's `virtual_memory()` in bytes. On Windows (since sysinfo 0.39) this is the private commit
     /// charge (`PrivateUsage`), not the reserved address-space size it reported before.
     pub virtual_bytes: u64,
     /// Seconds this process has been running.
