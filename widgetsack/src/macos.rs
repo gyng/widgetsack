@@ -8,13 +8,17 @@
 //! DOCK. The app is an accessory (no Dock icon, no menu bar) while only overlays exist, and a regular
 //! app while the studio is open.
 
+use std::collections::HashMap;
+
 use objc2::msg_send;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, Imp, NSObjectProtocol, Sel};
+use objc2::runtime::{AnyClass, AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplicationActivationOptions, NSBitmapImageFileType, NSBitmapImageRep, NSFont,
-    NSFontWeightRegular, NSImage, NSRunningApplication, NSScreen, NSStatusItem, NSWindow,
-    NSWindowCollectionBehavior, NSWorkspace,
+    NSFontWeightRegular, NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSRunningApplication,
+    NSScreen, NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode,
+    NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
@@ -26,6 +30,7 @@ use objc2_foundation::{
 use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 use tauri::{ActivationPolicy, AppHandle, Manager, Webview, WebviewWindow};
 
+use crate::command::windows::GlassPane;
 use crate::display::DisplayName;
 use widgetsack_core::log;
 
@@ -126,6 +131,66 @@ pub fn return_keyboard() {
     {
         app.activateWithOptions(NSApplicationActivationOptions::empty());
     }
+}
+
+thread_local! {
+    /// The glass behind each window's page, by window label. Only the main thread touches it.
+    static GLASS: std::cell::RefCell<HashMap<String, Vec<Retained<NSGlassEffectView>>>> =
+        std::cell::RefCell::default();
+}
+
+/// Show exactly these panes of macOS's own glass under the page, reusing those already there. False
+/// before macOS 26, which has none.
+pub fn set_glass(window: &WebviewWindow, panes: Vec<GlassPane>) -> bool {
+    if AnyClass::get(c"NSGlassEffectView").is_none() {
+        return false;
+    }
+    let label = window.label().to_string();
+    let _ = window.with_webview(move |view| {
+        // SAFETY: on the main thread, with the WKWebView Tauri keeps alive for this call.
+        let page: &WKWebView = unsafe { &*view.inner().cast() };
+        let (Some(mtm), Some(parent)) = (MainThreadMarker::new(), unsafe { page.superview() })
+        else {
+            return;
+        };
+        GLASS.with_borrow_mut(|windows| {
+            let shown = windows.entry(label).or_default();
+            for extra in shown.drain(panes.len().min(shown.len())..) {
+                extra.removeFromSuperview();
+            }
+            for (i, pane) in panes.iter().enumerate() {
+                if i == shown.len() {
+                    let glass = NSGlassEffectView::new(mtm);
+                    glass.setContentView(Some(&NSView::new(mtm)));
+                    parent.addSubview_positioned_relativeTo(
+                        &glass,
+                        NSWindowOrderingMode::Below,
+                        Some(page),
+                    );
+                    shown.push(glass);
+                }
+                let glass = &shown[i];
+                let rect = CGRect::new(CGPoint::new(pane.x, pane.y), CGSize::new(pane.w, pane.h));
+                glass.setFrame(page.convertRect_toView(rect, Some(&parent)));
+                glass.setCornerRadius(pane.radius);
+                glass.setStyle(if pane.clear {
+                    NSGlassEffectViewStyle::Clear
+                } else {
+                    NSGlassEffectViewStyle::Regular
+                });
+                // SAFETY: AppKit's own constant names.
+                let look = unsafe {
+                    if pane.dark {
+                        NSAppearanceNameDarkAqua
+                    } else {
+                        NSAppearanceNameAqua
+                    }
+                };
+                glass.setAppearance(NSAppearance::appearanceNamed(look).as_deref());
+            }
+        });
+    });
+    true
 }
 
 /// Every new webview: give overlays their Spaces behaviour, or bring up the Dock icon for the studio.
@@ -345,6 +410,7 @@ pub fn install_menu(app: &tauri::App) -> tauri::Result<()> {
 }
 
 pub fn window_destroyed(app: &AppHandle, label: &str) {
+    GLASS.with_borrow_mut(|windows| windows.remove(label));
     if label == STUDIO {
         set_policy(app, ActivationPolicy::Accessory);
     }

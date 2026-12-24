@@ -27,6 +27,7 @@ export const DEFAULT_TOKENS: Tokens = {
 	'--np-font-display': "'Bahnschrift', 'Arial Narrow', sans-serif",
 	'--np-radius': '2px',
 	'--np-widget-bg': 'transparent',
+	'--np-glass': 'none', // 'regular' | 'clear' (core/glass.ts)
 	'--np-widget-shadow': 'none',
 	'--np-gap': '4px',
 	'--np-text-caption': '12px',

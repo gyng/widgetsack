@@ -434,6 +434,7 @@ async fn main() -> Result<(), ()> {
             command::windows::open_devtools_for,
             command::windows::set_window_interactive,
             command::windows::set_overlay_focusable,
+            command::windows::set_glass,
             command::windows::rescue_windows,
             command::windows::toggle_overlay_edit,
             command::windows::get_overlay_edit,

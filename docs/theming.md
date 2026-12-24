@@ -45,6 +45,9 @@ The themes in the **GPU** group use the graphics card, and more battery.
 - **Vectorscope GPU** and **Overdrive GPU** draw the widgets themselves as beams of light.
 - **Static glass**, **Frosted glass** and **Liquid glass** put a pane of glass over your wallpaper behind
   each widget.
+- For glass behind only some widgets, use **Appearance**, **Glass** on the widget or group, with any theme.
+  From macOS 26 the desktop shows Apple's own glass there, so it matches the widgets that come with macOS.
+  Elsewhere, over a wallpaper set in Widgetsack, and in Studio, Widgetsack draws the glass itself.
 
 Themes marked **Always moving** draw all the time. The glass themes draw only when a widget, the picture or
 a setting changes. Vectorscope GPU draws only while a reading or its trail changes.
@@ -127,6 +130,7 @@ Set only the values you want to change. Other tokens keep the defaults below.
 | `--np-font-display` | `'Bahnschrift', 'Arial Narrow', sans-serif` | Display font family (large numerals and headings). |
 | `--np-radius` | `2px` | Widget corner radius. |
 | `--np-widget-bg` | `transparent` | Optional common widget surface, controlled by design style presets. |
+| `--np-glass` | `none` | Glass behind the widget: `regular`, `clear` or `none`. |
 | `--np-widget-shadow` | `none` | Common widget inset border and shadow; none in Transparent style. |
 | `--np-gap` | `4px` | Default gap between elements inside a widget. |
 | `--np-text-caption` | `12px` | Supporting widget text size (labels, units, metadata). |

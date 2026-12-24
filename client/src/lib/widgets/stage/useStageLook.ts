@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 import type { BackgroundSpec, Library, MonitorLayout } from '../../core/layoutTree';
 import { DEFAULT_THEME_CSS } from '../../core/builtinThemes';
 import { readEffect, type Effect } from '../../core/effect';
+import { glassEffect, glassIn, type GlassStyle } from '../../core/glass';
 import { pictureFor, type Picture } from '../../core/effectScene';
 import { assembleStyles } from '../../core/style';
 import { composeTheme } from '../../core/themeOptions';
@@ -24,6 +25,8 @@ type Options = {
 	prefs: Pick<OverlayPrefs, 'gpuFps' | 'gpuScale'>;
 	/** False on an overlay above other windows, where a full background would cover the user's apps. */
 	showBackground: boolean;
+	/** The window puts the system's own glass behind widgets, unless a wallpaper would cover it. */
+	nativeGlass?: boolean;
 	/** The theme editor is open: draw its draft instead of the theme's own effect, if it has one. */
 	trial?: { effect: Effect | null };
 };
@@ -38,6 +41,10 @@ export type StageLook = {
 	/** wallpapers/ filename → asset URL ('' until resolved). */
 	resolveWallpaper: (name: string) => string;
 	gpu: GpuView | null;
+	/** Glass behind single widgets that has to be drawn here. */
+	glass: GpuView[];
+	/** Some widget wants the window's own glass. */
+	nativeGlass: boolean;
 	/** What an effect falls on: null = none can be read, undefined = not known yet. */
 	picture: Picture | null | undefined;
 };
@@ -50,6 +57,7 @@ export function useStageLook({
 	tokenOverrides,
 	prefs: { gpuFps, gpuScale },
 	showBackground,
+	nativeGlass = false,
 	trial
 }: Options): StageLook {
 	const tokenCss = useMemo(
@@ -91,8 +99,11 @@ export function useStageLook({
 		const css = `${composedTheme}\n${tokenCss}`;
 		return { shader: shaderOf(css), own: readEffect(css) };
 	}, [composedTheme, tokenCss]);
+	const kinds = useMemo(() => glassIn(styleCss), [styleCss]);
+	const native = nativeGlass && !(showBackground && background?.src);
+	const drawn = kinds.length > 0 && !native && showBackground;
 	const effect = trial?.effect ?? own;
-	const desktop = useDesktopPicture(showBackground && (!!effect || !!trial));
+	const desktop = useDesktopPicture(showBackground && (!!effect || !!trial || drawn));
 	const picture = useMemo(
 		() => pictureFor(background, resolveWallpaper, desktop),
 		[background, resolveWallpaper, desktop]
@@ -104,6 +115,19 @@ export function useStageLook({
 		return shader && shader !== 'custom' ? { kind: shader, limits } : null;
 	}, [effect, gpuFps, gpuScale, picture, shader, showBackground]);
 
+	const glass = useMemo(
+		(): GpuView[] =>
+			(drawn ? kinds : []).map((style: GlassStyle) => ({
+				kind: 'custom',
+				effect: glassEffect(style),
+				limits: { fps: gpuFps, scale: gpuScale },
+				picture,
+				glass: style
+			})),
+		[drawn, kinds, gpuFps, gpuScale, picture]
+	);
+	const wantsNative = native && kinds.length > 0;
+
 	return useMemo(
 		() => ({
 			styleCss,
@@ -111,8 +135,20 @@ export function useStageLook({
 			background: showBackground ? background : undefined,
 			resolveWallpaper,
 			gpu,
+			glass,
+			nativeGlass: wantsNative,
 			picture
 		}),
-		[styleCss, composedTheme, showBackground, background, resolveWallpaper, gpu, picture]
+		[
+			styleCss,
+			composedTheme,
+			showBackground,
+			background,
+			resolveWallpaper,
+			gpu,
+			glass,
+			wantsNative,
+			picture
+		]
 	);
 }

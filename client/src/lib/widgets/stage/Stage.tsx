@@ -203,6 +203,13 @@ function Stage({
 			<div ref={worldRef} className={view ? 'world scaled' : 'world'} style={view}>
 				<BackgroundLayer spec={look.background} resolveSrc={look.resolveWallpaper} />
 				{look.gpu && <GpuLayer {...look.gpu} solid={solid && !!look.picture} />}
+				{look.glass.map((view, i) => (
+					<GpuLayer
+						key={view.kind === 'custom' ? view.glass : view.kind}
+						{...view}
+						solid={solid && !!look.picture && !look.gpu && i === 0}
+					/>
+				))}
 				{children}
 				{/* The flow tree, laid out by the browser. The world stays window-filling, so that measured
 				    rects have a stable origin (monitor-local, for click-through). */}

@@ -17,11 +17,13 @@ import {
 	type Picture,
 	type Tone
 } from '../../core/effectScene';
+import { GLASS_CORNER, GLASS_MARGIN, type GlassStyle } from '../../core/glass';
 import { drawSize, effectScale, type GpuLimits } from '../../core/gpuLimits';
 import { currentWindowLabel } from '../../bridge/studioWindow';
 import { useTelemetryHub } from '../telemetryContext';
 import { EffectRenderer, type EffectFrame } from './effectRenderer';
 import { beginTrial, endTrial, failEffect, reportTrouble } from './effectState';
+import { glassItems } from './glassItems';
 import { frameLoop } from './frameLoop';
 import { loadPicture, paintPicture, samplePicture, type LoadedPicture } from './picture';
 import { registerStill } from './stills';
@@ -47,6 +49,8 @@ type Settings = {
 export type EffectLayerProps = Settings & {
 	/** null = can't be read, undefined = not known yet. */
 	picture: Picture | null | undefined;
+	/** Draw only behind the widgets with this glass, and leave the look of the page to its theme. */
+	glass?: GlassStyle;
 };
 
 /** The boxes that count: the outermost group around each widget, else the widget itself. */
@@ -62,7 +66,7 @@ function boxesIn(root: Element): Element[] {
 	return [...found];
 }
 
-export default function EffectLayer({ effect, limits, picture, solid }: EffectLayerProps) {
+export default function EffectLayer({ effect, limits, picture, solid, glass }: EffectLayerProps) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	const hub = useTelemetryHub();
 	const first = useRef(effect);
@@ -77,6 +81,7 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 		const root = canvas.parentElement!;
 		const label = currentWindowLabel();
 		const { hash, sensors } = first.current;
+		let darkGlass = true;
 		let renderer: EffectRenderer;
 		beginTrial(label, hash);
 		try {
@@ -119,18 +124,25 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 			if (!view.width || !view.height) return false;
 			// Studio shows the stage zoomed out; back to the stage's own pixels.
 			const k = canvas.clientWidth / view.width;
-			const found = boxesIn(root).map((el): Box => {
-				const r = el.getBoundingClientRect();
-				return {
-					x: (r.left - view.left) * k,
-					y: (r.top - view.top) * k,
-					w: r.width * k,
-					h: r.height * k
-				};
-			});
+			const items = glass ? glassItems(root).filter(({ style }) => style === glass) : null;
+			const dark = items?.[0]?.dark ?? true;
+			const toned = dark !== darkGlass;
+			darkGlass = dark;
+			const onPage = items?.map(({ box }) => new DOMRect(box.x, box.y, box.w, box.h));
+			const found = (onPage ?? boxesIn(root).map((el) => el.getBoundingClientRect())).map(
+				(r): Box => {
+					return {
+						x: (r.left - view.left) * k,
+						y: (r.top - view.top) * k,
+						w: r.width * k,
+						h: r.height * k
+					};
+				}
+			);
 			const next = effectBoxes(found, settings!.effect.merged);
-			if (widgets && sameBoxes(next, widgets)) return false;
+			if (widgets && sameBoxes(next, widgets)) return toned;
 			widgets = next;
+			if (glass) return true;
 			tone = sample ? toneFor(brightnessUnder(sample, COLS, ROWS, shares(widgets)), tone) : null;
 			setTone(owner, tone);
 			return true;
@@ -165,10 +177,13 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 			frame = {
 				time: still ? 100 : effectTime(clock.getTime()),
 				hour: clock.getHours() + clock.getMinutes() / 60,
-				light: tone === 'light',
+				light: glass ? !darkGlass : tone === 'light',
 				solid,
 				width: cw,
-				corner: radius('--np-effect-corner') || radius('--np-radius') || 0,
+				// The shader adds half its margin to the corner.
+				corner: glass
+					? GLASS_CORNER - GLASS_MARGIN / 2
+					: radius('--np-effect-corner') || radius('--np-radius') || 0,
 				pointer,
 				widgets: shares(widgets ?? []),
 				room: roomAround(widgets ?? [], cw, ch),
@@ -189,7 +204,7 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 					slow(ms);
 					return false;
 				}
-				root.dataset.shader = 'custom';
+				if (!glass) root.dataset.shader = 'custom';
 			}
 			if (now - timedAt < TIME_EVERY) renderer.draw(frame, w, h);
 			else {
@@ -283,15 +298,18 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 			for (const release of releases) release();
 			for (const [target, name, listener] of events) target.removeEventListener(name, listener);
 			setTone(owner, null);
-			delete root.dataset.shader;
+			if (!glass) delete root.dataset.shader;
 		}
 		return () => {
 			stop();
 			renderer.dispose();
 		};
-	}, [hub]);
+	}, [hub, glass]);
 
-	useEffect(() => layer.current?.update({ limits, solid, effect }), [hub, limits, solid, effect]);
+	useEffect(
+		() => layer.current?.update({ limits, solid, effect }),
+		[hub, glass, limits, solid, effect]
+	);
 	useEffect(() => {
 		if (picture === undefined) return;
 		let stale = false;
@@ -301,6 +319,6 @@ export default function EffectLayer({ effect, limits, picture, solid }: EffectLa
 		return () => {
 			stale = true;
 		};
-	}, [hub, picture]);
+	}, [hub, glass, picture]);
 	return <canvas ref={ref} className="shader-layer" aria-hidden="true" />;
 }

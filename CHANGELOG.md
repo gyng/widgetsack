@@ -33,6 +33,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - A **GPU** group in Themes: **Vectorscope GPU** and **Overdrive GPU** draw the widgets with shaders, and
   **Static glass**, **Frosted glass** and **Liquid glass** put a pane of glass over your wallpaper behind
   each widget. All show their plain look when the graphics card can't be used.
+- **Glass**, under **Appearance**, puts a pane of glass behind one widget or group, with any theme. On
+  macOS 26 and later the desktop shows Apple's own glass, to match the widgets that come with macOS.
 - **GPU effects frame rate** and **GPU effects resolution** in Settings limit the power that GPU themes use.
 - Write your own GPU effect for a theme: **Add effect** in the theme editor shows it on the canvas as you
   type, with errors at their lines and the time a frame takes. An agent can write one over MCP.

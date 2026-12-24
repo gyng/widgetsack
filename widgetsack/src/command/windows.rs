@@ -196,6 +196,32 @@ pub fn set_overlay_focusable(
     Ok(())
 }
 
+/// Show exactly these panes of the system's own glass behind the calling window's page. False where
+/// there is no such glass: before macOS 26, and on Windows.
+#[tauri::command]
+pub fn set_glass(window: tauri::WebviewWindow, panes: Vec<GlassPane>) -> bool {
+    #[cfg(target_os = "macos")]
+    return crate::macos::set_glass(&window, panes);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, panes);
+        false
+    }
+}
+
+/// A pane in CSS pixels from the window's top left. Mirrors GlassPane in core/glass.ts.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub struct GlassPane {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub radius: f64,
+    pub clear: bool,
+    pub dark: bool,
+}
+
 /// Toggle whole-window click-through for the window with `label`. `interactive = true` drops
 /// click-through (and brings the window forward so you can actually click it — e.g. a crashed overlay's
 /// "Reload" page); `false` restores it. No-op if the label is unknown.

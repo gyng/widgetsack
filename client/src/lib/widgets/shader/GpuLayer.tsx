@@ -2,6 +2,7 @@
 import { lazy, Suspense } from 'react';
 import type { Effect } from '../../core/effect';
 import type { Picture } from '../../core/effectScene';
+import type { GlassStyle } from '../../core/glass';
 import type { GpuLimits } from '../../core/gpuLimits';
 import type { TraceKind } from '../../core/traceScene';
 import { currentWindowLabel } from '../../bridge/studioWindow';
@@ -21,6 +22,8 @@ export type GpuView = { limits: GpuLimits } & (
 			effect: Effect;
 			/** The picture under the effect: null = none can be read, undefined = not known yet. */
 			picture: Picture | null | undefined;
+			/** Only behind the widgets with this glass. */
+			glass?: GlassStyle;
 	  }
 );
 type Props = GpuView & {
@@ -45,6 +48,7 @@ export default function GpuLayer({ solid, ...view }: Props) {
 					limits={view.limits}
 					picture={view.picture}
 					solid={solid}
+					glass={view.glass}
 				/>
 			) : (
 				<TraceLayer key={id} kind={view.kind} limits={view.limits} />

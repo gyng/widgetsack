@@ -112,6 +112,8 @@ export const COMMANDS = {
 	setOverlayWallpaper: 'set_overlay_wallpaper',
 	setOverlayDesktop: 'set_overlay_desktop',
 	setOverlayFocusable: 'set_overlay_focusable',
+	// macOS's own glass behind widgets (macos.rs; bridge/glass.ts)
+	setGlass: 'set_glass',
 	// the desktop picture as a texture (desktop_picture.rs; bridge/desktopPicture.ts)
 	desktopPicture: 'desktop_picture',
 	watchDesktopPicture: 'watch_desktop_picture',

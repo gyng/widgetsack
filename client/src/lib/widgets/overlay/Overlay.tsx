@@ -17,6 +17,7 @@ import { toggleOverlayEdit } from '../../bridge/editMode';
 import { currentWindowLabel } from '../../bridge/studioWindow';
 import { DEFAULT_MONITOR, type Rect } from '../../core/layout';
 import { monitorHasWidgets, type Leaf } from '../../core/layoutTree';
+import { isMacWebview } from '../../core/platform';
 import { starterWidgets } from '../../core/starterPack';
 import { createTelemetryHub } from '../../core/telemetry';
 import {
@@ -43,6 +44,7 @@ import { TelemetryHubContext } from '../telemetryContext';
 import { useWindowDiagnostics } from '../useWindowDiagnostics';
 import { useOverlayInit } from './useOverlayInit';
 import { insetVars } from './overlayPresentation';
+import { useNativeGlass } from './useNativeGlass';
 import { useOverlayWindow } from './useOverlayWindow';
 
 const OverlayEditor = lazy(() => import('./OverlayEditor'));
@@ -128,6 +130,7 @@ export default function Overlay() {
 		workArea,
 		conditionsActive: !editMode
 	});
+	const [nativeGlass, setNativeGlass] = useState(() => isMacWebview(navigator.userAgent));
 	const look = useStageLook({
 		monitor,
 		library,
@@ -135,7 +138,14 @@ export default function Overlay() {
 		themeCss,
 		tokenOverrides,
 		prefs,
-		showBackground: prefs.overlayLayer !== 'top'
+		showBackground: prefs.overlayLayer !== 'top',
+		nativeGlass
+	});
+	useNativeGlass({
+		on: look.nativeGlass,
+		editMode,
+		worldRef,
+		onMissing: useCallback(() => setNativeGlass(false), [])
 	});
 
 	// --- the window --------------------------------------------------------------------------------

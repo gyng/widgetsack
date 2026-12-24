@@ -1,5 +1,5 @@
 import { expect as base, test, type Page } from '@playwright/test';
-import { gotoStudio, mcpClient, openSection } from './helpers';
+import { addWidget, gotoStudio, mcpClient, openPart, openSection, properties } from './helpers';
 
 // Compiling a shader without a graphics card can take many seconds on a busy machine.
 const expect = base.configure({ timeout: 30_000 });
@@ -83,6 +83,22 @@ test('an agent writes an effect: errors by line, then drawn, then gone', async (
 	await request('off', 'studio_theme', { theme: 'nord' });
 	await expect(page.locator(stage)).toHaveCount(0);
 	await expect(page.locator('.world')).not.toHaveAttribute('data-shader');
+});
+
+test('one widget sits on glass, and the theme stays as it is', async ({ page }) => {
+	await drawFast(page);
+	await gotoStudio(page);
+	await addWidget(page, 'Clock');
+	await openPart(properties(page), /Appearance/);
+	const pick = async (kind: string) => {
+		await properties(page).getByRole('combobox', { name: 'Glass' }).click();
+		await page.getByRole('option', { name: kind }).click();
+	};
+	await pick('Clear');
+	await expect(page.locator(stage)).toHaveCount(1);
+	await expect(world(page)).not.toHaveAttribute('data-shader');
+	await pick('Off');
+	await expect(page.locator(stage)).toHaveCount(0);
 });
 
 test('a person edits an effect in the theme editor', async ({ page }) => {

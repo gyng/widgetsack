@@ -336,3 +336,8 @@
 .canvas .widget[data-presentation='minimal'] [data-part='label'] {
 	display: none;
 }
+
+/* Nothing here has columns: this only turns --np-fg into a color that glassItems.ts can read. */
+[data-w] {
+	column-rule-color: var(--np-fg);
+}
