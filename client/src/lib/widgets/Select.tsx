@@ -236,7 +236,8 @@ function SelectCombobox({
 		getInputProps,
 		getToggleButtonProps,
 		getItemProps,
-		openMenu
+		openMenu,
+		closeMenu
 	} = useCombobox<SelectOption>({
 		items,
 		inputValue,
@@ -286,6 +287,14 @@ function SelectCombobox({
 		if (next !== value) onChange(next);
 	};
 
+	// Enter takes the first match. It is not highlighted while typing, as leaving the field would then
+	// pick it too.
+	const pickFirst = (): void => {
+		if (!isOpen || highlightedIndex >= 0 || !query || !items.length) return;
+		onChange(items[0].value);
+		closeMenu();
+	};
+
 	// On close, a non-custom combobox with stray filter text snaps back to the selected label. Runs on
 	// the open→close transition only (store-previous idiom), during render rather than in an effect.
 	const [prevOpen, setPrevOpen] = useState(isOpen);
@@ -332,7 +341,11 @@ function SelectCombobox({
 									if (e.key === 'Enter') commitTyped();
 									else if (e.key === 'Escape') typedDirty.current = false;
 								}
-							: undefined
+							: allowCustom
+								? undefined
+								: (e) => {
+										if (e.key === 'Enter') pickFirst();
+									}
 					}
 				/>
 				<button

@@ -70,6 +70,21 @@ describe('Select (combobox variant: typeahead)', () => {
 		expect(onChange).toHaveBeenCalledWith('s.7');
 	});
 
+	it('Enter picks the first match while typing; without a search it picks nothing', () => {
+		const onChange = vi.fn();
+		render(<Select value="" options={SENSORS} onChange={onChange} />);
+		const input = screen.getByRole('combobox');
+		fireEvent.click(input);
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(onChange).not.toHaveBeenCalled();
+		fireEvent.click(input);
+		fireEvent.change(input, { target: { value: 'sensor 1' } });
+		fireEvent.keyDown(input, { key: 'a' });
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(onChange).toHaveBeenCalledExactlyOnceWith('s.1');
+		expect(input).toHaveAttribute('aria-expanded', 'false');
+	});
+
 	it('opens the menu on a plain click of the input (not just the ▾ caret)', () => {
 		const onChange = vi.fn();
 		render(<Select value="" options={SENSORS} onChange={onChange} searchable />);

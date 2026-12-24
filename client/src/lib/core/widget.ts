@@ -77,7 +77,9 @@ export type ConfigField =
 	// inspector renders MonitorSourcesEditor (it detects inputs via a Tauri command — studio-only).
 	| ({ key: string; label: string; kind: 'monitorSources' } & FieldMeta)
 	| ({ key: string; label: string; kind: 'usageProviders' } & FieldMeta)
-	// The rows of a Readings widget (core/readings.ts).
+	// Up to `max` sensors, stored as comma-separated ids (core/sensorList.ts `sensorList`).
+	| ({ key: string; label: string; kind: 'sensors'; max: number } & FieldMeta)
+	// The readings of a Readings widget (core/readings.ts).
 	| ({ key: string; label: string; kind: 'readings' } & FieldMeta);
 
 export type SensorKind = 'scalar' | 'series' | 'text' | 'json' | 'none';

@@ -39,11 +39,22 @@ beforeEach(() => {
 	localStorage.clear();
 });
 
-it('edits the rows of a Readings widget', () => {
+it('edits the readings of a Readings widget', () => {
 	show({ key: 'rows', label: 'Rows', kind: 'readings' }, { rows: [{ id: 'a', show: 'cores' }] });
 	fireEvent.click(screen.getByRole('button', { name: /^CPU cores/ }));
-	fireEvent.click(screen.getByRole('button', { name: 'Remove row' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Remove reading' }));
 	expect(patched()).toEqual({ rows: [] });
+});
+
+it('edits a list of sensors as the text it is stored as', () => {
+	show(
+		{ key: 'ids', label: 'sensors', kind: 'sensors', max: 8 },
+		{ ids: 'cpu.total,gpu.util' },
+		{ sensors: ['cpu.total'] }
+	);
+	fireEvent.click(screen.getByRole('button', { name: /^CPU/ }));
+	fireEvent.click(screen.getByRole('button', { name: 'Remove sensor' }));
+	expect(patched()).toEqual({ ids: 'gpu.util' });
 });
 
 describe('typed fields', () => {

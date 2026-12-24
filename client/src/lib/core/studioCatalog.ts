@@ -29,7 +29,7 @@ const LIMIT = 40;
 const TOPICS = ['sensors', 'themes', 'theming', 'templating', 'effects'] as const;
 const short = (value: string | undefined) => value?.split(/(?<=\.)\s/)[0] ?? '';
 
-/** How to write the rows of a Readings widget. `readingProblems` checks them. */
+/** How to write the readings of a Readings widget. `readingProblems` checks them. */
 const READING_GUIDE = {
 	most: MAX_READINGS,
 	show: `required: ${READING_DISPLAYS.join(', ')}. A graph needs a sensor; cores and threads chart every CPU core and read nothing else`,
@@ -42,7 +42,7 @@ const READING_GUIDE = {
 	'warn, alert': 'optional limits that change the color',
 	below: 'true when low values are the problem',
 	color: 'optional CSS color',
-	id: 'optional; keeps a row the same for CSS when rows move',
+	id: 'optional; keeps a reading the same for CSS when readings move',
 	example: [
 		{ show: 'bar', sensor: 'cpu.total', warn: 80, alert: 95 },
 		{ show: 'graph', sensor: 'net.down', label: 'Download' },

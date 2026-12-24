@@ -4,29 +4,29 @@ Open **Layout** in Studio. Select **Add** in the left column, then select a widg
 Select the widget on the canvas to change its settings in the right column.
 See the [widget reference](widgets.md) for all settings.
 
-## Readings: choose your own rows
+## Readings: choose your own values
 
-**Readings** shows the values you pick, one per row.
+**Readings** is a list of readings. A reading is one value: what it is, how it looks, and when it warns you.
 
 1. Add **Readings** from the widget catalog.
-2. Under **Rows**, choose a sensor in **Add a row**. The label, unit and display are filled in for you.
-3. Select a row to change it. Select it again to close it.
-4. Drag a row to move it, or use **Up** and **Down**.
+2. Under **Readings**, choose a sensor in **Add a reading**. The label, unit and display are filled in for you.
+3. Select a reading to change it. Select it again to close it.
+4. Drag a reading to move it, or use **Up** and **Down**.
 
 | Setting | What it does |
 | --- | --- |
 | Show as | A number, bar or graph, or a chart for every CPU core or thread. |
-| Sensor, or **fx** | What the row reads. A [formula](templating.md) can be a number or a bar, but not a graph. |
+| Sensor, or **fx** | What it reads. A [formula](templating.md) can be a number or a bar, but not a graph. |
 | Warn at, Alert at | Change the color at these values. Turn on **Warn below** for values that should stay high. |
 | Format, Unit | How the value is written. |
 | Lowest, Highest | The ends of a bar or graph. |
 
 Under **Appearance**, **Numbers per line** puts numbers that follow each other side by side.
 
-A widget holds up to 24 rows. A row with nothing to read shows "—" and never warns.
+A widget holds up to 24 readings. A reading with nothing to read shows "—" and never warns.
 
-To change the rows of a **System monitor**, select it and choose **Edit rows**. It becomes a Readings widget with
-the same rows. **Undo** turns it back. Other System monitors stay as they are.
+To change what a **System monitor** shows, select it and choose **Edit readings**. It becomes a Readings widget with
+the same readings. **Undo** turns it back. Other System monitors stay as they are.
 
 Older versions of Widgetsack cannot show Readings and draw a placeholder instead.
 
@@ -88,7 +88,8 @@ The widget shows an error if it cannot save tasks.
 
 ## Sensor History
 
-Enter up to eight numeric sensor IDs, separated by commas.
+Under **Sensors**, choose up to eight numeric sensors in **Add a sensor**. Each one is a line.
+Select a sensor to change, move or remove it.
 All lines use the same scale.
 Compare sensors with matching units, such as CPU and GPU percentages.
 

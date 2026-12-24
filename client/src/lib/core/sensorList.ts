@@ -53,3 +53,9 @@ export function groupSensorIds(ids: string[], groupFor: (id: string) => string):
 	);
 	return labels.map((label) => ({ label, ids: buckets.get(label) as string[] }));
 }
+
+/** The sensors in a comma-separated setting: each once, at most `max`. */
+export const sensorList = (value: unknown, max: number): string[] =>
+	[...new Set((typeof value === 'string' ? value : '').split(',').map((id) => id.trim()))]
+		.filter(Boolean)
+		.slice(0, max);

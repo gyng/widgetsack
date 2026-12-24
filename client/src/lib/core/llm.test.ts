@@ -502,7 +502,7 @@ describe('sanitizeAssistantConfig', () => {
 		const bad = rows([{ show: 'cores' }, { show: 'dial', sensor: 'x' }, { show: 'number' }]);
 		expect(bad.config).toEqual({});
 		expect(bad.errors).toEqual([
-			expect.stringMatching(/row 2 needs "show".*row 3 needs a "sensor"/)
+			expect.stringMatching(/reading 2 needs "show".*reading 3 needs a "sensor"/)
 		]);
 	});
 

@@ -16,10 +16,10 @@ it('still exports the palette grouping', () => {
 	expect(groupPalette([{ type: 'a', label: 'A' }])).toHaveLength(1);
 });
 
-describe('Edit rows', () => {
+describe('Edit readings', () => {
 	const system = createWidget('system', 's1');
 	const props = { pane: 'configure' as const, docked: true, workspace: true, widget: system };
-	const button = () => screen.queryByRole('button', { name: 'Edit rows' });
+	const button = () => screen.queryByRole('button', { name: 'Edit readings' });
 
 	it('turns only a System monitor into Readings, in one change', () => {
 		const onOp = vi.fn();

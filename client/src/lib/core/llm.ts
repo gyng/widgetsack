@@ -443,7 +443,7 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			return Array.isArray(value) ? null : 'a macro (a list of actions)';
 		case 'readings': {
 			const problems = readingProblems(value);
-			return problems.length ? `a list of rows: ${problems.join('; ')}` : null;
+			return problems.length ? `a list of readings: ${problems.join('; ')}` : null;
 		}
 		case 'select':
 			// A catalog fills its options at run time, so only a fixed list can be checked.
@@ -451,7 +451,7 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 				? null
 				: `one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}`;
 		default:
-			// text / color / expr / monitorSources all hold a string
+			// text / sensors / color / expr / monitorSources all hold a string
 			return typeof value === 'string' ? null : `a ${field.kind}`;
 	}
 }

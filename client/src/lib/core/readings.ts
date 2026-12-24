@@ -1,5 +1,5 @@
-// The Readings widget: a list of rows, each reading one sensor or formula and choosing how to show it.
-// Rows come from hand-edited files, shared bundles and agents, so everything reads them through
+// The Readings widget: a list of readings. A reading is one value: what it is, how it looks and when
+// it warns. They are stored as `rows`. Rows come from hand-edited files, shared bundles and agents, so everything reads them through
 // `readingRows`. A row it cannot use is skipped, never fatal to the others.
 import { historyLineName } from './dashboard';
 import { formatScalar, guessSensorFormat, guessSensorUnit, SCALAR_FORMATS } from './format';
@@ -73,9 +73,9 @@ export function readingProblems(value: unknown): string[] {
 	if (!Array.isArray(value)) return ['rows must be a list'];
 	const problems = value.flatMap((raw, i) => {
 		const problem = rowProblem(raw);
-		return problem ? [`row ${i + 1} ${problem}`] : [];
+		return problem ? [`reading ${i + 1} ${problem}`] : [];
 	});
-	if (value.length > MAX_READINGS) problems.push(`at most ${MAX_READINGS} rows`);
+	if (value.length > MAX_READINGS) problems.push(`at most ${MAX_READINGS} readings`);
 	return problems;
 }
 
@@ -287,7 +287,7 @@ export const READINGS_META: WidgetMeta = {
 	label: 'Readings',
 	category: 'Meters',
 	description:
-		'Choose your own rows: any sensor or formula, as a number, bar or graph, with warning colors.',
+		'Choose your own readings: any sensor or formula, as a number, bar or graph, with warning colors.',
 	binds: 'none',
 	sensors: (config) =>
 		Object.fromEntries(
@@ -307,7 +307,7 @@ export const READINGS_META: WidgetMeta = {
 	configFields: [
 		{
 			key: 'rows',
-			label: 'Rows',
+			label: 'Readings',
 			kind: 'readings',
 			group: 'Data',
 			help: 'What to show, from top to bottom.'

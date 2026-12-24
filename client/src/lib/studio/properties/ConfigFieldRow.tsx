@@ -13,6 +13,7 @@ import { Action, Field, Input, Label, Switch, TextArea } from '../kit';
 import { differs } from './dirty';
 import FormulaRow, { type Formula } from './FormulaRow';
 import ReadingsEditor from './ReadingsEditor';
+import SensorsEditor from './SensorsEditor';
 import { optionLabel, sentence, textOf } from './text';
 
 type Device = { id: string; name: string };
@@ -110,6 +111,15 @@ export default function ConfigFieldRow({
 						value={value}
 						options={context.sensorChoices}
 						onChange={(next, typed) => setConfig(key, next, typed)}
+					/>
+				);
+			case 'sensors':
+				return block(
+					<SensorsEditor
+						value={text}
+						max={field.max}
+						options={context.sensorChoices}
+						onChange={(next) => setConfig(key, next)}
 					/>
 				);
 			case 'monitorSources':

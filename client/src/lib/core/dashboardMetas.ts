@@ -1,5 +1,9 @@
 import type { WidgetMeta } from './widget';
+import { sensorList } from './sensorList';
 import { alertRules, boundedNumber } from './dashboard';
+/** One color each. */
+const MAX_HISTORY_LINES = 8;
+
 export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'alerts',
@@ -183,10 +187,12 @@ export const dashboardMetas: WidgetMeta[] = [
 			},
 			{
 				key: 'sensorIds',
-				label: 'sensor IDs',
-				kind: 'text',
+				label: 'sensors',
+				kind: 'sensors',
+				max: MAX_HISTORY_LINES,
 				group: 'Data',
-				help: 'Comma-separated numeric sensor IDs. Compare sensors with the same units.'
+				help: 'Up to 8 sensors, one line each. Compare sensors with the same units.',
+				details: 'Stored as comma-separated sensor IDs.'
 			},
 			{
 				key: 'seconds',
@@ -248,13 +254,6 @@ export const dashboardMetas: WidgetMeta[] = [
 			}
 		],
 		sensors: (c) =>
-			Object.fromEntries(
-				String(c.sensorIds ?? '')
-					.split(',')
-					.map((s) => s.trim())
-					.filter(Boolean)
-					.slice(0, 8)
-					.map((s) => [s, s])
-			)
+			Object.fromEntries(sensorList(c.sensorIds, MAX_HISTORY_LINES).map((id) => [id, id]))
 	}
 ];

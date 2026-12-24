@@ -30,7 +30,7 @@ function Editor({ initial = START }: { initial?: ReadingRow[] }) {
 }
 const rows = () => changed.mock.lastCall![0];
 const item = (name: RegExp) =>
-	within(screen.getByRole('list', { name: 'Rows' })).getByRole('button', { name });
+	within(screen.getByRole('list', { name: 'Readings' })).getByRole('button', { name });
 const pick = (field: string, option: string) => {
 	fireEvent.click(screen.getByRole('combobox', { name: field }));
 	fireEvent.click(screen.getByText(option, { selector: '.np-select-opt-label' }));
@@ -39,13 +39,13 @@ const type = (field: string, value: string) =>
 	fireEvent.input(screen.getByLabelText(field), { target: { value } });
 
 const color = (value: string) => {
-	fireEvent.change(screen.getByLabelText('Row color'), { target: { value } });
-	fireEvent.blur(screen.getByLabelText('Row color'));
+	fireEvent.change(screen.getByLabelText('Reading color'), { target: { value } });
+	fireEvent.blur(screen.getByLabelText('Reading color'));
 };
 
 beforeEach(() => changed.mockClear());
 
-it('lists each row with what it reads now', async () => {
+it('lists each reading with what it reads now', async () => {
 	await initFormulaEngine();
 	const hub = createTelemetryHub();
 	render(
@@ -60,7 +60,7 @@ it('lists each row with what it reads now', async () => {
 	expect(item(/^CPU cores/)).toBeVisible();
 });
 
-it('changes one row at a time', () => {
+it('changes one reading at a time', () => {
 	render(<Editor />);
 	fireEvent.click(item(/^CPU —/));
 	type('Warn at', '80');
@@ -74,9 +74,9 @@ it('changes one row at a time', () => {
 	type('Alert at', '90');
 	expect(screen.getByRole('checkbox', { name: 'Warn below' })).not.toBeChecked();
 	type('Highest', '50');
-	type('Row label', 'Load');
-	type('Row unit', 'x');
-	pick('Row format', 'Whole number');
+	type('Reading label', 'Load');
+	type('Reading unit', 'x');
+	pick('Reading format', 'Whole number');
 	color('red');
 	expect(rows()[0]).toEqual({
 		...START[0],
@@ -87,16 +87,16 @@ it('changes one row at a time', () => {
 		format: 'integer',
 		color: 'red'
 	});
-	type('Row label', '');
+	type('Reading label', '');
 	color('');
-	pick('Row format', 'Automatic');
+	pick('Reading format', 'Automatic');
 	expect(Object.keys(rows()[0]).sort()).toEqual(['alert', 'id', 'max', 'sensor', 'show', 'unit']);
 	pick('Show as', 'Number');
 	expect(screen.queryByLabelText('Highest')).toBeNull();
 
 	// Opening another row closes this one; a core chart has nothing to read.
 	fireEvent.click(item(/^CPU cores/));
-	expect(screen.queryByLabelText('Row label')).toBeNull();
+	expect(screen.queryByLabelText('Reading label')).toBeNull();
 	fireEvent.click(item(/^CPU cores/));
 	expect(screen.queryByLabelText('Show as')).toBeNull();
 });
@@ -104,40 +104,40 @@ it('changes one row at a time', () => {
 it('reads another sensor, or a formula, which cannot be graphed', () => {
 	render(<Editor />);
 	fireEvent.click(item(/^Down/));
-	pick('Row sensor', 'mem.used');
+	pick('Reading sensor', 'mem.used');
 	expect(rows()[1].sensor).toBe('mem.used');
-	fireEvent.click(screen.getByRole('button', { name: 'Formula for row' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Formula for reading' }));
 	type('Formula', 'mem.used * 2');
 	expect(rows()[1]).toMatchObject({ formula: 'mem.used * 2', show: 'bar' });
 	fireEvent.click(screen.getByRole('combobox', { name: 'Show as' }));
 	expect(screen.queryByText('Graph', { selector: '.np-select-opt-label' })).toBeNull();
-	const sensor = screen.getByRole('combobox', { name: 'Row sensor' });
+	const sensor = screen.getByRole('combobox', { name: 'Reading sensor' });
 	fireEvent.change(sensor, { target: { value: ' ' } });
 	fireEvent.blur(sensor);
 	expect(rows()[1].sensor).toBeUndefined();
 });
 
-it('adds a sensor, core charts or a blank row, and opens it', () => {
+it('adds a sensor, core charts or a blank reading, and opens it', () => {
 	render(<Editor initial={[]} />);
-	expect(screen.getByText('No rows yet. Add one below.')).toBeVisible();
-	pick('Add a row', 'net.down');
+	expect(screen.getByText('No readings yet. Add one below.')).toBeVisible();
+	pick('Add a reading', 'net.down');
 	expect(rows()).toEqual([{ id: 'row1', sensor: 'net.down', show: 'graph' }]);
 	expect(item(/^Download/)).toHaveAttribute('aria-expanded', 'true');
-	pick('Add a row', 'CPU threads');
-	pick('Add a row', 'CPU cores');
-	pick('Add a row', 'Blank row');
+	pick('Add a reading', 'CPU threads');
+	pick('Add a reading', 'CPU cores');
+	pick('Add a reading', 'Blank reading');
 	expect(rows().slice(1)).toEqual([
 		{ id: 'row2', show: 'threads' },
 		{ id: 'row3', show: 'cores' },
 		{ id: 'row4', show: 'number' }
 	]);
-	expect(item(/^New row —/)).toHaveAttribute('aria-expanded', 'true');
+	expect(item(/^New reading —/)).toHaveAttribute('aria-expanded', 'true');
 });
 
-it('stops at the most rows a widget can have', () => {
+it('stops at the most readings a widget can have', () => {
 	const full = Array.from({ length: MAX_READINGS }, (_, i) => ({ ...START[0], id: `r${i}` }));
 	render(<Editor initial={full} />);
-	expect(screen.getByRole('combobox', { name: 'Add a row' })).toBeDisabled();
+	expect(screen.getByRole('combobox', { name: 'Add a reading' })).toBeDisabled();
 });
 
 it('reorders with buttons or by dragging, and removes', () => {
@@ -148,9 +148,9 @@ it('reorders with buttons or by dragging, and removes', () => {
 			.join('');
 	const line = (i: number) => container.querySelectorAll('.st-readings > li')[i];
 	fireEvent.click(item(/^Down/));
-	fireEvent.click(screen.getByRole('button', { name: 'Move row down' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Move reading down' }));
 	expect(order()).toBe('acb');
-	fireEvent.click(screen.getByRole('button', { name: 'Move row up' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Move reading up' }));
 	expect(order()).toBe('abc');
 
 	changed.mockClear();
@@ -173,6 +173,6 @@ it('reorders with buttons or by dragging, and removes', () => {
 	fireEvent.dragEnd(item(/^CPU —/));
 	expect(line(0)).not.toHaveAttribute('data-drop');
 
-	fireEvent.click(screen.getByRole('button', { name: 'Remove row' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Remove reading' }));
 	expect(order()).toBe('ca');
 });

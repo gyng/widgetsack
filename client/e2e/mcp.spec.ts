@@ -77,7 +77,7 @@ test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	expect(log.mockWarns).toEqual([]);
 });
 
-test('MCP builds a Readings widget from scratch, corrects a bad row and changes one', async ({
+test('MCP builds a Readings widget from scratch, corrects a bad reading and changes one', async ({
 	page
 }) => {
 	const log = watchConsole(page);
@@ -101,7 +101,7 @@ test('MCP builds a Readings widget from scratch, corrects a bad row and changes 
 			ops: [insert([rows[0], { show: 'graph', formula: '1' }])]
 		})
 	);
-	expect(wrong).toContain('row 2 cannot graph a formula');
+	expect(wrong).toContain('reading 2 cannot graph a formula');
 	await request('r2', 'studio_read', {});
 	const made = (await request('made', 'studio_apply', { revision: 'r2', ops: [insert(rows)] })) as {
 		refs: Record<string, string>;

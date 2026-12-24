@@ -7,9 +7,10 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Added
 
-- **Readings**: a widget made of your own rows. Each row shows any sensor or formula as a number, bar or
+- **Readings**: a widget made of your own readings. Each one shows any sensor or formula as a number, bar or
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
-  widgets are unchanged; **Edit rows** on a System monitor turns that one into rows you can change.
+  widgets are unchanged; **Edit readings** on a System monitor turns that one into readings you can change.
+- **Sensor History** picks its sensors from a list instead of typed IDs. Existing ones are unchanged.
 - **Desktop**, a built-in set: a large date, readings over core charts, network, AI usage and monitor
   inputs, each a widget of its own. They are ready to add under **Desktop** in the Add list, together or
   one at a time. **Numbers per line** in Readings puts numbers side by side.
@@ -34,7 +35,7 @@ Notable changes per release. Older releases are described by their auto-generate
 - Effects and glass can use your desktop picture, on macOS and Windows. Widgetsack reads the picture file,
   never the screen, and skips folders macOS would ask permission for.
 - Agents connected over **MCP** can now do everything needed to build and set up Widgetsack: search widgets,
-  templates and sensors, build a whole block in one step, set the rows of a Readings widget, change themes and their options, edit saved
+  templates and sensors, build a whole block in one step, set the readings of a Readings widget, change themes and their options, edit saved
   widgets, switch monitor, take a picture of one widget, undo and save. Studio opens by itself when
   an agent needs it.
 - Studio: **Duplicate** (Ctrl+D) copies the selected widgets.

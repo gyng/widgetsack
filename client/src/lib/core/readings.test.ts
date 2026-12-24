@@ -45,7 +45,7 @@ describe('rows from a file', () => {
 		[{ show: 'number' }, 'needs a "sensor" or a "formula"']
 	])('explains %j', (raw, problem) => {
 		expect(readingProblems([{ show: 'cores' }, raw])).toEqual([
-			expect.stringMatching(new RegExp(`^row 2 .*${problem.replace(/[()]/g, '\\$&')}`))
+			expect.stringMatching(new RegExp(`^reading 2 .*${problem.replace(/[()]/g, '\\$&')}`))
 		]);
 	});
 
@@ -54,7 +54,7 @@ describe('rows from a file', () => {
 		expect(readingProblems([good, { show: 'threads' }])).toEqual([]);
 		expect(readingProblems('cpu')).toEqual(['rows must be a list']);
 		const many = Array.from({ length: MAX_READINGS + 1 }, () => good);
-		expect(readingProblems(many)).toEqual(['at most 24 rows']);
+		expect(readingProblems(many)).toEqual(['at most 24 readings']);
 		expect(readingRows(many)).toHaveLength(MAX_READINGS);
 	});
 

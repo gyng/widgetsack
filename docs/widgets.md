@@ -232,7 +232,7 @@ Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs 
 
 ![Readings widget](img/widgets/readings.png)
 
-Choose your own rows: any sensor or formula, as a number, bar or graph, with warning colors.
+Choose your own readings: any sensor or formula, as a number, bar or graph, with warning colors.
 
 - **Default size:** 240×94
 
@@ -614,7 +614,7 @@ Compare sensor histories on one scale, with a threshold band and min/average/max
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `label` | text | "History" |  | Heading above the comparison chart. |
-| `sensorIds` | text | "cpu.total,gpu.util" |  | Comma-separated numeric sensor IDs. Compare sensors with the same units. |
+| `sensorIds` | sensors | "cpu.total,gpu.util" |  | Up to 8 sensors, one line each. Compare sensors with the same units. — Stored as comma-separated sensor IDs. |
 | `seconds` | number | 60 | min 5, max 600 | Number of recent samples to display (roughly seconds for 1 Hz system sensors). |
 | `fixedScale` | toggle | true |  | Pin the shared range instead of automatically scaling all lines together. |
 | `smooth` | toggle | false |  | Blend chart changes between readings. Charts do not animate when reduced motion is on. Recorded values and summaries stay unchanged. |

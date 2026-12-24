@@ -142,7 +142,7 @@ export default function WidgetProperties({
 							title="Turn this into a Readings widget with the same look, to add, reorder and change its rows"
 							onClick={() => patch({ type: readings.type, config: readings.config })}
 						>
-							Edit rows
+							Edit readings
 						</Action>
 					</Actions>
 					{fixedType && (

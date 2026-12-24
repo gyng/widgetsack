@@ -1,4 +1,4 @@
-// The rows of a Readings widget: a compact list with each row's reading, one of them open for editing.
+// The readings of a widget: a compact list with what each one says now, one of them open for editing.
 import { useContext, useMemo, useRef, useState } from 'react';
 import {
 	addReading,
@@ -41,7 +41,7 @@ const FORMAT_NAMES: Record<string, string> = {
 };
 const FORMULA_FIELD = [{ key: 'formula', result: 'number' as const, target: 'value' }];
 const BLANK = ':blank';
-/** The kit's "fx" control edits a setting by its key; here that key belongs to a row. */
+/** The kit's "fx" control edits a setting by its key; here that key belongs to a reading. */
 const FORMULA_SETTING: Formula = {
 	kind: 'expr',
 	key: 'formula',
@@ -65,15 +65,22 @@ function RowValue({ row }: { row: ReadingRow }) {
 }
 
 const rowName = (row: ReadingRow): string =>
-	drawsCores(row) ? DISPLAY_NAMES[row.show] : readingLabel(row) || (row.formula ?? '') || 'New row';
+	drawsCores(row)
+		? DISPLAY_NAMES[row.show]
+		: readingLabel(row) || (row.formula ?? '') || 'New reading';
 
 export default function ReadingsEditor({
 	value,
 	options,
+	sensorsOnly = false,
+	max = MAX_READINGS,
 	onChange
 }: {
 	value: unknown;
 	options: SelectOption[];
+	/** Each reading is a sensor and nothing else, for a widget that has one look for all of them. */
+	sensorsOnly?: boolean;
+	max?: number;
 	/** `typed`: one key press of many, so the edits fold into one undo step. */
 	onChange: (rows: ReadingRow[], typed?: boolean) => void;
 }) {
@@ -94,12 +101,14 @@ export default function ReadingsEditor({
 		dragged.current = null;
 		setOver(null);
 	};
+	const noun = sensorsOnly ? 'sensor' : 'reading';
+	const used = new Set(sensorsOnly ? rows.map(({ sensor }) => sensor) : []);
 	const from = rows.findIndex(({ id }) => id === dragged.current);
 
 	return (
 		<>
-			{rows.length === 0 && <Note>No rows yet. Add one below.</Note>}
-			<ul className="st-readings" aria-label="Rows">
+			{rows.length === 0 && <Note>No {noun}s yet. Add one below.</Note>}
+			<ul className="st-readings" aria-label={sensorsOnly ? 'Sensors' : 'Readings'}>
 				{rows.map((row, i) => {
 					const name = rowName(row);
 					return (
@@ -136,13 +145,14 @@ export default function ReadingsEditor({
 								<div className="st-sub" role="group" aria-label={name}>
 									<RowFields
 										row={row}
+										sensorsOnly={sensorsOnly}
 										options={options}
 										onPatch={(patch, typed) => onChange(updateReading(rows, row.id, patch), typed)}
 									/>
 									<Actions>
 										<Action
 											tone="quiet"
-											aria-label="Move row up"
+											aria-label={`Move ${noun} up`}
 											disabled={i === 0}
 											onClick={() => onChange(moveReading(rows, row.id, i - 1))}
 										>
@@ -150,7 +160,7 @@ export default function ReadingsEditor({
 										</Action>
 										<Action
 											tone="quiet"
-											aria-label="Move row down"
+											aria-label={`Move ${noun} down`}
 											disabled={i === rows.length - 1}
 											onClick={() => onChange(moveReading(rows, row.id, i + 1))}
 										>
@@ -158,7 +168,7 @@ export default function ReadingsEditor({
 										</Action>
 										<Action
 											tone="quiet"
-											aria-label="Remove row"
+											aria-label={`Remove ${noun}`}
 											onClick={() => onChange(removeReading(rows, row.id))}
 										>
 											Remove
@@ -172,17 +182,21 @@ export default function ReadingsEditor({
 			</ul>
 			<Select
 				value=""
-				placeholder={rows.length < MAX_READINGS ? 'Add a row…' : `At most ${MAX_READINGS} rows`}
-				disabled={rows.length >= MAX_READINGS}
+				placeholder={rows.length < max ? `Add a ${noun}…` : `At most ${max} ${noun}s`}
+				disabled={rows.length >= max}
 				searchable
-				options={[
-					{ value: BLANK, label: 'Blank row' },
-					{ value: 'cores', label: DISPLAY_NAMES.cores },
-					{ value: 'threads', label: DISPLAY_NAMES.threads },
-					...options
-				]}
+				options={
+					sensorsOnly
+						? options.filter((option) => !used.has(option.value))
+						: [
+								{ value: BLANK, label: 'Blank reading' },
+								{ value: 'cores', label: DISPLAY_NAMES.cores },
+								{ value: 'threads', label: DISPLAY_NAMES.threads },
+								...options
+							]
+				}
 				onChange={add}
-				aria-label="Add a row"
+				aria-label={`Add a ${noun}`}
 			/>
 		</>
 	);
@@ -191,9 +205,11 @@ export default function ReadingsEditor({
 function RowFields({
 	row,
 	options,
+	sensorsOnly,
 	onPatch
 }: {
 	row: ReadingRow;
+	sensorsOnly: boolean;
 	options: SelectOption[];
 	onPatch: (patch: Partial<ReadingRow>, typed?: boolean) => void;
 }) {
@@ -218,7 +234,7 @@ function RowFields({
 	const text = (key: 'label' | 'unit', label: string, placeholder: string) => (
 		<Field label={label}>
 			<Input
-				aria-label={`Row ${key}`}
+				aria-label={`Reading ${key}`}
 				value={row[key] ?? ''}
 				placeholder={placeholder}
 				onChange={(e) => onPatch({ [key]: e.currentTarget.value || undefined }, true)}
@@ -248,7 +264,7 @@ function RowFields({
 								...READING_FORMATS.map((format) => ({ value: format, label: FORMAT_NAMES[format] }))
 							]}
 							onChange={(format) => onPatch({ format: format || undefined })}
-							aria-label="Row format"
+							aria-label="Reading format"
 						/>
 					</Field>
 					{text('unit', 'Unit', 'Automatic')}
@@ -264,13 +280,26 @@ function RowFields({
 				<ColorField
 					value={row.color ?? ''}
 					placeholder="From theme"
-					ariaLabel="Row color"
+					ariaLabel="Reading color"
 					clearTitle="Clear (use the theme's color)"
 					onChange={(color) => onPatch({ color: color || undefined })}
 				/>
 			</Field>
 		</>
 	);
+	const sensor = (
+		<Select
+			value={row.sensor ?? ''}
+			options={options}
+			placeholder="None"
+			allowCustom
+			commitOn="blur"
+			selectAllOnFocus
+			onChange={(sensor) => onPatch({ sensor: sensor.trim() || undefined })}
+			aria-label={sensorsOnly ? 'Sensor' : 'Reading sensor'}
+		/>
+	);
+	if (sensorsOnly) return <Field label="Sensor">{sensor}</Field>;
 	// Core charts have nothing to read or to warn about.
 	if (cores) return look;
 	return (
@@ -278,7 +307,7 @@ function RowFields({
 			<Label>Source</Label>
 			<FormulaRow
 				label="Sensor"
-				name="row"
+				name="reading"
 				formula={FORMULA_SETTING}
 				config={row}
 				context={{
@@ -288,16 +317,7 @@ function RowFields({
 					setConfig: (key, value, typed) => onPatch({ [key]: value }, typed)
 				}}
 			>
-				<Select
-					value={row.sensor ?? ''}
-					options={options}
-					placeholder="None"
-					allowCustom
-					commitOn="blur"
-					selectAllOnFocus
-					onChange={(sensor) => onPatch({ sensor: sensor.trim() || undefined })}
-					aria-label="Row sensor"
-				/>
+				{sensor}
 			</FormulaRow>
 			{text('label', 'Label', readingLabel({ ...row, label: undefined }))}
 			<Label>Display</Label>
