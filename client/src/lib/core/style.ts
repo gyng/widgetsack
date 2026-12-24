@@ -13,7 +13,7 @@ import {
 	isGroup,
 	isLeaf
 } from './layoutTree';
-import { DEFAULT_TOKENS, tokensToCss } from './tokens';
+import { DEFAULT_TOKENS, fontAxisCss, tokensToCss } from './tokens';
 
 /** A CSS name character: `url(` only starts a url token when `url` is a whole identifier. */
 const NAME_CHAR = /[\w\u0080-\uffff-]/;
@@ -174,7 +174,12 @@ export function assembleStyles(opts: {
 		const fullId = cssAttrValue(prefix + lf.id);
 		const sel = isGroup(lf.unit) ? `[data-group][data-id="${fullId}"]` : `[data-w="${fullId}"]`;
 		const tk = lf.unit.tokens;
-		if (tk && Object.keys(tk).length) parts.push(tokensToCss(tk, sel));
+		if (tk && Object.keys(tk).length) {
+			const own = tokensToCss(tk, sel);
+			parts.push(own);
+			const axes = fontAxisCss(own, sel);
+			if (axes) parts.push(axes);
+		}
 		const s = scopeCss(lf.unit.css, sel, (r) => opts.onRejectCss?.(sel, r));
 		if (s) parts.push(s);
 	};

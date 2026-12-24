@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoStudio, openSection, studioPage } from './helpers';
+import { addWidget, gotoStudio, openSection, studioPage, watchConsole } from './helpers';
 
 const world = (page: Page) => page.locator('.world');
 const preview = (page: Page) => page.locator('.st-preview');
@@ -65,4 +65,25 @@ test('without WebGL2 a shader theme shows its plain look', async ({ page }) => {
 	await expect(preview(page).locator('.shader-layer')).toBeAttached();
 	await expect(preview(page)).not.toHaveAttribute('data-shader');
 	await expect(arc(page)).toHaveCSS('opacity', '1');
+});
+
+test('weight and width follow the font, and reach the widgets', async ({ page }) => {
+	const log = watchConsole(page);
+	await gotoStudio(page);
+	const value = (await addWidget(page, 'Text')).locator('.value');
+	await openSection(page, 'themes');
+	const pick = (name: string, option: string) => choose(page, name, option);
+	await pick('Font', 'DIN');
+	await pick('Font weight', 'Bold');
+	await pick('Font width', 'Condensed');
+	await openSection(page, 'layouts');
+	await expect(value).toHaveCSS('font-weight', '700');
+	await expect(value).toHaveCSS('font-stretch', '75%');
+	await openSection(page, 'themes');
+	await pick('Font weight', 'From theme');
+	// Geist varies in weight only.
+	await pick('Font', 'Geist');
+	await expect(page.getByRole('combobox', { name: 'Font width', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('combobox', { name: 'Font weight', exact: true })).toBeVisible();
+	expect(log.errors).toEqual([]);
 });

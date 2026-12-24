@@ -12,7 +12,9 @@ import {
 	STYLE_CHOICES,
 	themeOptionEdit,
 	themeSettings,
-	type ThemeOptions
+	type ThemeOptions,
+	WEIGHT_CHOICES,
+	WIDTH_CHOICES
 } from './themeOptions';
 import { parseTokens, type Tokens } from './tokens';
 
@@ -26,12 +28,19 @@ const pick = (overrides: Tokens, option: keyof ThemeOptions, value: string): Tok
 const last = (css: string, token: string) => parseTokens(css)[token];
 
 describe('theme options', () => {
+	it('puts a chosen weight on all widget text, after the rules of the theme', () => {
+		const css = composeTheme('', 'x{}', { '--np-font-weight': '600' });
+		expect(css).toMatch(/^x\{\}\n\[data-w\]\[data-w\].*font-weight: var\(--np-font-weight\); \}$/);
+	});
+
 	it('leaves a theme alone until something is chosen', () => {
 		expect(composeTheme('', DEFAULT_THEME_CSS, {})).toBe(DEFAULT_THEME_CSS);
 		expect(composeTheme('mine', '.x{}', { '--np-accent': '#123456' })).toBe('.x{}');
 		expect(readThemeOptions({})).toEqual({
 			font: '',
 			variant: '',
+			weight: '',
+			width: '',
 			colors: '',
 			style: '',
 			size: ''
@@ -43,6 +52,8 @@ describe('theme options', () => {
 			font: FONT_CHOICES,
 			colors: COLOR_CHOICES,
 			style: STYLE_CHOICES,
+			weight: WEIGHT_CHOICES,
+			width: WIDTH_CHOICES,
 			size: SIZE_CHOICES
 		} as const;
 		for (const [option, choices] of Object.entries(lists) as [

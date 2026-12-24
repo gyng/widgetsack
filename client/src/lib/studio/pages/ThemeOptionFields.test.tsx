@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { Tokens } from '../../core/tokens';
 import ThemeOptionFields from './ThemeOptionFields';
+
+const steps = vi.hoisted(() => vi.fn());
+vi.mock('../../bridge/fonts', () => ({ fontStepsOf: steps }));
+beforeEach(() => steps.mockResolvedValue({ weights: [], widths: [] }));
 
 const glow = {
 	key: '--glow',
@@ -63,4 +67,27 @@ it('stores a setting that differs from the theme', () => {
 	const { onSetting } = show();
 	choose('Glow', 'Off');
 	expect(onSetting).toHaveBeenCalledWith('--glow', '0px');
+});
+
+it('offers the weights and widths the font has', async () => {
+	steps.mockResolvedValueOnce({
+		weights: [{ value: '700', label: 'Bold' }],
+		widths: [{ value: '75%', label: 'Condensed' }]
+	});
+	const { onOption } = show({ '--np-font-weight': '550' });
+	expect(await screen.findByRole('combobox', { name: 'Font weight' })).toHaveTextContent('Custom');
+	choose('Font weight', 'Bold');
+	choose('Font width', 'Condensed');
+	expect(onOption.mock.calls).toEqual([
+		['weight', '700'],
+		['width', '75%']
+	]);
+});
+
+it('offers neither while the fonts are unknown', async () => {
+	steps.mockRejectedValueOnce(new Error('no fonts'));
+	const view = show();
+	await Promise.resolve();
+	expect(view.onOption).not.toHaveBeenCalled();
+	expect(screen.queryByRole('combobox', { name: 'Font weight' })).toBeNull();
 });

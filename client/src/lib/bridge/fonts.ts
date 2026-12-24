@@ -1,7 +1,13 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from './contract';
 import { BUNDLED_FONTS } from '../core/bundledFonts';
-import { fontFaceCss, matchFontFaces, type SystemFont } from '../core/fontFace';
+import {
+	fontFaceCss,
+	fontSteps,
+	matchFontFaces,
+	type FontSteps,
+	type SystemFont
+} from '../core/fontFace';
 
 const ensuredFonts = new Set<string>();
 // A family that matched no installed face, with when we looked: styleCss changes re-ask for every
@@ -51,4 +57,9 @@ export async function ensureFont(family: string): Promise<void> {
 		console.warn('ensureFont failed', err);
 		ensuredFonts.delete(family);
 	}
+}
+
+/** What a CSS `font-family` list offers on this computer. */
+export async function fontStepsOf(stack: string): Promise<FontSteps> {
+	return fontSteps(await systemFonts(Date.now()), stack);
 }

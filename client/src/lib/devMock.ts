@@ -133,12 +133,26 @@ export function installDevMock(opts: { layout?: string } = {}): void {
 			case COMMANDS.removePluginPackage:
 			case COMMANDS.logClient:
 				return undefined;
+			case COMMANDS.systemFonts:
+				// Windows' own variable font, so the weight and width options have something to offer.
+				return [
+					{
+						name: 'Bahnschrift',
+						fontName: 'Bahnschrift',
+						path: 'C:\\Windows\\Fonts\\bahnschrift.ttf',
+						weight: 400,
+						style: 'normal',
+						stretch: 100,
+						weights: [300, 700],
+						widths: [75, 100],
+						perUser: false
+					}
+				];
 			case COMMANDS.listThemes:
 			case COMMANDS.listSacks:
 			case COMMANDS.listPluginPackages:
 			case COMMANDS.listWallpapers:
 			case COMMANDS.getLogs:
-			case COMMANDS.systemFonts:
 			case COMMANDS.mainReclaimed:
 			case COMMANDS.windowStateHints:
 			case COMMANDS.listDisplayNames:

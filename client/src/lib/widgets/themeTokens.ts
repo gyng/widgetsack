@@ -20,6 +20,8 @@ export const TOKEN_FIELDS: TokenField[] = [
 	{ key: '--np-warn', label: 'warn', ph: '#e2a03f', kind: 'color' },
 	{ key: '--np-success', label: 'success', ph: '#3fb950', kind: 'color' },
 	{ key: '--np-font-display', label: 'font', ph: "'Bahnschrift', …", kind: 'font' },
+	{ key: '--np-font-weight', label: 'font weight', ph: '400', kind: 'text' },
+	{ key: '--np-font-width', label: 'font width', ph: '100%', kind: 'text' },
 	{ key: '--np-radius', label: 'radius', ph: '2px', kind: 'text' },
 	{ key: '--np-gap', label: 'gap', ph: '4px', kind: 'text' }
 ];

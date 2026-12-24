@@ -8,7 +8,8 @@ import {
 	safeTokenEntry,
 	swatchFromTokens,
 	TOKEN_NAMES,
-	tokensToCss
+	tokensToCss,
+	fontAxisCss
 } from './tokens';
 
 describe('tokens', () => {
@@ -186,5 +187,22 @@ describe('swatchFromTokens', () => {
 			accent: DEFAULT_TOKENS['--np-accent'],
 			fg: DEFAULT_TOKENS['--np-fg']
 		});
+	});
+});
+
+describe('fontAxisCss', () => {
+	it('restyles text only for the axes that are set', () => {
+		expect(fontAxisCss(':root { --np-font: X; }')).toBe('');
+		const css = fontAxisCss('--np-font-weight: 500; --np-font-width: 75%', '[data-w="a"]');
+		expect(css.split('\n')).toEqual([
+			'[data-w="a"][data-w="a"], [data-w="a"][data-w="a"] :where(*) { font-weight: var(--np-font-weight); }',
+			'[data-w="a"][data-w="a"], [data-w="a"][data-w="a"] :where(*) { font-stretch: var(--np-font-width); }'
+		]);
+	});
+
+	it('does not look for a font named after a weight', () => {
+		expect(
+			extractFontFamilies(':root { --np-font: Lora; --np-font-weight: 500; --np-font-width: 75%; }')
+		).toEqual(['Lora']);
 	});
 });

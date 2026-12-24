@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fontFaceCss, matchFontFaces, type SystemFont } from './fontFace';
+import { fontFaceCss, fontSteps, matchFontFaces, type SystemFont } from './fontFace';
 
 const face = (over: Partial<SystemFont> = {}): SystemFont => ({
 	name: 'Lora',
@@ -66,5 +66,40 @@ describe('fontFaceCss', () => {
 		expect(fontFaceCss('a\\b\nc', [face()], (p) => p)).toContain(
 			String.raw`font-family: 'a\\b\a c';`
 		);
+	});
+});
+
+describe('fontSteps', () => {
+	const values = (list: { value: string }[]) => list.map(({ value }) => value).join(' ');
+	const steps = (fonts: SystemFont[], stack: string) => {
+		const { weights, widths } = fontSteps(fonts, stack);
+		return [values(weights), values(widths)];
+	};
+	const din = face({ name: 'Bahnschrift', perUser: false, weights: [300, 700], widths: [75, 100] });
+
+	it('offers what a variable font covers, skipping fonts that are not installed', () => {
+		expect(steps([din], "'Missing', 'Bahnschrift', sans-serif")).toEqual([
+			'300 400 500 600 700',
+			'75% 87.5% 100%'
+		]);
+	});
+
+	it('offers the faces of an ordinary family, and nothing when there is only one', () => {
+		expect(steps([face(), face({ weight: 700 })], 'Lora')).toEqual(['400 700', '']);
+		expect(steps([face({ weight: 700 })], 'Lora')).toEqual(['', '']);
+	});
+
+	it('knows the bundled fonts, and that a generic font has weights', () => {
+		const all = '100 200 300 400 500 600 700 800 900';
+		expect(steps([], "'Geist', sans-serif")).toEqual([all, '']);
+		expect(steps([], "'Geist Pixel Grid', 'Geist'")).toEqual(['', '']);
+		expect(steps([], 'system-ui')).toEqual([all, '']);
+		expect(steps([], "'Missing'")).toEqual([all, '']);
+	});
+
+	it('loads a variable font once, for its whole range', () => {
+		const css = fontFaceCss('V', [{ ...din, perUser: true }], (p) => p);
+		expect(css).toContain('font-weight: 300 700;');
+		expect(css).toContain('font-stretch: 75% 100%;');
 	});
 });

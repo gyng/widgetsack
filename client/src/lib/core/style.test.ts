@@ -104,6 +104,14 @@ describe('scopeCss', () => {
 	});
 });
 
+it("puts a widget's own font weight on all of its text", () => {
+	const unit = { ...prim('w'), tokens: { '--np-font-weight': '700' } };
+	const css = assembleStyles({ monitor: { root: emptyRoot(), floating: [leaf(unit)] } });
+	expect(css).toContain(
+		'[data-w="w"][data-w="w"] :where(*) { font-weight: var(--np-font-weight); }'
+	);
+});
+
 describe('assembleStyles', () => {
 	it('orders theme → def → instance, each scoped correctly', () => {
 		const lib: Library = {

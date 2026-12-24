@@ -1,5 +1,8 @@
 // The simple half of theming: a few named choices over the selected theme, then the settings that theme
 // declares. Everything defaults to the theme's own look, so a choice can always be put back.
+import { useEffect, useState } from 'react';
+import { fontStepsOf } from '../../bridge/fonts';
+import type { FontSteps } from '../../core/fontFace';
 import {
 	COLOR_CHOICES,
 	CUSTOM,
@@ -14,6 +17,7 @@ import {
 } from '../../core/themeOptions';
 import type { Tokens } from '../../core/tokens';
 import Select from '../../widgets/Select';
+import { useThemeValues } from '../../widgets/useThemeValues';
 import { Field } from '../kit';
 
 export type ThemeOptionFieldsProps = {
@@ -24,6 +28,7 @@ export type ThemeOptionFieldsProps = {
 	onSetting: (key: string, value: string) => void;
 };
 
+const FONT_KEYS = ['--np-font-display'];
 const THEME: Choice = { value: '', label: 'From theme' };
 
 function Pick({
@@ -48,6 +53,22 @@ function Pick({
 	);
 }
 
+/** What the font offers. Until that is known, and if the fonts can't be listed, nothing is. */
+function useFontSteps(stack: string): FontSteps {
+	const [steps, setSteps] = useState<FontSteps>({ weights: [], widths: [] });
+	useEffect(() => {
+		let current = true;
+		fontStepsOf(stack).then(
+			(next) => current && setSteps(next),
+			() => undefined
+		);
+		return () => {
+			current = false;
+		};
+	}, [stack]);
+	return steps;
+}
+
 export default function ThemeOptionFields({
 	overrides,
 	settings,
@@ -55,6 +76,7 @@ export default function ThemeOptionFields({
 	onSetting
 }: ThemeOptionFieldsProps) {
 	const now = readThemeOptions(overrides);
+	const { weights, widths } = useFontSteps(useThemeValues(FONT_KEYS)['--np-font-display'] ?? '');
 	const option = (label: string, key: keyof ThemeOptions, choices: Choice[]) => (
 		<Pick
 			label={label}
@@ -67,6 +89,8 @@ export default function ThemeOptionFields({
 		<>
 			{option('Font', 'font', [THEME, ...FONT_CHOICES])}
 			{now.font === 'pixel' && option('Font variant', 'variant', FONT_VARIANTS)}
+			{weights.length > 0 && option('Font weight', 'weight', [THEME, ...weights])}
+			{widths.length > 0 && option('Font width', 'width', [THEME, ...widths])}
 			{option('Colors', 'colors', [THEME, ...COLOR_CHOICES])}
 			{option('Style', 'style', [THEME, ...STYLE_CHOICES])}
 			{option('Text size', 'size', [THEME, ...SIZE_CHOICES])}

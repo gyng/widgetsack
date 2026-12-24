@@ -26,7 +26,9 @@ import {
 	themeOptionEdit,
 	themeSettings,
 	type Choice,
-	type ThemeOptions
+	type ThemeOptions,
+	WEIGHT_CHOICES,
+	WIDTH_CHOICES
 } from './themeOptions';
 import type { Tokens } from './tokens';
 
@@ -52,6 +54,8 @@ export type ThemeState = { theme: string; css: string; overrides: Tokens; userTh
 const CHOICES: Record<keyof ThemeOptions, Choice[]> = {
 	font: FONT_CHOICES,
 	variant: FONT_VARIANTS,
+	weight: WEIGHT_CHOICES,
+	width: WIDTH_CHOICES,
 	colors: COLOR_CHOICES,
 	style: STYLE_CHOICES,
 	size: SIZE_CHOICES
@@ -82,7 +86,7 @@ export function describeTheme({ theme, css, overrides }: ThemeState) {
 		})),
 		tokens: Object.fromEntries(
 			Object.entries(overrides).filter(
-				([key]) => !/^--np-(theme-|design-)/.test(key) && !known.includes(key)
+				([key]) => !/^--np-(theme-|design-|font-w)/.test(key) && !known.includes(key)
 			)
 		),
 		...(effect && {

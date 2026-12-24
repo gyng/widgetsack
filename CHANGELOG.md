@@ -12,6 +12,8 @@ Notable changes per release. Older releases are described by their auto-generate
   widgets are unchanged; **Edit rows** on a System monitor turns that one into rows you can change.
 - Ten **Minimal** widget styles in Themes: Hairline and Type Only (each in dark and light), Pixel
   Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
+- **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget
+  under **Appearance**. Variable fonts installed for one user can now use their whole range.
 - Theme options: change any theme's font, colors, style and text size at the top of **Themes**, without
   CSS. A theme can add options of its own.
 - **Vectorscope** themes in green, blue and white: thin lines of light on black, with **Glow** and

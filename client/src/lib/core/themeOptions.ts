@@ -11,7 +11,8 @@ import {
 	type DesignDensity,
 	type DesignStyle
 } from './designPresets';
-import { tokensToCss, type Tokens } from './tokens';
+import { FONT_WEIGHTS, FONT_WIDTHS } from './fontFace';
+import { fontAxisCss, tokensToCss, type Tokens } from './tokens';
 import { HAIRLINE_CSS, PIXEL_CSS, READING_FONT_CSS, TYPE_CSS } from './widgetStyles';
 import { OVERDRIVE_CSS, VECTORSCOPE_GPU_CSS } from './shaderThemes';
 import { VECTORSCOPE_CSS } from './vectorscope';
@@ -20,6 +21,8 @@ import type { Choice } from './themeSettings';
 export { themeSettings, type Choice, type ThemeSetting } from './themeSettings';
 
 const FONT = '--np-theme-font';
+const WEIGHT = '--np-font-weight';
+const WIDTH = '--np-font-width';
 const COLORS = '--np-theme-colors';
 const STYLE = '--np-theme-style';
 const DENSITY = '--np-design-density';
@@ -57,6 +60,9 @@ export const FONT_VARIANTS: Choice[] = PIXEL_VARIANTS.map((name) => ({
 	value: name.toLowerCase(),
 	label: name
 }));
+/** Every named weight and width. A font has some of them: see `fontSteps`. */
+export const WEIGHT_CHOICES: Choice[] = FONT_WEIGHTS;
+export const WIDTH_CHOICES: Choice[] = FONT_WIDTHS;
 export const STYLE_CHOICES: Choice[] = Object.entries(STYLES).map(([value, { name }]) => ({
 	value,
 	label: name
@@ -75,6 +81,8 @@ export const COLOR_CHOICES: Choice[] = BUILTIN_THEMES.filter(
 export type ThemeOptions = {
 	font: string;
 	variant: string;
+	weight: string;
+	width: string;
 	colors: string;
 	style: string;
 	size: string;
@@ -87,6 +95,8 @@ export function readThemeOptions(overrides: Tokens): ThemeOptions {
 	return {
 		font: edited(FONT_TOKENS) ? CUSTOM : pixel ? 'pixel' : font,
 		variant: pixel ? font.slice(PIXEL.length) : '',
+		weight: overrides[WEIGHT] ?? '',
+		width: overrides[WIDTH] ?? '',
 		colors: edited(COLOR_TOKENS) ? CUSTOM : (overrides[COLORS] ?? ''),
 		style: overrides[STYLE] ?? '',
 		size: overrides[DENSITY] ?? ''
@@ -111,6 +121,10 @@ export function themeOptionEdit(
 			};
 		case 'variant':
 			return { ...cleared(FONT_TOKENS), [FONT]: PIXEL + value };
+		case 'weight':
+			return { [WEIGHT]: value };
+		case 'width':
+			return { [WIDTH]: value };
 		case 'colors':
 			return { ...cleared(COLOR_TOKENS), [COLORS]: value };
 		case 'style':
@@ -156,5 +170,7 @@ export function composeTheme(name: string, css: string, overrides: Tokens): stri
 	if (colors) parts.push(tokensToCss(colors.colors));
 	const font = fontTokens(overrides[FONT] ?? '');
 	if (font) parts.push(tokensToCss(font), READING_FONT_CSS);
-	return parts.filter(Boolean).join('\n');
+	const composed = parts.filter(Boolean).join('\n');
+	const axes = fontAxisCss(`${composed}${tokensToCss(overrides)}`);
+	return axes ? `${composed}\n${axes}` : composed;
 }

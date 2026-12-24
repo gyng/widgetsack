@@ -169,11 +169,28 @@ export function extractFontFamilies(css: string): string[] {
 	const out = new Set<string>();
 	// `font-family: <list>` and the font custom-props (`--np-font`, `--np-font-display`, …). Stop the
 	// value at the first ; } { so a malformed block can't swallow the rest of the sheet.
-	const re = /(?:font-family|--np-font[\w-]*)\s*:\s*([^;{}]+)/gi;
+	const re = /(?:font-family|--np-font(?!-(?:weight|width)\b)[\w-]*)\s*:\s*([^;{}]+)/gi;
 	let m: RegExpExecArray | null;
 	while ((m = re.exec(css)) !== null) {
 		const fam = firstFontFamily(m[1]);
 		if (fam) out.add(fam);
 	}
 	return [...out];
+}
+
+const FONT_AXES = [
+	['--np-font-weight', 'font-weight'],
+	['--np-font-width', 'font-stretch']
+] as const;
+
+/** Rules that put `--np-font-weight` and `--np-font-width` on all the text in `scope`. Only for the ones
+ * `css` sets: without them every widget keeps its own mix of weights. The scope is repeated to beat
+ * the widgets' built-in styles, while a widget's own CSS, which comes later, still wins. */
+export function fontAxisCss(css: string, scope = '[data-w]'): string {
+	return FONT_AXES.filter(([token]) => new RegExp(`${token}\\s*:`).test(css))
+		.map(
+			([token, property]) =>
+				`${scope}${scope}, ${scope}${scope} :where(*) { ${property}: var(${token}); }`
+		)
+		.join('\n');
 }

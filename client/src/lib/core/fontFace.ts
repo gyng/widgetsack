@@ -4,6 +4,9 @@
 // per face with its real weight/style/stretch, instead of one rule that maps the whole family to
 // whichever face happened to be listed first (often Bold).
 
+import { BUNDLED_FONTS } from './bundledFonts';
+import { firstFontFamily } from './tokens';
+
 export type SystemFont = {
 	/** Family name (CSS `font-family`). */
 	name: string;
@@ -16,6 +19,10 @@ export type SystemFont = {
 	style: 'normal' | 'italic' | 'oblique';
 	/** CSS `font-stretch` percentage (50–200). */
 	stretch: number;
+	/** The weights a variable font covers, lightest first. */
+	weights?: [number, number] | null;
+	/** The widths a variable font covers, as CSS percentages. */
+	widths?: [number, number] | null;
 	/** Installed for this user only (outside the Windows fonts dir). */
 	perUser: boolean;
 };
@@ -63,9 +70,63 @@ export function fontFaceCss(
 			const fmt = f.path.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
 			return (
 				`@font-face { font-family: ${cssString(family)}; src: url('${safeUrl(toUrl(f.path))}') ` +
-				`format('${fmt}'); font-weight: ${f.weight}; font-style: ${f.style}; ` +
-				`font-stretch: ${f.stretch}%; font-display: swap; }`
+				`format('${fmt}'); font-weight: ${(f.weights ?? [f.weight]).join(' ')}; font-style: ${f.style}; ` +
+				`font-stretch: ${(f.widths ?? [f.stretch]).map((w) => `${w}%`).join(' ')}; font-display: swap; }`
 			);
 		})
 		.join('\n');
+}
+
+export const FONT_WEIGHTS = [
+	{ value: '100', label: 'Thin' },
+	{ value: '200', label: 'Extra light' },
+	{ value: '300', label: 'Light' },
+	{ value: '400', label: 'Regular' },
+	{ value: '500', label: 'Medium' },
+	{ value: '600', label: 'Semibold' },
+	{ value: '700', label: 'Bold' },
+	{ value: '800', label: 'Extra bold' },
+	{ value: '900', label: 'Black' }
+];
+export const FONT_WIDTHS = [
+	{ value: '50%', label: 'Ultra condensed' },
+	{ value: '62.5%', label: 'Extra condensed' },
+	{ value: '75%', label: 'Condensed' },
+	{ value: '87.5%', label: 'Semi-condensed' },
+	{ value: '100%', label: 'Normal' },
+	{ value: '112.5%', label: 'Semi-expanded' },
+	{ value: '125%', label: 'Expanded' },
+	{ value: '150%', label: 'Extra expanded' }
+];
+type Step = { value: string; label: string };
+export type FontSteps = { weights: Step[]; widths: Step[] };
+
+/** The named weights and widths the first available font of a CSS `font-family` list really has. A
+ * font with one of either has nothing to choose, so that list is empty. */
+export function fontSteps(fonts: readonly SystemFont[], stack: string): FontSteps {
+	const steps = (all: Step[], ranges: (readonly [number, number])[]) => {
+		const has = all.filter(({ value }) =>
+			ranges.some(([min, max]) => parseFloat(value) >= min && parseFloat(value) <= max)
+		);
+		return has.length > 1 ? has : [];
+	};
+	for (const name of stack.split(',')) {
+		const family = firstFontFamily(name);
+		// A generic name is the system's own font, whose weights vary and whose widths can't be known.
+		if (!family || family === 'Geist') return { weights: FONT_WEIGHTS, widths: [] };
+		if (BUNDLED_FONTS.has(family)) return { weights: [], widths: [] };
+		const faces = matchFontFaces(fonts, family);
+		if (faces.length)
+			return {
+				weights: steps(
+					FONT_WEIGHTS,
+					faces.map((f) => f.weights ?? [f.weight, f.weight])
+				),
+				widths: steps(
+					FONT_WIDTHS,
+					faces.map((f) => f.widths ?? [f.stretch, f.stretch])
+				)
+			};
+	}
+	return { weights: FONT_WEIGHTS, widths: [] };
 }

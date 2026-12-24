@@ -18,6 +18,10 @@ pub struct SystemFont {
     pub style: &'static str,
     /// CSS `font-stretch` percentage (50–200).
     pub stretch: f32,
+    /// The weights a variable font covers, lightest first. None for a font with one weight per face.
+    pub weights: Option<[f32; 2]>,
+    /// The widths a variable font covers, as CSS percentages. None when its width is fixed.
+    pub widths: Option<[f32; 2]>,
     /// Installed for this user only (outside the Windows fonts dir). Chromium renders machine-wide
     /// fonts by name, so the webview only needs to @font-face these.
     pub per_user: bool,
@@ -98,7 +102,14 @@ fn enumerate_system_fonts() -> Vec<SystemFont> {
             fontdb::Source::File(path) => seen.insert((path.clone(), f.index)),
             _ => false,
         })
-        .filter_map(|f| system_font(f, &system_dir))
+        .filter_map(|f| {
+            let mut font = system_font(f, &system_dir)?;
+            if let Some((weights, widths)) = db.with_face_data(f.id, variable_ranges) {
+                font.weights = weights;
+                font.widths = widths;
+            }
+            Some(font)
+        })
         .collect()
 }
 
@@ -128,8 +139,50 @@ fn system_font(f: &fontdb::FaceInfo, system_dir: &str) -> Option<SystemFont> {
             fontdb::Style::Oblique => "oblique",
         },
         stretch: css_stretch(f.stretch),
+        weights: None,
+        widths: None,
         per_user,
     })
+}
+
+type Range = Option<[f32; 2]>;
+
+/// The weight and width ranges in a font's `fvar` table. Pure seam (tested). Font files are not
+/// trusted: anything out of bounds reads as "not variable".
+fn variable_ranges(data: &[u8], index: u32) -> (Range, Range) {
+    (
+        axis_range(data, index, b"wght"),
+        axis_range(data, index, b"wdth"),
+    )
+}
+
+fn axis_range(data: &[u8], index: u32, tag: &[u8; 4]) -> Range {
+    let bytes = |at: usize, len: usize| data.get(at..at.checked_add(len)?);
+    let u16_at = |at: usize| Some(u16::from_be_bytes(bytes(at, 2)?.try_into().ok()?) as usize);
+    let u32_at = |at: usize| Some(u32::from_be_bytes(bytes(at, 4)?.try_into().ok()?) as usize);
+    let fixed_at = |at: usize| {
+        let raw = i32::from_be_bytes(bytes(at, 4)?.try_into().ok()?);
+        Some((raw as f64 / 65536.0) as f32)
+    };
+    // A collection lists where each of its fonts starts.
+    let font = if bytes(0, 4)? == b"ttcf" {
+        u32_at((index as usize).checked_mul(4)?.checked_add(12)?)?
+    } else {
+        0
+    };
+    let tables = u16_at(font.checked_add(4)?)?;
+    let fvar = (0..tables)
+        .map(|i| font + 12 + i * 16)
+        .find(|&at| bytes(at, 4) == Some(b"fvar"))
+        .and_then(|at| u32_at(at + 8))?;
+    let axes = fvar.checked_add(u16_at(fvar.checked_add(4)?)?)?;
+    let (count, size) = (u16_at(fvar + 8)?, u16_at(fvar + 10)?);
+    let axis = (0..count)
+        .map(|i| axes + i * size)
+        .find(|&at| bytes(at, 4) == Some(tag))?;
+    let (min, max) = (fixed_at(axis + 4)?, fixed_at(axis + 12)?);
+    // Old Apple fonts count from 0 to about 3 instead of in CSS units.
+    (min >= 1.0 && max > 10.0 && min < max).then_some([min, max])
 }
 
 /// The CSS `font-stretch` percentage for an OS/2 width class.
@@ -164,6 +217,8 @@ mod tests {
             weight: 400,
             style: "normal",
             stretch: 100.0,
+            weights: None,
+            widths: None,
             per_user: false,
         }]);
         c.put(t0, fonts.clone());
@@ -219,6 +274,47 @@ mod tests {
         let mut mem = face("C:\\x\\a.ttf", "Mem");
         mem.source = fontdb::Source::Binary(std::sync::Arc::new(vec![0u8]));
         assert!(system_font(&mem, SYS).is_none());
+    }
+
+    /// A font with only an `fvar` table: weight 300-700 and a width that cannot change.
+    fn variable_font(at: u32) -> Vec<u8> {
+        let mut font = vec![0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        font.extend(b"fvar");
+        font.extend([0u32, at + 28, 56].map(u32::to_be_bytes).concat());
+        // version, axes offset, reserved, axis count, axis size, instances
+        font.extend([1u16, 0, 16, 2, 2, 20, 0, 0].map(u16::to_be_bytes).concat());
+        for (tag, min, max) in [(b"wdth", 100u32, 100u32), (b"wght", 300, 700)] {
+            font.extend(tag);
+            font.extend(
+                [min << 16, min << 16, max << 16, 0]
+                    .map(u32::to_be_bytes)
+                    .concat(),
+            );
+        }
+        font
+    }
+
+    #[test]
+    fn variable_ranges_come_from_the_axes_that_vary() {
+        let font = variable_font(0);
+        assert_eq!(variable_ranges(&font, 0), (Some([300.0, 700.0]), None));
+        // The second font of a collection.
+        let mut collection = b"ttcf\0\x01\0\0\0\0\0\x02".to_vec();
+        collection.extend([0u32, 20].map(u32::to_be_bytes).concat());
+        collection.extend(variable_font(20));
+        assert_eq!(variable_ranges(&collection, 1).0, Some([300.0, 700.0]));
+    }
+
+    #[test]
+    fn a_damaged_font_is_not_variable() {
+        let font = variable_font(0);
+        for end in 0..font.len() - 20 {
+            assert_eq!(variable_ranges(&font[..end], 0).1, None);
+        }
+        let mut huge = font.clone();
+        huge[20..24].fill(0xff);
+        assert_eq!(variable_ranges(&huge, 0), (None, None));
+        assert_eq!(variable_ranges(b"ttcf", u32::MAX), (None, None));
     }
 
     #[test]
