@@ -191,3 +191,23 @@ test('Background: a colour paints behind the widgets until it is removed', async
 	await panel.getByRole('button', { name: 'Remove background', exact: true }).click();
 	await expect(layer).toHaveCount(0);
 });
+
+test('the wheel scrolls a page and zooms only the stage', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await gotoStudio(page);
+	const zoom = () =>
+		page.locator('.world').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	const pane = page.locator('.st-page');
+	await pane.hover();
+	const before = await zoom(); // opening a page refits the stage
+	await page.mouse.wheel(0, 200);
+	await expect
+		.poll(() =>
+			pane.evaluate((el) =>
+				Math.max(el.scrollTop, ...[...el.querySelectorAll('*')].map((e) => e.scrollTop))
+			)
+		)
+		.toBeGreaterThan(0);
+	expect(await zoom()).toBeCloseTo(before, 5);
+});

@@ -6,7 +6,7 @@
 // studio.zoom gate resolves). See useCanvasPointer.test.ts for the native-listener-on-a-ref pattern.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { boundingBox, useZoomFit } from './useZoomFit';
+import { boundingBox, useZoomFit, wheelZoom } from './useZoomFit';
 import type { ControlOverrides } from '../../core/controls';
 
 type Opts = Parameters<typeof useZoomFit>[0];
@@ -211,6 +211,13 @@ describe('initial pan + auto-fit effect', () => {
 });
 
 describe('wheel zoom (native listener)', () => {
+	it('zooms a notch at a time with a mouse, and in proportion with a trackpad', () => {
+		expect(wheelZoom(-240)).toBeCloseTo(1.1);
+		expect(wheelZoom(100)).toBeCloseTo(1 / 1.1);
+		expect(wheelZoom(-2) ** 50).toBeCloseTo(1.1);
+		expect(wheelZoom(0)).toBe(1); // a sideways scroll
+	});
+
 	it('zooms IN toward the cursor on a negative deltaY and preventDefaults', () => {
 		const canvas = makeCanvas(10, 20);
 		const { result } = renderHook(() => useZoomFit(baseOpts({ canvasRef: { current: canvas } })));
@@ -260,10 +267,10 @@ describe('wheel zoom (native listener)', () => {
 		expect(result.current.zoom).toBe(0.05);
 	});
 
-	it('ignores wheel events over a docked rail / toolbar (does not hijack their scroll)', () => {
+	it('leaves the wheel to a panel that lies over the stage', () => {
 		const canvas = makeCanvas();
 		const rail = document.createElement('div');
-		rail.classList.add('inspector'); // one of the bail-out selectors
+		rail.classList.add('st');
 		canvas.appendChild(rail);
 		const { result } = renderHook(() => useZoomFit(baseOpts({ canvasRef: { current: canvas } })));
 		act(() => result.current.setPan({ zoom: 1, panX: 0, panY: 0 }));

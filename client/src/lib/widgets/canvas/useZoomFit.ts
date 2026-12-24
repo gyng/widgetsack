@@ -11,6 +11,7 @@ import {
 	type ControlContext,
 	type ControlOverrides
 } from '../../core/controls';
+import { PANEL_SELECTOR } from './stageHit';
 
 export type Pan = { panX: number; panY: number; zoom: number };
 
@@ -40,6 +41,12 @@ export function boundingBox(
 		y1 = Math.max(y1, r.y + r.h);
 	}
 	return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** How much one wheel event zooms: 10% for a mouse wheel's notch (100 px or more), and in proportion for
+ * a trackpad, which sends a few pixels many times a second. Pure. */
+export function wheelZoom(deltaY: number): number {
+	return 1.1 ** -Math.max(-1, Math.min(1, deltaY / 100));
 }
 
 export function useZoomFit(opts: {
@@ -131,15 +138,8 @@ export function useZoomFit(opts: {
 		const el = canvasRef.current;
 		if (!el) return;
 		const onWheel = (event: WheelEvent) => {
-			// Wheel over a docked rail / toolbar scrolls THAT panel — don't hijack it to zoom the stage.
-			// (The rails are DOM descendants of `.canvas`, so their wheel events bubble to this listener.)
-			const target = event.target as HTMLElement | null;
-			if (
-				target?.closest(
-					'.outline, .inspector, .studio-bar, .theme-editor, .powerbar, .nav-rail, .rail-panel, .designer-list'
-				)
-			)
-				return;
+			// The panels and pages lie over the stage, inside this element: the wheel scrolls those.
+			if (event.target instanceof Element && event.target.closest(PANEL_SELECTOR)) return;
 			// Gate on the registry's wheel control (studio-only by default; remappable/disable-able).
 			const ctx: ControlContext = {
 				scope: 'studio',
@@ -165,7 +165,7 @@ export function useZoomFit(opts: {
 			setPan((p) => {
 				const wx = (cx - p.panX) / p.zoom;
 				const wy = (cy - p.panY) / p.zoom;
-				const next = Math.min(4, Math.max(0.05, p.zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1)));
+				const next = Math.min(4, Math.max(0.05, p.zoom * wheelZoom(event.deltaY)));
 				return { zoom: next, panX: cx - wx * next, panY: cy - wy * next };
 			});
 		};
