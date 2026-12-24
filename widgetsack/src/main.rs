@@ -679,8 +679,13 @@ async fn main() -> Result<(), ()> {
             // Mark a dev / extra instance in the tooltip too (matches the studio "dev" badge), so a
             // --multi / debug instance is identifiable from the tray.
             let dev_suffix = if is_dev_instance() { " (dev)" } else { "" };
-            let _tray = TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().unwrap().clone())
+            let tray = TrayIconBuilder::with_id("main");
+            // The macOS menu bar takes one-colour glyphs, which it tints to suit the desktop picture.
+            #[cfg(target_os = "macos")]
+            let tray = tray.icon_templated(tauri::include_image!("icons/menubar.png"));
+            #[cfg(not(target_os = "macos"))]
+            let tray = tray.icon(app.default_window_icon().unwrap().clone());
+            let _tray = tray
                 .tooltip(format!(
                     "widgetsack v{}{}: click to open studio",
                     app.package_info().version,

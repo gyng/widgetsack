@@ -11,8 +11,8 @@
 use objc2::msg_send;
 use objc2::runtime::{AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
-    NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSScreen, NSWindow,
-    NSWindowCollectionBehavior,
+    NSBitmapImageFileType, NSBitmapImageRep, NSFont, NSFontWeightRegular, NSImage, NSScreen,
+    NSStatusItem, NSWindow, NSWindowCollectionBehavior,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
@@ -82,6 +82,19 @@ pub fn set_activates(window: &WebviewWindow, activates: bool) {
             unsafe { msg_send![ns, _setPreventsActivation: !activates] }
         }
     });
+}
+
+/// Digits of one width beside the menu bar icon, so a changing number does not move its neighbours.
+pub fn steady_digits(item: &NSStatusItem) {
+    let Some(button) = MainThreadMarker::new().and_then(|mtm| item.button(mtm)) else {
+        return;
+    };
+    let size = NSFont::menuBarFontOfSize(0.0).pointSize();
+    // SAFETY: a constant of AppKit's, never written.
+    let regular = unsafe { NSFontWeightRegular };
+    button.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+        size, regular,
+    )));
 }
 
 /// Every new webview: give overlays their Spaces behaviour, or bring up the Dock icon for the studio.

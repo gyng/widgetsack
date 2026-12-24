@@ -85,6 +85,8 @@ struct State {
     config: Config,
     values: BTreeMap<String, String>,
     title: String,
+    /// The widest each reading has been, so the text beside the icon keeps its width.
+    widths: BTreeMap<String, usize>,
     hidden_at: Option<Instant>,
     /// What the hidden panel showed, kept here so nothing is read for it.
     panel_demand: Option<HashSet<String>>,
@@ -179,13 +181,32 @@ fn bytes(value: f64) -> String {
     format!("{value:.1}T")
 }
 
-/// PURE SEAM: the text beside the icon. A sensor without a reading yet shows a dash.
-fn title(items: &[Item], values: &BTreeMap<String, String>) -> String {
+/// As wide as a digit, where the digits all share one width (`steady_digits`).
+const FIGURE_SPACE: char = '\u{2007}';
+
+/// PURE SEAM: the text beside the icon. A sensor without a reading yet shows a dash. Each reading is
+/// padded to the widest it has been (a percentage to "100%"), or every icon to its left would move
+/// whenever a digit came or went.
+fn title(
+    items: &[Item],
+    values: &BTreeMap<String, String>,
+    widths: &mut BTreeMap<String, usize>,
+) -> String {
     items
         .iter()
         .map(|item| {
             let value = values.get(&item.sensor).map_or("–", String::as_str);
-            format!("{} {value}", item.label).trim().to_string()
+            let length = value.chars().count();
+            let least = if value.ends_with('%') { 4 } else { 0 };
+            let width = widths.entry(item.sensor.clone()).or_default();
+            *width = length.max(least).max(*width);
+            let pad: String = std::iter::repeat_n(FIGURE_SPACE, *width - length).collect();
+            let text = format!("{pad}{value}");
+            if item.label.is_empty() {
+                text
+            } else {
+                format!("{} {text}", item.label)
+            }
         })
         .collect::<Vec<_>>()
         .join("  ")
@@ -276,7 +297,13 @@ fn redraw(app: &AppHandle) {
         let menubar = app.state::<MenuBar>();
         let mut state = menubar.lock();
         let text = if state.config.enabled {
-            title(&state.config.items, &state.values)
+            let State {
+                config,
+                values,
+                widths,
+                ..
+            } = &mut *state;
+            title(&config.items, values, widths)
         } else {
             String::new()
         };
@@ -292,6 +319,13 @@ fn redraw(app: &AppHandle) {
 }
 
 pub fn init(app: &AppHandle) {
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.with_inner_tray_icon(|tray| {
+            if let Some(item) = tray.ns_status_item() {
+                crate::macos::steady_digits(&item);
+            }
+        });
+    }
     apply(app, load(app));
 }
 
@@ -579,8 +613,29 @@ mod tests {
             &mut values,
             &["cpu.total", "unrelated"].map(|id| SensorSample::scalar(id, 1, 7.0)),
         );
-        assert_eq!(title(&items, &values), "CPU 7%  MEM –");
+        let widths = &mut BTreeMap::new();
+        assert_eq!(
+            title(&items, &values, widths),
+            "CPU \u{2007}\u{2007}7%  MEM –"
+        );
         assert_eq!(values.len(), 1);
+    }
+
+    #[test]
+    fn the_title_keeps_its_length_as_digits_come_and_go() {
+        let items: Vec<Item> = serde_json::from_str(
+            r#"[{ "sensor": "cpu.total", "label": "CPU" }, { "sensor": "net.down" }]"#,
+        )
+        .unwrap();
+        let widths = &mut BTreeMap::new();
+        let mut length = |cpu: &str, net: &str| {
+            let values = [("cpu.total", cpu), ("net.down", net)]
+                .map(|(id, text)| (id.to_string(), text.to_string()));
+            title(&items, &values.into(), widths).chars().count()
+        };
+        let widest = length("100%", "22.5M/s");
+        assert_eq!(length("7%", "0B/s"), widest);
+        assert_eq!(length("42%", "831B/s"), widest);
     }
 
     #[test]
