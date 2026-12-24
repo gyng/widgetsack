@@ -105,6 +105,18 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Fixed
 
+- Hiding the control under the mouse, with a visibility rule or by scrolling, no longer leaves the whole
+  screen's clicks with the overlay.
+- A mistake in the **Code** box, such as a container without its children, shows an error instead of
+  blanking Studio.
+- Home Assistant sliders for lights, fans, covers and volume send one command when you let go, not one for
+  every step, and stay where you put them. Number helpers with fine steps get the exact value.
+- London stocks show pence (72.50p) instead of pounds.
+- Weather's day names move on at midnight.
+- Clicking in a CSS box and out again no longer clears Redo.
+- Number settings in AI Usage can be cleared and typed normally.
+- Filled charts no longer show a slope before their first reading.
+- Studio and the menu bar panel reload if macOS ends their web process.
 - The warning before importing a sack or package now finds web addresses hidden behind comment marks, widgets
   hidden in a group's settings, and hosts it would keep pinging.
 - MQTT: a large retained message (such as Zigbee2MQTT's device list) no longer drops the connection over and
