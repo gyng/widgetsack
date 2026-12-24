@@ -117,6 +117,8 @@ export default function StudioStageLayer(props: Props) {
 					onPointerDown={(e) => split.onSplitDown(e, s)}
 					onPointerMove={split.onSplitMove}
 					onPointerUp={split.onSplitUp}
+					onPointerCancel={split.onSplitCancel}
+					onLostPointerCapture={split.onSplitCancel}
 					onDoubleClick={() => split.onSplitReset(s)}
 					onKeyDown={(e) => split.onSplitKey(e, s)}
 				/>

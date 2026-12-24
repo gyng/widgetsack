@@ -162,9 +162,33 @@ describe('pointer drag (down → move → up)', () => {
 		expect(commitOp).toHaveBeenCalledTimes(1);
 	});
 
+	it('a click without a move changes nothing', () => {
+		const { result, commitOp, mutateNoSave } = setup();
+		result.current.onSplitDown(ptr(), rowSplitter());
+		result.current.onSplitUp(ptr());
+		result.current.onSplitDown(ptr(), rowSplitter());
+		result.current.onSplitCancel();
+		expect(commitOp).not.toHaveBeenCalled();
+		expect(mutateNoSave).not.toHaveBeenCalled();
+	});
+
+	it('an interrupted drag goes back to where it started, and later moves do nothing', () => {
+		const { result, commitOp, mutateNoSave } = setup();
+		result.current.onSplitDown(ptr({ clientX: 0 }), rowSplitter());
+		result.current.onSplitMove(ptr({ clientX: 40 }));
+		result.current.onSplitCancel();
+		result.current.onSplitMove(ptr({ clientX: 80 }));
+		expect(commitOp).not.toHaveBeenCalled();
+		expect(mutateNoSave).toHaveBeenCalledTimes(2);
+		const patch = mutateNoSave.mock.calls[1][0](stateWith(rowMonitor()));
+		const { children } = (patch.monitor as MonitorLayout).root;
+		expect(children.map((child) => child.basis)).toEqual([{ fr: 1 }, { fr: 1 }]);
+	});
+
 	it('a grid-track splitter drag commits via the GRID colFr branch', () => {
 		const { result, commitOp } = setup();
 		result.current.onSplitDown(ptr({ clientX: 0 }), gridSplitter());
+		result.current.onSplitMove(ptr({ clientX: 25 }));
 		result.current.onSplitUp(ptr({ clientX: 25 }));
 		expect(commitOp).toHaveBeenCalledTimes(1);
 		const patch = commitOp.mock.calls[0][0](stateWith(gridMonitor()));

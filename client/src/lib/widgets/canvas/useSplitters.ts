@@ -20,6 +20,8 @@ export type Splitters = {
 	onSplitDown: (e: ReactPointerEvent, sp: Splitter) => void;
 	onSplitMove: (e: ReactPointerEvent) => void;
 	onSplitUp: (e: ReactPointerEvent) => void;
+	/** The drag was interrupted: back to where it started. */
+	onSplitCancel: () => void;
 	onSplitReset: (sp: Splitter) => void;
 	onSplitKey: (e: ReactKeyboardEvent, sp: Splitter) => void;
 };
@@ -39,7 +41,8 @@ export function useSplitters({ zoom, commitOp, mutateNoSave }: Deps): Splitters 
 		mainB: number;
 		startX: number;
 		startY: number;
-		last: { frA: number; frB: number };
+		/** Null until the pointer moves: a click changes nothing. */
+		last: { frA: number; frB: number } | null;
 	} | null>(null);
 	// Commit a resized boundary. A GRID-track splitter writes the two tracks' colFr/rowFr weights on
 	// the grid; a row/col splitter writes the two children's basis fr. Same fr math for both.
@@ -85,7 +88,7 @@ export function useSplitters({ zoom, commitOp, mutateNoSave }: Deps): Splitters 
 			mainB: sp.mainB,
 			startX: e.clientX,
 			startY: e.clientY,
-			last: { frA: sp.frA, frB: sp.frB }
+			last: null
 		};
 		e.currentTarget.setPointerCapture(e.pointerId);
 	}, []);
@@ -106,10 +109,15 @@ export function useSplitters({ zoom, commitOp, mutateNoSave }: Deps): Splitters 
 			if (!d) return;
 			splitDrag.current = null;
 			e.currentTarget.releasePointerCapture?.(e.pointerId);
-			setSplit(d, d.last, true);
+			if (d.last) setSplit(d, d.last, true);
 		},
 		[setSplit]
 	);
+	const onSplitCancel = useCallback(() => {
+		const d = splitDrag.current;
+		splitDrag.current = null;
+		if (d?.last) setSplit(d, d, false);
+	}, [setSplit]);
 	// Double-click a splitter → even just that pair (preserve their combined fr).
 	const onSplitReset = useCallback(
 		(sp: Splitter) => {
@@ -133,5 +141,5 @@ export function useSplitters({ zoom, commitOp, mutateNoSave }: Deps): Splitters 
 		[setSplit]
 	);
 
-	return { onSplitDown, onSplitMove, onSplitUp, onSplitReset, onSplitKey };
+	return { onSplitDown, onSplitMove, onSplitUp, onSplitCancel, onSplitReset, onSplitKey };
 }
