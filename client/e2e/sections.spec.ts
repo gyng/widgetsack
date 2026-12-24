@@ -199,6 +199,7 @@ test('the wheel scrolls a page and zooms only the stage', async ({ page }) => {
 		page.locator('.world').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	const pane = page.locator('.st-page');
+	await expect(pane.getByRole('combobox', { name: 'Widget layer' })).toBeVisible(); // loaded, so there is something to scroll
 	await pane.hover();
 	const before = await zoom(); // opening a page refits the stage
 	await page.mouse.wheel(0, 200);
