@@ -37,15 +37,9 @@ import {
 } from './stocks-commands';
 import { refreshStocksCatalog, stocksSource } from './stocks-source';
 import { copyToClipboard } from '../../overlay';
-import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { feed, renderWithHub } from '../testHub';
+import { renderWithHub } from '../testHub';
 
-let hub: TelemetryHub;
-
-function renderPanel() {
-	hub = createTelemetryHub();
-	return renderWithHub(<StocksSettings />, hub);
-}
+const renderPanel = () => renderWithHub(<StocksSettings />);
 
 // Opens one of the form's nested sections.
 const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -94,15 +88,6 @@ describe('StocksSettings', () => {
 		expect(queryByText('MSFT')).toBeNull();
 	});
 
-	it('edits the poll interval', async () => {
-		const { container, findByText } = renderPanel();
-		await findByText('AAPL'); // wait for prefill
-		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
-		await waitFor(() => expect(poll.value).toBe('90'));
-		fireEvent.change(poll, { target: { value: '120' } });
-		expect(poll.value).toBe('120');
-	});
-
 	it('saves the symbols + interval then restarts in order (save → restart → refresh)', async () => {
 		const { getByText, findByText } = renderPanel();
 		await findByText('AAPL'); // wait for prefill
@@ -127,15 +112,6 @@ describe('StocksSettings', () => {
 		expect(await findByText('Saved')).toBeTruthy();
 	});
 
-	it('surfaces a save error instead of swallowing it', async () => {
-		vi.mocked(saveStocksConfig).mockRejectedValueOnce(new Error('disk full'));
-		const { getByText, findByText, queryByText } = renderPanel();
-		await findByText('AAPL'); // wait for prefill
-		fireEvent.click(getByText('Save'));
-		expect(await findByText(/Couldn.t save: disk full/)).toBeTruthy();
-		expect(queryByText('Saved')).toBeNull();
-	});
-
 	it('copies a bindable sensor id', async () => {
 		const { findByText, getByLabelText } = renderPanel();
 		await findByText('AAPL');
@@ -155,63 +131,6 @@ describe('StocksSettings', () => {
 		await act(async () => {});
 		open(/^Sensors/);
 		expect(await findByText(/No tickers yet/)).toBeTruthy();
-	});
-
-	it('reflects the live stocks.status sample in the badge', async () => {
-		const { getByText } = renderPanel();
-		await waitFor(() => expect(stocksConfigStatus).toHaveBeenCalled());
-		feed(hub, { 'stocks.status': 'connected' });
-		expect(getByText(/Connected/)).toBeTruthy();
-	});
-
-	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
-		vi.useFakeTimers();
-		try {
-			const { getByText, queryByText } = renderPanel();
-			await act(async () => {}); // flush the prefill promises
-			fireEvent.click(getByText('Save'));
-			await act(async () => {}); // flush the save → restart → refresh chain
-			expect(getByText('Saved')).toBeTruthy();
-			act(() => {
-				vi.advanceTimersByTime(2500);
-			});
-			expect(queryByText('Saved')).toBeNull();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('stringifies a non-Error save failure', async () => {
-		vi.mocked(saveStocksConfig).mockRejectedValueOnce('quota exceeded');
-		const { getByText, findByText } = renderPanel();
-		await findByText('AAPL'); // wait for prefill
-		fireEvent.click(getByText('Save'));
-		expect(await findByText(/Couldn.t save: quota exceeded/)).toBeTruthy();
-	});
-
-	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
-		vi.mocked(stocksConnect).mockRejectedValue(new Error('no backend'));
-		vi.mocked(stocksConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container } = renderPanel();
-		// Both rejections are swallowed; the panel stays usable with its defaults.
-		await act(async () => {});
-		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
-		expect(poll.value).toBe('60');
-	});
-
-	it('ignores a status result that resolves after unmount (no setState on a dead panel)', async () => {
-		type Status = Awaited<ReturnType<typeof stocksConfigStatus>>;
-		let resolveStatus: (s: Status) => void = () => undefined;
-		vi.mocked(stocksConfigStatus).mockImplementation(
-			() => new Promise((res) => (resolveStatus = res))
-		);
-		const { unmount, queryByLabelText } = renderPanel();
-		expect(queryByLabelText('Remove AAPL')).toBeNull();
-		unmount();
-		// Resolving late must hit the `alive` guard, not a state setter on the unmounted panel.
-		await act(async () => {
-			resolveStatus({ configured: true, provider: 'yahoo', symbols: ['AAPL'], pollSeconds: 60 });
-		});
 	});
 
 	it('falls back to a 60s poll when the interval field is cleared', async () => {

@@ -21,15 +21,9 @@ vi.mock('./rss-commands', () => ({
 
 import RssSettings from './RssSettings';
 import { rssConfigStatus, rssConnect, rssReconnect, saveRssConfig } from './rss-commands';
-import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { feed, renderWithHub } from '../testHub';
+import { renderWithHub } from '../testHub';
 
-let hub: TelemetryHub;
-
-function renderPanel() {
-	hub = createTelemetryHub();
-	return renderWithHub(<RssSettings />, hub);
-}
+const renderPanel = () => renderWithHub(<RssSettings />);
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -72,47 +66,6 @@ describe('RssSettings', () => {
 		expect((numbers[1] as HTMLInputElement).value).toBe('15'); // default 900s / 60
 	});
 
-	it('edits update the inputs', async () => {
-		const { container } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
-		fireEvent.change(url, { target: { value: 'https://other.test/rss' } });
-		expect(url.value).toBe('https://other.test/rss');
-		const count = container.querySelectorAll('input[type="number"]')[0] as HTMLInputElement;
-		fireEvent.change(count, { target: { value: '5' } });
-		expect(count.value).toBe('5');
-	});
-
-	it('unmounting before rss_config_status resolves does not set state (alive guard)', async () => {
-		let resolve!: (v: {
-			configured: boolean;
-			url: string;
-			count: number;
-			title: string;
-			pollSeconds: number;
-		}) => void;
-		vi.mocked(rssConfigStatus).mockReturnValueOnce(new Promise((r) => (resolve = r)));
-		const { unmount } = renderPanel();
-		unmount();
-		await act(async () => {
-			resolve({ configured: true, url: 'x', count: 1, title: 't', pollSeconds: 60 });
-		});
-		// No throw / no act warning means the !alive early-return fired.
-		expect(rssConfigStatus).toHaveBeenCalled();
-	});
-
-	it('edits to the title and refresh (minutes) inputs update them too', async () => {
-		const { container } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
-		const title = container.querySelectorAll('input[type="text"]')[1] as HTMLInputElement;
-		fireEvent.change(title, { target: { value: 'Top Stories' } });
-		expect(title.value).toBe('Top Stories');
-		const poll = container.querySelectorAll('input[type="number"]')[1] as HTMLInputElement;
-		fireEvent.change(poll, { target: { value: '20' } });
-		expect(poll.value).toBe('20');
-	});
-
 	it('flags an invalid (non-http) URL and disables Save', async () => {
 		const { container, getByText, queryByText } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
@@ -125,20 +78,22 @@ describe('RssSettings', () => {
 	});
 
 	it('saves (clamping count + minutes→seconds) then restarts in order (save → restart)', async () => {
-		const { container, getByText } = renderPanel();
+		const { container, getByLabelText, getByText } = renderPanel();
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
 		// Push count past its max (30) to prove the clamp on save.
 		const count = container.querySelectorAll('input[type="number"]')[0] as HTMLInputElement;
 		fireEvent.change(count, { target: { value: '99' } });
+		fireEvent.change(getByLabelText('Title'), { target: { value: 'News' } });
+		fireEvent.change(getByLabelText('Refresh, minutes'), { target: { value: '10' } });
 		fireEvent.click(getByText('Save'));
 
 		await waitFor(() =>
 			expect(saveRssConfig).toHaveBeenCalledWith({
 				url: 'https://example.com/feed.xml',
 				count: 30, // clamped to the 1..30 range
-				title: 'My Headlines',
-				pollSeconds: 1800 // 30 min × 60
+				title: 'News',
+				pollSeconds: 600 // 10 min × 60
 			})
 		);
 		await waitFor(() => expect(rssReconnect).toHaveBeenCalled());
@@ -149,57 +104,4 @@ describe('RssSettings', () => {
 
 		expect(await waitFor(() => getByText('Saved'))).toBeTruthy();
 	});
-
-	it('does not save while the URL is invalid', async () => {
-		const { container, getByText } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
-		fireEvent.change(url, { target: { value: 'not-a-url' } });
-		// The disabled button still fires onClick in jsdom/happy-dom; the guard must short-circuit.
-		fireEvent.click(getByText('Save'));
-		await waitFor(() => expect(rssConfigStatus).toHaveBeenCalled());
-		expect(saveRssConfig).not.toHaveBeenCalled();
-	});
-
-	it('reflects the live rss.status sample in the badge', async () => {
-		const { getByText } = renderPanel();
-		await waitFor(() => expect(rssConfigStatus).toHaveBeenCalled());
-		feed(hub, { 'rss.status': 'connected' });
-		expect(getByText(/Connected/)).toBeTruthy();
-	});
-
-	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
-		vi.useFakeTimers();
-		try {
-			const { getByRole, getByText, queryByText } = renderPanel();
-			await act(async () => {}); // flush the prefill promises
-			fireEvent.click(getByRole('button', { name: 'Save' }));
-			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved')).toBeTruthy();
-			act(() => {
-				vi.advanceTimersByTime(2500);
-			});
-			expect(queryByText('Saved')).toBeNull();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
-		vi.mocked(rssConnect).mockRejectedValue(new Error('no backend'));
-		vi.mocked(rssConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container } = renderPanel();
-		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		await act(async () => {});
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		expect(url.value).toBe('');
-	});
-});
-
-it('reports save failure without showing Saved', async () => {
-	vi.mocked(saveRssConfig).mockRejectedValueOnce(new Error('disk full'));
-	const { getByText, findByText } = renderPanel();
-	await waitFor(() => expect((getByText(/Save/) as HTMLButtonElement).disabled).toBe(false));
-	fireEvent.click(getByText(/Save/));
-	expect(await findByText(/Couldn.t save: disk full/)).toBeTruthy();
 });

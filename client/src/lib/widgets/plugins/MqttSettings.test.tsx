@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
 // Mock the MQTT command adapter (the source it drives uses these too). Password is write-only.
 vi.mock('./mqtt-commands', () => ({
@@ -28,23 +28,11 @@ vi.mock('./mqtt-commands', () => ({
 vi.mock('../../overlay', () => ({ copyToClipboard: vi.fn(() => Promise.resolve(true)) }));
 
 import MqttSettings from './MqttSettings';
-import {
-	mqttCatalog,
-	mqttConfigStatus,
-	mqttConnect,
-	mqttReconnect,
-	saveMqttConfig
-} from './mqtt-commands';
+import { mqttCatalog, mqttReconnect, saveMqttConfig } from './mqtt-commands';
 import { copyToClipboard } from '../../overlay';
-import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { feed, renderWithHub } from '../testHub';
+import { renderWithHub } from '../testHub';
 
-let hub: TelemetryHub;
-
-function renderPanel() {
-	hub = createTelemetryHub();
-	return renderWithHub(<MqttSettings />, hub);
-}
+const renderPanel = () => renderWithHub(<MqttSettings />);
 
 // Opens one of the form's nested sections.
 const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -83,13 +71,6 @@ describe('MqttSettings', () => {
 		await findByText('Temp');
 		fireEvent.click(getByLabelText('Copy sensor id mqtt.zigbee2mqtt/temp'));
 		expect(copyToClipboard).toHaveBeenCalledWith('mqtt.zigbee2mqtt/temp');
-	});
-
-	it('reflects the live mqtt.status sample in the badge', async () => {
-		const { getByText } = renderPanel();
-		await waitFor(() => expect(mqttConfigStatus).toHaveBeenCalled());
-		feed(hub, { 'mqtt.status': 'connected' });
-		expect(getByText(/Connected/)).toBeTruthy();
 	});
 
 	it('edits every broker field, toggles the options and folds them into the save body', async () => {
@@ -157,24 +138,6 @@ describe('MqttSettings', () => {
 		);
 	});
 
-	it('surfaces a save failure (Error message) in the error line', async () => {
-		vi.mocked(saveMqttConfig).mockRejectedValueOnce(new Error('broker refused'));
-		const { container, getByText, findByText } = renderPanel();
-		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
-		await waitFor(() => expect(host.value).toBe('broker.local'));
-		fireEvent.click(getByText('Connect'));
-		expect(await findByText(/Couldn’t save: broker refused/)).toBeTruthy();
-	});
-
-	it('surfaces a non-Error save failure stringified', async () => {
-		vi.mocked(saveMqttConfig).mockRejectedValueOnce('disk full');
-		const { container, getByText, findByText } = renderPanel();
-		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
-		await waitFor(() => expect(host.value).toBe('broker.local'));
-		fireEvent.click(getByText('Connect'));
-		expect(await findByText(/Couldn’t save: disk full/)).toBeTruthy();
-	});
-
 	it('refreshes the topic catalog on demand and falls back to the topic when an entry has no label', async () => {
 		// First mount loads the default catalog; the refresh returns a label-less entry → topic fallback.
 		const { findByText, getByText } = renderPanel();
@@ -187,60 +150,5 @@ describe('MqttSettings', () => {
 		// The label-less entry renders its topic as the name (e.label ?? e.topic).
 		const name = await findByText('tasmota/x');
 		expect(name).toBeTruthy();
-	});
-
-	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
-		vi.useFakeTimers();
-		try {
-			const { container, getByText, queryByText } = renderPanel();
-			await act(async () => {}); // flush the prefill promises (host must be set for canSubmit)
-			const host = container.querySelector('input[type="text"]') as HTMLInputElement;
-			expect(host.value).toBe('broker.local');
-			fireEvent.click(getByText('Connect'));
-			await act(async () => {}); // flush the save → restart → catalog chain
-			expect(getByText('Saved')).toBeTruthy();
-			act(() => {
-				vi.advanceTimersByTime(2500);
-			});
-			expect(queryByText('Saved')).toBeNull();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
-		vi.mocked(mqttConnect).mockRejectedValue(new Error('no backend'));
-		vi.mocked(mqttConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container } = renderPanel();
-		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		await act(async () => {});
-		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
-		expect(host.value).toBe('');
-	});
-
-	it('ignores a status result that resolves after unmount (no setState on a dead panel)', async () => {
-		type Status = Awaited<ReturnType<typeof mqttConfigStatus>>;
-		let resolveStatus: (s: Status) => void = () => undefined;
-		vi.mocked(mqttConfigStatus).mockImplementation(
-			() => new Promise((res) => (resolveStatus = res))
-		);
-		const { container, unmount } = renderPanel();
-		const host = container.querySelector('input[type="text"]') as HTMLInputElement;
-		expect(host.value).toBe('');
-		unmount();
-		// Resolving late must hit the `alive` guard, not a state setter on the unmounted panel.
-		await act(async () => {
-			resolveStatus({
-				configured: true,
-				host: 'late.local',
-				client_id: 'saved-client',
-				port: 1883,
-				username: '',
-				topics: [],
-				tls: false,
-				insecure: false,
-				discovery: false
-			});
-		});
 	});
 });

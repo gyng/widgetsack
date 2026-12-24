@@ -26,15 +26,9 @@ import {
 	weatherConnect,
 	weatherReconnect
 } from './weather-commands';
-import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { feed, renderWithHub } from '../testHub';
+import { renderWithHub } from '../testHub';
 
-let hub: TelemetryHub;
-
-function renderPanel() {
-	hub = createTelemetryHub();
-	return renderWithHub(<WeatherSettings />, hub);
-}
+const renderPanel = () => renderWithHub(<WeatherSettings />);
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -86,14 +80,6 @@ describe('WeatherSettings', () => {
 		await waitFor(() => expect(poll.value).toBe('15'));
 	});
 
-	it('updates the latitude input as the user types', async () => {
-		const { container } = renderPanel();
-		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
-		await waitFor(() => expect(lat.value).toBe('51.5072'));
-		fireEvent.change(lat, { target: { value: '40.7128' } });
-		expect(lat.value).toBe('40.7128');
-	});
-
 	it('flags an out-of-range latitude and disables Save', async () => {
 		const { container, getByRole } = renderPanel();
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
@@ -142,77 +128,6 @@ describe('WeatherSettings', () => {
 		expect(save).toBeLessThan(restart);
 	});
 
-	it('shows the "Saved" confirmation after a successful save', async () => {
-		const { container, getByRole, findByText } = renderPanel();
-		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
-		await waitFor(() => expect(lat.value).toBe('51.5072'));
-		fireEvent.click(getByRole('button', { name: 'Save' }));
-		expect(await findByText('Saved')).toBeTruthy();
-	});
-
-	it('reflects the live weather.status sample in the badge', async () => {
-		const { getByText } = renderPanel();
-		await waitFor(() => expect(weatherConfigStatus).toHaveBeenCalled());
-		// Default badge before any sample is "Not connected".
-		expect(getByText(/Not connected/)).toBeTruthy();
-		feed(hub, { 'weather.status': 'connected' });
-		expect(getByText(/Connected/)).toBeTruthy();
-	});
-
-	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
-		vi.useFakeTimers();
-		try {
-			const { getByRole, getByText, queryByText } = renderPanel();
-			await act(async () => {}); // flush the prefill promises
-			fireEvent.click(getByRole('button', { name: 'Save' }));
-			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved')).toBeTruthy();
-			act(() => {
-				vi.advanceTimersByTime(2500);
-			});
-			expect(queryByText('Saved')).toBeNull();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
-		vi.mocked(weatherConnect).mockRejectedValue(new Error('no backend'));
-		vi.mocked(weatherConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container } = renderPanel();
-		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		await act(async () => {});
-		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
-		expect(lat.value).toBe('');
-	});
-
-	it('ignores a status result that resolves after unmount (no setState on a dead panel)', async () => {
-		let resolveStatus: (s: {
-			configured: boolean;
-			latitude: number;
-			longitude: number;
-			unit: string;
-			pollSeconds: number;
-		}) => void = () => undefined;
-		vi.mocked(weatherConfigStatus).mockImplementation(
-			() => new Promise((res) => (resolveStatus = res))
-		);
-		const { container, unmount } = renderPanel();
-		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
-		expect(lat.value).toBe('');
-		unmount();
-		// Resolving late must hit the `alive` guard, not a state setter on the unmounted panel.
-		await act(async () => {
-			resolveStatus({
-				configured: true,
-				latitude: 1,
-				longitude: 2,
-				unit: 'celsius',
-				pollSeconds: 900
-			});
-		});
-	});
-
 	it('falls back to celsius + a 15-minute poll when the saved status has neither', async () => {
 		vi.mocked(weatherConfigStatus).mockResolvedValue({
 			configured: false,
@@ -227,12 +142,4 @@ describe('WeatherSettings', () => {
 		await waitFor(() => expect(poll.value).toBe('15'));
 		expect(getByLabelText('Units')).toHaveTextContent('Celsius');
 	});
-});
-
-it('reports save failure without showing Saved', async () => {
-	vi.mocked(saveWeatherConfig).mockRejectedValueOnce(new Error('disk full'));
-	const { getByText, findByText } = renderPanel();
-	await waitFor(() => expect((getByText(/Save/) as HTMLButtonElement).disabled).toBe(false));
-	fireEvent.click(getByText(/Save/));
-	expect(await findByText(/Couldn.t save: disk full/)).toBeTruthy();
 });

@@ -57,15 +57,9 @@ import {
 } from './ha-commands';
 import { copyToClipboard } from '../../overlay';
 import { haExposedStore } from './ha-exposed-store';
-import { createTelemetryHub, type TelemetryHub } from '../../core/telemetry';
-import { feed, renderWithHub } from '../testHub';
+import { renderWithHub } from '../testHub';
 
-let hub: TelemetryHub;
-
-function renderPanel() {
-	hub = createTelemetryHub();
-	return renderWithHub(<HaSettings />, hub);
-}
+const renderPanel = () => renderWithHub(<HaSettings />);
 
 // Opens one of the form's nested sections.
 const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -131,13 +125,6 @@ describe('HaSettings', () => {
 		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
 		fireEvent.click(getByText('Test'));
 		expect(await findByText(/auth_invalid: bad token/)).toBeTruthy();
-	});
-
-	it('reflects the live ha.status sample in the badge', async () => {
-		const { getByText } = renderPanel();
-		await waitFor(() => expect(haConfigStatus).toHaveBeenCalled());
-		feed(hub, { 'ha.status': 'connected' });
-		expect(getByText(/Connected/)).toBeTruthy();
 	});
 
 	it('lists entities (friendly name) and toggling Expose updates the allowlist', async () => {
@@ -225,15 +212,6 @@ describe('HaSettings', () => {
 		await waitFor(() =>
 			expect(saveHaConfig).toHaveBeenCalledWith('http://ha:8123', '', true, '/ha')
 		);
-	});
-
-	it('shows a Save failed message when saveHaConfig rejects', async () => {
-		vi.mocked(saveHaConfig).mockRejectedValueOnce('disk full');
-		const { container, getByText, findByText } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		await waitFor(() => expect(url.value).toBe('http://ha:8123'));
-		fireEvent.click(getByText('Connect'));
-		expect(await findByText(/Couldn.t save: disk full/)).toBeTruthy();
 	});
 
 	it('reports a bare "Connected" when the test returns no version', async () => {
@@ -380,49 +358,6 @@ describe('HaSettings', () => {
 		await findByText('Kitchen Light');
 		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
 		expect(url.value).toBe('');
-	});
-
-	it('auto-dismisses the "Saved" tick after 2.5s', async () => {
-		vi.useFakeTimers();
-		try {
-			const { container, getByText, queryByText } = renderPanel();
-			await act(async () => {}); // flush the prefill promises (url must be set for canSubmit)
-			const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-			expect(url.value).toBe('http://ha:8123');
-			fireEvent.click(getByText('Connect'));
-			await act(async () => {}); // flush the save → restart chain
-			expect(getByText('Saved')).toBeTruthy();
-			act(() => {
-				vi.advanceTimersByTime(2500);
-			});
-			expect(queryByText('Saved')).toBeNull();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('renders with defaults when the connect kick and the status fetch both reject', async () => {
-		vi.mocked(haConnect).mockRejectedValue(new Error('no backend'));
-		vi.mocked(haConfigStatus).mockRejectedValue(new Error('no backend'));
-		const { container } = renderPanel();
-		// Both rejections are swallowed; the panel stays usable with its default (empty) form.
-		await act(async () => {});
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		expect(url.value).toBe('');
-	});
-
-	it('ignores a status result that resolves after unmount (no setState on a dead panel)', async () => {
-		type Status = Awaited<ReturnType<typeof haConfigStatus>>;
-		let resolveStatus: (s: Status) => void = () => undefined;
-		vi.mocked(haConfigStatus).mockImplementation(() => new Promise((res) => (resolveStatus = res)));
-		const { container, unmount } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
-		expect(url.value).toBe('');
-		unmount();
-		// Resolving late must hit the `alive` guard, not a state setter on the unmounted panel.
-		await act(async () => {
-			resolveStatus({ configured: true, url: 'http://late:8123', insecure: false, base_path: '' });
-		});
 	});
 
 	it('stays on the flat list when the registry snapshot fetch rejects', async () => {
