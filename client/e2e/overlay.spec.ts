@@ -1,0 +1,150 @@
+import { expect, test, type Page } from '@playwright/test';
+import { watchConsole } from './helpers';
+
+// The overlay role: `?mockWindow=main` gives this page the main overlay's window label. The dev mock
+// stands in for the backend, which owns the edit mode and broadcasts it.
+
+const EDITOR =
+	/OverlayEditor|\/studio\/|Inspector|Outline|WidgetCatalog|Settings|CssEditor|quickjs/;
+
+const layout = JSON.stringify({
+	version: 2,
+	monitors: {
+		default: {
+			root: {
+				id: 'root',
+				kind: 'col',
+				children: [
+					{
+						id: 'cal',
+						unit: { id: 'cal', type: 'calendar', rect: { x: 0, y: 0, w: 200, h: 200 }, config: {} },
+						basis: { fr: 1 }
+					}
+				]
+			},
+			floating: [
+				{
+					id: 'tap',
+					unit: {
+						id: 'tap',
+						type: 'button',
+						rect: { x: 300, y: 300, w: 120, h: 48 },
+						config: { label: 'Tap' }
+					}
+				}
+			]
+		}
+	}
+});
+
+type Bridge = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
+
+async function gotoOverlay(page: Page) {
+	const scripts: string[] = [];
+	page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
+	await page.goto(`/?mockWindow=main&mockLayout=${encodeURIComponent(layout)}`);
+	await expect(page.locator('[data-w="tap"]')).toBeVisible();
+	return scripts;
+}
+
+const toggleEdit = (page: Page) =>
+	page.evaluate(() =>
+		(window as unknown as { __TAURI_INTERNALS__: Bridge }).__TAURI_INTERNALS__.invoke(
+			'toggle_overlay_edit'
+		)
+	);
+
+/** Every later write of the layout, as the backend gets it. */
+async function saves(page: Page): Promise<() => Promise<string[]>> {
+	await page.evaluate(() => {
+		const w = window as unknown as { __TAURI_INTERNALS__: Bridge; saved: string[] };
+		const invoke = w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__);
+		w.saved = [];
+		w.__TAURI_INTERNALS__.invoke = (command, args) => {
+			if (command === 'save_layout') w.saved.push(JSON.stringify(args));
+			return invoke(command, args);
+		};
+	});
+	return () => page.evaluate(() => (window as unknown as { saved: string[] }).saved);
+}
+
+test('shows the layout without loading any of the editor', async ({ page }) => {
+	const log = watchConsole(page);
+	const scripts = await gotoOverlay(page);
+	await expect(page.locator('[data-w="cal"]')).toBeVisible();
+	await expect(page.locator('.canvas')).not.toHaveClass(/edit|studio/);
+	await page.waitForTimeout(500);
+	expect(scripts.filter((path) => EDITOR.test(path))).toEqual([]);
+	expect(log).toEqual({ errors: [], mockWarns: [] });
+});
+
+test('edit mode loads the editor, saves each change, and leaves the widgets mounted', async ({
+	page
+}) => {
+	const log = watchConsole(page);
+	await gotoOverlay(page);
+	const saved = await saves(page);
+	const tap = page.locator('[data-w="tap"]');
+	await tap.evaluate((el) => (el.id = 'same-element'));
+
+	await toggleEdit(page);
+	await expect(page.locator('.overlay-powerbar')).toContainText('Editing default');
+	await expect(page.locator('.st-float-left')).toContainText('Tap');
+	await page.waitForTimeout(600); // longer than a pending write waits
+	expect(await saved()).toEqual([]); // nothing was changed yet
+	await tap.click();
+	await expect(page.locator('.st-float-right')).toContainText('Button');
+	const before = (await tap.boundingBox())!;
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(async () => (await tap.boundingBox())!.x).toBeGreaterThan(before.x);
+	await expect.poll(async () => (await saved()).length).toBeGreaterThan(0);
+
+	await toggleEdit(page);
+	await expect(page.locator('.overlay-powerbar')).toHaveCount(0);
+	await expect(page.locator('.canvas')).not.toHaveClass(/edit/);
+	await expect(page.locator('#same-element')).toBeVisible();
+	expect((await tap.boundingBox())!.x).toBeGreaterThan(before.x);
+	expect(log.errors).toEqual([]);
+});
+
+test('adds from the floating catalog, undoes, and reverts to how it was', async ({ page }) => {
+	await gotoOverlay(page);
+	await toggleEdit(page);
+	const canvas = page.locator('.canvas');
+	await expect(page.locator('.overlay-powerbar')).toBeVisible();
+	await page.mouse.click(620, 860, { button: 'right' });
+	const menu = page.getByRole('menu', { name: 'Widget actions' });
+	await expect(menu).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+
+	await canvas.locator('[data-w="tap"]').click();
+	await page.keyboard.press('Delete');
+	await expect(page.locator('[data-w="tap"]')).toHaveCount(0);
+	await page.keyboard.press('Control+z');
+	await expect(page.locator('[data-w="tap"]')).toBeVisible();
+	await page.keyboard.press('Control+y');
+	await expect(page.locator('[data-w="tap"]')).toHaveCount(0);
+	page.once('dialog', (dialog) => dialog.accept());
+	await page.locator('.overlay-powerbar').getByRole('button', { name: 'Revert' }).click();
+	await expect(page.locator('[data-w="tap"]')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Revert' })).toHaveCount(0);
+});
+
+test('Ctrl+E switches edit mode on and off', async ({ page }) => {
+	await gotoOverlay(page);
+	await page.keyboard.press('Control+e');
+	await expect(page.locator('.overlay-powerbar')).toBeVisible();
+	await page.keyboard.press('Control+e');
+	await expect(page.locator('.overlay-powerbar')).toHaveCount(0);
+});
+
+test('the menu bar panel shows its widgets without the editor or the overlay', async ({ page }) => {
+	const scripts: string[] = [];
+	page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
+	await page.goto('/?mockWindow=menubar');
+	await expect(page.locator('.mb-slot')).toHaveCount(2);
+	await expect(page.locator('.mb-slot [data-type="readings"]')).toBeVisible();
+	await page.waitForTimeout(500);
+	expect(scripts.filter((path) => EDITOR.test(path) || /Overlay/.test(path))).toEqual([]);
+});

@@ -2,7 +2,7 @@
 // presentation flag in ONE place — OS decorations, taskbar/alt-tab presence, z-order, whole-window
 // click-through, and whether the page should paint an opaque background. No Tauri/DOM/React; the
 // lib/overlay.ts adapter applies the result to the real window. Tested directly.
-import type { OverlayLayer } from './overlayPrefs';
+import type { OverlayLayer } from '../canvas/overlayPrefs';
 
 export type OverlayPresentation = {
 	/** OS window chrome (title bar + border). Off for a normal overlay; on for windowed-debug. */

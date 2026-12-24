@@ -2,11 +2,12 @@
 // layout + interactions can be driven/screenshotted by Playwright. It is installed ONLY in dev when
 // there is no real Tauri context (the actual WebView always has `window.__TAURI_INTERNALS__`), and is
 // stripped from production builds (`cargo tauri build` sets `import.meta.env.DEV` false → dead-code
-// eliminated). It forces the STUDIO role and answers the boot commands with empty/canned data; the
+// eliminated). It takes the STUDIO role unless told otherwise and answers the boot commands with empty/canned data; the
 // goal is a clean-booting editor to exercise, not real telemetry.
 import type { MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import { COMMANDS } from './bridge/contract';
+import { emit } from '@tauri-apps/api/event';
+import { COMMANDS, EVENTS } from './bridge/contract';
 
 const MONITOR = {
 	name: 'Mock-1920',
@@ -33,11 +34,13 @@ const MENU_BAR: MenuBarConfig = {
 let menuBar = MENU_BAR;
 
 export function installDevMock(opts: { layout?: string } = {}): void {
-	// Current window label === 'studio' → App.isStudioWindow() picks the editor role.
-	mockWindows('studio');
+	// The label picks the app (App.tsx): Studio, or with `?mockWindow=main` an overlay and with
+	// `?mockWindow=menubar` the menu bar panel.
+	const label = new URLSearchParams(window.location.search).get('mockWindow') ?? 'studio';
+	mockWindows(label);
 
 	let evtId = 0;
-	let overlayEdit = false; // backend-owned overlay edit state (the mock has no overlays to notify)
+	let overlayEdit = false; // backend-owned overlay edit state
 	const handleCommand: Parameters<typeof mockIPC>[0] = (cmd, args) => {
 		switch (cmd) {
 			case COMMANDS.registerCustomHtml:
@@ -199,10 +202,23 @@ export function installDevMock(opts: { layout?: string } = {}): void {
 			case 'plugin:window|current_monitor':
 			case 'plugin:window|primary_monitor':
 				return MONITOR;
+			case 'plugin:window|inner_position':
+			case 'plugin:window|outer_position':
+				return MONITOR.position;
+			case 'plugin:window|inner_size':
+			case 'plugin:window|outer_size':
+				return MONITOR.size;
+			case 'plugin:window|scale_factor':
+				return MONITOR.scaleFactor;
+			case 'plugin:window|get_all_windows':
+				return [label];
+			case 'plugin:webview|get_all_webviews':
+				return [{ label, windowLabel: label }];
 
 			// --- overlay edit mode (Ctrl+E in the studio flips the shared overlay state) ---
 			case COMMANDS.toggleOverlayEdit:
 				overlayEdit = !overlayEdit;
+				void emit(EVENTS.toggleEdit, overlayEdit);
 				return overlayEdit;
 			case COMMANDS.getOverlayEdit:
 				return overlayEdit;

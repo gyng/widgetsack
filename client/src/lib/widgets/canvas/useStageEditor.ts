@@ -1,0 +1,370 @@
+// Editing on the stage, the same for Studio and for an overlay's edit mode: selecting, dragging, the
+// marquee, the keyboard, the context menu and the widget designer's entry points. It turns gestures into
+// operations on the editor model and hands the stage its `editing` props; what surrounds the stage is up
+// to its owner.
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
+import { definitionBaseline, editingDefinitionId } from '../../core/editorMode';
+import type { ControlOverrides } from '../../core/controls';
+import type { Rect } from '../../core/layout';
+import { findNode, moveFloating, removeNode } from '../../core/layoutEdit';
+import { isContainer, type MonitorLayout } from '../../core/layoutTree';
+import type { ContainerBox } from '../../core/solve';
+import type { LayoutOp } from '../ops';
+import type { StageEditing } from '../stage/Stage';
+import type { StageLayout } from '../stage/useStageLayout';
+import { innermostContainerAt } from './containerAt';
+import type { MenuTarget } from './ContextMenu';
+import { contextMenuAnchor } from './menuPosition';
+import { PANEL_SELECTOR } from './stageHit';
+import { focusInTextField } from './textFocus';
+import type { EditorState } from './types';
+import { useCanvasDrag } from './useCanvasDrag';
+import { useCanvasPointer } from './useCanvasPointer';
+import { useDefEditor } from './useDefEditor';
+import type { EditorOps } from './useEditorModel';
+import { useJustAdded } from './useJustAdded';
+import { useKeyboard } from './useKeyboard';
+import { useLatest } from './useLatest';
+import type { Pan } from './useZoomFit';
+
+/** How the stage is panned and zoomed in its window. An overlay's never is. */
+export type Camera = Pan & { setPan: React.Dispatch<React.SetStateAction<Pan>> };
+export const FIXED_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, setPan: () => undefined };
+
+type Options = {
+	studio: boolean;
+	/** The stage can be edited now: an overlay's edit mode is on, Studio has loaded. */
+	active: boolean;
+	/** It shows something read-only. */
+	previewing?: boolean;
+	/** The stage is what is shown, rather than one of Studio's pages. */
+	shown?: boolean;
+	/** ...and what is on it can be edited, rather than looked at. */
+	editable?: boolean;
+	state: EditorState;
+	ops: EditorOps;
+	/** The latest layout, also between an edit and the render that shows it. */
+	monitorRef: RefObject<MonitorLayout>;
+	stateRef: RefObject<EditorState>;
+	monitorKey: string;
+	layout: StageLayout;
+	/** The rows, columns and grids that can be right-clicked. An overlay doesn't show them. */
+	containers?: readonly ContainerBox[];
+	surfaceRef: RefObject<HTMLDivElement | null>;
+	worldRef: RefObject<HTMLDivElement | null>;
+	/** The size of what is on the stage, whose edges a drag snaps to. */
+	size: { w: number; h: number };
+	workArea: Rect;
+	camera?: Camera;
+	overrides: () => ControlOverrides;
+	/** Handle an operation in another way. Return true when it was. */
+	intercept?: (op: LayoutOp) => boolean;
+	onSelect?: () => void;
+	/** Bring what was just added into view. */
+	reveal?: (rect: Rect) => void;
+	dirty?: boolean;
+	keys?: Record<string, () => void>;
+	gotoSection?: (index: number) => void;
+};
+
+const NO_CONTAINERS: readonly ContainerBox[] = [];
+const UNKNOWN_AREA: Rect = { x: 0, y: 0, w: 1920, h: 1080 };
+
+export type StageEditor = ReturnType<typeof useStageEditor>;
+
+export function useStageEditor(options: Options) {
+	const { studio, active, previewing = false, shown = true, editable = true } = options;
+	const { state, ops, monitorRef, stateRef, layout, containers = NO_CONTAINERS } = options;
+	const { surfaceRef, worldRef, workArea, camera = FIXED_CAMERA, intercept, onSelect } = options;
+	const { dispatch, commitOp, mutateNoSave, handleOp: dispatchOp } = ops;
+	const { solved, renderables, floatingGroupBox } = layout;
+	const { monitor, selectedId, selectedIds } = state;
+	const editingDefId = editingDefinitionId(state.mode);
+	const baseline = definitionBaseline(state.mode);
+
+	const handleOp = useCallback(
+		(op: LayoutOp) => {
+			if (intercept?.(op)) return;
+			const bounds = workArea.w > 0 && workArea.h > 0 ? workArea : UNKNOWN_AREA;
+			dispatchOp(op, { solved, bounds });
+		},
+		[intercept, dispatchOp, solved, workArea]
+	);
+
+	// --- selection ---------------------------------------------------------------------------------
+	const [hoverId, setHoverId] = useState<string | null>(null);
+	/** What an action applies to. */
+	const targets = useMemo(
+		() => (selectedIds.length ? selectedIds : selectedId ? [selectedId] : []),
+		[selectedIds, selectedId]
+	);
+	const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
+	const floatingIds = useMemo(
+		() => selectedIds.filter((id) => monitor.floating.some((l) => l.id === id)),
+		[selectedIds, monitor.floating]
+	);
+	const setSelection = useCallback(
+		(ids: string[], primary: string | null) => dispatch({ type: 'setSelectedIds', ids, primary }),
+		[dispatch]
+	);
+	const clearSelection = useCallback(() => setSelection([], null), [setSelection]);
+	const deleteSelected = useCallback(
+		() =>
+			commitOp((s) => {
+				const ids = s.selectedIds.length ? s.selectedIds : s.selectedId ? [s.selectedId] : [];
+				if (!ids.length) return {};
+				return {
+					monitor: {
+						...s.monitor,
+						floating: s.monitor.floating.filter((l) => !ids.includes(l.id)),
+						root: ids.reduce((root, id) => removeNode(root, id), s.monitor.root)
+					},
+					selectedId: null,
+					selectedIds: []
+				};
+			}),
+		[commitOp]
+	);
+	/** The container that new widgets go into, since the last one did. */
+	const addTarget = useMemo(() => {
+		const node = state.addTarget ? findNode(monitor.root, state.addTarget) : null;
+		if (!node || !isContainer(node)) return null;
+		const kind = node.kind === 'col' ? 'column' : node.kind;
+		return { id: node.id, label: node.id === monitor.root.id ? 'the layout' : kind };
+	}, [state.addTarget, monitor.root]);
+
+	const defs = useDefEditor({
+		editingDefId,
+		previewing,
+		stateRef,
+		dispatch,
+		handleOp,
+		myMonitor: options.monitorKey
+	});
+
+	// --- latest values for what runs outside a render ----------------------------------------------
+	const solvedRef = useLatest(solved);
+	const monitorForDragRef = useLatest(monitor);
+	const selectedIdsRef = useLatest(selectedIds);
+	const cameraRef = useLatest(camera);
+	const [menu, setMenu] = useState<MenuTarget | null>(null);
+	const live = useLatest({
+		active,
+		previewing,
+		shown,
+		editable,
+		renderables,
+		containers,
+		targets,
+		menuOpen: menu !== null,
+		dirty: options.dirty ?? false
+	});
+
+	// --- dragging ----------------------------------------------------------------------------------
+	const toCanvas = useCallback(
+		(x: number, y: number) => {
+			const at = surfaceRef.current?.getBoundingClientRect();
+			return at ? { x: x - at.left, y: y - at.top } : { x, y };
+		},
+		[surfaceRef]
+	);
+	const toWorld = useCallback(
+		(x: number, y: number) => {
+			if (!surfaceRef.current) return { x, y };
+			const at = toCanvas(x, y);
+			const { panX, panY, zoom } = cameraRef.current;
+			return { x: (at.x - panX) / zoom, y: (at.y - panY) / zoom };
+		},
+		[surfaceRef, toCanvas, cameraRef]
+	);
+	const translateSelectedFloating = useCallback(
+		(dx: number, dy: number) =>
+			mutateNoSave((s) => {
+				const ids = s.selectedIds.length ? s.selectedIds : s.selectedId ? [s.selectedId] : [];
+				return { monitor: moveFloating(s.monitor, ids, dx, dy) };
+			}),
+		[mutateNoSave]
+	);
+	const drag = useCanvasDrag({
+		solvedRef,
+		monitorForDragRef,
+		selectedIdsRef,
+		stage: options.size,
+		worldRef,
+		zoom: camera.zoom,
+		toWorld,
+		toCanvas,
+		floatingGroupBox,
+		translateSelectedFloating,
+		commitOp,
+		mutateNoSave
+	});
+	const pointer = useCanvasPointer({
+		editMode: active,
+		studio,
+		overrides: options.overrides,
+		spaceDown: () => spaceDownRef.current,
+		pan: () => cameraRef.current,
+		setPan: camera.setPan,
+		canvasRef: surfaceRef,
+		renderables: () => live.current.renderables,
+		selectedIds: () => selectedIdsRef.current,
+		setSelection,
+		clearSelection
+	});
+
+	// --- the context menu --------------------------------------------------------------------------
+	const openMenu = useCallback(
+		(id: string, at: { x: number; y: number }, cellIndex?: number) =>
+			setMenu({ id, ...at, world: toWorld(at.x, at.y), cellIndex }),
+		[toWorld]
+	);
+	const closeMenu = useCallback(() => setMenu(null), []);
+	// Moving a widget with the right button ends in a context menu event, on whatever is under the pointer
+	// by then. It is swallowed once; where a system sends none, the next task forgets it.
+	const swallowMenu = useRef(false);
+	const onSuppressContextMenu = useCallback(() => {
+		swallowMenu.current = true;
+		setTimeout(() => (swallowMenu.current = false), 0);
+	}, []);
+	const suppressContextMenu = useCallback(() => {
+		const swallow = swallowMenu.current;
+		swallowMenu.current = false;
+		return swallow;
+	}, []);
+	const onSurfaceContextMenu = useCallback(
+		(event: React.MouseEvent) => {
+			const now = live.current;
+			if (!now.active || now.previewing || !now.editable) return;
+			const target = event.target as HTMLElement;
+			// A panel's own right-click, such as a text field's, stays the system's.
+			if (target.closest(PANEL_SELECTOR)) return;
+			event.preventDefault();
+			if (suppressContextMenu()) return;
+			// From the keyboard there is no pointer position: use the box that has the focus.
+			const at = contextMenuAnchor(event, target.getBoundingClientRect());
+			const { root } = monitorForDragRef.current;
+			openMenu(innermostContainerAt(now.containers, toWorld(at.x, at.y), root.id), at);
+		},
+		[live, monitorForDragRef, suppressContextMenu, openMenu, toWorld]
+	);
+
+	// --- the keyboard ------------------------------------------------------------------------------
+	const undo = useCallback(() => dispatch({ type: 'undo' }), [dispatch]);
+	const redo = useCallback(() => dispatch({ type: 'redo' }), [dispatch]);
+	const { spaceDownRef, spaceDown } = useKeyboard({
+		studio,
+		ctx: () => {
+			const now = live.current;
+			return {
+				studio,
+				editMode: now.active,
+				menuOpen: now.menuOpen,
+				dirty: now.dirty,
+				hasSelection: now.targets.length > 0,
+				previewing: now.previewing,
+				offStage: !now.shown || !!document.querySelector('[aria-modal="true"]')
+			};
+		},
+		overrides: options.overrides,
+		handlers: {
+			// Escape closes what is open first. Not while typing: losing the selection would take the field
+			// away mid-edit, and a code editor has its own use for the key.
+			'studio.closeMenu': () => {
+				const popover = document.querySelector<HTMLElement>(':popover-open');
+				if (popover) popover.hidePopover();
+				else if (live.current.menuOpen) closeMenu();
+				else if (!focusInTextField()) clearSelection();
+			},
+			'studio.undo': undo,
+			'studio.redo': redo,
+			'studio.duplicate': () => handleOp({ op: 'duplicate', ids: targets }),
+			'studio.delete': deleteSelected,
+			'studio.selectAll': () => {
+				const ids = [...new Set(live.current.renderables.map((r) => r.selectId))];
+				if (ids.length) setSelection(ids, ids[ids.length - 1]);
+			},
+			...options.keys
+		},
+		gotoSection: options.gotoSection,
+		nudge: (dx, dy) => {
+			const ids = live.current.targets;
+			if (moveFloating(monitorRef.current, ids, dx, dy) === monitorRef.current) return;
+			// A held arrow key folds into one undo step.
+			commitOp(
+				(s) => ({ monitor: moveFloating(s.monitor, ids, dx, dy) }),
+				`nudge:${ids.join(',')}`
+			);
+		}
+	});
+
+	useJustAdded({ added: state.justAdded, worldRef, solvedRef, reveal: options.reveal });
+
+	// --- what the stage gets -----------------------------------------------------------------------
+	const { onChange, onCommit, onCancel, onDragOver, onDrop } = drag;
+	const callbacks = useMemo(
+		(): StageEditing['callbacks'] => ({
+			onChange,
+			onCommit,
+			onCancel,
+			onDragOver,
+			onDrop,
+			onSelect: (e) => {
+				onSelect?.();
+				dispatch({ type: 'selectClick', ...e });
+			},
+			onContextMenu: ({ id, x, y }) => openMenu(id, { x, y }),
+			onHover: setHoverId,
+			onSuppressContextMenu,
+			suppressContextMenu
+		}),
+		[
+			onChange,
+			onCommit,
+			onCancel,
+			onDragOver,
+			onDrop,
+			onSelect,
+			dispatch,
+			openMenu,
+			onSuppressContextMenu,
+			suppressContextMenu
+		]
+	);
+	const { guideXs, guideYs, line, area } = drag;
+	const marks = useMemo(() => ({ guideXs, guideYs, line, area }), [guideXs, guideYs, line, area]);
+	const { zoom } = camera;
+	const editing = useMemo(
+		(): StageEditing | null =>
+			active ? { selectedId, selected, hoverId, scale: zoom, callbacks, marks } : null,
+		[active, selectedId, selected, hoverId, zoom, callbacks, marks]
+	);
+
+	return {
+		editing,
+		handleOp,
+		undo,
+		redo,
+		/** The custom widget open for editing or preview, and whether it has unsaved changes. */
+		editingDefId,
+		defDirty: editingDefId !== null && baseline !== null && monitor !== baseline,
+		defs,
+		hoverId,
+		setHoverId,
+		selected,
+		targets,
+		floatingIds,
+		clearSelection,
+		deleteSelected,
+		addTarget,
+		drag,
+		pointer,
+		spaceDown,
+		menu,
+		setMenu,
+		openMenu,
+		onSurfaceContextMenu,
+		solvedRef,
+		live
+	};
+}

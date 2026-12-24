@@ -30,7 +30,6 @@ import type { EditorState } from './types';
 import type { Themes } from './useThemes';
 
 type Deps = {
-	studio: boolean;
 	navSection: SectionId;
 	editingDefId: string | null;
 	monitorKey: string;
@@ -111,7 +110,6 @@ async function revealSacksDir(): Promise<void> {
 }
 
 export function useSacks({
-	studio,
 	navSection,
 	editingDefId,
 	monitorKey,
@@ -310,7 +308,7 @@ export function useSacks({
 	// async .then() (not the effect body), and a cancel guard drops a stale load if the section
 	// closes / the studio unmounts mid-flight.
 	useEffect(() => {
-		if (!(studio && navSection === 'sacks')) return;
+		if (navSection !== 'sacks') return;
 		let cancelled = false;
 		void loadSackInfos().then((infos) => {
 			if (!cancelled) setSackInfos(infos);
@@ -318,7 +316,7 @@ export function useSacks({
 		return () => {
 			cancelled = true;
 		};
-	}, [studio, navSection, loadSackInfos]);
+	}, [navSection, loadSackInfos]);
 
 	return {
 		sackInfos,

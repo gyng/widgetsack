@@ -10,7 +10,7 @@ describe('useOverlayFocus', () => {
 	function mount(overrides: Partial<UseOverlayFocusArgs> = {}) {
 		const apply = vi.fn();
 		const hook = renderHook((props: UseOverlayFocusArgs) => useOverlayFocus(props), {
-			initialProps: { enabled: true, editMode: false, windowed: false, apply, ...overrides }
+			initialProps: { editMode: false, windowed: false, apply, ...overrides }
 		});
 		return { apply, ...hook };
 	}
@@ -64,16 +64,10 @@ describe('useOverlayFocus', () => {
 
 	it('edit mode keeps the overlay focusable without forcing activation; exiting restores it', () => {
 		const { apply, rerender } = mount();
-		rerender({ enabled: true, editMode: true, windowed: false, apply });
+		rerender({ editMode: true, windowed: false, apply });
 		expect(apply).toHaveBeenLastCalledWith(true, false);
-		rerender({ enabled: true, editMode: false, windowed: false, apply });
+		rerender({ editMode: false, windowed: false, apply });
 		expect(apply).toHaveBeenLastCalledWith(false, false);
-	});
-
-	it('the studio never applies the policy or listens', () => {
-		const { apply } = mount({ enabled: false });
-		press(field('<input />'));
-		expect(apply).not.toHaveBeenCalled();
 	});
 
 	it('unmounting removes the listeners', () => {

@@ -1,31 +1,28 @@
-import { useMemo } from 'react';
-import Canvas from './lib/widgets/Canvas';
-import DragSnapLayer from './lib/widgets/DragSnapLayer';
-import MenuBarPanel from './lib/widgets/MenuBarPanel';
-import { isMenuBarWindow } from './lib/bridge/menubar';
-import { isStudioWindow } from './lib/overlay';
-import { SpectrumContext } from './lib/widgets/spectrumContext';
+import { lazy, Suspense } from 'react';
 import { spectrumSource } from './lib/audio/source';
+import { isMenuBarWindow } from './lib/bridge/menubar';
+import { isStudioWindow } from './lib/bridge/studioWindow';
+import { SpectrumContext } from './lib/widgets/spectrumContext';
 
-// The studio window edits layouts; every other window is a live overlay. The legacy NowPlaying
-// media widget used to be hard-injected on the primary overlay — removed; it returns as a
-// registered `nowplaying` widget type.
-//
-// SpectrumContext is provided here (not inside Canvas like the per-Canvas telemetry hub) because the
-// audio spectrum source is a process-wide singleton: one WASAPI loopback capture per window, shared
-// by every Spectrum meter. The Spectrum meter reads it from context (self-sourcing, like Cpu).
+// Each window is one of three apps and loads only its own: an overlay for every monitor, the one Studio
+// window that edits their layouts, and the panel under the macOS menu bar icon.
+const Overlay = lazy(() => import('./lib/widgets/overlay/Overlay'));
+const Studio = lazy(() => import('./lib/studio/Studio'));
+const MenuBarPanel = lazy(() => import('./lib/widgets/MenuBarPanel'));
+
 export default function App() {
-	const studio = useMemo(() => isStudioWindow(), []);
+	return <Suspense fallback={null}>{thisWindow()}</Suspense>;
+}
+
+function thisWindow() {
 	if (isMenuBarWindow()) return <MenuBarPanel />;
+	const studio = isStudioWindow();
 	return (
+		// Here and not with the telemetry hub, because a window captures the sound once for every spectrum.
 		<SpectrumContext.Provider value={spectrumSource}>
 			<div className={studio ? 'app studio' : 'app'}>
 				<main>
-					<section>
-						<Canvas studio={studio} />
-						{/* Overlay-only: live drag-to-zone snapping + highlight (MVP2). */}
-						{!studio && <DragSnapLayer />}
-					</section>
+					<section>{studio ? <Studio /> : <Overlay />}</section>
 				</main>
 			</div>
 		</SpectrumContext.Provider>

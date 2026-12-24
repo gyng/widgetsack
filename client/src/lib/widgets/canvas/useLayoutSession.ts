@@ -1,13 +1,10 @@
-import { editingDefinitionId, definitionBaseline } from '../../core/editorMode';
-// Owns the editable layout session: load, backup, preview, save, revert, switch and close.
+// Studio's session on a layout: explicit Save, Cancel, switching monitors, changes from elsewhere, and
+// closing. Reading the file is useLayoutDocument; live previews of the draft are useLayoutDraft.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { invoke } from '@tauri-apps/api/core';
-import { COMMANDS } from '../../bridge/contract';
+import { definitionBaseline, editingDefinitionId } from '../../core/editorMode';
 import { disposalScope } from '../../core/disposalScope';
 import { emptyRoot } from '../../core/layoutTree';
-import { decodeLayoutDocument } from '../../core/layoutDocument';
 import {
-	logClient,
 	onStudioCloseRequested,
 	mainWindowExists,
 	reconcileOverlays,
@@ -15,7 +12,8 @@ import {
 } from '../../overlay';
 import { writeStudioMonitor } from './studioMonitorPref';
 import { decideExternalChange } from './externalChange';
-import { usePersistence } from './usePersistence';
+import { useLayoutDocument } from './useLayoutDocument';
+import { useLayoutDraft } from './useLayoutDraft';
 import type { EditorState } from './types';
 import type { EditorModel } from './useEditorModel';
 
@@ -41,24 +39,30 @@ export function useLayoutSession({
 	onMonitorSwitch
 }: LayoutSessionOptions) {
 	const {
-		studio,
 		monitor,
 		library,
 		selectedTheme,
 		themeLock,
 		tokenOverrides,
 		savedBaseline,
-		pendingExtras,
-		saveSeq
+		pendingExtras
 	} = state;
 	const editingDefId = editingDefinitionId(state.mode);
 	const defEditBaseline = definitionBaseline(state.mode);
-	const stateRef = useRef(state);
-	const monitorRef = useRef(monitor);
+	const file = useLayoutDocument({ state, myMonitor, dispatch, stateThemeRef, adoptTheme });
+	const { reloadLayout, loadRevision, stateRef, myMonitorRef } = file;
+	const {
+		persistToDisk,
+		schedulePreviewWrite,
+		clearPreviewWrite,
+		flushPreviewWrite,
+		previewPending,
+		holdPreview,
+		revertDraftToDisk
+	} = useLayoutDraft(state, myMonitor, dispatch, file);
 	const switchUiRef = useRef(onMonitorSwitch);
 	// dirty (item 2): immutable edits reassign these to new objects, so reference inequality = unsaved.
 	const dirty =
-		studio &&
 		savedBaseline != null &&
 		((!editingDefId && monitor !== savedBaseline.monitor) ||
 			// While editing a def, `monitor` is the scoped tree; it's dirty once it diverges from the
@@ -81,155 +85,10 @@ export function useLayoutSession({
 		[]
 	);
 
-	// A failed live (preview) write surfaces on the OVERLAY's edit mode through the same alert the
-	// studio's Save uses — once per failure streak (the next success re-arms it), so a drag that
-	// commits many times doesn't stack alerts. The studio has its Save button for this.
-	const writeFailAlerted = useRef(false);
-	// Set once backupLayoutFile (below) has copied an unparseable widgets.json aside: from then on
-	// persistence may write a fresh file over it, so a rebuilt layout can actually be saved.
-	const layoutBackedUpRef = useRef(false);
-	const persistence = usePersistence(state, myMonitor, {
-		layoutBackedUp: () => layoutBackedUpRef.current,
-		onPreviewWriteResult: (ok) => {
-			if (ok) {
-				writeFailAlerted.current = false;
-				return;
-			}
-			if (studio || writeFailAlerted.current) return;
-			writeFailAlerted.current = true;
-			window.alert(
-				'Could not save the layout to disk — your changes are NOT saved. ' +
-					'Check that widgets.json is writable, then try again.'
-			);
-		}
-	});
-	const {
-		persistToDisk,
-		writeBaseline,
-		schedulePreviewWrite,
-		clearPreviewWrite,
-		flushPreviewWrite,
-		previewPending
-	} = persistence;
-
-	// --- the save chokepoint bridge (saveLayout): the reducer bumps saveSeq on each commit; here we
-	// schedule the debounced preview write — the SAME path for the studio and an overlay's edit mode
-	// (an overlay used to persist synchronously per commit, which thrashed the disk on a drag and
-	// could interleave two read-merge-write passes). Cross-monitor extras are queued in the reducer's
-	// pendingExtras (set by moveNodeToMonitor before the commit), so the preview write omits them. ---
-	const firstSave = useRef(true);
-	// While the "Layout changed on disk" banner is up, edits stay in memory: a preview write would
-	// overwrite the external change before the user chose Reload or Keep mine.
-	const holdPreview = useRef(false);
-	const [layoutReadFailed, setLayoutReadFailed] = useState(false);
-	useEffect(() => {
-		if (firstSave.current) {
-			firstSave.current = false;
-			return; // saveSeq starts at 0; don't write on mount
-		}
-		if (holdPreview.current) return;
-		// No layout has loaded yet (the initial load failed): the editor still holds the seed tree,
-		// and writing it would replace this monitor and drop the file's library/theme/tokens.
-		if (!stateRef.current.savedBaseline) return;
-		schedulePreviewWrite();
-	}, [saveSeq, schedulePreviewWrite, studio]);
-
-	// --- reloadLayout ---
-	// An unparseable widgets.json is backed up ONCE per window (the backend copies it aside as
-	// widgets.json.bad-<ts>) and the outcome is shown in a banner — the studio used to log this to the
-	// client log only, so the user saw a blank stage with no idea their layout had been set aside.
-	// `failed`: the copy itself errored — the corrupt file is still the only copy, so persistence
-	// keeps refusing to write over it (see layoutBackedUpRef) and the banner says edits won't save.
-	const [layoutBackup, setLayoutBackup] = useState<{
-		path: string | null;
-		failed: boolean;
-	} | null>(null);
-	const layoutBackupDone = useRef(false);
-	const backupLayoutFile = useCallback(() => {
-		if (layoutBackupDone.current) return;
-		layoutBackupDone.current = true;
-		invoke<string | null>(COMMANDS.backupLayout)
-			.then((path) => {
-				// `null` = there was no file to copy (nothing recoverable to lose) — writes may proceed too.
-				if (path) logClient('warn', 'layout', `unparseable widgets.json backed up to ${path}`);
-				layoutBackedUpRef.current = true;
-				setLayoutBackup({ path, failed: false });
-			})
-			.catch((err) => {
-				logClient('error', 'layout', `layout backup failed: ${String(err)}`);
-				setLayoutBackup({ path: null, failed: true });
-			});
-	}, []);
-	const loadRevision = useRef(0);
-	useEffect(
-		() => () => {
-			loadRevision.current++;
-		},
-		[]
-	);
-	const reloadLayout = useCallback(async () => {
-		const revision = ++loadRevision.current;
-		const myMon = myMonitorRef.current;
-		const isCurrent = () => revision === loadRevision.current && myMon === myMonitorRef.current;
-		// Keep editing/history live while reading. Only a successful load replaces the baseline.
-		const patch: Partial<EditorState> = {};
-		let nextTheme: string | null = null;
-		try {
-			const raw = await invoke<string | null>(COMMANDS.loadLayout);
-			if (!isCurrent()) return true;
-			const decoded = decodeLayoutDocument(raw);
-			const valid = decoded.kind === 'valid' ? decoded : null;
-			if (
-				decoded.kind === 'corrupt' ||
-				valid?.droppedMonitors.length ||
-				valid?.droppedDefinitions.length
-			) {
-				logClient('error', 'layout', 'widgets.json is damaged; backing it up before editing');
-				backupLayoutFile();
-			}
-			// Preserve the first-run demo only when no file exists. An existing document with no
-			// entry for this monitor represents an empty desktop, not the previous editor's tree.
-			if (decoded.kind !== 'missing' || stateRef.current.savedBaseline) {
-				patch.monitor = valid?.layout.monitors[myMon] ?? { root: emptyRoot(), floating: [] };
-			}
-			patch.mode = { kind: 'layout' };
-			patch.library = valid?.library;
-			patch.themeLock = valid?.themeLock ?? true;
-			patch.globalTheme = valid?.theme ?? '';
-			patch.selectedTheme = !patch.themeLock
-				? (valid?.layout.monitors[myMon]?.theme ?? patch.globalTheme)
-				: patch.globalTheme;
-			if (patch.selectedTheme !== stateThemeRef.current) nextTheme = patch.selectedTheme;
-			patch.tokenOverrides = valid?.tokens ?? {};
-			logClient('info', 'layout', 'saved layout loaded', { monitor: myMon, result: decoded.kind });
-		} catch (err) {
-			if (!isCurrent()) return true; // superseded by a newer load, not this load's failure
-			logClient('error', 'layout', `load_layout failed; keeping the current edits: ${String(err)}`);
-			setLayoutReadFailed(true);
-			return false;
-		}
-		// historyReady=false during the load + interim awaits; clear pendingExtras; reset history;
-		// set baseline — all folded into one dispatch so the loaded layout is the committed baseline.
-		setLayoutReadFailed(false);
-		dispatch({ type: 'load', patch: { ...patch, historyReady: false, pendingExtras: [] } });
-		// Write the loaded monitor into the ref synchronously so syncPrimaryOverlays (called right after
-		// reloadLayout during init, before React commits the dispatch) decides primary-window
-		// visibility from the post-load monitor — deterministic, like Svelte's synchronous `monitor = mon`.
-		if (patch.monitor) monitorRef.current = patch.monitor;
-		// Anchor the loaded document before waiting for CSS. Edits made while the theme resolves
-		// must remain dirty and undoable, rather than becoming the loaded baseline.
-		dispatch({ type: 'resetHistory' });
-		dispatch({ type: 'setBaseline' });
-		if (nextTheme !== null) await adoptTheme(nextTheme);
-		return true;
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [dispatch, adoptTheme, backupLayoutFile]);
-	// myMonitor latest, for reloadLayout/persist reading inside listeners. Mirrored in the commit
-	// effect below (not during render).
-	const myMonitorRef = useRef(myMonitor);
+	// Raised by onForeignLayoutChange, resolved by Reload, Keep mine or Save.
+	const [externalChange, setExternalChange] = useState(false);
 
 	const commitSave = useCallback(async (): Promise<boolean> => {
-		if (!studio) return true;
 		clearPreviewWrite();
 		const snapshot = stateRef.current;
 		const monitorKey = myMonitorRef.current;
@@ -265,9 +124,15 @@ export function useLayoutSession({
 		if (savedFlashTimer.current) clearTimeout(savedFlashTimer.current);
 		savedFlashTimer.current = window.setTimeout(() => setSavedFlash(false), 2200);
 		return true;
-	}, [studio, clearPreviewWrite, persistToDisk, dispatch]);
-	// Raised by onForeignLayoutChange (below); declared here because Save resolves it.
-	const [externalChange, setExternalChange] = useState(false);
+	}, [
+		clearPreviewWrite,
+		persistToDisk,
+		dispatch,
+		stateRef,
+		myMonitorRef,
+		loadRevision,
+		holdPreview
+	]);
 	// Mirrored in the effect below (read only from the studio-close listener).
 	const pendingExtrasRef = useRef(pendingExtras);
 	const commitSaveRef = useRef(commitSave);
@@ -329,34 +194,15 @@ export function useLayoutSession({
 			console.warn('overlay reconcile on studio close failed', err);
 		}
 		return unchanged();
-	}, [flushPreviewWrite]);
+	}, [flushPreviewWrite, stateRef, loadRevision, holdPreview]);
 	useEffect(() => {
-		if (!studio) return;
 		const scope = disposalScope((err) => console.warn('studio close cleanup failed', err));
 		onStudioCloseRequested(prepareClose).then(scope.add);
 		return () => scope.dispose();
-	}, [studio, prepareClose]);
-
-	const savedBaselineRef = useRef(savedBaseline); // mirrored in the effect below
-	// Restore the editor AND the on-disk layout to the saved baseline, reverting the live preview.
-	// We write the baseline values DIRECTLY (writeBaseline) rather than via persistToDisk because
-	// the reducer's revert set lags a render — the disk write must use the baseline immediately.
-	const revertDraftToDisk = useCallback(async () => {
-		if (!savedBaselineRef.current) return true;
-		const b = savedBaselineRef.current;
-		clearPreviewWrite();
-		if (!(await writeBaseline(b, myMonitorRef.current))) {
-			window.alert(
-				'Could not restore the saved layout to disk — your edits are still available. Try again.'
-			);
-			return false;
-		}
-		dispatch({ type: 'revertToBaseline' });
-		return true;
-	}, [dispatch, clearPreviewWrite, writeBaseline]);
+	}, [prepareClose]);
 
 	const cancelEdits = useCallback(async () => {
-		if (!studio || !dirtyRef.current || !savedBaselineRef.current) return;
+		if (!dirtyRef.current || !stateRef.current.savedBaseline) return;
 		if (!window.confirm('Discard all unsaved changes since the last save?')) return;
 		// The file changed under us ("Layout changed on disk"): discarding means adopting it, not
 		// writing the old baseline over the other writer's change.
@@ -372,25 +218,8 @@ export function useLayoutSession({
 		});
 		applyTheme();
 		dispatch({ type: 'resetHistory' });
-	}, [studio, dispatch, revertDraftToDisk, applyTheme]);
+	}, [dispatch, revertDraftToDisk, applyTheme, stateRef, holdPreview]);
 	const dirtyRef = useRef(dirty); // mirrored in the effect below
-	// Overlay edit mode: edits diverge from the baseline anchored when edit mode was ENTERED (setEdit
-	// re-baselines on the rising edge; the studio's `dirty` is studio-gated). "Revert" writes that
-	// baseline straight back to disk, same path as the studio's Cancel.
-	const overlayDirty = !studio && savedBaseline != null && monitor !== savedBaseline.monitor;
-	const revertOverlayEdits = useCallback(async () => {
-		if (!savedBaselineRef.current) return;
-		if (
-			!window.confirm(
-				'Restore the layout as it was when you entered edit mode? Edits made since then are discarded.'
-			)
-		)
-			return;
-		if (!(await revertDraftToDisk())) return;
-		dispatch({ type: 'patch', patch: { selectedId: null, selectedIds: [] } });
-		dispatch({ type: 'resetHistory' });
-	}, [dispatch, revertDraftToDisk]);
-
 	// --- studio: switch monitor ---
 	const switchMonitorNow = useCallback(
 		async (key: string) => {
@@ -418,7 +247,7 @@ export function useLayoutSession({
 			// handler. (react-hooks/immutability flagged this under eslint-plugin-react-hooks v7; oxlint's
 			// react plugin has no equivalent rule, so this is now just a plain mutation, no directive needed.)
 			myMonitorRef.current = key;
-			if (studio) writeStudioMonitor(key); // sticky across reloads
+			writeStudioMonitor(key); // sticky across reloads
 			dispatch({ type: 'patch', patch: { selectedId: null, selectedIds: [] } });
 			switchUiRef.current();
 			dispatch({ type: 'replaceMonitor', monitor: { root: emptyRoot(), floating: [] } });
@@ -432,22 +261,23 @@ export function useLayoutSession({
 			// its saved layout. Go back to the monitor that was showing.
 			setMyMonitor(previousKey);
 			myMonitorRef.current = previousKey;
-			if (studio) writeStudioMonitor(previousKey);
+			writeStudioMonitor(previousKey);
 			// Back to the saved state: a draft was either clean (it equals the baseline) or discarded
 			// above, and `stateRef` may still hold that pre-revert draft (or a def's scoped tree).
 			// Without a baseline (no load ever succeeded) only the tree that was showing is left.
-			if (savedBaselineRef.current) dispatch({ type: 'revertToBaseline' });
+			if (stateRef.current.savedBaseline) dispatch({ type: 'revertToBaseline' });
 			else dispatch({ type: 'replaceMonitor', monitor: previousMonitor });
 			window.alert('Could not load that monitor’s layout. Staying on the current monitor.');
 		},
 		[
-			studio,
 			dispatch,
 			revertDraftToDisk,
 			reloadLayout,
 			flushPreviewWrite,
 			setMyMonitor,
-			setExternalChange
+			stateRef,
+			myMonitorRef,
+			holdPreview
 		]
 	);
 	// A switch awaits disk work and confirms: a second request while one is in flight is ignored,
@@ -463,7 +293,7 @@ export function useLayoutSession({
 				switchingRef.current = false;
 			}
 		},
-		[switchMonitorNow]
+		[switchMonitorNow, myMonitorRef]
 	);
 	// --- widgets.json changed under the studio by ANOTHER writer (an overlay's edit mode, a hand
 	// edit, a sync tool). Reload silently when nothing here would be lost; otherwise raise the
@@ -481,7 +311,7 @@ export function useLayoutSession({
 			clearPreviewWrite(); // a still-debouncing edit is kept in memory, not written over it
 			setExternalChange(true);
 		}
-	}, [previewPending, reloadLayout, clearPreviewWrite, setExternalChange]);
+	}, [previewPending, reloadLayout, clearPreviewWrite, stateRef, holdPreview]);
 	const reloadExternal = useCallback(() => {
 		holdPreview.current = false;
 		setExternalChange(false);
@@ -496,66 +326,36 @@ export function useLayoutSession({
 			}
 		});
 		void reloadLayout();
-	}, [clearPreviewWrite, dispatch, reloadLayout, setExternalChange]);
+	}, [clearPreviewWrite, dispatch, reloadLayout, holdPreview]);
 	// Keep mine: the next preview write / Save reasserts this editor's state over the external edit.
 	const keepMine = useCallback(() => {
 		holdPreview.current = false;
 		setExternalChange(false);
 		schedulePreviewWrite();
-	}, [schedulePreviewWrite, setExternalChange]);
+	}, [schedulePreviewWrite, holdPreview]);
 	const onForeignLayoutChangeRef = useRef(onForeignLayoutChange); // mirrored in the effect below
 	const reloadExternalRef = useRef(reloadExternal); // mirrored in the effect below
 
 	useEffect(() => {
-		stateRef.current = state;
-		myMonitorRef.current = myMonitor;
-		monitorRef.current = monitor;
 		pendingExtrasRef.current = pendingExtras;
 		commitSaveRef.current = commitSave;
-		savedBaselineRef.current = savedBaseline;
 		dirtyRef.current = dirty;
 		onForeignLayoutChangeRef.current = onForeignLayoutChange;
 		reloadExternalRef.current = reloadExternal;
 		switchUiRef.current = onMonitorSwitch;
 	});
-	const retryLayout = useCallback(async () => {
-		const current = stateRef.current;
-		// A recovery probe must never replace a loaded layout or discard a draft on the seed layout.
-		if (current.savedBaseline || current.saveSeq > 0) {
-			try {
-				const raw = await invoke<string | null>(COMMANDS.loadLayout);
-				if (decodeLayoutDocument(raw).kind === 'corrupt') return false;
-				if (current.savedBaseline) {
-					setLayoutReadFailed(false);
-					return true;
-				}
-			} catch {
-				return false;
-			}
-			return false;
-		}
-		return reloadLayout();
-	}, [reloadLayout]);
 	return {
-		layoutReadFailed,
-		retryLayout,
-		dismissLayoutBackup: () => setLayoutBackup(null),
+		...file,
 		dirty,
-		overlayDirty,
 		savedFlash,
-		layoutBackup,
 		externalChange,
-		reloadLayout,
 		commitSave,
 		prepareClose,
 		cancelEdits,
-		revertOverlayEdits,
 		switchMonitor,
 		reloadExternal,
 		keepMine,
 		flushPreviewWrite,
-		onForeignLayoutChangeRef,
-		monitorRef,
-		myMonitorRef
+		onForeignLayoutChangeRef
 	};
 }

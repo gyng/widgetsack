@@ -2,15 +2,17 @@ import { saveSelectionWidget } from './selectionWidget';
 import type { ReadSensor } from '../../core/widget';
 import { applyWidgetDesign } from './widgetDesign';
 import { makeIndependentCopy, unlinkGroup } from './widgetReuse';
-import { editorReducer, initialEditorState } from '../../core/editorReducer';
+import type { Action } from '../../core/editorReducer';
 export { COALESCE_MS } from '../../core/editorReducer';
 import { prepareEditorAction, type EditorAction } from './editorActions';
 import type { EditorGeometry } from './editorOps';
-// React adapter for the pure editor reducer. Fresh identities are prepared before dispatch;
-// commit timestamps are supplied here for history coalescing.
-import { useCallback, useMemo, useReducer } from 'react';
+// React adapter for the pure editor reducer: every edit there is. The state itself is useEditorState,
+// so an overlay can hold a layout without loading any of this. Fresh identities are prepared before
+// dispatch; commit timestamps are supplied here for history coalescing.
+import { useCallback, useMemo } from 'react';
+import { useEditorState } from './useEditorState';
 import { DEFAULT_MONITOR } from '../../core/layout';
-import { emptyRoot, type Leaf, type MonitorLayout } from '../../core/layoutTree';
+import type { Leaf } from '../../core/layoutTree';
 import { collapseContainer } from '../../core/layoutEdit';
 import { getTemplate } from '../../core/templates';
 import type { LayoutOp } from '../ops';
@@ -70,7 +72,7 @@ import {
 	type Patch
 } from './editorOps';
 
-// Stable public surface: the Canvas + the co-located tests import these from here (the ops module
+// Stable public surface: the editor + the co-located tests import these from here (the ops module
 // is an implementation detail of the model).
 export {
 	addWidget,
@@ -96,13 +98,13 @@ export type EditorModel = {
 	dispatch: React.Dispatch<EditorAction>;
 	// The Inspector/Outline/context-menu funnel: ports the Svelte handleOp switch verbatim.
 	handleOp: (op: LayoutOp, geometry?: EditorGeometry) => void;
-	// Convenience wrappers the Canvas calls directly (drag/drop/marquee/keyboard paths). An optional
+	// Convenience wrappers the editor calls directly (drag/drop/marquee/keyboard paths). An optional
 	// `coalesceKey` folds a same-key burst (typing, key-repeat) into ONE undo step — see recordHistory.
 	commitOp: (run: (s: EditorState) => Patch, coalesceKey?: string) => void; // mutate + saveLayout
 	mutateNoSave: (run: (s: EditorState) => Patch) => void; // mutate, no save (transient onChange)
 };
 
-// Stable, module-level pure helpers the Canvas's drag/drop/menu closures call directly (they take
+// Stable, module-level pure helpers the editor's drag/drop/menu closures call directly (they take
 // the current state via the commitOp/mutateNoSave run argument, so no React identity churn).
 export const editHelpers = {
 	rand,
@@ -117,24 +119,13 @@ export const editHelpers = {
 	setGridTracks // grid-track splitter drag: set the two tracks' colFr/rowFr weights
 };
 
-export function useEditorModel(
-	studio: boolean,
-	seedFloating: Leaf[],
-	readSensor?: ReadSensor
-): EditorModel {
-	const seedMonitor = useMemo<MonitorLayout>(
-		() => ({ root: emptyRoot(), floating: seedFloating }),
-		// seedFloating is computed once by the caller (demo seed); freeze it.
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[]
-	);
-	const [state, reduceAction] = useReducer(editorReducer, undefined, () =>
-		initialEditorState(studio, seedMonitor)
-	);
+export type EditorOps = Omit<EditorModel, 'state'>;
 
+/** The edits on an editor state held elsewhere. Stable for as long as `reduce` and `readSensor` are. */
+export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSensor): EditorOps {
 	const dispatch = useCallback(
-		(action: EditorAction) => reduceAction(prepareEditorAction(action)),
-		[]
+		(action: EditorAction) => reduce(prepareEditorAction(action)),
+		[reduce]
 	);
 
 	const commitOp = useCallback(
@@ -315,8 +306,19 @@ export function useEditorModel(
 		[commitOp, dispatch, readSensor]
 	);
 
-	return useMemo<EditorModel>(
-		() => ({ state, dispatch, handleOp, commitOp, mutateNoSave }),
-		[state, dispatch, handleOp, commitOp, mutateNoSave]
+	return useMemo<EditorOps>(
+		() => ({ dispatch, handleOp, commitOp, mutateNoSave }),
+		[dispatch, handleOp, commitOp, mutateNoSave]
 	);
+}
+
+/** An editor with its own state: Studio, which is always one. */
+export function useEditorModel(
+	studio: boolean,
+	seedFloating: Leaf[],
+	readSensor?: ReadSensor
+): EditorModel {
+	const [state, reduce] = useEditorState(studio, seedFloating);
+	const ops = useEditorOps(reduce, readSensor);
+	return useMemo<EditorModel>(() => ({ state, ...ops }), [state, ops]);
 }

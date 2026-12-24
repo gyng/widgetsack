@@ -42,7 +42,7 @@ type Options = {
 	toWorld: (x: number, y: number) => { x: number; y: number };
 	toCanvas: (x: number, y: number) => { x: number; y: number };
 	floatingGroupBox: (leaf: Leaf) => Rect;
-	translateSelectedFloating: (dx: number, dy: number) => boolean;
+	translateSelectedFloating: (dx: number, dy: number) => void;
 	commitOp: EditorModel['commitOp'];
 	mutateNoSave: EditorModel['mutateNoSave'];
 };

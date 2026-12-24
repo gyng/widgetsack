@@ -3,7 +3,8 @@
 // token CSS the overlay gets, so it restyles as you edit.
 import type { ComponentProps } from 'react';
 import type { AutoTheme } from '../../widgets/canvas/useAutoTheme';
-import { EffectNote, type GpuView } from '../../widgets/shader/GpuLayer';
+import type { GpuView } from '../../widgets/shader/GpuLayer';
+import EffectNote from './EffectNote';
 import ThemeList, { type ThemeListProps } from '../../widgets/ThemeList';
 import ThemePreview from '../../widgets/ThemePreview';
 import TokenFields from '../../widgets/TokenFields';

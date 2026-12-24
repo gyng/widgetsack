@@ -19,6 +19,7 @@ import {
 	findParent,
 	flowLeaves,
 	insertChild,
+	moveFloating,
 	moveNode,
 	outlineRows,
 	removeNode,
@@ -520,5 +521,29 @@ describe('dropTarget', () => {
 		// No 'g' box → no cell/merge drop; the leaf pass takes over (before L0's left half).
 		const solved = new Map<string, Rect>([['L0', { x: 0, y: 0, w: 100, h: 100 }]]);
 		expect(dropTarget(root, solved, { x: 10, y: 50 }, 'W')).toEqual({ parentId: 'g', index: 0 });
+	});
+});
+
+describe('moveFloating', () => {
+	const at = (id: string, x: number, y: number) =>
+		leaf({ ...prim(id), rect: { x, y, w: 10, h: 10 } });
+	const box = group('g', { w: 10, h: 10 }, leaf(prim('in')));
+	const monitor = {
+		root: container('root', 'col', [leaf(prim('flow'))]),
+		floating: [at('a', 1, 2), leaf(box), at('b', 5, 5)]
+	};
+
+	it('moves the widgets and groups named, and keeps the rest', () => {
+		const once = moveFloating(monitor, ['a', 'g'], 3, 4);
+		expect((once.floating[0].unit as WidgetInstance).rect).toMatchObject({ x: 4, y: 6 });
+		expect((once.floating[1].unit as Group).config).toEqual({ x: 3, y: 4 });
+		expect(once.floating[2]).toBe(monitor.floating[2]);
+		const twice = moveFloating(once, ['g'], 1, 1);
+		expect((twice.floating[1].unit as Group).config).toEqual({ x: 4, y: 5 });
+	});
+
+	it('returns the same layout when nothing moves', () => {
+		expect(moveFloating(monitor, ['flow'], 3, 4)).toBe(monitor);
+		expect(moveFloating(monitor, ['a'], 0, 0)).toBe(monitor);
 	});
 });

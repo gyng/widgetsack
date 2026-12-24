@@ -1,0 +1,51 @@
+import { useCallback, useState } from 'react';
+import type { SettingsTab } from '../widgets/StudioSettingsPanel';
+import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
+import { useLatest } from '../widgets/canvas/useLatest';
+
+/** Which part of Studio shows. Never in the editor state, so it is neither undone nor saved. */
+export type StudioNav = ReturnType<typeof useStudioNav>;
+
+export function useStudioNav(designing: boolean) {
+	const [section, setSection] = useState<SectionId>('layouts');
+	/** The left column shows the widget catalog instead of what is on the monitor. */
+	const [adding, setAdding] = useState(false);
+	const [settingsTab, setSettingsTab] = useState<SettingsTab>('display');
+	const [pluginId, setPluginId] = useState<string | null>(null);
+	const show = useCallback((id: SectionId) => {
+		setAdding(false);
+		setSection(id);
+	}, []);
+
+	// By keyboard, in the order shown. Not while a custom widget is open: leaving it can need a question,
+	// which a keystroke shouldn't raise.
+	const now = useLatest({ section, designing });
+	const gotoSection = useCallback(
+		(index: number) => {
+			const to = SECTIONS[index];
+			if (to && !now.current.designing) show(to.id);
+		},
+		[now, show]
+	);
+	const cycleSection = useCallback(
+		(by: number) => {
+			const from = SECTIONS.findIndex((s) => s.id === now.current.section);
+			gotoSection((from + by + SECTIONS.length) % SECTIONS.length);
+		},
+		[now, gotoSection]
+	);
+
+	return {
+		section,
+		setSection,
+		show,
+		adding,
+		setAdding,
+		settingsTab,
+		setSettingsTab,
+		pluginId,
+		setPluginId,
+		gotoSection,
+		cycleSection
+	};
+}

@@ -109,7 +109,6 @@ function setup(opts: Opts = {}) {
 	};
 	const hook = renderHook(() =>
 		useSacks({
-			studio: true,
 			navSection: opts.navSection ?? 'sacks',
 			editingDefId: opts.editingDefId ?? null,
 			monitorKey: opts.monitorKey ?? 'default',
@@ -206,7 +205,6 @@ describe('refreshSacks (section-open peek)', () => {
 		const { result, rerender } = renderHook(
 			(p: { navSection: 'sacks' | 'settings' }) =>
 				useSacks({
-					studio: true,
 					navSection: p.navSection,
 					editingDefId: null,
 					monitorKey: 'default',

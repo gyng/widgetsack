@@ -1,9 +1,7 @@
-// Theme state + actions (extracted from Canvas): the active theme's CSS, the user-theme list +
-// per-theme swatches, the set/duplicate/delete actions, and the theme-editor dialog state. The
+// Studio's theme state + actions: the user-theme list + per-theme swatches, the set/duplicate/delete
+// actions, and the theme-editor dialog state. The active theme's CSS is useThemeCss. The
 // SELECTED theme name itself stays in the editor model (it persists with the layout); this hook
 // owns the side-effects around it — resolving CSS, the themes/ file I/O, and the editor draft.
-// `themeRef` mirrors the latest selection for listeners (reloadLayout / imports) that run outside
-// the render; `adoptTheme` is the one call that flips both the ref and the live CSS.
 import { alwaysMoves } from '../../core/effect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -14,34 +12,26 @@ import {
 	saveThemeCss
 } from '../../bridge/themes';
 import { parseTokens, swatchFromTokens, type Swatch } from '../../core/tokens';
+import { useThemeCss, type ThemeCss } from './useThemeCss';
 import { unusedFileName } from '../../core/fileNames';
 import { cssBraceImbalance } from '../../core/style';
 import { builtinById, DEFAULT_THEME_CSS, builtinIdOf } from '../../core/builtinThemes';
 import type { EditorModel } from './useEditorModel';
 
 type Deps = {
-	studio: boolean;
 	selectedTheme: string;
 	dispatch: EditorModel['dispatch'];
 	commitOp: EditorModel['commitOp'];
 };
 
 type UserSwatch = Swatch & { moves?: boolean };
-export type Themes = {
-	/** The active theme's resolved CSS (a side-effect of selectedTheme; held in component state). */
-	themeCss: string;
+export type Themes = ThemeCss & {
 	themeList: string[];
 	setThemeList: (names: string[]) => void;
 	/** Per-USER-theme {bg,accent,fg} swatch for the picker + app-bar dropdown, and whether it moves. */
 	userThemeSwatches: Record<string, UserSwatch>;
-	/** Latest selectedTheme for callbacks running outside the render (listeners / async). */
-	themeRef: React.MutableRefObject<string>;
-	/** Re-resolve + apply the CSS for the CURRENT selection (startup / themes_changed / cancel). */
-	applyTheme: () => Promise<void>;
 	/** Display label for a selection string (built-in catalog name / 'Default' / bare filename). */
 	themeLabel: (name: string) => string;
-	/** Make `name` the live theme WITHOUT dispatching: sync the ref + swap the CSS (load/import). */
-	adoptTheme: (name: string) => Promise<void>;
 	/** User picked a theme: dispatch + apply CSS + commit (a history no-op that triggers a write). */
 	setTheme: (name: string) => Promise<void>;
 	// The theme-editor dialog (a real focus-managed dialog).
@@ -63,48 +53,20 @@ export type Themes = {
 	deleteTheme: (name: string) => Promise<void>;
 };
 
-export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): Themes {
-	// Theme css + list (the CSS is a side-effect of selectedTheme; held in component state).
-	const [themeCss, setThemeCss] = useState('');
+export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 	const [themeList, setThemeList] = useState<string[]>([]);
 	// Per-USER-theme {bg,accent,fg} swatch for the picker + app-bar dropdown (built-ins carry their
 	// own). Parsed from each theme's CSS by the effect below; absent until then → a neutral chip.
 	const [userThemeSwatches, setUserThemeSwatches] = useState<Record<string, UserSwatch>>({});
 
-	// applyTheme reads the latest selectedTheme via a ref (it's called from listeners + after sets).
-	// Mirrored in a commit effect (not during render); every read happens later, off-render.
-	const themeRef = useRef(selectedTheme);
-	const cssRequestRef = useRef(0);
+	const { themeCss, themeRef, applyTheme, adoptTheme } = useThemeCss(selectedTheme);
 	const editorRequestRef = useRef(0);
 	useEffect(
 		() => () => {
-			cssRequestRef.current++;
 			editorRequestRef.current++;
 		},
 		[]
 	);
-	const resolveLatest = useCallback(async (name: string) => {
-		const request = ++cssRequestRef.current;
-		const css = await resolveThemeCss(name);
-		if (request === cssRequestRef.current && themeRef.current === name) setThemeCss(css);
-	}, []);
-	// The live CSS must FOLLOW the model's selectedTheme, not just the picker: an undo/redo of a
-	// theme switch (the theme is part of the undo snapshot) changes selectedTheme without going
-	// through setTheme/adoptTheme, which are the only paths that swap the CSS. Declared BEFORE the
-	// mirror effect below so a change those paths didn't already announce (their ref write happens
-	// synchronously, so they read as "already current" here) is resolved exactly once.
-	useEffect(() => {
-		if (themeRef.current === selectedTheme) return;
-		themeRef.current = selectedTheme;
-		void resolveLatest(selectedTheme);
-	}, [selectedTheme, resolveLatest]);
-	useEffect(() => {
-		themeRef.current = selectedTheme;
-	});
-
-	const applyTheme = useCallback(async () => {
-		await resolveLatest(themeRef.current);
-	}, [resolveLatest]);
 	// Display label for a selection string: a built-in shows its catalog name, '' is the default
 	// reset, and a user theme is its bare filename. Also the basis for fork/export filenames.
 	const themeLabel = useCallback((name: string): string => {
@@ -113,26 +75,15 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		return name || 'Default';
 	}, []);
 
-	// Sync the ref + the live CSS to `name` WITHOUT dispatching — for callers whose dispatch/commit
-	// already set selectedTheme (reloadLayout's load patch, importSack's commit).
-	const adoptTheme = useCallback(
-		async (name: string) => {
-			themeRef.current = name;
-			await resolveLatest(name);
-		},
-		[resolveLatest]
-	);
-
 	const setTheme = useCallback(
 		async (name: string) => {
 			dispatch({ type: 'setTheme', name });
-			themeRef.current = name;
 			// Persist the selection immediately; stylesheet I/O is a presentation side effect and must
 			// neither delay the write nor let an older resolution overwrite a newer selection.
 			commitOp(() => ({}));
-			await resolveLatest(name);
+			await adoptTheme(name);
 		},
-		[dispatch, commitOp, resolveLatest]
+		[dispatch, commitOp, adoptTheme]
 	);
 
 	// Theme editor (item 5). A real (focus-managed) dialog: autofocus on open, focus-return on
@@ -243,11 +194,10 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		if (request !== editorRequestRef.current) return;
 		setThemeList(names);
 		dispatch({ type: 'setTheme', name });
-		themeRef.current = name;
 		commitOp(() => ({})); // saveLayout()
-		await resolveLatest(name);
+		await adoptTheme(name);
 		if (request === editorRequestRef.current) setEditorOpen(false);
-	}, [themeDraftName, themeDraft, themeOpenedName, themeList, dispatch, commitOp, resolveLatest]);
+	}, [themeDraftName, themeDraft, themeOpenedName, themeList, dispatch, commitOp, adoptTheme]);
 	const saveTheme = useCallback(
 		async (name: string, css: string) => {
 			await saveThemeCss(name, css, true);
@@ -296,20 +246,17 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 			setThemeList(await listThemes());
 			if (themeRef.current === name) {
 				dispatch({ type: 'setTheme', name: '' });
-				themeRef.current = '';
-				cssRequestRef.current++;
-				setThemeCss('');
 				commitOp(() => ({}));
+				await adoptTheme('');
 			}
 		},
-		[dispatch, commitOp]
+		[themeRef, dispatch, commitOp, adoptTheme]
 	);
 
 	// Parse a {bg,accent,fg} swatch for each USER theme (built-ins carry their own) — load each
 	// theme's CSS once and extract its tokens. Runs whenever the theme list changes (NOT gated on
 	// the Themes section) so BOTH the panel picker AND the app-bar dropdown have swatches.
 	useEffect(() => {
-		if (!studio) return;
 		let cancelled = false;
 		Promise.all(
 			themeList.map(async (n) => {
@@ -323,7 +270,7 @@ export function useThemes({ studio, selectedTheme, dispatch, commitOp }: Deps): 
 		return () => {
 			cancelled = true;
 		};
-	}, [studio, themeList]);
+	}, [themeList]);
 
 	return {
 		themeCss,
