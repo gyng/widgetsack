@@ -35,6 +35,20 @@ body {
 	--space-1: 2px;
 	--space-3: 6px;
 	--space-4: 8px;
+	/* The rest of each scale is for themes and widget CSS (docs/theming.md); Studio needs only a few. */
+	--space-2: 4px;
+	--space-5: 12px;
+	--space-6: 16px;
+	--space-7: 24px;
+	--space-8: 32px;
+	--text-xs: 12px;
+	--text-lg: 16px;
+	--text-xl: 20px;
+	--line-caption: 16px;
+	--line-heading: 22px;
+	--line-title: 26px;
+	--radius-panel: 6px;
+	--control-h: 32px;
 	/* Role sizes and line heights: see docs/dev/design-system.md. */
 	--text-sm: 12px;
 	--text-md: 14px;

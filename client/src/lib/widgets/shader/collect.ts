@@ -23,6 +23,10 @@ function dashLength(el: SVGGeometryElement, total: number): number {
 	return Math.min(total, unit ? (dash / unit) * total : dash);
 }
 
+/** What a condition has hidden keeps its place on the page. */
+const shown = <E extends Element>(list: NodeListOf<E>): E[] =>
+	[...list].filter((el) => el.checkVisibility({ visibilityProperty: true }));
+
 export function collectPaths(root: Element, canvas: HTMLCanvasElement): TracePath[] {
 	const view = canvas.getBoundingClientRect();
 	const sx = canvas.width / view.width;
@@ -35,8 +39,10 @@ export function collectPaths(root: Element, canvas: HTMLCanvasElement): TracePat
 		return { x, y, w: r.width * sx, h: r.height * sy };
 	};
 
-	for (const el of root.querySelectorAll<SVGGeometryElement>(
-		'.np-gauge svg :is(.arc, .needle)[data-part="fill"], .dial-left'
+	for (const el of shown(
+		root.querySelectorAll<SVGGeometryElement>(
+			'.np-gauge svg :is(.arc, .needle)[data-part="fill"], .dial-left'
+		)
 	)) {
 		const color = parseLight(getComputedStyle(el).stroke);
 		const matrix = el.getScreenCTM();
@@ -51,7 +57,7 @@ export function collectPaths(root: Element, canvas: HTMLCanvasElement): TracePat
 		paths.push({ kind: 'line', points, color });
 	}
 
-	for (const el of root.querySelectorAll(BOXES)) {
+	for (const el of shown(root.querySelectorAll(BOXES))) {
 		const style = getComputedStyle(el);
 		const text = TEXT_COLORED.test(el.className);
 		const color = parseLight(text ? style.color : style.backgroundColor);
@@ -69,7 +75,7 @@ export function collectPaths(root: Element, canvas: HTMLCanvasElement): TracePat
 			});
 	}
 
-	for (const el of root.querySelectorAll('.np-sparkline-canvas')) {
+	for (const el of shown(root.querySelectorAll('.np-sparkline-canvas'))) {
 		const trace = traceOf(el);
 		const color = parseLight(getComputedStyle(el).color);
 		if (!trace || !color) continue;
@@ -81,7 +87,7 @@ export function collectPaths(root: Element, canvas: HTMLCanvasElement): TracePat
 		paths.push({ kind: 'line', points, color });
 	}
 
-	for (const face of root.querySelectorAll<HTMLElement>('.np-clock-face')) {
+	for (const face of shown(root.querySelectorAll<HTMLElement>('.np-clock-face'))) {
 		const { x, y, w } = box(face);
 		const [cx, cy, r] = [x + w / 2, y + w / 2, w / 2];
 		const rim = parseLight(getComputedStyle(face).borderTopColor);

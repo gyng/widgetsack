@@ -157,6 +157,7 @@ export default function TraceLayer({ kind, limits }: { kind: TraceKind; limits: 
 		size.observe(canvas);
 		const events: [EventTarget, string, EventListener][] = [
 			[root, TRACE_EVENT, change],
+			[root, 'transitionend', change], // a color that faded says nothing until it is done
 			[document, 'visibilitychange', change],
 			[calm, 'change', change],
 			[canvas, 'webglcontextlost', lost]
