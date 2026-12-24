@@ -119,16 +119,20 @@ export function themeNamed(name: string, userThemes: string[]): string {
 export function themeTokenEdits(request: ThemeRequest, state: ThemeState): Tokens {
 	let edits: Tokens = {};
 	const now = () => ({ ...state.overrides, ...edits });
-	for (const [key, value] of Object.entries(request.options ?? {})) {
+	const asked = request.options ?? {};
+	for (const key of Object.keys(asked))
 		if (!Object.hasOwn(CHOICES, key))
 			throw new Error(`There is no option "${key}". Options: ${Object.keys(CHOICES).join(', ')}`);
-		const option = key as keyof ThemeOptions;
+	// In their own order: a new font clears the shape, so the font goes first.
+	for (const option of Object.keys(CHOICES) as (keyof ThemeOptions)[]) {
+		const value = asked[option];
+		if (value === undefined) continue;
 		const values = CHOICES[option].map((c) => c.value);
 		const blend =
 			option === 'shape' && /^\d+(\.\d+)?$/.test(value) && Number(value) <= MAX_PIXEL_SHAPE;
 		if (value !== '' && !blend && !values.includes(value))
 			throw new Error(
-				`"${value}" is not a ${key}.${didYouMean(value, values)} Use "" for the theme's own, or: ${values.join(', ')}`
+				`"${value}" is not a ${option}.${didYouMean(value, values)} Use "" for the theme's own, or: ${values.join(', ')}`
 			);
 		edits = { ...edits, ...themeOptionEdit(now(), option, value) };
 	}

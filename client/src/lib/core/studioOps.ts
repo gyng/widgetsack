@@ -300,6 +300,10 @@ function checkNode(
 		);
 }
 
+/** Whether a group has a place of its own on the monitor, which `config` holds. */
+const isPlaced = ({ config }: Group) =>
+	typeof config?.x === 'number' || typeof config?.w === 'number';
+
 /** Check a whole batch. Throws with every problem found, so nothing half-valid reaches the editor. */
 export function decodeStudioOps(value: unknown): StudioOp[] {
 	if (!Array.isArray(value) || value.length === 0 || value.length > MAX_OPS)
@@ -520,6 +524,8 @@ export function applyStudioOps(
 				const def = library?.defs.find((d) => d.id === defId);
 				const unit = {
 					...node.unit,
+					// A placed copy shows at the shared size, not at the one it was made with.
+					...(isPlaced(node.unit) && { size: resolveGroup(node.unit, library).size }),
 					child: changed,
 					css: [def?.css, node.unit.css].filter(Boolean).join('\n')
 				};
@@ -540,9 +546,10 @@ export function applyStudioOps(
 				...node,
 				unit: { ...unit, rect: { ...unit.rect, w: w ?? unit.rect.w, h: h ?? unit.rect.h } }
 			};
-		const size = { w: w ?? unit.size.w, h: h ?? unit.size.h };
+		const now = isPlaced(unit) ? resolveGroup(unit, library).size : unit.size;
+		const size = { w: w ?? now.w, h: h ?? now.h };
 		// Where it is placed includes its size.
-		const box = typeof unit.config?.w === 'number' ? { config: { ...unit.config, ...size } } : {};
+		const box = isPlaced(unit) ? { config: { ...unit.config, ...size } } : {};
 		return { ...node, unit: { ...unit, size, ...box } };
 	};
 	const placed = (node: Leaf, box: Rect): Leaf => ({

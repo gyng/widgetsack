@@ -61,7 +61,13 @@ const CHAIN = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/g;
  *  it are returned (so a typo or a method chain like `(mem.used).toFixed` can't add a dead subscription). */
 export function exprRefs(exprSrc: string, known?: string[]): string[] {
 	const cleaned = stripStringLiterals(exprSrc);
-	const chains = (cleaned.match(CHAIN) ?? []).filter((ch) => !JS_GLOBALS.has(ch.split('.')[0]));
+	const chains = [...cleaned.matchAll(CHAIN)].flatMap(({ 0: chain, index }) => {
+		if (JS_GLOBALS.has(chain.split('.')[0])) return [];
+		// `cpu.total.toFixed(1)` calls a method of `cpu.total`.
+		const called = /^\s*\(/.test(cleaned.slice(index + chain.length));
+		const id = called ? chain.slice(0, chain.lastIndexOf('.')) : chain;
+		return id.includes('.') ? [id] : [];
+	});
 	const knownSet = known ? new Set(known) : null;
 	return dedupe(knownSet ? chains.filter((ch) => knownSet.has(ch)) : chains);
 }

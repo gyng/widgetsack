@@ -170,7 +170,7 @@ export function extractFontFamilies(css: string): string[] {
 	const out = new Set<string>();
 	// `font-family: <list>` and the font custom-props (`--np-font`, `--np-font-display`, …). Stop the
 	// value at the first ; } { so a malformed block can't swallow the rest of the sheet.
-	const re = /(?:font-family|--np-font(?!-(?:weight|width)\b)[\w-]*)\s*:\s*([^;{}]+)/gi;
+	const re = /(?:font-family|--np-font(?!-(?:weight|width|shape)\b)[\w-]*)\s*:\s*([^;{}]+)/gi;
 	let m: RegExpExecArray | null;
 	while ((m = re.exec(css)) !== null) {
 		const fam = firstFontFamily(m[1]);

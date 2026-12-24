@@ -246,6 +246,22 @@ it('changes the theme, its options and settings, or saves a stylesheet', async (
 		'font'
 	);
 	expect(studio.setTheme).not.toHaveBeenCalled();
+	// Checked before anything changes, whichever theme the settings belong to.
+	const wrong = { Persistance: 'Long' };
+	await expect(call('studio_theme', { theme: 'Night', settings: wrong })).rejects.toThrow(
+		'no setting'
+	);
+	await expect(call('studio_theme', { theme: 'default', settings: wrong })).rejects.toThrow(
+		'no setting'
+	);
+	await expect(
+		call('studio_theme', { css: 'a { color: red; }', name: 'Dusk', settings: wrong })
+	).rejects.toThrow('no setting');
+	expect(studio.setTheme).not.toHaveBeenCalled();
+	expect(studio.saveTheme).not.toHaveBeenCalled();
+	// The shape belongs to the pixel font, in whichever order they are asked for.
+	await call('studio_theme', { options: { shape: '20', font: 'pixel' } });
+	expect(studio.theme().overrides).toMatchObject({ '--np-font-shape': '20' });
 	await call('studio_theme', { css: 'a { color: red; }', name: 'Dusk' });
 	expect(studio.saveTheme).toHaveBeenCalledWith('Dusk', 'a { color: red; }');
 });
@@ -328,6 +344,12 @@ it('edits the menu bar where there is one', async () => {
 		look: { icon: 'custom', image: 'set', tint: true }
 	});
 	expect(config.look.image).toBe('data:image/png;base64,AA');
+	// Sent back as it was read, the image stays; empty, it goes.
+	const { look } = (await call('studio_menu_bar', {})) as typeof config;
+	await call('studio_menu_bar', { look: { ...look, separator: '|' } });
+	expect(config.look).toMatchObject({ image: 'data:image/png;base64,AA', separator: '|' });
+	await call('studio_menu_bar', { look: { icon: 'cat', image: '' } });
+	expect(config.look.image).toBe('');
 	await call('studio_menu_bar', { look: { image: '<svg/>', tint: false } });
 	expect(config.look.tint).toBe(false);
 });

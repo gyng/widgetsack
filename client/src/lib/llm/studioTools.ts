@@ -1,5 +1,6 @@
 // The MCP tools Studio answers, on top of a few editor actions Studio supplies (studio/useAgentStudio.ts). Their names and
 // inputs are listed for agents in widgetsack/src/mcp/tools.json.
+import { builtinCss } from '../core/builtinThemes';
 import { didYouMean } from '../core/closest';
 import type { WidgetDef } from '../core/layoutTree';
 import { readEffect, type Effect, type EffectTrial } from '../core/effect';
@@ -12,7 +13,7 @@ import {
 	type StudioOpsResult
 } from '../core/studioOps';
 import type { MenuBarConfig } from '../core/menuBar';
-import { editMenuBar } from '../core/studioMenuBar';
+import { editMenuBar, IMAGE_SET } from '../core/studioMenuBar';
 import { outlineNode, readNode } from '../core/studioOutline';
 import {
 	describeTheme,
@@ -176,9 +177,18 @@ export function createStudioTools(
 		const { userThemes } = state;
 		const saving = await themeToSave(request, userThemes, studio.readTheme);
 		const wanted = request.theme === undefined ? undefined : themeNamed(request.theme, userThemes);
-		// Settings and options are checked against the theme they will apply to, so switch to it first;
-		// tokens that do not depend on it are checked before anything changes.
-		themeTokenEdits({ options: request.options, tokens: request.tokens }, state);
+		const target = saving?.name ?? wanted;
+		// Everything is checked against the theme it will apply to before anything changes.
+		themeTokenEdits(
+			request,
+			target === undefined
+				? state
+				: {
+						...state,
+						theme: target,
+						css: saving?.css ?? builtinCss(target) ?? (target && (await studio.readTheme(target)))
+					}
+		);
 		const tried =
 			saving?.effect &&
 			effectReport(
@@ -190,7 +200,6 @@ export function createStudioTools(
 		else if (wanted !== undefined) await studio.setTheme(wanted);
 		await studio.ready(signal);
 		// A busy graphics card can delay the render that brings the new theme in.
-		const target = saving?.name ?? wanted;
 		const shown = () => {
 			const { theme, css } = studio.theme();
 			return target === undefined || (theme === target && (!saving || css === saving.css));
@@ -279,13 +288,13 @@ export function createStudioTools(
 		// The icon's pixels mean nothing to an agent: only that there are some.
 		const told = ({ look, ...rest }: MenuBarConfig) => ({
 			...rest,
-			look: { ...look, image: look.image && 'set' }
+			look: { ...look, image: look.image && IMAGE_SET }
 		});
 		if (!Object.keys(args).length) return told(now);
 		const { sensorIds, readSensor } = studio.catalog();
 		const edited = editMenuBar(now, args, readSensor, studio.theme().userThemes);
 		const asked = (args.look ?? {}) as Partial<MenuBarConfig['look']>;
-		if (asked.image)
+		if (asked.image && asked.image !== IMAGE_SET)
 			edited.look = {
 				...edited.look,
 				...(await studio.menuBar.image(asked.image)),

@@ -29,6 +29,9 @@ const MAX_IMAGE_SOURCE = 200_000;
 const values = (choices: readonly { value: string }[]) => choices.map(({ value }) => value);
 
 /** The menu bar after `request`. A new `look.image` is still the agent's own text (menuBarImageFrom). Throws with every problem found, and nothing half-valid gets through. */
+/** What an agent is told in place of the icon's image. */
+export const IMAGE_SET = 'set';
+
 export function editMenuBar(
 	now: MenuBarConfig,
 	request: Data,
@@ -94,6 +97,17 @@ export function editMenuBar(
 		}
 		known(value, Object.keys(DEFAULT_MENU_BAR_LOOK), 'look');
 		const next = { ...now.look, ...value } as Record<keyof MenuBarLook, unknown>;
+		// How a reading of the menu bar says there is an image: sent back, it changes nothing.
+		if (value.image === IMAGE_SET) next.image = now.look.image;
+		else if (value.image) {
+			if (
+				typeof value.image !== 'string' ||
+				value.image.length > MAX_IMAGE_SOURCE ||
+				!/^\s*<(svg|\?xml)\b|^data:image\//.test(value.image)
+			)
+				errors.push('look.image must be SVG code or a data:image/… URL, up to 200 kB');
+			if (!('icon' in value)) next.icon = 'custom';
+		}
 		const oneOf = (key: 'icon' | 'font' | 'weight', names: string[]) => {
 			if (!names.includes(next[key] as string))
 				errors.push(
@@ -105,15 +119,7 @@ export function editMenuBar(
 			if (!(typeof size === 'number' && size >= min && size <= max))
 				errors.push(`look.${key} must be from ${min} to ${max}`);
 		};
-		if ('image' in value) {
-			if (
-				typeof value.image !== 'string' ||
-				value.image.length > MAX_IMAGE_SOURCE ||
-				!/^\s*<(svg|\?xml)\b|^data:image\//.test(value.image)
-			)
-				errors.push('look.image must be SVG code or a data:image/… URL, up to 200 kB');
-			if (!('icon' in value)) next.icon = 'custom';
-		}
+
 		oneOf('icon', values(MENU_BAR_ICONS));
 		if (next.icon === 'custom' && !next.image) errors.push('look.icon "custom" needs look.image');
 		oneOf('font', values(MENU_BAR_FONTS));

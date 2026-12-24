@@ -749,4 +749,23 @@ describe('limits on agent edits', () => {
 			children: [{ basis: unit.rect.h }]
 		});
 	});
+	it('sizes a placed copy of a saved widget, and keeps the size it shows at when it is edited', () => {
+		const library = {
+			version: 1,
+			defs: [
+				{ id: 'def', name: 'D', size: { w: 300, h: 200 }, child: leaf(createWidget('text', 't')) }
+			]
+		} as Library;
+		// Made at 100×80; the shared size has changed since.
+		const copy = group('copy', { w: 100, h: 80 }, leaf(createWidget('text', 't')), { def: 'def' });
+		const monitor = { ...emptyMonitor(), floating: [leaf({ ...copy, config: { x: 10, y: 20 } })] };
+		const apply = (op: object) =>
+			applyStudioOps(monitor, decodeStudioOps([op]), () => 'new', library).monitor.floating[0].unit;
+		expect(apply({ op: 'setLayout', id: 'copy', layout: { w: 500 } })).toMatchObject({
+			config: { x: 10, y: 20, w: 500, h: 200 }
+		});
+		const edited = apply({ op: 'setConfig', id: 'copy/t', config: { text: 'hi' } });
+		expect(edited).toMatchObject({ size: { w: 300, h: 200 } });
+		expect(edited).not.toHaveProperty('def');
+	});
 });

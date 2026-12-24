@@ -51,6 +51,15 @@ describe('parseTemplate', () => {
 });
 
 describe('exprRefs / templateRefs', () => {
+	it('reads the sensor a method is called on', () => {
+		expect(exprRefs('cpu.total.toFixed(1)')).toEqual(['cpu.total']);
+		expect(exprRefs('net.wifi.ssid.toUpperCase () + mem.used')).toEqual([
+			'net.wifi.ssid',
+			'mem.used'
+		]);
+		expect(exprRefs('cpu.toFixed(1)')).toEqual([]);
+	});
+
 	it('extracts dotted sensor ids and excludes JS globals', () => {
 		expect(exprRefs('Math.round(cpu.total) + mem.used').sort()).toEqual(['cpu.total', 'mem.used']);
 	});
