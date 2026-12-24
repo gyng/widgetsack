@@ -57,9 +57,9 @@ Both cover the whole workspace. While working on a sensor source, `cargo test -p
 
 Tauri embeds `client/build`, so build the frontend before checking the app itself.
 Use `npx --yes @tauri-apps/cli@2.12.4 build` to create an installer.
-See [CI checks](../../.github/workflows/test.yml) for the current gate configuration.
-[macOS CI](../../.github/workflows/test-macos.yml) runs one job, only on pull requests that change the
-backend. Run the Rust checks on a Mac before pushing instead of relying on it.
+Finished work goes straight to `main`, and nothing tests it there, so run the checks before you push.
+[Test](../../.github/workflows/test.yml) and [Test macOS](../../.github/workflows/test-macos.yml) run when
+started by hand and on pull requests. A release needs a passing Test.
 
 ## Documentation and screenshots
 
@@ -131,7 +131,9 @@ of the GitHub release notes too.
 1. Set the same version in `widgetsack/tauri.conf.json`, `widgetsack/Cargo.toml`, and `client/package.json`.
 2. Refresh lockfiles through their package managers if required.
 3. Add the version section to [CHANGELOG.md](../../CHANGELOG.md).
-4. Run the required checks and merge the changes to `main`.
+4. Push to `main`, then run Test on it: `gh workflow run test.yml --ref main`. Continue when it passes.
+   The release workflow refuses a commit without a passing Test. If the macOS backend changed, run
+   `test-macos.yml` the same way.
 5. Create a draft release for `v<version>` with the release notes.
 6. Tag the checked commit and push that tag.
 7. Wait for the release workflow to finish.

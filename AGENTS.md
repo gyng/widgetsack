@@ -269,7 +269,8 @@ for the Tauri commands below.
 > [tauri.conf.json](widgetsack/tauri.conf.json).
 
 ### Before you call a change "done"
-Run the same gates CI runs ([.github/workflows/test.yml](.github/workflows/test.yml)):
+Run these gates. CI ([.github/workflows/test.yml](.github/workflows/test.yml)) doesn't run on a push to `main`: it is
+started by hand before a release, and is the only place the Windows backend tests run:
 - Client: `npm run check && npm run lint && npm run test:coverage && npm run build`
 - Coverage is a CI gate: run `npm run test:coverage`, not only `test:unit`. The included unit-test
   scope requires 100% coverage; preserve documented IO/E2E exclusions when extracting files.
@@ -279,8 +280,8 @@ Run the same gates CI runs ([.github/workflows/test.yml](.github/workflows/test.
   studio in a real browser via the dev Tauri mock ([devMock.ts](client/src/lib/devMock.ts)); it
   catches layout/interaction regressions happy-dom can't. First run: `npx playwright install chromium`.
 - Backend (after building the client): `cargo test && cargo clippy --all-targets -- -D warnings`.
-  Run it locally on macOS before pushing: the macOS CI job is deliberately minimal
-  ([test-macos.yml](.github/workflows/test-macos.yml): backend pull requests only).
+  Run it locally on macOS before pushing: the macOS CI job
+  ([test-macos.yml](.github/workflows/test-macos.yml)) runs by hand and on others' pull requests only.
 
 ---
 
@@ -531,8 +532,9 @@ presentational (pure) components**. Current code already models the key split:
 
 ### Commits
 - **Conventional Commits** — observed history: `feat:`, `fix:`, `chore:`. Keep using them.
-- **Commit your own finished work without being asked**, on a feature branch (`feat/…`,
-  `fix/…`, `chore/…`). If you are on `main`, branch first; never commit directly to `main`.
+- **Commit your own finished work without being asked,** and push it to `main` once it is done and
+  verified. No pull request: they cost runner time. Use a branch for work that isn't finished yet,
+  and fast-forward `main` to it when it is. Nothing tests a push, so the §3 gates are the only check.
 - **Commit when a change is verified,** not before: the §3 gates for what you touched pass.
   Don't commit a red tree; if a gate can't be run, say so in the commit body.
 - **One logical change per commit.** Keep unrelated fixes, refactors, formatting and doc-only
@@ -544,7 +546,7 @@ presentational (pure) components**. Current code already models the key split:
   `.playwright-mcp/` artifacts.
 - **History:** don't amend or rebase commits that have been pushed, don't force-push, and
   don't skip hooks (`--no-verify`).
-- **Still ask first** before pushing, opening or merging PRs, tagging, or releasing.
+- **Still ask first** before merging someone else's PR, tagging, or releasing.
 
 ---
 
@@ -598,4 +600,4 @@ presentational (pure) components**. Current code already models the key split:
 - [ ] Presentational meters still prop-driven (no store/Tauri/`useSensor` access)?
 - [ ] New widget type registered in `registry.tsx` and given `widget.ts` meta?
 - [ ] `npm run lint` clean (zero warnings) and `cargo clippy` clean?
-- [ ] Committed verified work on a feature branch in focused commits, without pushing, PRing or releasing unasked?
+- [ ] Verified work committed in focused commits and pushed to `main`, without tagging or releasing unasked?

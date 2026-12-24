@@ -4,7 +4,7 @@ name: Test macOS
 # public), so this is ONE job, kept out of test.yml so that it can be limited to:
 # - pull requests that change something the macOS backend is built from. Client-only and docs-only
 #   changes are fully covered by the Linux jobs in test.yml;
-# - no run on merge to main: it would repeat the pull request's run;
+# - no run on a push to main: run it by hand when the macOS backend changed a lot;
 # - only the newest push of a pull request.
 # Don't make it a required check: a path-filtered workflow never reports on the PRs it skips.
 on:

@@ -1,11 +1,15 @@
 name: Test
 
+# Pushes to main run nothing, to save runner time: the same checks are run locally before a push (AGENTS.md).
+# Run this by hand on main before a release; build.yml refuses to release a commit it hasn't passed on.
+# Pull requests, which come from other contributors, are checked as they arrive.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
   pull_request:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always

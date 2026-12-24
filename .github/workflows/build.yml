@@ -12,6 +12,7 @@ jobs:
   build-tauri:
     permissions:
       contents: write
+      actions: read # see whether the Test workflow passed on this commit
       id-token: write # mint the OIDC token actions/attest-build-provenance signs the provenance with
       attestations: write # write the provenance attestation to the repo
     strategy:
@@ -40,6 +41,18 @@ jobs:
           fi
           if ! grep -qE "^## ${conf//./\.}( |$)" CHANGELOG.md; then
             echo "::error::CHANGELOG.md has no '## $conf' section for this release"; exit 1
+          fi
+      - name: Assert the Test workflow passed on this commit
+        # Nothing tests a push to main, so this is what keeps an untested commit from being released.
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count | tr -d '\r')
+          if [ "$passed" = 0 ]; then
+            echo "::error::Test has not passed on $GITHUB_SHA. Run it on main (gh workflow run test.yml --ref main), then re-run this job."; exit 1
           fi
       - name: setup node
         uses: actions/setup-node@v6
