@@ -46,6 +46,7 @@ jobs:
   rust_test:
     name: Tests for Rust backend
     runs-on: windows-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         toolchain:
@@ -61,21 +62,43 @@ jobs:
       - run: rustup update ${{ matrix.toolchain }} && rustup default ${{ matrix.toolchain }}
       - uses: Swatinem/rust-cache@v2
       # `cargo test` compiles the crate itself; a separate `cargo build` compiled it a second time.
-      - run: cargo test
+      # All the tests, not only the Windows ones: they take about a second, compiling takes the rest, and
+      # paths, line endings and clocks differ on Windows. There are no doc tests to build.
+      - run: cargo test --locked --workspace --all-targets
 
+  # The Windows code is linted from Linux, where runner time costs less. No
+  # dependency builds C code for Windows, so this needs no Windows SDK. The tests above are what
+  # compile, link and run it on real Windows.
   clippy_check:
     name: Linting for Rust backend
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - name: Placeholder frontend
-        shell: bash
         run: mkdir -p client/build && echo '<!doctype html>' > client/build/index.html
+      - name: Placeholder resource compiler
+        # Tauri's build script compiles the app's icon and manifest. Linting never links them, so an
+        # empty file does.
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/llvm-rc" <<'EOF'
+          #!/bin/bash
+          prev=
+          for a in "$@"; do
+            case "$a" in
+              /fo) prev=fo ;;
+              /fo*) : > "${a#/fo}" ;;
+              *) if [ "$prev" = fo ]; then : > "$a"; fi; prev= ;;
+            esac
+          done
+          EOF
+          chmod +x "$RUNNER_TEMP/bin/llvm-rc"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: rustup update stable && rustup default stable && rustup component add clippy && rustup target add x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
       # Same gate as locally (AGENTS.md): tests included, warnings fail the job.
-      - run: cargo clippy --all-targets -- -D warnings
-    permissions:
-      checks: write
+      - run: cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
   rustfmt_check:
     name: Formatting for Rust backend
