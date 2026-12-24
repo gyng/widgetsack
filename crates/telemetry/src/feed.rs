@@ -60,13 +60,34 @@ pub(crate) enum Outcome {
     Unreached,
 }
 
+/// Why a fetch failed.
+#[derive(Debug)]
+pub(crate) enum FetchError {
+    /// The server answered, but not with something usable: an error status, too much, or not JSON.
+    Refused(String),
+    /// The connection failed.
+    Unreached(String),
+}
+
+impl FetchError {
+    pub(crate) fn unreached(error: reqwest::Error) -> Self {
+        FetchError::Unreached(widgetsack_core::http_response::request_error(error))
+    }
+}
+
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (FetchError::Refused(message) | FetchError::Unreached(message)) = self;
+        f.write_str(message)
+    }
+}
+
 impl Outcome {
-    /// Every feed reports a status the server sent as `HTTP <status>`.
-    pub(crate) fn of<T>(result: &Result<T, String>) -> Self {
+    pub(crate) fn of<T>(result: &Result<T, FetchError>) -> Self {
         match result {
             Ok(_) => Outcome::Fetched,
-            Err(err) if err.starts_with("HTTP ") => Outcome::Refused,
-            Err(_) => Outcome::Unreached,
+            Err(FetchError::Refused(_)) => Outcome::Refused,
+            Err(FetchError::Unreached(_)) => Outcome::Unreached,
         }
     }
 }
@@ -190,16 +211,18 @@ mod tests {
         let start = tokio::time::Instant::now();
         poll.ready().await;
         assert_eq!(start.elapsed().as_secs(), 900);
-        poll.settle(Outcome::of(&Err::<(), _>(
+        poll.settle(Outcome::of(&Err::<(), _>(FetchError::Refused(
             "HTTP 429 Too Many Requests".into(),
-        )));
+        ))));
         let start = tokio::time::Instant::now();
         poll.ready().await;
         assert_eq!(start.elapsed().as_secs(), 1800);
         // Offline at login: tried again within seconds, never less often than the interval.
         poll.settle(Outcome::Fetched);
         for expected in [15, 30, 60, 120, 240, 480, 900, 900] {
-            poll.settle(Outcome::of(&Err::<(), _>("error sending request".into())));
+            poll.settle(Outcome::of(&Err::<(), _>(FetchError::Unreached(
+                "error sending request".into(),
+            ))));
             let start = tokio::time::Instant::now();
             poll.ready().await;
             assert_eq!(start.elapsed().as_secs(), expected);

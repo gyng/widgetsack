@@ -15,7 +15,7 @@ use widgetsack_core::clock::now_ms;
 use widgetsack_core::secure_config;
 
 use crate::Telemetry;
-use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll};
+use crate::feed::{FetchError, MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll};
 use crate::samples::{SensorSample, SensorValue};
 
 fn default_interval() -> u64 {
@@ -96,8 +96,18 @@ fn prop_value<'a>(line: &'a str, name: &str) -> Option<&'a str> {
     if !rest.starts_with(':') && !rest.starts_with(';') {
         return None;
     }
-    let colon = line.find(':')?;
-    Some(&line[colon + 1..])
+    Some(split_line(line)?.1)
+}
+
+/// A content line's name with its parameters, and its value. They part at the first `:` outside quotes:
+/// a parameter such as `TZID="(UTC+01:00) Amsterdam"` can hold one of its own. Pure.
+fn split_line(line: &str) -> Option<(&str, &str)> {
+    let mut quoted = false;
+    let colon = line.find(|c| {
+        quoted ^= c == '"';
+        c == ':' && !quoted
+    })?;
+    Some((&line[..colon], &line[colon + 1..]))
 }
 
 /// Reformat an ICS DTSTART value to ISO-8601 + whether it's an all-day (date-only) event. Handles
@@ -246,8 +256,7 @@ fn bridge_cutoff(ts_ms: u64) -> u32 {
 
 /// The `YYYYMMDD` date of a DTSTART/DTEND line (`DTSTART;TZID=…:20261014T093000`). Pure.
 fn property_date(line: &str) -> Option<u32> {
-    let value = line.split_once(':')?.1;
-    value.get(..8)?.parse().ok()
+    split_line(line)?.1.get(..8)?.parse().ok()
 }
 
 /// One buffered VEVENT and what decides whether it can still appear in the agenda.
@@ -448,11 +457,10 @@ fn calendar_for_bridge(body: &str, cutoff: u32) -> String {
                         // An unreadable RECURRENCE-ID dates nothing: keep the override.
                         current.recurrence_id = Some(property_date(&line).unwrap_or(u32::MAX));
                         current.recurrence_value =
-                            line.split_once(':').map(|(_, v)| v.trim().to_string());
-                        current.this_and_future =
-                            line.split_once(':').is_some_and(|(params, _)| {
-                                params.to_ascii_uppercase().contains("RANGE=THISANDFUTURE")
-                            });
+                            split_line(&line).map(|(_, v)| v.trim().to_string());
+                        current.this_and_future = split_line(&line).is_some_and(|(params, _)| {
+                            params.to_ascii_uppercase().contains("RANGE=THISANDFUTURE")
+                        });
                     }
                     "UID" => current.uid = line.split_once(':').map(|(_, v)| v.to_string()),
                     "DTSTART" => current.start = property_date(&line),
@@ -582,7 +590,7 @@ fn http_client() -> Result<reqwest::Client, String> {
 
 const CALENDAR_BODY_CAP: usize = 16 * 1024 * 1024;
 
-async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, String> {
+async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, FetchError> {
     // A multi-year Google/Outlook feed is several MiB; calendar_for_bridge prunes it to what can
     // still be shown before it crosses the bridge.
     crate::rss::fetch_text_capped(client, url, CALENDAR_BODY_CAP).await
@@ -685,6 +693,18 @@ pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_colon_in_a_quoted_time_zone_name_is_not_the_value() {
+        let line = r#"DTSTART;TZID="(UTC+01:00) Amsterdam":20260105T090000"#;
+        assert_eq!(prop_value(line, "DTSTART"), Some("20260105T090000"));
+        assert_eq!(property_date(line), Some(20260105));
+        assert_eq!(property_date("DTSTART:20260105"), Some(20260105));
+        assert_eq!(
+            prop_value(r#"SUMMARY:"Call": Anna"#, "SUMMARY"),
+            Some(r#""Call": Anna"#)
+        );
+    }
 
     #[test]
     fn unfold_joins_continuation_lines() {
@@ -928,6 +948,10 @@ mod tests {
                 "RECURRENCE-ID;RANGE=THISANDFUTURE:20200108T090000Z\nDTSTART:20200108T120000Z\n",
             ),
             event(
+                "this-and-future-quoted",
+                "RECURRENCE-ID;TZID=\"(UTC+01:00) Amsterdam\";RANGE=THISANDFUTURE:20200108T090000\nDTSTART:20200108T120000Z\n",
+            ),
+            event(
                 "ended-series",
                 "DTSTART:20200101T090000Z\nDTEND:20200101T100000Z\nRRULE:FREQ=WEEKLY;UNTIL=20210101T000000Z\n",
             ),
@@ -960,6 +984,7 @@ mod tests {
             "moved-forward",
             "moved-back",
             "this-and-future",
+            "this-and-future-quoted",
             "until-today",
             "long-occurrence",
             "counted",
@@ -986,8 +1011,8 @@ mod tests {
                 "{dropped} was kept"
             );
         }
-        assert_eq!(bridged.matches("BEGIN:VEVENT").count(), 12);
-        assert_eq!(bridged.matches("END:VEVENT").count(), 12);
+        assert_eq!(bridged.matches("BEGIN:VEVENT").count(), 13);
+        assert_eq!(bridged.matches("END:VEVENT").count(), 13);
         assert!(bridged.ends_with("END:VCALENDAR\r\n"));
     }
 

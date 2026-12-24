@@ -17,7 +17,9 @@ use serde_json::Value;
 use widgetsack_core::clock::now_ms;
 
 use crate::Telemetry;
-use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config};
+use crate::feed::{
+    FetchError, MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config,
+};
 use crate::samples::SensorSample;
 
 fn default_interval() -> u64 {
@@ -192,16 +194,19 @@ fn http_client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-async fn fetch_forecast(client: &reqwest::Client, url: &str) -> Result<Value, String> {
+async fn fetch_forecast(client: &reqwest::Client, url: &str) -> Result<Value, FetchError> {
     let resp = client
         .get(url)
         .send()
         .await
-        .map_err(widgetsack_core::http_response::request_error)?;
+        .map_err(FetchError::unreached)?;
     if !resp.status().is_success() {
-        return Err(format!("HTTP {}", resp.status()));
+        return Err(FetchError::Refused(format!("HTTP {}", resp.status())));
     }
-    widgetsack_core::http_response::read_json(resp, 8 * 1024 * 1024).await
+    let body = widgetsack_core::http_response::read_body(resp, 8 * 1024 * 1024)
+        .await
+        .map_err(FetchError::Unreached)?;
+    serde_json::from_slice(&body).map_err(|e| FetchError::Refused(e.to_string()))
 }
 
 /// Poll the configured location while a Weather widget is mounted. Runs until stopped.

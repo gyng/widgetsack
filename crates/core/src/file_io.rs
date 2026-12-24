@@ -11,10 +11,8 @@ pub fn list_named_files(dir: &Path, suffix: &str) -> Result<Vec<String>, String>
     for entry in entries {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
-        if !fs::metadata(&path)
-            .map_err(|error| error.to_string())?
-            .is_file()
-        {
+        // A dangling link, or a file just deleted, must not hide the others.
+        if !fs::metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
             continue;
         }
         if let Some(file) = path.file_name().and_then(|name| name.to_str())
@@ -187,6 +185,18 @@ pub fn windows_device_name(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    fn an_unreadable_entry_does_not_hide_the_other_files() {
+        let dir = std::env::temp_dir().join(format!("widgetsack-dangling-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("mine.css"), "").unwrap();
+        std::os::unix::fs::symlink(dir.join("gone"), dir.join("broken.css")).unwrap();
+        let names = list_named_files(&dir, ".css");
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(names.unwrap(), ["mine"]);
+    }
 
     #[test]
     fn new_file_writes_never_replace_existing_or_concurrently_created_files() {

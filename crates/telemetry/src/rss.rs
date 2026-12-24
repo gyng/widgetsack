@@ -14,7 +14,9 @@ use serde::{Deserialize, Serialize};
 use widgetsack_core::clock::now_ms;
 
 use crate::Telemetry;
-use crate::feed::{MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config};
+use crate::feed::{
+    FetchError, MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config,
+};
 use crate::samples::{SensorSample, SensorValue};
 
 const MAX_ITEMS_CAP: u32 = 30;
@@ -216,31 +218,35 @@ pub(crate) const FEED_BODY_CAP: usize = 1024 * 1024;
 /// GET `url` and return its body as text, enforcing `cap` WHILE STREAMING (`Content-Length` is
 /// checked first, then every chunk — a chunked/lying server can't exceed it either). Shared by
 /// the RSS and Agenda pollers.
-fn feed_request_error(error: reqwest::Error) -> String {
-    widgetsack_core::http_response::request_error(error)
-}
-
 pub(crate) async fn fetch_text_capped(
     client: &reqwest::Client,
     url: &str,
     cap: usize,
-) -> Result<String, String> {
+) -> Result<String, FetchError> {
     use futures_util::StreamExt;
-    let resp = client.get(url).send().await.map_err(feed_request_error)?;
+    let resp = client
+        .get(url)
+        .send()
+        .await
+        .map_err(FetchError::unreached)?;
     if !resp.status().is_success() {
-        return Err(format!("HTTP {}", resp.status()));
+        return Err(FetchError::Refused(format!("HTTP {}", resp.status())));
     }
     if let Some(len) = resp.content_length()
         && len > cap as u64
     {
-        return Err(format!("body too large ({len} bytes; cap {cap})"));
+        return Err(FetchError::Refused(format!(
+            "body too large ({len} bytes; cap {cap})"
+        )));
     }
     let mut buf: Vec<u8> = Vec::new();
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let bytes = chunk.map_err(feed_request_error)?;
+        let bytes = chunk.map_err(FetchError::unreached)?;
         if buf.len() + bytes.len() > cap {
-            return Err(format!("body exceeded the {cap}-byte cap"));
+            return Err(FetchError::Refused(format!(
+                "body exceeded the {cap}-byte cap"
+            )));
         }
         buf.extend_from_slice(&bytes);
     }
@@ -255,7 +261,7 @@ fn decode_feed_body(buf: &[u8]) -> String {
     String::from_utf8_lossy(buf).into_owned()
 }
 
-async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, String> {
+async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, FetchError> {
     fetch_text_capped(client, url, FEED_BODY_CAP).await
 }
 
@@ -349,7 +355,7 @@ mod tests {
             .build()
             .unwrap_err()
             .with_url(private_url);
-        let message = feed_request_error(error);
+        let message = FetchError::unreached(error).to_string();
         assert!(!message.contains("secret-test-token"), "{message}");
         assert!(!message.contains("private-calendar"), "{message}");
         assert!(message.contains("builder"), "{message}");
