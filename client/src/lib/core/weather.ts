@@ -67,10 +67,22 @@ export function forecastDayLabel(offsetDays: number, baseMs: number): string {
 export type ForecastCell = { code: number | null; high: number | null; low: number | null };
 export type ForecastDay = ForecastCell & { label: string; info: WeatherInfo };
 
-/** Decorate raw per-day cells (index 0 = today) with a column label + day-icon. Pure (baseMs in).
+/** The local calendar day, as a day number. */
+function localDay(ms: number): number {
+	const d = new Date(ms);
+	return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+}
+
+/** Decorate raw per-day cells with a column label + day-icon. Index 0 is the day they were fetched
+ * (`fetchedMs`), so days that have passed since are left out until the next fetch. Pure (clock in).
  * Forecast icons use the day glyph — a daily summary has no night variant. */
-export function labelForecast(cells: ForecastCell[], baseMs: number): ForecastDay[] {
-	return cells.map((c, i) => ({
+export function labelForecast(
+	cells: ForecastCell[],
+	baseMs: number,
+	fetchedMs = baseMs
+): ForecastDay[] {
+	const passed = Math.max(0, localDay(baseMs) - localDay(fetchedMs));
+	return cells.slice(passed).map((c, i) => ({
 		...c,
 		label: forecastDayLabel(i, baseMs),
 		info: c.code == null ? { label: '—', icon: 'help' } : weatherInfo(c.code, true)

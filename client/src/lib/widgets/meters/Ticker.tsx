@@ -8,6 +8,7 @@
 import type { SensorState } from '../../core/telemetry';
 import Sparkline from './Sparkline';
 import {
+	currencySuffix,
 	currencySymbol,
 	direction,
 	directionArrow,
@@ -91,7 +92,9 @@ export default function Ticker({
 				)}
 			</div>
 			<div className="np-ticker-price" data-part="price">
-				{loading ? '…' : `${currencySymbol(cur)}${formatPrice(priceVal, decimals)}`}
+				{loading
+					? '…'
+					: `${currencySymbol(cur)}${formatPrice(priceVal, decimals)}${currencySuffix(cur)}`}
 			</div>
 			<div className="np-ticker-change" data-part="change">
 				<span className="np-ticker-arrow" data-part="arrow">

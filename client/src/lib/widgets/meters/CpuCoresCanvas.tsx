@@ -119,9 +119,9 @@ export default function CpuCoresCanvas(props: Props) {
 				ctx.fillStyle = color;
 				ctx.globalAlpha = 0.18;
 				ctx.beginPath();
-				ctx.moveTo(cell.x, cell.y + cell.h);
+				ctx.moveTo(cell.x + pts[0][0] + shift, cell.y + cell.h);
 				for (const [x, y] of pts) ctx.lineTo(cell.x + x + shift, cell.y + y);
-				ctx.lineTo(cell.x + cell.w, cell.y + cell.h);
+				ctx.lineTo(cell.x + pts[pts.length - 1][0] + shift, cell.y + cell.h);
 				ctx.closePath();
 				ctx.fill();
 				ctx.globalAlpha = 1;

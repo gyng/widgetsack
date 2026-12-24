@@ -237,3 +237,14 @@ it('retains explicit sensor references when widget metadata is unavailable', () 
 	]);
 	expect(refs.get('custom.temp')?.[0].widgetId).toBe('external');
 });
+
+it('counts a sensor that only shows and hides a row, and does not call ping always sampled', () => {
+	const root = container('root', 'col', []);
+	root.condition = { kind: 'sensor', sensorId: 'gpu.temp', op: '>', value: '80' };
+	const refs = collectSensorRefs([{ key: 'default', layout: { root, floating: [] } }]);
+	expect(sensorActivity('gpu.temp', refs.get('gpu.temp'))).toMatchObject({
+		active: true,
+		reason: 'used by col (visibility)'
+	});
+	expect(isAlwaysOnSensor('net.ping.1.1.1.1')).toBe(false);
+});

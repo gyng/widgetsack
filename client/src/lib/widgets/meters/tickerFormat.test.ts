@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	currencySuffix,
 	currencySymbol,
 	direction,
 	directionArrow,
@@ -63,6 +64,13 @@ describe('currencySymbol', () => {
 		expect(currencySymbol('eur')).toBe('€');
 		expect(currencySymbol('SEK')).toBe('');
 		expect(currencySymbol(null)).toBe('');
+	});
+
+	it('tells London prices in pence from pounds', () => {
+		expect([currencySymbol('GBP'), currencySuffix('GBP')]).toEqual(['£', '']);
+		for (const pence of ['GBp', 'GBX'])
+			expect([currencySymbol(pence), currencySuffix(pence)]).toEqual(['', 'p']);
+		expect(currencySuffix(null)).toBe('');
 	});
 });
 

@@ -8,16 +8,17 @@ import {
 	type MonitorLayout,
 	type WidgetInstance
 } from './layoutTree';
+import { conditionRefs } from './condition';
 import { exprFieldsOf, getMeta } from './widget';
 import { exprRefs, templateRefs } from './textTemplate';
 
-// ---- demand-gating classification (mirrors widgetsack/src/sensors.rs) -----------------------------
+// ---- demand-gating classification (mirrors crates/telemetry/src/sensors.rs) -----------------------------
 
 /** A demand-gated SYSTEM sensor: only sampled when a widget references it (or a visible sensor row requests it).
  * Mirrors the gate predicates in sensors.rs (gpu_wanted / is_perf_id / is_cpufreq_id / is_disk_io_id
  * / is_netlink_id + the disk/procs/freq gates). */
 function isGatedSystemSensor(id: string): boolean {
-	if (id.startsWith('net.conn') || id.startsWith('net.wifi')) return true;
+	if (['net.conn', 'net.wifi', 'net.ping.'].some((p) => id.startsWith(p))) return true;
 	if (id.startsWith('gpu.')) return true; // NVML block
 	if (id.startsWith('disk.')) return true; // per-disk capacity + I/O
 	if (id.startsWith('proc.')) return true; // process-top
@@ -59,12 +60,13 @@ export function isAlwaysOnSensor(id: string): boolean {
 
 // ---- who references each sensor (the "why") ------------------------------------------------------
 
-/** One reason a sensor is demanded: the widget that references it, and how (bound vs in a formula). */
+/** One reason a sensor is demanded: the widget that references it (bound, or in a formula), or the
+ * container it shows and hides. */
 export type SensorRef = {
 	widgetType: string;
 	widgetId: string;
 	monitorKey: string;
-	via: 'bound' | 'formula';
+	via: 'bound' | 'formula' | 'visibility';
 };
 
 /** Walk the given monitors' layouts and collect every sensor id a widget references — its bound
@@ -105,6 +107,13 @@ export function collectSensorRefs(
 
 	const walk = (node: LayoutNode, monitorKey: string): void => {
 		if (isContainer(node)) {
+			for (const sensor of node.condition ? conditionRefs(node.condition) : [])
+				add(sensor, {
+					widgetType: node.kind,
+					widgetId: node.id,
+					monitorKey,
+					via: 'visibility'
+				});
 			for (const c of node.children) walk(c, monitorKey);
 			return;
 		}
@@ -139,7 +148,7 @@ function summarizeRefs(refs: SensorRef[]): string {
 	const seen = new Set<string>();
 	const labels: string[] = [];
 	for (const r of refs) {
-		const label = r.via === 'formula' ? `${r.widgetType} (formula)` : r.widgetType;
+		const label = r.via === 'bound' ? r.widgetType : `${r.widgetType} (${r.via})`;
 		if (seen.has(label)) continue;
 		seen.add(label);
 		labels.push(label);

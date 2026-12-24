@@ -33,6 +33,14 @@ describe('Ticker', () => {
 		expect(part(container, 'price')).toBeNull();
 	});
 
+	it('shows pence after the price, and nothing after a missing one', () => {
+		const pence = { ...aaplSensors(72.5), currency: text('GBp') };
+		const { container, rerender } = render(<Ticker symbol="VOD.L" sensors={pence} />);
+		expect(part(container, 'price')?.textContent).toBe('72.50p');
+		rerender(<Ticker symbol="VOD.L" sensors={{ change: scalar(1), currency: text('GBp') }} />);
+		expect(part(container, 'price')?.textContent).not.toContain('p');
+	});
+
 	it('renders symbol, currency-prefixed price, and a positive change (dir=up, ▲)', () => {
 		const { container } = render(<Ticker symbol="aapl" sensors={aaplSensors()} />);
 		expect(part(container, 'symbol')?.textContent).toBe('AAPL');

@@ -53,9 +53,17 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 	KRW: '₩'
 };
 
+/** Whether a price is in pence: London shares are quoted in `GBp` (or `GBX`), a hundredth of `GBP`. */
+const inPence = (code: string | null | undefined): boolean => code === 'GBp' || code === 'GBX';
+
+/** What follows a price: 'p' for pence, else nothing. */
+export function currencySuffix(code: string | null | undefined): string {
+	return inPence(code) ? 'p' : '';
+}
+
 /** A leading symbol for a currency code ($, €, …), or '' for an unknown code (show the bare number). */
 export function currencySymbol(code: string | null | undefined): string {
-	return code ? (CURRENCY_SYMBOLS[code.toUpperCase()] ?? '') : '';
+	return code && !inPence(code) ? (CURRENCY_SYMBOLS[code.toUpperCase()] ?? '') : '';
 }
 
 /** Friendly label for a Yahoo market state, or '' for an open/regular session (nothing to flag). */

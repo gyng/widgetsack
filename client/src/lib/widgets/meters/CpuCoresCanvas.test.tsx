@@ -120,3 +120,11 @@ it('is as tall as its rows of charts when given a row height', () => {
 	rerender(<CpuCoresCanvas {...options} cores={cores} cols={8} />);
 	expect(height()).toBe('');
 });
+
+it('fills only under the data while the window is still filling up', () => {
+	render(<CpuCoresCanvas {...options} seconds={5} cores={[[50, 50]]} fill />);
+	const [startX, base] = ctx.moveTo.mock.calls[0];
+	expect(startX).toBeGreaterThan(0);
+	expect(ctx.lineTo.mock.calls[0][0]).toBe(startX);
+	expect(ctx.lineTo.mock.calls[2]).toEqual([ctx.lineTo.mock.calls[1][0], base]);
+});

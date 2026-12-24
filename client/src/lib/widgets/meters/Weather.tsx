@@ -6,8 +6,9 @@ import Icon from '../Icon';
 // (~15 min) → very low churn. No data at all → an explanatory note instead of dashes: with no
 // location set the plugin never polls, so the note points at Plugins → Weather (an optional
 // `status` sensor — weather.status — refines that into loading / error while a location IS set).
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
+import { useNow } from '../useNow';
 import { weatherInfo, labelForecast, type ForecastCell } from '../../core/weather';
 import './Weather.css';
 
@@ -39,9 +40,8 @@ export default function Weather({
 	forecastDays = 0,
 	color
 }: Props) {
-	// Snapshot the clock once at mount for the forecast day labels (Today / weekday). Reading it during
-	// render would be impure, and the labels only need day granularity, so a mount snapshot suffices.
-	const [now] = useState(() => Date.now());
+	// The strip moves on at midnight, also before the next forecast comes in.
+	const now = useNow(60_000);
 	const temp = scalar(sensors.temp);
 	const code = scalar(sensors.code);
 	const isDay = scalar(sensors.is_day);
@@ -70,7 +70,8 @@ export default function Weather({
 			low: scalar(sensors[`d${i}low`])
 		});
 	}
-	const forecast = labelForecast(cells, now).filter(
+	const fetched = (sensors.d0high ?? sensors.d0low ?? sensors.d0code)?.historyTs?.at(-1);
+	const forecast = labelForecast(cells, now, fetched).filter(
 		(d) => d.high != null || d.low != null || d.code != null
 	);
 

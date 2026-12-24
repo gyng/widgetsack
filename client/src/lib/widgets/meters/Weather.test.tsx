@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { act, render, cleanup } from '@testing-library/react';
 import Weather from './Weather';
 import type { SensorState } from '../../core/telemetry';
 
@@ -66,6 +66,27 @@ describe('Weather meter', () => {
 		const { container } = render(<Weather sensors={{ code: scalar(0), is_day: scalar(1) }} />);
 		expect(container.querySelector('.wx-temp-val')?.textContent).toBe('—');
 		expect(container.querySelector('.wx-cond')?.textContent).toBe('Clear');
+	});
+
+	it('moves the day names on at midnight', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2027, 0, 1, 23, 59, 30)); // a Friday
+		const day = {
+			d0high: { ...scalar(1), historyTs: [Date.now()] },
+			d1high: scalar(2),
+			d2high: scalar(3)
+		};
+		const { container } = render(
+			<Weather forecastDays={3} sensors={{ temp: scalar(1), ...day }} />
+		);
+		const names = () => [...container.querySelectorAll('.wx-day-label')].map((n) => n.textContent);
+		expect(names()).toEqual(['Today', 'Sat', 'Sun']);
+		act(() => void vi.advanceTimersByTime(60_000));
+		// Friday's column is gone, and Saturday's numbers are now today's.
+		expect(names()).toEqual(['Today', 'Sun']);
+		expect(container.querySelector('.wx-day')?.textContent).toContain('2°');
+		cleanup();
+		vi.useRealTimers();
 	});
 
 	it('renders a forecast column per day from the day.N sensors', () => {

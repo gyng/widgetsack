@@ -159,9 +159,10 @@ export default function Sparkline({
 			ctx.fillStyle = paint;
 			ctx.globalAlpha = FILL_ALPHA;
 			ctx.beginPath();
-			ctx.moveTo(0, h);
+			// Only as wide as the data: there may not be a whole window of it yet.
+			ctx.moveTo(pts[0][0], h);
 			for (const [x, y] of pts) ctx.lineTo(x, y);
-			ctx.lineTo(w, h);
+			ctx.lineTo(pts[pts.length - 1][0], h);
 			ctx.closePath();
 			ctx.fill();
 			ctx.globalAlpha = 1;

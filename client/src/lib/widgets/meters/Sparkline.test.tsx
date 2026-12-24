@@ -146,6 +146,17 @@ describe('Sparkline (canvas)', () => {
 		expect(ctx.fill).not.toHaveBeenCalled();
 	});
 
+	it('fills only under the data while the window is still filling up', () => {
+		ctx.moveTo.mockClear();
+		ctx.lineTo.mockClear();
+		render(<Sparkline history={[50, 50]} min={0} max={100} seconds={5} />);
+		// The area starts and ends on the baseline right under the first and last sample.
+		const [startX, base] = ctx.moveTo.mock.calls[0];
+		expect(ctx.lineTo.mock.calls[0][0]).toBe(startX);
+		expect(startX).toBeGreaterThan(0);
+		expect(ctx.lineTo.mock.calls[2]).toEqual([ctx.lineTo.mock.calls[1][0], base]);
+	});
+
 	it('an empty history clears the canvas and draws nothing', () => {
 		render(<Sparkline history={[]} />);
 		expect(ctx.clearRect).toHaveBeenCalled();
