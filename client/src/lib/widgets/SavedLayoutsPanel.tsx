@@ -3,7 +3,7 @@
 // canvas/useSavedLayouts and arrive as props.
 import { useState } from 'react';
 import type { PresetStatus } from './canvas/useSavedLayouts';
-import { isBuiltinLayout } from '../core/builtinLayouts';
+import { isBuiltinLayout, plainName } from '../core/builtinLayouts';
 import { Action, Input, Item, Label, Note } from '../studio/kit';
 import './SavedLayoutsPanel.css';
 
@@ -56,7 +56,8 @@ export default function SavedLayoutsPanel({
 			{layoutNames.map((n) => (
 				<Item
 					key={n}
-					name={n}
+					name={plainName(n)}
+					meta={isBuiltinLayout(n) ? 'Built in' : undefined}
 					title="Replace this monitor’s layout with this one"
 					onClick={() => onLoad(n)}
 					actions={

@@ -17,7 +17,7 @@ test('built-in dashboards import and insert as a group without a card, and the e
 	await test.step('import and insert', async () => {
 		for (const name of ['Work', 'Gaming', 'Home', 'Minimal']) {
 			await openSection(page, 'sacks');
-			await page.getByRole('button', { name: new RegExp(`Built-in: ${name}`) }).click();
+			await page.getByRole('button', { name: new RegExp(`^${name}.*Built in · `) }).click();
 			await expect(page.getByText(/Imported 1 widget/)).toBeVisible();
 			const catalog = await openCatalog(page);
 			await catalog.getByRole('button', { name: `${name} dashboard`, exact: true }).click();

@@ -1,5 +1,6 @@
 // Saved and shared page: layouts you saved for yourself, and sacks (bundles of widgets, theme and
 // colors) you export or import. Purely a view over useSavedLayouts and useSacks.
+import { plainName } from '../../core/builtinLayouts';
 import SavedLayoutsPanel, { type SavedLayoutsProps } from '../../widgets/SavedLayoutsPanel';
 import { sackSummary, type SackInfo, type SackNotice } from '../../widgets/canvas/useSacks';
 import { Action, Head, Input, Item, Label, Note } from '../kit';
@@ -65,8 +66,8 @@ export default function SavedSharedPage({ layouts, sacks }: SavedSharedPageProps
 				{infos.map((sack) => (
 					<Item
 						key={sack.name}
-						name={sack.name}
-						meta={sackSummary(sack)}
+						name={plainName(sack.name)}
+						meta={`${plainName(sack.name) === sack.name ? '' : 'Built in · '}${sackSummary(sack)}`}
 						title="Import this sack’s widgets and theme"
 						onClick={() => sacks.onImport(sack.name)}
 					/>

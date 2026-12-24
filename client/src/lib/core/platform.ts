@@ -8,6 +8,14 @@ export function isMacWebview(userAgent: string): boolean {
 	return userAgent.includes('Macintosh') && !userAgent.includes('Chrome');
 }
 
+/** A shortcut inside the app as its user knows it: Command stands in for Ctrl on a Mac. */
+export const appKeys = (keys: string, mac: boolean): string =>
+	mac ? keys.replace('Ctrl', 'Cmd').replace('Alt', 'Option') : keys;
+
+/** A shortcut that works from any app. Ctrl is Control on a Mac too; the other names differ. */
+export const globalKeys = (keys: string, mac: boolean): string =>
+	mac ? keys.replace('Win', 'Cmd').replace('Alt', 'Option') : keys;
+
 /** Widget types with no macOS backend. Remove a type when its Rust side gains one. */
 export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 	'audiomixer', // macOS has no per-app volume
@@ -22,6 +30,7 @@ export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 export function desktopWords(mac: boolean) {
 	return mac
 		? {
+				home: 'menu bar',
 				login: 'Starts with widgets only. Open Studio from the menu bar.',
 				workArea: 'Keep clear of the Dock and menu bar',
 				layers: {
@@ -32,6 +41,7 @@ export function desktopWords(mac: boolean) {
 				}
 			}
 		: {
+				home: 'tray',
 				login: 'Starts with widgets only. Open Studio from the tray.',
 				workArea: 'Keep clear of the taskbar',
 				layers: {

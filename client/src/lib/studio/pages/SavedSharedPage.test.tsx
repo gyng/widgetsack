@@ -49,6 +49,18 @@ describe('SavedSharedPage', () => {
 		expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
 	});
 
+	it('says which sacks are built in instead of repeating it in their names', () => {
+		const sack = { widgets: 3, defs: 0, hasTheme: false };
+		page({
+			infos: [
+				{ name: 'Built-in: Work', ...sack },
+				{ name: 'mine', ...sack }
+			] as never
+		});
+		expect(screen.getByRole('button', { name: /^Work.*Built in/ })).toBeVisible();
+		expect(screen.getByRole('button', { name: /^mine/ })).not.toHaveTextContent('Built in');
+	});
+
 	it('stays quiet about an empty name', () => {
 		page({ exportName: ' ', exportNameError: 'Enter a name' });
 		expect(screen.queryByRole('alert')).toBeNull();

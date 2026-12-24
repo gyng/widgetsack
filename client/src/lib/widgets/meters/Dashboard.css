@@ -43,6 +43,10 @@
 	min-width: 0;
 	flex: 1;
 }
+.np-dashboard input::placeholder {
+	color: var(--np-muted);
+	opacity: 1;
+}
 .np-dashboard input[type='range'] {
 	min-width: 50px;
 	flex: 1;

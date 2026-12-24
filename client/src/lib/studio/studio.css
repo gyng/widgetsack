@@ -220,6 +220,7 @@
 	text-decoration: none;
 }
 .st .st-link {
+	min-height: 24px;
 	color: inherit;
 	text-decoration: underline;
 	text-decoration-thickness: 1px;

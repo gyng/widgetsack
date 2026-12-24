@@ -18,6 +18,7 @@ import {
 	type ControlOverrides,
 	type Trigger
 } from '../core/controls';
+import { anyAppKeys, keys } from '../keyNames';
 import { Action, Actions, Label } from '../studio/kit';
 import { Line, Lines } from './settingsRows';
 
@@ -44,7 +45,7 @@ const GROUP_ORDER: ControlGroup[] = ['edit', 'selection', 'view', 'file', 'navig
 // CONFIGURED one (changed at the top of Settings), read from the backend.
 const EDIT_SHORTCUT = {
 	label: 'Edit the desktop',
-	help: 'Arrange widgets right on the desktop. Ctrl+E does the same inside a widgetsack window. Change it at the top of Settings.'
+	help: `Arrange widgets right on the desktop. ${keys('Ctrl+E')} does the same inside a widgetsack window. Change it at the top of Settings.`
 } as const;
 export const BUILTIN_SHORTCUTS = [
 	{
@@ -191,7 +192,7 @@ export default function ControlsPanel({ overrides, onRebind, onReset, onResetAll
 			<Label>From any app</Label>
 			<Lines>
 				{globalShortcuts.map((b) => (
-					<Line key={b.label} name={b.label} title={b.help} meta={b.keys} />
+					<Line key={b.label} name={b.label} title={b.help} meta={anyAppKeys(b.keys)} />
 				))}
 			</Lines>
 			<Actions>

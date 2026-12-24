@@ -26,6 +26,8 @@ type Options = {
 export type LayoutDocument = {
 	/** The last read failed; what shows is what was there before it. */
 	layoutReadFailed: boolean;
+	/** There was no widgets.json when this window opened: a new install. */
+	isNew: boolean;
 	/** Resolves `false` when widgets.json could not be read. */
 	reloadLayout: () => Promise<boolean>;
 	/** Try again after a failed read, without ever replacing edits. */
@@ -59,6 +61,7 @@ export function useLayoutDocument({
 		myMonitorRef.current = myMonitor;
 	});
 	const [layoutReadFailed, setLayoutReadFailed] = useState(false);
+	const [isNew, setIsNew] = useState(false);
 
 	// Set once backupLayoutFile (below) has copied an unparseable widgets.json aside: from then on
 	// persistence may write a fresh file over it, so a rebuilt layout can actually be saved.
@@ -115,6 +118,7 @@ export function useLayoutDocument({
 				logClient('error', 'layout', 'widgets.json is damaged; backing it up before editing');
 				backupLayoutFile();
 			}
+			if (decoded.kind === 'missing' && !stateRef.current.savedBaseline) setIsNew(true);
 			// Preserve the first-run demo only when no file exists. An existing document with no
 			// entry for this monitor represents an empty desktop, not the previous editor's tree.
 			if (decoded.kind !== 'missing' || stateRef.current.savedBaseline) {
@@ -173,6 +177,7 @@ export function useLayoutDocument({
 	const dismissLayoutBackup = useCallback(() => setLayoutBackup(null), []);
 
 	return {
+		isNew,
 		layoutReadFailed,
 		reloadLayout,
 		retryLayout,

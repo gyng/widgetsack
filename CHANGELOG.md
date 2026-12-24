@@ -7,6 +7,7 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Added
 
+- A welcome for new installs: pick a set of widgets, see it on your desktop straight away, then save it.
 - **Readings**: a widget made of your own readings. Each one shows any sensor or formula as a number, bar or
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
   widgets are unchanged; **Edit readings** on a System monitor turns that one into readings you can change.
@@ -38,6 +39,7 @@ Notable changes per release. Older releases are described by their auto-generate
 - **GPU effects frame rate** and **GPU effects resolution** in Settings limit the power that GPU themes use.
 - Write your own GPU effect for a theme: **Add effect** in the theme editor shows it on the canvas as you
   type, with errors at their lines and the time a frame takes. An agent can write one over MCP.
+- Agents connected over **MCP** can set up the macOS menu bar, and are told about **Glass**.
 - Effects and glass can use your desktop picture, on macOS and Windows. Widgetsack reads the picture file,
   never the screen, and skips folders macOS would ask permission for.
 - Agents connected over **MCP** can now do everything needed to build and set up Widgetsack: search widgets,

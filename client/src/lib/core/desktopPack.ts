@@ -8,7 +8,8 @@ import {
 	leaf,
 	type LayoutNode,
 	type Leaf,
-	type WidgetDef
+	type WidgetDef,
+	type MonitorLayout
 } from './layoutTree';
 import { readingsHeight, type ReadingRow } from './readings';
 import type { Sack } from './sack';
@@ -182,6 +183,8 @@ export function desktopTemplates(mac: boolean): Template[] {
 }
 
 /** The set as a layout. */
-export function desktopPreset(mac = false) {
-	return packLayout({ root: emptyRoot(), floating: stackWidgets(available(mac)) }, DESKTOP_NAME);
-}
+export const desktopMonitorLayout = (mac: boolean): MonitorLayout => ({
+	root: emptyRoot(),
+	floating: stackWidgets(available(mac))
+});
+export const desktopPreset = (mac = false) => packLayout(desktopMonitorLayout(mac), DESKTOP_NAME);

@@ -5,18 +5,12 @@
 // never fetches it.
 import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
 import { desktopWords, isMacWebview } from '../core/platform';
+import { anyAppKeys, keys, onMac } from '../keyNames';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Rect } from '../core/layout';
 import type { ControlOverrides, Trigger } from '../core/controls';
 import type { OverlayLayer, OverlayPrefs } from './canvas/overlayPrefs';
-import {
-	checkAppUpdate,
-	copyToClipboard,
-	isAutostartEnabled,
-	openDevtools,
-	rescueWindows,
-	setAutostart
-} from '../overlay';
+import { checkAppUpdate, copyToClipboard, openDevtools, rescueWindows } from '../overlay';
 import {
 	appUpdateStore,
 	getAppPrefs,
@@ -30,6 +24,7 @@ import { updateStatusLine } from '../core/updateNotice';
 import { DEFAULT_EDIT_HOTKEY, editHotkeyOptions, type EditHotkeyStatus } from '../core/editHotkey';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
+import LaunchAtLogin from './LaunchAtLogin';
 import Select from './Select';
 import McpSettingsPanel from './McpSettingsPanel';
 import MenuBarSettings from './MenuBarSettings';
@@ -52,7 +47,7 @@ export const OVERLAY_LAYER_OPTIONS: { value: OverlayLayer; label: string; hint?:
 	{ value: 'wallpaper', label: OVERLAY_LAYER_LABEL.wallpaper }
 ];
 
-const words = desktopWords(isMacWebview(navigator.userAgent));
+const words = desktopWords(onMac);
 
 // About → Updates: the backend's background checker (update.rs) keeps the last result and pushes
 // new ones; `useAppUpdate` mirrors that here so the tab shows "vX available — Open release page"
@@ -130,45 +125,6 @@ function AppUpdateCheck() {
 	);
 }
 
-// Startup → "launch at login". Self-contained (like AppUpdateCheck): reads the OS state on mount,
-// toggles optimistically, then reconciles with the RE-READ state the helper returns — and when the
-// write failed (a denied registry write, no plugin off-Windows, …) shows the reason under the box
-// instead of silently reverting the tick.
-function LaunchAtLogin() {
-	const [enabled, setEnabled] = useState<boolean | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	useEffect(() => {
-		let alive = true;
-		isAutostartEnabled().then((r) => {
-			if (!alive) return;
-			setEnabled(r.enabled);
-			setError(r.error);
-		});
-		return () => {
-			alive = false;
-		};
-	}, []);
-	const onToggle = async (next: boolean) => {
-		setEnabled(next); // optimistic
-		setError(null);
-		const r = await setAutostart(next);
-		setEnabled(r.enabled); // the re-read state: a denied write reverts the tick
-		setError(r.error);
-	};
-	return (
-		<>
-			<Field label="Open at login" help={words.login}>
-				<Switch
-					checked={enabled ?? false}
-					disabled={enabled === null}
-					onChange={(e) => void onToggle(e.currentTarget.checked)}
-				/>
-			</Field>
-			{error && <Note tone="error">Couldn’t change Open at login: {error}</Note>}
-		</>
-	);
-}
-
 // Startup → the global edit-mode shortcut. A preset picker (no free-text capture): the backend
 // (hotkey.rs) validates, persists and re-registers it at once. The picker shows the backend's status
 // on mount; a chord another app already owns comes back as a registration error (and no edit
@@ -211,7 +167,10 @@ function EditHotkeySetting() {
 				{status ? (
 					<Select
 						value={status.hotkey}
-						options={editHotkeyOptions(status.hotkey)}
+						options={editHotkeyOptions(status.hotkey).map((o) => ({
+							...o,
+							label: anyAppKeys(o.label)
+						}))}
 						onChange={(v) => void onPick(v)}
 						disabled={busy}
 						searchable={false}
@@ -429,7 +388,7 @@ export default function StudioSettingsPanel({
 							help={
 								<>
 									Brings every widget window forward so you can click it.{' '}
-									<code>Ctrl+Alt+Shift+E</code> does the same from any app.
+									<code>{anyAppKeys('Ctrl+Alt+Shift+E')}</code> does the same from any app.
 								</>
 							}
 						>
@@ -470,8 +429,8 @@ export default function StudioSettingsPanel({
 					'danger',
 					<>
 						<Note>
-							Removes every widget from this monitor. Ctrl+Z brings them back, until you open the
-							widget builder or reload the layout.
+							Removes every widget from this monitor. {keys('Ctrl+Z')} brings them back, until you
+							open the widget builder or reload the layout.
 						</Note>
 						<Actions>
 							<Action tone="danger" onClick={clearMonitor}>

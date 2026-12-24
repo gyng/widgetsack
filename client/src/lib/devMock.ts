@@ -4,6 +4,7 @@
 // stripped from production builds (`cargo tauri build` sets `import.meta.env.DEV` false → dead-code
 // eliminated). It takes the STUDIO role unless told otherwise and answers the boot commands with empty/canned data; the
 // goal is a clean-booting editor to exercise, not real telemetry.
+import { markWelcomed } from './widgets/canvas/firstRun';
 import type { MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
@@ -33,11 +34,23 @@ const MENU_BAR: MenuBarConfig = {
 };
 let menuBar = MENU_BAR;
 
-export function installDevMock(opts: { layout?: string } = {}): void {
+type MockOptions = {
+	layout?: string;
+	/** What is playing, by session. */
+	sessions?: Promise<Record<number, unknown>>;
+	monitorName?: string;
+	monitorSize?: { width: number; height: number };
+};
+
+export function installDevMock(opts: MockOptions = {}): void {
 	// The label picks the app (App.tsx): Studio, or with `?mockWindow=main` an overlay and with
 	// `?mockWindow=menubar` the menu bar panel.
 	const label = new URLSearchParams(window.location.search).get('mockWindow') ?? 'studio';
 	mockWindows(label);
+	if (opts.monitorName) MONITOR.name = opts.monitorName;
+	if (opts.monitorSize) MONITOR.size = opts.monitorSize;
+	// Every other visit is by someone who has used the app: `?mockNewInstall` shows the welcome.
+	if (!new URLSearchParams(window.location.search).has('mockNewInstall')) markWelcomed();
 
 	let evtId = 0;
 	let overlayEdit = false; // backend-owned overlay edit state
@@ -189,7 +202,7 @@ export function installDevMock(opts: { layout?: string } = {}): void {
 			case COMMANDS.getSystemSensorCatalog:
 				return ['cpu.core.0.freq', 'disk.c.total', 'disk.c.free', 'disk.c.read', 'disk.c.write'];
 			case COMMANDS.getInitialSessions:
-				return { sessions: {} };
+				return (opts.sessions ?? Promise.resolve({})).then((sessions) => ({ sessions }));
 			case COMMANDS.mediaCapabilities:
 				return null;
 

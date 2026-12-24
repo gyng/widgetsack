@@ -4,6 +4,7 @@
 // arrives from the panel's inline field (no prompt()); only the destructive/overwriting steps keep
 // a confirm(). Reads the live monitor via the editor's monitorRef so a save mid-render captures the
 // committed tree, not a stale closure.
+import { keys } from '../../keyNames';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MonitorLayout } from '../../core/layoutTree';
 import { packLayout, unpackLayout } from '../../core/savedLayout';
@@ -121,7 +122,7 @@ export function useSavedLayouts({
 			}
 			if (
 				!window.confirm(
-					`Replace this monitor’s layout with the saved layout “${name}”? (Ctrl+Z restores it.)`
+					`Replace this monitor’s layout with the saved layout “${name}”? (${keys('Ctrl+Z')} restores it.)`
 				)
 			) {
 				return;
@@ -131,7 +132,7 @@ export function useSavedLayouts({
 			commitOp(() => ({ monitor: mon, selectedId: null, selectedIds: [] }));
 			setStatus({
 				kind: 'ok',
-				message: `Loaded layout ${name} — Ctrl+Z restores the previous layout.`
+				message: `Loaded layout ${name} — ${keys('Ctrl+Z')} restores the previous layout.`
 			});
 		},
 		[editingDefId, monitorRef, commitOp]

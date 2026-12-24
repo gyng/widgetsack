@@ -20,8 +20,10 @@ type Props = {
 	monitorKey: string;
 	monitors: MonitorOption[];
 	designing: boolean;
-	/** The canvas shows with a layout on it, so that the tip for the monitor picker makes sense. */
-	onLayout: boolean;
+	/** The canvas shows a layout and nothing else is being explained. */
+	showTips: boolean;
+	/** The welcome has its own Save. */
+	welcoming: boolean;
 	developer: boolean;
 	/** Absent on pages without a canvas. */
 	stage?: StageControls;
@@ -57,7 +59,7 @@ export default function StudioFrame(props: Props) {
 	const closeMenu = useCallback(() => setMenuOpen(false), []);
 	const { onKeyDown } = useMenuFocus(menuRef, menuOpen, closeMenu);
 	const [firstRun, setFirstRun] = useState(isFirstRun);
-	const showTip = firstRun && monitors.length > 1 && !menuOpen && props.onLayout;
+	const showTip = firstRun && monitors.length > 1 && !menuOpen && props.showTips;
 	const current = monitors.find((m) => m.key === monitorKey);
 
 	return (
@@ -116,6 +118,7 @@ export default function StudioFrame(props: Props) {
 				stage={props.stage}
 				dirty={session.dirty}
 				justSaved={session.savedFlash}
+				noSave={props.welcoming}
 				onSave={session.commitSave}
 				onRevert={session.cancelEdits}
 			/>

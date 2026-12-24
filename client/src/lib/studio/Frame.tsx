@@ -1,5 +1,6 @@
 // The Studio frame: the top line, the bottom line and the navigation around the three columns.
 // Presentational only. StudioFrame.tsx passes the values and callbacks.
+import { keys } from '../keyNames';
 import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
@@ -158,6 +159,7 @@ export function BottomBar({
 	stage,
 	dirty,
 	justSaved,
+	noSave,
 	onSave,
 	onRevert
 }: {
@@ -165,6 +167,8 @@ export function BottomBar({
 	stage?: StageControls;
 	dirty: boolean;
 	justSaved: boolean;
+	/** Saving is offered elsewhere on the page. */
+	noSave?: boolean;
 	onSave: () => void;
 	onRevert: () => void;
 }) {
@@ -172,10 +176,20 @@ export function BottomBar({
 		<footer className="st-bottom">
 			{stage && (
 				<>
-					<Action tone="quiet" title="Undo (Ctrl+Z)" disabled={!stage.canUndo} onClick={stage.undo}>
+					<Action
+						tone="quiet"
+						title={`Undo (${keys('Ctrl+Z')})`}
+						disabled={!stage.canUndo}
+						onClick={stage.undo}
+					>
 						Undo
 					</Action>
-					<Action tone="quiet" title="Redo (Ctrl+Y)" disabled={!stage.canRedo} onClick={stage.redo}>
+					<Action
+						tone="quiet"
+						title={`Redo (${keys('Ctrl+Y')})`}
+						disabled={!stage.canRedo}
+						onClick={stage.redo}
+					>
 						Redo
 					</Action>
 					<span className="st-mute" aria-label="Zoom level">
@@ -201,18 +215,20 @@ export function BottomBar({
 			)}
 			<span className="st-gap" />
 			<span className="st-mute st-status" role="status">
-				{dirty
-					? 'Live on your desktop until you save or revert'
-					: justSaved
-						? 'Layout saved'
-						: 'Saved'}
+				{noSave
+					? ''
+					: dirty
+						? 'Live on your desktop until you save or revert'
+						: justSaved
+							? 'Layout saved'
+							: 'Saved'}
 			</span>
-			{dirty && (
+			{dirty && !noSave && (
 				<>
 					<Action tone="quiet" title="Go back to the last saved layout" onClick={onRevert}>
 						Revert
 					</Action>
-					<Action tone="primary" title="Keep these changes (Ctrl+S)" onClick={onSave}>
+					<Action tone="primary" title={`Keep these changes (${keys('Ctrl+S')})`} onClick={onSave}>
 						Save
 					</Action>
 				</>

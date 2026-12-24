@@ -13,6 +13,7 @@ import {
 	type RefObject
 } from 'react';
 import { useEditExitKeys } from '../../appUpdate';
+import { anyAppKeys, keys } from '../../keyNames';
 import { formatTrigger, type ControlOverrides } from '../../core/controls';
 import type { Action as EditorAction } from '../../core/editorReducer';
 import type { Rect } from '../../core/layout';
@@ -181,7 +182,9 @@ export default function OverlayEditor(props: Props) {
 				<span>Editing {monitorKey}</span>
 				<span className="st-mute">{UNDO_KEYS} undo</span>
 				<span className="st-mute">Del remove</span>
-				<span className="st-mute">{exitKeys} exit</span>
+				<span className="st-mute">
+					{exitKeys === 'Ctrl+E' ? keys(exitKeys) : anyAppKeys(exitKeys)} exit
+				</span>
 				{savedBaseline && monitor !== savedBaseline.monitor && (
 					<Action
 						title="Go back to how this looked when you started editing"

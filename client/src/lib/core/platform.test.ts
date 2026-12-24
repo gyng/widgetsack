@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isMacWebview, MAC_UNSUPPORTED_WIDGETS, desktopWords } from './platform';
+import {
+	appKeys,
+	desktopWords,
+	globalKeys,
+	isMacWebview,
+	MAC_UNSUPPORTED_WIDGETS
+} from './platform';
 import { getMeta } from './widget';
 
 describe('isMacWebview', () => {
@@ -19,6 +25,14 @@ describe('MAC_UNSUPPORTED_WIDGETS', () => {
 		const unknown = [...MAC_UNSUPPORTED_WIDGETS].filter((t) => !getMeta(t));
 		expect(unknown).toEqual([]);
 	});
+});
+
+it('names shortcuts the way each system does', () => {
+	expect(appKeys('Ctrl+Z', true)).toBe('Cmd+Z');
+	expect(appKeys('Ctrl+Z', false)).toBe('Ctrl+Z');
+	expect(globalKeys('Ctrl+Alt+E', true)).toBe('Ctrl+Option+E');
+	expect(globalKeys('Win+Alt+E', true)).toBe('Cmd+Option+E');
+	expect(globalKeys('Win+Alt+E', false)).toBe('Win+Alt+E');
 });
 
 it('names the desktop the way each system does', () => {

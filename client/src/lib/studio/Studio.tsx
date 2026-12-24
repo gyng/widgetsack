@@ -60,6 +60,7 @@ import { useCatalogDrop } from './useCatalogDrop';
 import { usePluginStudio } from './usePluginStudio';
 import { useStudioDevices } from './useStudioDevices';
 import { useStudioNav } from './useStudioNav';
+import Welcome, { useWelcome } from './Welcome';
 
 /** Every part has its own loading boundary, so a slow chunk never hides the frame or the other parts.
  * Loading them all once the window is up makes going between them immediate. */
@@ -117,6 +118,8 @@ export default function Studio() {
 		onMonitorSwitch: () => closeMenuRef.current()
 	});
 	const { switchMonitor, monitorRef, stateRef, myMonitorRef } = session;
+
+	const welcome = useWelcome(session.isNew, session.savedFlash, commitOp);
 
 	// The canvas and its columns wait for the layout and the themes.
 	const [ready, setReady] = useState(false);
@@ -421,6 +424,8 @@ export default function Studio() {
 		!editable && 'no-right'
 	];
 	const { marquee } = pointer;
+	/** Until something is selected: then its properties show. */
+	const welcoming = welcome.open && !designing && !selectedId;
 	const monitorName = current?.friendly || current?.name || '';
 
 	return (
@@ -486,7 +491,8 @@ export default function Studio() {
 							monitorKey={monitorKey}
 							monitors={monitors}
 							designing={designing}
-							onLayout={section === 'layouts' && !designing}
+							welcoming={editable && welcoming}
+							showTips={section === 'layouts' && !designing && !welcome.open}
 							developer={developer}
 							stage={
 								onStage && !previewing
@@ -583,7 +589,14 @@ export default function Studio() {
 								onOp={handleOp}
 							/>
 						</div>
-						{editable && (
+						{editable && welcoming && (
+							<Welcome
+								welcome={welcome}
+								onSave={() => void session.commitSave()}
+								onAgent={() => openSettings('mcp')}
+							/>
+						)}
+						{editable && !welcoming && (
 							<PropertiesPanel
 								state={state}
 								solved={solved}

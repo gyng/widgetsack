@@ -1,5 +1,6 @@
 // Studio's full pages: everything that isn't about the canvas. Stays mounted while the canvas shows,
 // because a page keeps what was typed or reported on it while the user looks elsewhere.
+import { keys } from '../keyNames';
 import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
@@ -149,7 +150,7 @@ export default function StudioPages(props: Props) {
 	const clearMonitor = () => {
 		if (
 			window.confirm(
-				'Remove all widgets on this monitor?\n\nThe desktop overlay changes immediately. Press Ctrl+Z to undo before you open the widget editor or reload the layout.'
+				`Remove all widgets on this monitor?\n\nThe desktop overlay changes immediately. Press ${keys('Ctrl+Z')} to undo before you open the widget editor or reload the layout.`
 			)
 		)
 			commitOp(() => ({

@@ -92,6 +92,8 @@ describe('BottomBar', () => {
 		view.rerender(<BottomBar dirty={false} {...save} justSaved />);
 		expect(screen.getByRole('status')).toHaveTextContent('Layout saved');
 
+		view.rerender(<BottomBar dirty noSave {...save} />);
+		expect(view.container).not.toHaveTextContent('Save');
 		view.rerender(<BottomBar dirty {...save} />);
 		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 		fireEvent.click(screen.getByRole('button', { name: 'Revert' }));

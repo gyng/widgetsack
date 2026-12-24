@@ -54,7 +54,7 @@ it('lets users load the shipped preset without offering to delete it', () => {
 	const { getByRole, queryByLabelText } = render(
 		<SavedLayoutsPanel {...p} layoutNames={['Built-in: Local desktop (legacy)']} />
 	);
-	fireEvent.click(getByRole('button', { name: 'Built-in: Local desktop (legacy)' }));
+	fireEvent.click(getByRole('button', { name: /Local desktop \(legacy\)/ }));
 	expect(p.onLoad).toHaveBeenCalledWith('Built-in: Local desktop (legacy)');
 	expect(queryByLabelText('Delete saved layout Built-in: Local desktop (legacy)')).toBeNull();
 });
