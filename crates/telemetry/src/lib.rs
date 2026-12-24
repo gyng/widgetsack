@@ -38,7 +38,14 @@ use feed::Feed;
 use samples::SensorSample;
 
 /// Delivers one batch to the windows as a `telemetry` event.
-pub type Emit = Box<dyn Fn(&[SensorSample]) -> Result<(), String> + Send + Sync>;
+pub type Emit = Box<dyn Fn(&[SensorSample], Audience) -> Result<(), String> + Send + Sync>;
+
+/// Which windows a batch is for.
+pub enum Audience<'a> {
+    Every,
+    /// Only these: every batch costs each window it reaches a script to parse and run.
+    Windows(&'a [String]),
+}
 
 /// Every source's state and what they share. One per app; clones are handles to the same one.
 #[derive(Clone)]
@@ -105,7 +112,11 @@ impl Telemetry {
     }
 
     fn emit(&self, batch: &[SensorSample]) {
-        if let Err(err) = (self.emit)(batch) {
+        self.emit_to(batch, Audience::Every);
+    }
+
+    fn emit_to(&self, batch: &[SensorSample], audience: Audience) {
+        if let Err(err) = (self.emit)(batch, audience) {
             widgetsack_core::log::error("sensors", "failed to emit telemetry")
                 .field("error", err)
                 .emit();

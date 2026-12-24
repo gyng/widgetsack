@@ -129,7 +129,7 @@ mod tests {
         let sink = sent.clone();
         let t = Telemetry::new(
             Err("no config".into()),
-            Box::new(move |batch| {
+            Box::new(move |batch, _| {
                 sink.lock().unwrap().extend_from_slice(batch);
                 Ok(())
             }),

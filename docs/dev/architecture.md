@@ -66,7 +66,8 @@ System sources include CPU, memory, disks, network, battery, and uptime.
 NVIDIA GPU readings use NVML when available.
 Unsupported readings remain unavailable.
 
-Cheap baseline sources keep their normal cadence.
+Cheap baseline sources keep their normal cadence while any window shows a system reading, or Studio is open.
+A system batch goes only to those windows. Sampling stops when there are none.
 Expensive sources run only when demanded.
 Studio discovers IDs through `get_system_sensor_catalog` without starting expensive reads.
 Visible sensor rows subscribe to readings. Hidden Studio releases its demand.

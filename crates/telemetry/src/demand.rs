@@ -49,12 +49,19 @@ impl Demand {
         }
     }
 
-    /// Drop a destroyed window's record so its ids cannot keep expensive polling alive after the
-    /// webview is gone.
-    pub fn remove(&self, label: &str) {
-        if self.lock().remove(label).is_some() {
+    /// Drop and return a window's record: once it is destroyed or hidden, its ids must not
+    /// keep expensive polling alive.
+    pub fn remove(&self, label: &str) -> Option<HashSet<String>> {
+        let ids = self.lock().remove(label);
+        if ids.is_some() {
             self.changed.send_replace(());
         }
+        ids
+    }
+
+    /// Has window `label` a record?
+    pub fn reports(&self, label: &str) -> bool {
+        self.lock().contains_key(label)
     }
 
     /// Store window `label`'s report and return the ids it newly wants — unless `alive()` says the

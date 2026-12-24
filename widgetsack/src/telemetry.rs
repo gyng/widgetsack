@@ -3,11 +3,15 @@
 //! A command's wire name is its function name.
 
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, Wry, plugin::TauriPlugin};
+use tauri::{
+    AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow, Wry, plugin::TauriPlugin,
+};
 use widgetsack_core::bridge::TELEMETRY_EVENT;
 use widgetsack_telemetry::samples::SensorSample;
 use widgetsack_telemetry::timings::SubsystemTiming;
-use widgetsack_telemetry::{Telemetry, agenda, ha, mqtt, ping, rss, sensors, stocks, weather};
+use widgetsack_telemetry::{
+    Audience, Telemetry, agenda, ha, mqtt, ping, rss, sensors, stocks, weather,
+};
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -19,10 +23,19 @@ pub fn init() -> TauriPlugin<Wry> {
             let windows = app.clone();
             let telemetry = Telemetry::new(
                 crate::config_root(app),
-                Box::new(move |batch| {
-                    windows
-                        .emit(TELEMETRY_EVENT, batch)
-                        .map_err(|e| e.to_string())
+                Box::new(move |batch, audience| {
+                    #[cfg(target_os = "macos")]
+                    crate::menubar::observe(&windows, batch);
+                    match audience {
+                        Audience::Every => windows.emit(TELEMETRY_EVENT, batch),
+                        Audience::Windows(labels) => {
+                            windows.emit_filter(TELEMETRY_EVENT, batch, |target| {
+                                matches!(target, EventTarget::WebviewWindow { label }
+                                    if labels.contains(label))
+                            })
+                        }
+                    }
+                    .map_err(|e| e.to_string())
                 }),
             );
             app.manage(telemetry.clone());

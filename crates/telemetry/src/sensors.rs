@@ -50,11 +50,11 @@ use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
 use widgetsack_core::clock::now_ms;
 use widgetsack_core::log;
 
-use crate::Telemetry;
-use crate::demand::{DemandMap, wanted_after_report};
+use crate::demand::{Demand, DemandMap, wanted_after_report};
 #[cfg(target_os = "macos")]
 use crate::macos_sensors::{battery_samples, idle_seconds};
 use crate::samples::{SensorSample, SensorValue};
+use crate::{Audience, Telemetry};
 
 /// Base sampling interval. Per-sensor intervals arrive later in Phase 1.
 const INTERVAL_MS: u64 = 1000;
@@ -790,6 +790,38 @@ fn hardware_sensor_catalog(cores: usize, drives: &[String]) -> Vec<String> {
     ids
 }
 
+/// Is `id` one this sampler reads, rather than one of the peer sources?
+fn is_system_id(id: &str) -> bool {
+    let family = id.split('.').next().unwrap_or_default();
+    [
+        "cpu",
+        "mem",
+        "swap",
+        "net",
+        "disk",
+        "host",
+        "battery",
+        "gpu",
+        "proc",
+        "recyclebin",
+    ]
+    .contains(&family)
+        && !id.starts_with("net.ping.")
+}
+
+/// The windows a system batch is for: those showing any of its readings, which then get all of them
+/// (the CPU and disk widgets find their cores and volumes in the batch). Studio always does while it is
+/// open, as it lists what there is. Nobody at all means there is no reason to sample.
+fn system_windows(active: &DemandMap, _reported: bool) -> Vec<String> {
+    active
+        .iter()
+        .filter(|(label, ids)| {
+            *label == "studio" || ids.iter().any(|id| id == "*" || is_system_id(id))
+        })
+        .map(|(label, _)| label.clone())
+        .collect()
+}
+
 /// Should the GPU be sampled this tick? Any active `gpu.*` id (or the `"*"` wildcard) turns the
 /// whole NVML block on; nothing else pays for it. A prefix test (not a fixed id list) so new
 /// `gpu.*` sensors are covered automatically.
@@ -898,7 +930,7 @@ pub async fn run(t: Telemetry) {
         .then(|| std::time::Instant::now() + GPU_RETRY);
 
     let mut sampler = Some(Sampler {
-        t,
+        t: t.clone(),
         sys,
         networks,
         networks_refreshed: None,
@@ -922,7 +954,16 @@ pub async fn run(t: Telemetry) {
     // catch-up ticks: just resume the cadence from now.
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        ticker.tick().await;
+        let nobody = |demand: &Demand| demand.read(system_windows).is_empty();
+        let resumed = nobody(&t.demand);
+        if resumed {
+            t.demand
+                .until(|demand| (!nobody(demand)).then_some(()))
+                .await;
+            ticker.reset_after(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        } else {
+            ticker.tick().await;
+        }
         // Sampling is BLOCKING work (sysinfo refreshes, NVML, disk IOCTLs, WMI-ish Win32 queries) and
         // runs on the blocking pool, never on a runtime worker. If the previous sample is still
         // running (a wedged driver call), skip this tick rather than stacking another task.
@@ -960,7 +1001,11 @@ pub async fn run(t: Telemetry) {
             continue;
         };
         in_flight = Some(tokio::task::spawn_blocking(move || {
-            s.sample_once();
+            if resumed {
+                s.restart();
+            } else {
+                s.sample_once();
+            }
             s
         }));
     }
@@ -995,6 +1040,16 @@ struct Sampler {
 }
 
 impl Sampler {
+    /// Begin again after nobody looked: CPU load, transfer rates and disk activity cover the time since
+    /// the previous reading, which would otherwise be the whole pause.
+    fn restart(&mut self) {
+        self.sys.refresh_cpu_usage();
+        self.networks.refresh(true);
+        self.networks_refreshed = Some(std::time::Instant::now());
+        self.disk_io_prev.clear();
+        self.recyclebin_cadence = Default::default();
+    }
+
     /// One full sampling pass: refresh, build the batch, emit `telemetry`.
     fn sample_once(&mut self) {
         let Sampler {
@@ -1434,7 +1489,7 @@ impl Sampler {
         batch.extend(battery_samples(ts));
         batch.extend(battery_power_samples(ts));
 
-        t.emit(&batch);
+        t.emit_to(&batch, Audience::Windows(&t.demand.read(system_windows)));
     }
 }
 
@@ -1442,6 +1497,28 @@ impl Sampler {
 mod tests {
     use super::*;
     use crate::demand::demand_map as active;
+
+    #[test]
+    fn system_batches_go_to_the_windows_that_show_one() {
+        let windows = |entries| {
+            let mut labels = system_windows(&active(entries), true);
+            labels.sort();
+            labels
+        };
+        assert!(windows(&[("main", &["ha.light", "net.ping.host.ms", "weather.temp"])]).is_empty());
+        assert_eq!(
+            windows(&[
+                ("main", &["ha.light"]),
+                ("overlay-1", &["net.down"]),
+                ("overlay-2", &["*"]),
+                ("studio", &[]),
+            ]),
+            ["overlay-1", "overlay-2", "studio"]
+        );
+        for id in hardware_sensor_catalog(2, &["c".into()]) {
+            assert!(is_system_id(&id), "{id}");
+        }
+    }
 
     #[test]
     fn hardware_catalog_discovers_ids_without_samples() {
