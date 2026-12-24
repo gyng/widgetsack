@@ -1,0 +1,216 @@
+// Studio as an outside agent sees it over MCP: what is open, and the actions it can take. Every call reads
+// the editor as it is then, so a request that takes several renders never works on an old one.
+import { useEffect, useRef, type RefObject } from 'react';
+import { listenMcpStudio, mcpStudioPorts } from '../bridge/mcp';
+import { loadThemeCss } from '../bridge/themes';
+import type { Effect } from '../core/effect';
+import type { Rect } from '../core/layout';
+import type { Library, MonitorLayout } from '../core/layoutTree';
+import { screenRectToLayout } from '../core/measureMath';
+import { sourceCatalogIds } from '../core/plugin';
+import { verifyStudioLayout, type StudioMeasurement } from '../core/studioVerification';
+import type { TelemetryHub } from '../core/telemetry';
+import { listMetas } from '../core/widget';
+import { createMcpStudioController } from '../llm/mcpStudioController';
+import { createStudioTools, type StudioActions } from '../llm/studioTools';
+import { verifyStudioSnapshot, type StudioSnapshot } from '../llm/verifyStudioSnapshot';
+import { contentOverflows } from '../widgets/canvas/contentOverflow';
+import { rand } from '../widgets/canvas/editorOps';
+import type { EditorState, MonitorOption } from '../widgets/canvas/types';
+import type { DefEditor } from '../widgets/canvas/useDefEditor';
+import type { EditorOps } from '../widgets/canvas/useEditorModel';
+import type { Themes } from '../widgets/canvas/useThemes';
+import { waitForStudioRender } from '../widgets/canvas/waitForStudioRender';
+import type { LayoutOp } from '../widgets/ops';
+import { effectProblem } from '../widgets/shader/effectState';
+import { holdStills } from '../widgets/shader/stills';
+
+type Options = {
+	/** What is on the stage, as in `monitor:default` or `widget:Clock`. */
+	target: string;
+	/** The custom widget open for editing. */
+	editing: string | undefined;
+	previewing: boolean;
+	dirty: boolean;
+	hub: TelemetryHub;
+	stateRef: RefObject<EditorState>;
+	monitorRef: RefObject<MonitorLayout>;
+	myMonitorRef: RefObject<string>;
+	library: Library | undefined;
+	monitors: MonitorOption[];
+	worldRef: RefObject<HTMLElement | null>;
+	workArea: Rect;
+	zoom: number;
+	widgetTypes: string[];
+	ops: EditorOps;
+	handleOp: (op: LayoutOp) => void;
+	undo: () => void;
+	redo: () => void;
+	defs: DefEditor;
+	themes: Themes;
+	/** An effect is left out on the desktop: the widgets are above other windows. */
+	effectHidden: boolean;
+	tryEffect: (effect: Effect) => ReturnType<StudioActions['tryEffect']>;
+	openMonitor: (key: string) => Promise<void>;
+	save: () => Promise<boolean>;
+};
+
+const guides: Record<string, () => Promise<string>> = {
+	effects: async () => (await import('../core/effectDocs')).effectGuideMarkdown(),
+	theming: async () => (await import('../core/themingDocs')).themingReferenceMarkdown()
+};
+const templating = async () =>
+	(await import('../core/templatingDocs')).templatingReferenceMarkdown(listMetas());
+
+/** Everything on the stage: where it is, and what is wrong with it. */
+function measure(world: HTMLElement | null, zoom: number): Record<string, StudioMeasurement> {
+	const found: Record<string, StudioMeasurement> = {};
+	if (!world) return found;
+	const origin = world.getBoundingClientRect();
+	for (const element of world.querySelectorAll<HTMLElement>('[data-id], [data-w]')) {
+		const { display, visibility } = getComputedStyle(element);
+		const error = element.querySelector<HTMLElement>('.widget-error');
+		found[(element.dataset.id ?? element.dataset.w)!] = {
+			rect: screenRectToLayout(element.getBoundingClientRect(), origin, zoom),
+			hidden: display === 'none' || visibility === 'hidden',
+			overflow: contentOverflows(element),
+			...(error ? { error: error.title || 'Widget failed to render' } : {})
+		};
+	}
+	return found;
+}
+
+function actions(live: RefObject<Options>): StudioActions {
+	const read = (): StudioSnapshot => {
+		const now = live.current;
+		return {
+			target: now.target,
+			editing: now.editing,
+			editable: !now.previewing,
+			unsaved: now.dirty,
+			area: now.workArea,
+			monitors: now.monitors.map(({ key, label }) => ({
+				key,
+				label,
+				current: key === now.myMonitorRef.current
+			})),
+			monitor: now.monitorRef.current,
+			library: now.library
+		};
+	};
+	const verify = (current: StudioSnapshot) => {
+		const { worldRef, workArea, zoom, library, widgetTypes } = live.current;
+		// A hidden window lays nothing out, so there is nothing to measure.
+		const hidden = document.visibilityState === 'hidden';
+		return verifyStudioLayout(
+			current.monitor,
+			library,
+			hidden ? { ...workArea, w: 0 } : workArea,
+			hidden ? {} : measure(worldRef.current, zoom),
+			widgetTypes
+		);
+	};
+	return {
+		read,
+		commit(next, expected) {
+			const now = read();
+			if (
+				expected.target !== now.target ||
+				expected.monitor !== now.monitor ||
+				expected.library !== now.library
+			)
+				return false;
+			const { monitorRef, ops } = live.current;
+			monitorRef.current = next.monitor;
+			ops.commitOp((s) => ({
+				monitor: next.monitor,
+				selectedId: next.addedIds[0] ?? s.selectedId
+			}));
+			return true;
+		},
+		verify: (expected, signal) =>
+			verifyStudioSnapshot(expected, { ready: waitForStudioRender, read, measure: verify }, signal),
+		ready: waitForStudioRender,
+		catalog: () => {
+			const { widgetTypes, library, hub, themes } = live.current;
+			return {
+				types: widgetTypes,
+				library,
+				sensorIds: [...new Set([...hub.sensorIds(), ...sourceCatalogIds()])].sort(),
+				readSensor: (id) => hub.sensor(id).getSnapshot().value,
+				userThemes: themes.themeList,
+				docs: (topic) => (guides[topic] ?? templating)()
+			};
+		},
+		theme: () => {
+			const { selectedTheme, tokenOverrides } = live.current.stateRef.current;
+			const { themeCss, themeList } = live.current.themes;
+			return {
+				theme: selectedTheme,
+				css: themeCss,
+				overrides: tokenOverrides,
+				userThemes: themeList
+			};
+		},
+		setTheme: (name) => live.current.themes.setTheme(name),
+		setTokens: (tokens) => live.current.handleOp({ op: 'setTokens', tokens }),
+		saveTheme: (name, css) => live.current.themes.saveTheme(name, css),
+		readTheme: (name) => loadThemeCss(name, true),
+		tryEffect: (effect) => live.current.tryEffect(effect),
+		effectProblem,
+		effectHiddenByLayer: () => live.current.effectHidden,
+		openMonitor: (key) => live.current.openMonitor(key),
+		openWidget: (id) => live.current.defs.openExistingDef(id),
+		async newWidget(name, size) {
+			const state = () => live.current.stateRef.current;
+			if (state().library?.defs.some((d) => d.name === name))
+				throw new Error(`My widgets already has "${name}". Open it, or choose another name.`);
+			live.current.defs.startNewWidget();
+			await waitForStudioRender();
+			const { mode } = state();
+			if (mode.kind !== 'definition') throw new Error('Studio could not start a new widget.');
+			live.current.handleOp({ op: 'renameDef', defId: mode.defId, name });
+			if (size) live.current.handleOp({ op: 'setDefSize', defId: mode.defId, ...size });
+		},
+		closeWidget: () => live.current.defs.foldOpenDef(),
+		undo() {
+			const possible = live.current.stateRef.current.undoStack.length > 0;
+			if (possible) live.current.undo();
+			return possible;
+		},
+		redo() {
+			const possible = live.current.stateRef.current.redoStack.length > 0;
+			if (possible) live.current.redo();
+			return possible;
+		},
+		save: () => live.current.save(),
+		region(id) {
+			holdStills(); // this is asked right before the picture is taken
+			const name = id && CSS.escape(id);
+			const element = name
+				? document.querySelector(`.world :is([data-id="${name}"], [data-w="${name}"])`)
+				: live.current.worldRef.current;
+			const box = element?.getBoundingClientRect();
+			return box?.width && box.height ? { x: box.x, y: box.y, w: box.width, h: box.height } : null;
+		},
+		makeId: (type) => `${type}-${rand()}`
+	};
+}
+
+export function useAgentStudio(options: Options): void {
+	const live = useRef(options);
+	useEffect(() => {
+		live.current = options;
+	});
+	useEffect(() => {
+		const controller = createMcpStudioController(mcpStudioPorts, createStudioTools(actions(live)));
+		const listening = listenMcpStudio((request) => {
+			void controller.handle(request).catch((error) => console.warn('MCP reply failed', error));
+		});
+		listening.catch((error) => console.warn('MCP listener failed', error));
+		return () => {
+			controller.dispose();
+			void listening.then((stop) => stop()).catch(() => undefined);
+		};
+	}, []);
+}

@@ -143,7 +143,7 @@ html.ov-fade-in #root {
 
 /* Windowed-debug mode (Settings → Overlay → Debug): an overlay temporarily rendered as a normal
    decorated window. Paint the page opaque so the see-through overlay surface reads as an ordinary
-   window (and a crash/Reload page isn't transparent). Keyed on a class the Canvas toggles on <html>. */
+   window (and a crash/Reload page isn't transparent). Keyed on a class the overlay toggles on <html>. */
 html.overlay-windowed,
 html.overlay-windowed body {
 	background: var(--ui-bg);

@@ -1,5 +1,5 @@
 // The My widgets column: saved widgets (edit/rename/duplicate/delete), then the templates and built-in
-// widgets to start from. The def-edit actions live in Canvas (canvas/useDefEditor) and arrive as one
+// widgets to start from. The def-edit actions live in Studio (canvas/useDefEditor) and arrive as one
 // grouped prop. Rename turns a row into a field. Lazy-loaded like the other studio panels.
 import { useEffect, useRef, useState } from 'react';
 import type { Library } from '../core/layoutTree';

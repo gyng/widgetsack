@@ -1,0 +1,639 @@
+// Studio: one ordinary window that edits any monitor's layout, the user's own widgets, themes and
+// settings. This owns the state and says which part shows; the parts are in the files beside it.
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import '../widgets/windowSetup';
+import { toggleOverlayEdit } from '../bridge/editMode';
+import type { Effect } from '../core/effect';
+import { editedLibrary, desktopMonitor, previewDefinition } from '../core/editorMode';
+import { drawSize, effectScale } from '../core/gpuLimits';
+import { DEFAULT_MONITOR, type Rect } from '../core/layout';
+import { isGroup, isLeaf, monitorHasWidgets, type Leaf } from '../core/layoutTree';
+import { collectContainerRects } from '../core/solve';
+import { starterWidgets } from '../core/starterPack';
+import { createTelemetryHub } from '../core/telemetry';
+import { copyToClipboard, monitorParam } from '../overlay';
+import StyleLayer from '../widgets/StyleLayer';
+import type { SettingsTab } from '../widgets/StudioSettingsPanel';
+import ContextMenu from '../widgets/canvas/ContextMenu';
+import { buildDebugInfo } from '../widgets/canvas/debugInfo';
+import DefBanner from '../widgets/canvas/DefBanner';
+import { decideDesignerLeave } from '../widgets/canvas/designerLeave';
+import DragHint from '../widgets/canvas/DragHint';
+import { floatingLeafFrom, lookup, removeById } from '../widgets/canvas/editorOps';
+import { focusCatalogSearch } from '../widgets/canvas/focusCatalog';
+import LayoutReadStatus from '../widgets/canvas/LayoutReadStatus';
+import { measureContent } from '../widgets/canvas/measureContent';
+import { disambiguate, menuStack } from '../widgets/canvas/menuStack';
+import { useOverlayPrefs } from '../widgets/canvas/overlayPrefs';
+import PropertiesPanel from '../widgets/canvas/PropertiesPanel';
+import { readStudioMonitor } from '../widgets/canvas/studioMonitorPref';
+import type { SectionId } from '../widgets/canvas/studioSections';
+import type { MonitorOption } from '../widgets/canvas/types';
+import { useControls } from '../widgets/canvas/useControls';
+import { useDefinitionUsage } from '../widgets/canvas/useDefinitionUsage';
+import { useEditorModel } from '../widgets/canvas/useEditorModel';
+import { useLatest } from '../widgets/canvas/useLatest';
+import { useLayoutSession } from '../widgets/canvas/useLayoutSession';
+import { usePaneSizes } from '../widgets/canvas/usePaneSizes';
+import { useStageEditor } from '../widgets/canvas/useStageEditor';
+import { useStageSize } from '../widgets/canvas/useStageSize';
+import { useStudioInit } from '../widgets/canvas/useStudioInit';
+import { useThemes } from '../widgets/canvas/useThemes';
+import { boundingBox, useZoomFit } from '../widgets/canvas/useZoomFit';
+import type { LayoutOp } from '../widgets/ops';
+import { listPlugins } from '../widgets/plugin';
+import { initPackages } from '../widgets/plugins/packages';
+import { paletteItems } from '../widgets/registry';
+import Stage from '../widgets/stage/Stage';
+import { useStageLayout } from '../widgets/stage/useStageLayout';
+import { useStageLook } from '../widgets/stage/useStageLook';
+import { TelemetryHubContext } from '../widgets/telemetryContext';
+import { useWindowDiagnostics } from '../widgets/useWindowDiagnostics';
+import { Action } from './kit';
+import LeftColumn from './LeftColumn';
+import StudioDialogs from './StudioDialogs';
+import StudioFrame from './StudioFrame';
+import StudioPages from './StudioPages';
+import StudioStageLayer from './StudioStageLayer';
+import { useAgentStudio } from './useAgentStudio';
+import { useCatalogDrop } from './useCatalogDrop';
+import { usePluginStudio } from './usePluginStudio';
+import { useStudioDevices } from './useStudioDevices';
+import { useStudioNav } from './useStudioNav';
+
+/** Every part has its own loading boundary, so a slow chunk never hides the frame or the other parts.
+ * Loading them all once the window is up makes going between them immediate. */
+const warmUp = () =>
+	Promise.all([
+		import('../widgets/Inspector'),
+		import('../widgets/Outline'),
+		import('../widgets/WidgetCatalog'),
+		import('./pages/ThemesPage'),
+		import('./pages/SensorsPage'),
+		import('./pages/SavedSharedPage'),
+		import('../widgets/StudioSettingsPanel'),
+		import('../widgets/BackgroundPanel'),
+		import('../widgets/PluginsPanel'),
+		import('../widgets/DesignerListPanel'),
+		import('../widgets/MultiInspector')
+	]);
+/** What the banner over a custom widget covers. */
+const BANNER_HEIGHT = 48;
+
+export default function Studio() {
+	const [hub] = useState(createTelemetryHub);
+	const [paletteTypes] = useState(() => paletteItems());
+	const [plugins] = useState(listPlugins);
+	const [prefs, setPrefs] = useOverlayPrefs();
+	const controls = useControls();
+	const { overridesRef, reloadControls } = controls;
+	const overrides = useCallback(() => overridesRef.current, [overridesRef]);
+	const devices = useStudioDevices();
+	useWindowDiagnostics(hub, prefs.debugWindowed);
+	useEffect(() => void initPackages(hub), [hub]);
+	useEffect(() => void warmUp().catch(() => undefined), []);
+
+	// --- the document --------------------------------------------------------------------------------
+	const [monitorKey, setMonitorKey] = useState(
+		() => monitorParam() ?? readStudioMonitor() ?? DEFAULT_MONITOR
+	);
+	const [monitors, setMonitors] = useState<MonitorOption[]>([]);
+	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : starterWidgets()), []);
+	const readSensor = useCallback((id: string) => hub.sensor(id).getSnapshot().value, [hub]);
+	const { state, ...ops } = useEditorModel(true, seed, readSensor);
+	const { dispatch, commitOp } = ops;
+	const { monitor, library, selectedId, selectedTheme, tokenOverrides, savedBaseline } = state;
+	const themes = useThemes({ selectedTheme, dispatch, commitOp });
+	const { applyTheme, themeEditorOpen } = themes;
+	const closeMenuRef = useRef(() => {});
+	const session = useLayoutSession({
+		state,
+		myMonitor: monitorKey,
+		setMyMonitor: setMonitorKey,
+		dispatch,
+		stateThemeRef: themes.themeRef,
+		adoptTheme: themes.adoptTheme,
+		applyTheme,
+		onMonitorSwitch: () => closeMenuRef.current()
+	});
+	const { switchMonitor, monitorRef, stateRef, myMonitorRef } = session;
+
+	// The canvas and its columns wait for the layout and the themes.
+	const [ready, setReady] = useState(false);
+	useStudioInit({
+		hub,
+		reloadLayout: session.reloadLayout,
+		retryLayout: session.retryLayout,
+		reloadControls,
+		applyTheme,
+		setThemeList: themes.setThemeList,
+		onReady: () => setReady(true),
+		setMonitorOptions: setMonitors,
+		flushPreviewWrite: session.flushPreviewWrite,
+		onForeignLayoutChange: () => session.onForeignLayoutChangeRef.current()
+	});
+	// The monitor picked last time may be gone. Checked once, with the first list.
+	const checked = useRef(false);
+	useEffect(() => {
+		if (!monitors.length || checked.current) return;
+		checked.current = true;
+		if (!monitors.some((m) => m.key === myMonitorRef.current)) void switchMonitor(DEFAULT_MONITOR);
+	}, [monitors, switchMonitor, myMonitorRef]);
+
+	// --- the canvas: a monitor, or a custom widget at its own size --------------------------------------
+	const preview = previewDefinition(state.mode);
+	const openDefId = state.mode.kind === 'definition' ? state.mode.defId : null;
+	const openDef = preview ?? library?.defs.find((d) => d.id === openDefId) ?? null;
+	const designing = openDef !== null;
+	const previewing = preview !== null;
+	const current = monitors.find((m) => m.key === monitorKey);
+	const monitorSize = useMemo(
+		() => (current ? { w: current.w, h: current.h } : { w: 1920, h: 1080 }),
+		[current]
+	);
+	const { w, h } = openDef?.size ?? monitorSize;
+	const size = useMemo(() => ({ w, h }), [w, h]);
+	const workArea = useMemo((): Rect => ({ x: 0, y: 0, w, h }), [w, h]);
+	const nav = useStudioNav(designing);
+	const { section, setSection, setAdding } = nav;
+	const onStage = section === 'layouts' || section === 'widget-designer' || designing;
+	const editable = !previewing && (section === 'layouts' || designing);
+
+	const { ref: surfaceRef, stageW, stageH } = useStageSize();
+	const worldRef = useRef<HTMLDivElement | null>(null);
+	const { fit, fitRect, ...camera } = useZoomFit({
+		studio: true,
+		// Fits again when a custom widget opens or closes.
+		myMonitor: designing ? `def:${openDefId}` : monitorKey,
+		monSize: size,
+		stageW,
+		stageH,
+		canvasRef: surfaceRef,
+		coveredTop: designing ? BANNER_HEIGHT : 0,
+		overrides
+	});
+	const { panX, panY, zoom, setPan } = camera;
+	const view = useMemo(
+		() =>
+			({
+				'--zoom': zoom,
+				width: `${w}px`,
+				height: `${h}px`,
+				transform: `translate(${panX}px,${panY}px) scale(${zoom})`
+			}) as CSSProperties,
+		[w, h, panX, panY, zoom]
+	);
+	const layout = useStageLayout({
+		hub,
+		monitor,
+		library,
+		worldRef,
+		zoom,
+		workArea,
+		// What a condition hides must still be there to edit.
+		conditionsActive: !ready
+	});
+	const { solved } = layout;
+	const containers = useMemo(() => collectContainerRects(monitor, solved), [monitor, solved]);
+	const [effectDraft, setEffectDraft] = useState<Effect | null>(null);
+	useEffect(() => {
+		if (!themeEditorOpen) setEffectDraft(null);
+	}, [themeEditorOpen]);
+	const look = useStageLook({
+		monitor,
+		library,
+		selectedTheme,
+		themeCss: themes.themeCss,
+		tokenOverrides,
+		prefs,
+		showBackground: true,
+		trial: themeEditorOpen ? { effect: effectDraft } : undefined
+	});
+	const tryEffect = async (effect: Effect) => {
+		const { tryEffect: run } = await import('../widgets/shader/tryEffect');
+		const scale = effectScale(prefs.gpuScale, effect.still);
+		const { w: mw, h: mh } = monitorSize;
+		return run(effect, drawSize(mw, mh, window.devicePixelRatio, scale), mw, look.picture ?? null);
+	};
+
+	// --- editing ---------------------------------------------------------------------------------------
+	/** The custom widget to ask about, because editing it changes every copy. */
+	const [sharedEdit, setSharedEdit] = useState<string | null>(null);
+	/** What is selected shows on the canvas, with its properties beside it. */
+	const showProperties = useCallback(() => {
+		if (!designing) setSection('layouts');
+	}, [designing, setSection]);
+	const intercept = useCallback(
+		(op: LayoutOp) => {
+			if (op.op === 'select') showProperties();
+			if (op.op !== 'editDef') return false;
+			setSharedEdit(op.defId);
+			return true;
+		},
+		[showProperties]
+	);
+	const stageRef = useLatest({ stageW, stageH });
+	const cameraRef = useLatest({ panX, panY, zoom });
+	const reveal = useCallback(
+		(rect: Rect) => {
+			const at = cameraRef.current;
+			const { stageW: sw, stageH: sh } = stageRef.current;
+			const left = rect.x * at.zoom + at.panX;
+			const top = rect.y * at.zoom + at.panY;
+			const right = left + rect.w * at.zoom;
+			const bottom = top + rect.h * at.zoom;
+			if ((left >= 0 && top >= 0 && right <= sw && bottom <= sh) || !sw || !sh) return;
+			setPan((cur) => ({
+				...cur,
+				panX: sw / 2 - (rect.x + rect.w / 2) * cur.zoom,
+				panY: sh / 2 - (rect.y + rect.h / 2) * cur.zoom
+			}));
+		},
+		[cameraRef, stageRef, setPan]
+	);
+	const editor = useStageEditor({
+		studio: true,
+		active: ready,
+		previewing,
+		shown: onStage,
+		editable,
+		state,
+		ops,
+		monitorRef,
+		stateRef,
+		monitorKey,
+		layout,
+		containers,
+		surfaceRef,
+		worldRef,
+		size,
+		workArea,
+		camera: { panX, panY, zoom, setPan },
+		overrides,
+		intercept,
+		onSelect: showProperties,
+		reveal,
+		dirty: session.dirty,
+		keys: {
+			'global.toggleEdit': () => {
+				toggleOverlayEdit().catch((err) => console.warn('toggle_overlay_edit failed', err));
+			},
+			'studio.save': session.commitSave,
+			'studio.sectionNext': () => nav.cycleSection(1),
+			'studio.sectionPrev': () => nav.cycleSection(-1)
+		},
+		gotoSection: nav.gotoSection
+	});
+	const { handleOp, undo, redo, defs, defDirty, pointer, drag, setMenu, menu, targets } = editor;
+	const { foldOpenDef } = defs;
+	useEffect(() => {
+		closeMenuRef.current = () => setMenu(null);
+	}, [setMenu]);
+	const drop = useCatalogDrop(editor.live, drag, handleOp);
+
+	// Where to go back to from a custom widget: the section, and the copy it was opened from.
+	const origin = useRef<{ section: SectionId; selectedId: string | null }>({
+		section: 'layouts',
+		selectedId: null
+	});
+	useEffect(() => {
+		if (!designing) origin.current = { section, selectedId };
+	}, [designing, section, selectedId]);
+	const finishWidget = (to: SectionId) => {
+		const { selectedId: id } = origin.current;
+		foldOpenDef();
+		setSection(to);
+		if (id) dispatch({ type: 'select', id });
+	};
+	const navigate = (id: SectionId) => {
+		if (designing) {
+			const open = { previewing, dirty: defDirty, name: openDef.name };
+			if (decideDesignerLeave(open, (question) => window.confirm(question)) === 'stay') return;
+			foldOpenDef();
+		}
+		nav.show(id);
+	};
+	const openSettings = (tab: SettingsTab) => {
+		nav.setSettingsTab(tab);
+		navigate('settings');
+	};
+	const openCatalog = () => {
+		setAdding(true);
+		if (!designing) setSection('layouts');
+		focusCatalogSearch();
+	};
+	/** The natural sizes of what is being arranged, while that dialog is open. */
+	const [arranging, setArranging] = useState<ReadonlyMap<string, Rect> | null>(null);
+	const moveToMonitor = (id: string, key: string) => {
+		const node = lookup(id, stateRef.current.monitor);
+		if (!node || !isLeaf(node)) return;
+		const rect = solved.get(id);
+		const leaf = floatingLeafFrom(node, rect?.x ?? 24, rect?.y ?? 24, rect);
+		commitOp((s) => ({
+			...removeById(s, id),
+			selectedId: null,
+			pendingExtras: [...s.pendingExtras, { key, leaf }]
+		}));
+	};
+
+	const selected = selectedId ? lookup(selectedId, monitor) : null;
+	const selectedDef = selected && isLeaf(selected) && isGroup(selected.unit) && selected.unit.def;
+	const usage = useDefinitionUsage(
+		sharedEdit ?? openDefId ?? library?.defs.find((def) => def.id === selectedDef)?.id ?? null,
+		monitorKey,
+		desktopMonitor(state),
+		editedLibrary(state),
+		state.pendingExtras
+	);
+
+	// --- what plugins and agents do ----------------------------------------------------------------------
+	usePluginStudio({ plugins, monitorRef, previewing, commitOp });
+	useAgentStudio({
+		target: preview
+			? `preview:${preview.name}`
+			: openDef
+				? `widget:${openDef.name}`
+				: `monitor:${monitorKey}`,
+		editing: (openDef && openDefId) || undefined,
+		previewing,
+		dirty: session.dirty,
+		hub,
+		stateRef,
+		monitorRef,
+		myMonitorRef,
+		library,
+		monitors,
+		worldRef,
+		workArea,
+		zoom,
+		widgetTypes: paletteTypes.map((item) => item.type),
+		ops,
+		handleOp,
+		undo,
+		redo,
+		defs,
+		themes,
+		effectHidden: prefs.overlayLayer === 'top',
+		tryEffect,
+		openMonitor: switchMonitor,
+		save: session.commitSave
+	});
+
+	// --- on screen -----------------------------------------------------------------------------------------
+	const { vars, startResize } = usePaneSizes();
+	const developer = prefs.developerMode;
+	const [menuPreview, setMenuPreview] = useState<LayoutOp | null>(null);
+	const zoomToContent = () => {
+		const rects = targets.flatMap((id) => solved.get(id) ?? []);
+		const box = boundingBox(rects.length ? rects : layout.renderables.map((r) => r.rect));
+		if (box) fitRect(box);
+		else fit();
+	};
+	const copyDebug = async () => {
+		const text = buildDebugInfo({
+			designing,
+			editingDef: openDef,
+			monitorKey,
+			workArea,
+			stageSize: size,
+			zoom,
+			panX,
+			panY,
+			monitor,
+			solved,
+			selectedId,
+			defs: library?.defs ?? []
+		});
+		console.log(text);
+		window.alert(
+			(await copyToClipboard(text))
+				? 'Debug info copied — paste it to the assistant.'
+				: 'Copy failed; the debug info was logged to the devtools console (Inspect).'
+		);
+	};
+	const classes = [
+		'canvas',
+		ready && 'edit',
+		'studio',
+		pointer.panning && 'panning',
+		editor.spaceDown && 'panmode',
+		designing && 'designing',
+		!editable && 'no-right'
+	];
+	const { marquee } = pointer;
+	const monitorName = current?.friendly || current?.name || '';
+
+	return (
+		<TelemetryHubContext.Provider value={hub}>
+			<div
+				className={classes.filter(Boolean).join(' ')}
+				ref={surfaceRef}
+				style={vars}
+				onContextMenu={editor.onSurfaceContextMenu}
+				onMouseDown={pointer.onCanvasMouseDown}
+				{...drop}
+			>
+				<StyleLayer css={look.styleCss} />
+				{session.layoutReadFailed && (
+					<LayoutReadStatus loaded={!!savedBaseline} onRetry={() => void session.retryLayout()} />
+				)}
+				<Stage
+					hub={hub}
+					monitorKey={monitorKey}
+					monitor={monitor}
+					library={library}
+					layout={layout}
+					look={look}
+					worldRef={worldRef}
+					view={view}
+					frame={workArea}
+					editing={editor.editing}
+					inert={previewing}
+					solid
+					profile
+				>
+					<StudioStageLayer
+						monitor={monitor}
+						solved={solved}
+						containers={containers}
+						workArea={workArea}
+						zoom={zoom}
+						selectedId={selectedId}
+						ops={ops}
+						editor={editor}
+						preview={menuPreview}
+					/>
+				</Stage>
+				{section === 'layouts' && !designing && !monitorHasWidgets(monitor) && (
+					<div className="st stage-empty" role="note">
+						<h2 className="st-title">Nothing here yet</h2>
+						<p className="st-mute">Add a widget, drag it into place, then save.</p>
+						<Action tone="primary" onClick={openCatalog}>
+							Add a widget
+						</Action>
+					</div>
+				)}
+				{marquee && (
+					<div
+						className="marquee"
+						style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }}
+					/>
+				)}
+				{ready && (
+					<>
+						<StudioFrame
+							session={session}
+							monitorKey={monitorKey}
+							monitors={monitors}
+							designing={designing}
+							onLayout={section === 'layouts' && !designing}
+							developer={developer}
+							stage={
+								onStage && !previewing
+									? {
+											canUndo: state.undoStack.length > 0,
+											canRedo: state.redoStack.length > 0,
+											undo,
+											redo,
+											zoom,
+											fit,
+											zoomToContent,
+											copyDebug: developer ? () => void copyDebug() : undefined
+										}
+									: undefined
+							}
+							rightOpen={editable}
+							startResize={startResize}
+							onNavigate={navigate}
+							openSettings={openSettings}
+						/>
+						{drag.hint && <DragHint {...drag.hint} />}
+						{preview && (
+							<DefBanner doing="Previewing" name={preview.name} size={size}>
+								<Action onClick={defs.clonePreview}>Clone to edit</Action>
+								<Action tone="quiet" onClick={defs.closePreview}>
+									Close
+								</Action>
+							</DefBanner>
+						)}
+						{openDefId && (
+							<DefBanner
+								doing="Editing"
+								name={openDef?.name ?? openDefId}
+								size={size}
+								usage={usage.label}
+							>
+								<Action tone="quiet" onClick={() => finishWidget('layouts')}>
+									Back to layout
+								</Action>
+								<Action onClick={() => finishWidget(origin.current.section)}>Done</Action>
+							</DefBanner>
+						)}
+						<StudioDialogs
+							state={state}
+							stateRef={stateRef}
+							solved={solved}
+							ops={ops}
+							editor={editor}
+							monitors={monitors}
+							usage={usage}
+							sharedEdit={sharedEdit}
+							onSharedEdit={setSharedEdit}
+							arranging={arranging}
+							onArranging={setArranging}
+							themes={themes}
+							tryEffect={tryEffect}
+							onTrial={setEffectDraft}
+						/>
+						<div className="st">
+							<LeftColumn
+								nav={nav}
+								onNavigate={navigate}
+								onStage={onStage}
+								hub={hub}
+								plugins={plugins}
+								paletteTypes={paletteTypes}
+								state={state}
+								dispatch={dispatch}
+								editor={editor}
+								widget={openDef && { name: openDef.name, previewing }}
+								developer={developer}
+								onAdd={openCatalog}
+								onEditWidget={setSharedEdit}
+							/>
+							<StudioPages
+								open={!onStage}
+								nav={nav}
+								openSettings={openSettings}
+								hub={hub}
+								plugins={plugins}
+								state={state}
+								editingDefId={openDefId}
+								monitorRef={monitorRef}
+								monitor={{ key: monitorKey, name: monitorName, size: monitorSize }}
+								monitors={monitors}
+								workArea={workArea}
+								view={{ zoom, fit }}
+								look={look}
+								themes={themes}
+								prefs={prefs}
+								setPrefs={setPrefs}
+								controls={controls}
+								ops={ops}
+								onOp={handleOp}
+							/>
+						</div>
+						{editable && (
+							<PropertiesPanel
+								state={state}
+								solved={solved}
+								hub={hub}
+								paletteTypes={paletteTypes}
+								monitorName={monitorName || monitorKey}
+								floatingIds={editor.floatingIds}
+								developer={developer}
+								addTarget={editor.addTarget}
+								dispatch={dispatch}
+								commitOp={commitOp}
+								onOp={handleOp}
+								onDelete={editor.deleteSelected}
+								onAdd={openCatalog}
+								studio={{
+									editingName: openDef?.name ?? null,
+									usage,
+									devices,
+									onEditDefinition: setSharedEdit,
+									onArrange: () => setArranging(measureContent(monitor, targets, solved)),
+									onDeleteDef: defs.deleteWidget,
+									onPreviewTemplate: defs.previewTemplate
+								}}
+							/>
+						)}
+						<ContextMenu
+							target={menu}
+							onTarget={setMenu}
+							monitor={monitor}
+							floatingIds={editor.floatingIds}
+							developer={developer}
+							onOp={handleOp}
+							onAdd={openCatalog}
+							stack={
+								menu
+									? disambiguate(
+											menuStack(menu.world, monitor, layout.renderables, containers),
+											developer
+										)
+									: undefined
+							}
+							onPreview={setMenuPreview}
+							otherMonitors={monitors
+								.filter((m) => m.key !== monitorKey)
+								.map((m) => ({ key: m.key, name: m.name || m.label }))}
+							onMoveToMonitor={moveToMonitor}
+						/>
+					</>
+				)}
+			</div>
+		</TelemetryHubContext.Provider>
+	);
+}

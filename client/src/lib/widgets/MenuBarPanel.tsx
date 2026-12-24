@@ -1,20 +1,17 @@
-// The panel under the macOS menu bar icon: a column of ordinary widgets. Much smaller than Canvas on
+// The panel under the macOS menu bar icon: a column of ordinary widgets. Much smaller than an overlay on
 // purpose: nothing here is edited, placed or persisted. The window is hidden rather than closed, so the
 // widgets are only mounted while it shows; that is what releases their sensors in between.
 import { useEffect, useState } from 'react';
+import './windowSetup';
 import { createTelemetryHub } from '../core/telemetry';
 import { startAllSources } from '../core/plugin';
 import { disposalScope } from '../core/disposalScope';
-import '../telemetry/source'; // side-effect: registers the built-in `system` source
 import { onAppQuitting } from '../bridge/appQuit';
 import { loadMenuBarConfig, openStudioFromMenuBar } from '../bridge/menubar';
 import { panelConfig, type MenuBarWidget } from '../core/menuBar';
-import { registerBuiltinPlugins } from './plugins';
 import { TelemetryHubContext } from './telemetryContext';
 import WidgetHost from './WidgetHost';
 import './MenuBarPanel.css';
-
-registerBuiltinPlugins();
 
 const isVisible = () => document.visibilityState === 'visible';
 

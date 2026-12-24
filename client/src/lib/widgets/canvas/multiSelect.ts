@@ -1,7 +1,7 @@
 // Pure helpers for the multi-select details pane (Figma-style common-properties editor). Given the
 // widgets in a selection, compute the config fields they ALL share (so an edit can apply to every
 // one) and whether their main-axis sizing agrees. ZERO React/DOM — co-located tests in
-// multiSelect.test.ts; the MultiInspector renders the result and the Canvas applies the bulk edits.
+// multiSelect.test.ts; the MultiInspector renders the result and the editor applies the bulk edits.
 
 import type { WidgetInstance } from '../../core/layout';
 import type { Length } from '../../core/layoutTree';

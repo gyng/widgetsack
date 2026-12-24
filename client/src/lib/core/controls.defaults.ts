@@ -33,7 +33,7 @@ const CONTROLS: Control[] = [
 	{
 		// Escape backs out: close an open context/overflow menu if one is up, else clear the selection.
 		// One control owns Escape (a second same-scope Escape binding would register as a conflict); the
-		// Canvas handler picks which action based on whether a menu is open.
+		// The editor picks which action based on whether a menu is open.
 		id: 'studio.closeMenu',
 		scope: 'studio',
 		group: 'edit',

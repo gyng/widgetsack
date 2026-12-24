@@ -1,4 +1,4 @@
-// The AI Provider plugin's slot for the StudioApi that Canvas hands every plugin's `studio`
+// The AI Provider plugin's slot for the StudioApi that Studio hands every plugin's `studio`
 // capability on studio mount (the generalized successor of the old layoutAssistantBridge). The
 // plugin's `studio(api)` hook stashes the api here; the (props-less) LlmSettings layout assistant
 // reads it through the free functions below. When no studio is mounted (overlay role / dev), the

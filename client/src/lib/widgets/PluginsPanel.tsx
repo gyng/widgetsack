@@ -1,7 +1,7 @@
 // The Plugins page: one row per plugin (name, live status) that opens in place to its settings, then
-// the installed packages. Which plugin is open stays Canvas state (it survives page switches).
+// the installed packages. Which plugin is open stays Studio state (it survives page switches).
 // Lazy-loaded like the other studio panels, so the overlay never fetches it.
-import { useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 import { useStore } from '../../stores/createStore';
 import type { TelemetryHub } from '../core/telemetry';
 import { statusDotFrom, type Plugin } from './plugin';
@@ -299,7 +299,9 @@ export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Pro
 						{Settings ? (
 							// A throwing panel degrades to an inline error, not a blank page.
 							<ErrorBoundary label={`${p.name} settings`}>
-								<Settings />
+								<Suspense fallback={<Note>Loading…</Note>}>
+									<Settings />
+								</Suspense>
 							</ErrorBoundary>
 						) : (
 							<PluginContents hub={hub} plugin={p} />

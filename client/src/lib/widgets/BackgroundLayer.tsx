@@ -1,5 +1,5 @@
 // Presentational atom: the full-monitor "wallpaper" effect rendered BEHIND every widget. Pure /
-// props-only (AGENTS.md §6) — no store, no Tauri, no sensor. The container (Canvas) decides whether
+// props-only (AGENTS.md §6) — no store, no Tauri, no sensor. The container (stage/useStageLook.ts) decides whether
 // to mount it (studio always previews; an overlay only when it sits below windows) and injects
 // `resolveSrc` to turn a wallpapers/ filename into an asset URL (image/video). Color/web use the
 // spec's `src` verbatim.

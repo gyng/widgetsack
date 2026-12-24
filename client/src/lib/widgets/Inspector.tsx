@@ -1,5 +1,5 @@
 // The properties column: the selected widget, group or container, its own settings first and everything
-// else in sections. Emits `LayoutOp`s; all state and persistence live in Canvas. The parts are in
+// else in sections. Emits `LayoutOp`s; all state and persistence live in the editor. The parts are in
 // lib/studio/properties/. With `pane="add"` it shows the widget catalog instead.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
@@ -82,7 +82,7 @@ type Props = {
 	// silent no-op. Falls back to a plain `deleteDef` op when not provided (e.g. the overlay).
 	onDeleteDef?: (defId: string, name: string) => void;
 	// Jump to the widget designer's read-only preview of a built-in template (the preview buttons in the
-	// Templates palette). Supplied by the studio Canvas (useDefEditor.previewTemplate); absent on an
+	// Templates palette). Supplied by the studio editor (useDefEditor.previewTemplate); absent on an
 	// overlay, where there is no designer to jump to.
 	onPreviewTemplate?: (templateId: string) => void;
 	// The full selected node (Leaf or Container), for the "Data" tab's JSON/YAML representation — a
@@ -90,7 +90,7 @@ type Props = {
 	node?: LayoutNode | null;
 	// Copy helper supplied by the container (keeps the Tauri clipboard adapter out of this component).
 	onCopy?: (text: string) => void;
-	// Sticky add target (Canvas state): the container new palette widgets land in, set by "＋ Add into
+	// Sticky add target (editor state): the container new palette widgets land in, set by "＋ Add into
 	// this container" on a selected container. The palette header shows a chip naming it (with a ✕
 	// that clears it). `addTargetLabel` is the friendly name; absent → the id.
 	addTarget?: string | null;

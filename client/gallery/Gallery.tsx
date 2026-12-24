@@ -6,7 +6,7 @@
 
 import { useEffect, type CSSProperties } from 'react';
 // Register the plugin widgets (HA, now-playing, MQTT, stocks/Ticker — deliberately not the AI
-// Provider) so they appear in the gallery, exactly as Canvas.tsx does in the app via
+// Provider) so they appear in the gallery, exactly as widgets/windowSetup.ts does in the app via
 // registerBuiltinPlugins(). Must run before paletteItems().
 import { registerHomeAssistantPlugin } from '../src/lib/widgets/plugins/home-assistant';
 import { registerNowPlayingPlugin } from '../src/lib/widgets/plugins/now-playing';

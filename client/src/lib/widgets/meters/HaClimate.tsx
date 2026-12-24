@@ -1,7 +1,7 @@
 // Interactive HA meter (molecule): a climate / A-C readout (current → target setpoint) with
 // controls — ± setpoint nudge for single-setpoint thermostats, a tap-to-cycle HVAC mode button
 // (off/cool/heat/…), and an A/C fan-mode selector (auto/low/high). Reads from the entity's JSON
-// attributes (binds: 'json'); each control emits onControl that WidgetHost bubbles to Canvas
+// attributes (binds: 'json'); each control emits onControl that WidgetHost bubbles to stage/control.ts
 // (ha_call_service). Range (high/low) thermostats display the setpoint read-only. Prop-only,
 // token-themeable (AGENTS.md §6); service_data is built by the pure core/haControls helpers.
 import { useEffect, useState } from 'react';

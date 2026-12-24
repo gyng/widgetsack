@@ -5,8 +5,7 @@ import type { Picture } from '../../core/effectScene';
 import type { GpuLimits } from '../../core/gpuLimits';
 import type { TraceKind } from '../../core/traceScene';
 import { currentWindowLabel } from '../../bridge/studioWindow';
-import { Action, Note } from '../../studio/kit';
-import { blockUnfinishedTrial, retryEffect, useEffectProblem } from './effectState';
+import { blockUnfinishedTrial, useEffectProblem } from './effectState';
 
 const TraceLayer = lazy(() => import('./TraceLayer'));
 const EffectLayer = lazy(() => import('./EffectLayer'));
@@ -30,7 +29,8 @@ type Props = GpuView & {
 };
 
 /** What its trouble is filed under. */
-const idOf = (view: GpuView): string => (view.kind === 'custom' ? view.effect.hash : view.kind);
+export const idOf = (view: GpuView): string =>
+	view.kind === 'custom' ? view.effect.hash : view.kind;
 
 export default function GpuLayer({ solid, ...view }: Props) {
 	const id = idOf(view);
@@ -50,18 +50,5 @@ export default function GpuLayer({ solid, ...view }: Props) {
 				<TraceLayer key={id} kind={view.kind} limits={view.limits} />
 			)}
 		</Suspense>
-	);
-}
-
-/** Says why the theme's effect is off, and lets the user try it again. */
-export function EffectNote({ view }: { view: GpuView }) {
-	const id = idOf(view);
-	const problem = useEffectProblem(id);
-	if (!problem) return null;
-	return (
-		<div className="st-effect-off">
-			<Note tone="error">This theme’s effect is off. {problem}</Note>
-			<Action onClick={() => retryEffect(id)}>Try again</Action>
-		</div>
 	);
 }

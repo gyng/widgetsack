@@ -24,7 +24,7 @@ export type PreviewShape =
 	// An insertion line — where an add-beside sibling (or an add-inside append) will land.
 	| { kind: 'bar'; rect: Rect; axis: 'row' | 'col' };
 
-// An empty grid placeholder cell (Canvas's gridPlaceholders), used as the split/add target when the
+// An empty grid placeholder cell (the editor's gridPlaceholders), used as the split/add target when the
 // menu was opened from an empty cell (op carries its index).
 export type PreviewCell = { gridId: string; index: number; rect: Rect };
 
@@ -71,8 +71,8 @@ function afterBar(box: Rect, axis: 'row' | 'col'): PreviewShape {
 /**
  * Compute the ghost shapes for a previewable op, or `[]` when nothing can be drawn (op isn't
  * previewable, or its target box hasn't been measured yet).
- * @param boxes  measured world-coord box per node id (Canvas's combinedSolved).
- * @param cells  empty grid placeholders (Canvas's gridPlaceholders) — the target for a cell-scoped op.
+ * @param boxes  measured world-coord box per node id (the editor's combinedSolved).
+ * @param cells  empty grid placeholders (the editor's gridPlaceholders) — the target for a cell-scoped op.
  * @param workArea  the stage work area, used as the root container's box (root isn't always measured).
  */
 export function buildMenuPreview(

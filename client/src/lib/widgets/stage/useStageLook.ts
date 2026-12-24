@@ -1,0 +1,118 @@
+// How a stage looks: one stylesheet from the theme, the token overrides and every widget's own CSS, the
+// fonts it names, the wallpaper, and the GPU layer behind the widgets.
+import { useEffect, useMemo } from 'react';
+import type { BackgroundSpec, Library, MonitorLayout } from '../../core/layoutTree';
+import { DEFAULT_THEME_CSS } from '../../core/builtinThemes';
+import { readEffect, type Effect } from '../../core/effect';
+import { pictureFor, type Picture } from '../../core/effectScene';
+import { assembleStyles } from '../../core/style';
+import { composeTheme } from '../../core/themeOptions';
+import { extractFontFamilies, tokensToCss } from '../../core/tokens';
+import { shaderOf } from '../../core/traceScene';
+import { ensureFont } from '../../bridge/fonts';
+import { useDesktopPicture } from '../canvas/useDesktopPicture';
+import { useWallpaper } from '../canvas/useWallpaper';
+import type { OverlayPrefs } from '../canvas/overlayPrefs';
+import type { GpuView } from '../shader/GpuLayer';
+
+type Options = {
+	monitor: MonitorLayout;
+	library: Library | undefined;
+	selectedTheme: string;
+	themeCss: string;
+	tokenOverrides: Record<string, string>;
+	prefs: Pick<OverlayPrefs, 'gpuFps' | 'gpuScale'>;
+	/** False on an overlay above other windows, where a full background would cover the user's apps. */
+	showBackground: boolean;
+	/** The theme editor is open: draw its draft instead of the theme's own effect, if it has one. */
+	trial?: { effect: Effect | null };
+};
+
+export type StageLook = {
+	/** Everything the stage's one <style> holds. */
+	styleCss: string;
+	/** The selected theme with the simple options (font, colors, style) applied. */
+	composedTheme: string;
+	/** The wallpaper to show, if any. */
+	background: BackgroundSpec | undefined;
+	/** wallpapers/ filename → asset URL ('' until resolved). */
+	resolveWallpaper: (name: string) => string;
+	gpu: GpuView | null;
+	/** What an effect falls on: null = none can be read, undefined = not known yet. */
+	picture: Picture | null | undefined;
+};
+
+export function useStageLook({
+	monitor,
+	library,
+	selectedTheme,
+	themeCss,
+	tokenOverrides,
+	prefs: { gpuFps, gpuScale },
+	showBackground,
+	trial
+}: Options): StageLook {
+	const tokenCss = useMemo(
+		() => (Object.keys(tokenOverrides).length ? tokensToCss(tokenOverrides) : ''),
+		[tokenOverrides]
+	);
+	const composedTheme = useMemo(
+		() => composeTheme(selectedTheme, selectedTheme ? themeCss : DEFAULT_THEME_CSS, tokenOverrides),
+		[selectedTheme, themeCss, tokenOverrides]
+	);
+	const styleCss = useMemo(
+		() =>
+			assembleStyles({
+				// Inject the DEFAULT_TOKENS :root base so the token vocabulary is the real runtime source
+				// of truth — meters resolve bare var(--np-*) to a defined value, and the theme + overrides
+				// (appended after) still win via the cascade.
+				// The token overrides go separately so a broken theme (dropped) can't take them with it.
+				themeCss: composedTheme,
+				tokenCss,
+				library,
+				monitor,
+				includeDefaults: true,
+				// Widget/def CSS that would escape its scope wrapper (unbalanced braces) is dropped by
+				// assembleStyles; say so, or a sack's CSS silently does nothing.
+				onRejectCss: (sel, reason) => console.warn(`[style] dropped css for ${sel}: ${reason}`)
+			}),
+		[composedTheme, tokenCss, library, monitor]
+	);
+	// Load every font family named ANYWHERE in the assembled stylesheet — the font tokens AND any
+	// font-family set by raw theme/def/instance CSS — so a themed font actually @font-faces instead of
+	// silently rendering as a fallback. ensureFont is idempotent, so re-scanning on each change is cheap.
+	useEffect(() => {
+		for (const family of extractFontFamilies(styleCss)) ensureFont(family);
+	}, [styleCss]);
+
+	const { background } = monitor;
+	const resolveWallpaper = useWallpaper(background);
+	const { shader, own } = useMemo(() => {
+		const css = `${composedTheme}\n${tokenCss}`;
+		return { shader: shaderOf(css), own: readEffect(css) };
+	}, [composedTheme, tokenCss]);
+	const effect = trial?.effect ?? own;
+	const desktop = useDesktopPicture(showBackground && (!!effect || !!trial));
+	const picture = useMemo(
+		() => pictureFor(background, resolveWallpaper, desktop),
+		[background, resolveWallpaper, desktop]
+	);
+	const gpu = useMemo((): GpuView | null => {
+		const limits = { fps: gpuFps, scale: gpuScale };
+		// Like the background, an effect would cover the user's apps when the widgets are on top.
+		if (effect) return showBackground ? { kind: 'custom', effect, limits, picture } : null;
+		return shader && shader !== 'custom' ? { kind: shader, limits } : null;
+	}, [effect, gpuFps, gpuScale, picture, shader, showBackground]);
+
+	return useMemo(
+		() => ({
+			styleCss,
+			composedTheme,
+			background: showBackground ? background : undefined,
+			resolveWallpaper,
+			gpu,
+			picture
+		}),
+		[styleCss, composedTheme, showBackground, background, resolveWallpaper, gpu, picture]
+	);
+}

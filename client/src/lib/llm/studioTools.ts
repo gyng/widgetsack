@@ -1,4 +1,4 @@
-// The MCP tools Studio answers, on top of a few editor actions the Canvas supplies. Their names and
+// The MCP tools Studio answers, on top of a few editor actions Studio supplies (studio/useAgentStudio.ts). Their names and
 // inputs are listed for agents in widgetsack/src/mcp/tools.json.
 import { didYouMean } from '../core/closest';
 import type { WidgetDef } from '../core/layoutTree';

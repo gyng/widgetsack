@@ -52,7 +52,7 @@ it('a delayed desktop enable cannot overwrite a newer layer selection', async ()
 it('windowed debug unregisters the desktop layer and restores normal window behavior', async () => {
 	fixture.invoke.mockResolvedValue('applied');
 	const { applyOverlayLayer, applyOverlayPresentation } = await import('./overlay');
-	const { overlayPresentation } = await import('./widgets/canvas/overlayPresentation');
+	const { overlayPresentation } = await import('./widgets/overlay/overlayPresentation');
 	await applyOverlayLayer('desktop');
 	await applyOverlayPresentation(
 		overlayPresentation({ windowed: true, layer: 'desktop', editMode: false }),

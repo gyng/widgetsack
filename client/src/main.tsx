@@ -3,7 +3,7 @@ import './styles.css';
 import './fonts.css';
 import App from './App';
 
-// NOTE: deliberately NOT wrapped in <React.StrictMode>. The Canvas init runs non-idempotent Tauri
+// NOTE: deliberately NOT wrapped in <React.StrictMode>. Each window's init runs non-idempotent Tauri
 // side-effects (window sizing, overlay reconcile, listen() registration, source startup) and
 // StrictMode double-invokes effects in dev, which would double-spawn overlays/listeners. Re-enable
 // once every effect is proven cleanup-correct (see the migration notes).

@@ -1,6 +1,6 @@
 // Interactive HA meter (molecule): a light toggle + an optional brightness slider for dimmable
 // lights. Reads on/off + brightness/capabilities from the entity's JSON state (binds: 'json'); a
-// click/slide calls the `onControl` callback that WidgetHost bubbles to Canvas, which makes the
+// click/slide calls the `onControl` callback that WidgetHost bubbles to stage/control.ts, which makes the
 // Tauri `ha_call_service` call. The meter stays prop-only and Tauri-free (AGENTS.md §6); the
 // service_data is built by the pure core/haControls helpers. Catches clicks via `interactive: true`.
 import {

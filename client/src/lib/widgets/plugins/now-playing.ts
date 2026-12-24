@@ -6,10 +6,10 @@
 // `media` control-action handler. The default LOOK ships as the instance's editable css
 // (NOWPLAYING_DEFAULT_CSS, kept in core/widget so layout templates can seed it too).
 
+import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
 import { NOWPLAYING_DEFAULT_CSS } from '../../core/widget';
 import NowPlayingHost from '../NowPlayingHost';
-import NowPlayingSettings from './NowPlayingSettings';
 import { npSource } from '../../components/NowPlaying/np-source';
 import { mediaControl } from '../../components/NowPlaying/source';
 import { asMeter } from '../registry';
@@ -63,5 +63,5 @@ export const registerNowPlayingPlugin = (): void =>
 			}
 		],
 		sources: [npSource],
-		settings: NowPlayingSettings
+		settings: lazy(() => import('./NowPlayingSettings'))
 	});

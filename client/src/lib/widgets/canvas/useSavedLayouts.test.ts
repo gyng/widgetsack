@@ -40,7 +40,6 @@ function setup(opts: Opts = {}) {
 	const monitorRef = { current: opts.monitor ?? monitorWith() } as React.RefObject<MonitorLayout>;
 	const hook = renderHook(() =>
 		useSavedLayouts({
-			studio: true,
 			navSection: opts.navSection ?? 'sacks',
 			editingDefId: opts.editingDefId ?? null,
 			monitorRef,

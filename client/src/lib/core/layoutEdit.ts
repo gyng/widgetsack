@@ -11,6 +11,7 @@ import {
 	type LayoutNode,
 	type Leaf,
 	type Library,
+	type MonitorLayout,
 	type Rect,
 	isContainer,
 	isGroup,
@@ -226,7 +227,7 @@ export function groupContents(g: Group, library?: Library): LayoutNode | null {
  * Ungroup the flow group leaf `groupId`: replace it with a fresh-id clone of its concrete child
  * (the def's child when `groupId` references one, else the inline child). A no-op clone
  * when `groupId` isn't a group leaf; the group is removed if it has no resolvable child.
- * Pure (Phase 6a). Floating groups are ungrouped by the Canvas (placement-specific).
+ * Pure (Phase 6a). Floating groups are ungrouped by the editor (placement-specific).
  */
 export function ungroupNode(root: Container, groupId: string, library?: Library): Container {
 	const node = findNode(root, groupId);
@@ -270,7 +271,7 @@ export type Drop = {
  * Dropping into an OCCUPIED grid cell's interior (the central region) targets that cell, so
  * widgets can share it (pair with the cell's `overlap` to layer them) instead of only inserting
  * before/after. A cell that's a container → drop into it; a cell that's a bare leaf → `merge`
- * (the Canvas wraps it + the dropped node into a new cell). Near the cell edges this returns null
+ * (the editor wraps it + the dropped node into a new cell). Near the cell edges this returns null
  * and the caller falls back to before/after. Pure; needs the grid box from the solver.
  */
 function gridCellInteriorDrop(
@@ -319,7 +320,7 @@ function gridCellInteriorDrop(
  * Where a drag would land in the flow tree, by hit-testing the dragged point against the
  * SOLVED rects of the flow leaves (skipping the one being dragged). Returns the target
  * parent + insertion index (already excluding the dragged node, so it feeds straight into
- * `moveNode`), or null when the point isn't over any flow leaf (the Canvas treats null as
+ * `moveNode`), or null when the point isn't over any flow leaf (the editor treats null as
  * "float"). Insertion side is the near half along the parent's main axis (col → y, else x).
  * Pure (Phase 5e).
  */
@@ -383,4 +384,30 @@ export function dropTarget(
 
 export function contains(r: Rect | undefined, p: { x: number; y: number }): boolean {
 	return !!r && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+}
+
+/** Move floating widgets and groups by (dx, dy). The same layout when none of `ids` floats. */
+export function moveFloating(
+	monitor: MonitorLayout,
+	ids: readonly string[],
+	dx: number,
+	dy: number
+): MonitorLayout {
+	const moves = (l: Leaf) => ids.includes(l.id);
+	if ((dx === 0 && dy === 0) || !monitor.floating.some(moves)) return monitor;
+	const floating = monitor.floating.map((l): Leaf => {
+		if (!moves(l)) return l;
+		if (!isGroup(l.unit)) {
+			const { rect } = l.unit;
+			return { ...l, unit: { ...l.unit, rect: { ...rect, x: rect.x + dx, y: rect.y + dy } } };
+		}
+		// A group that was never moved has no position yet: it sits in the corner.
+		const { x, y } = l.unit.config ?? {};
+		const from = (v: unknown) => (typeof v === 'number' ? v : 0);
+		return {
+			...l,
+			unit: { ...l.unit, config: { ...l.unit.config, x: from(x) + dx, y: from(y) + dy } }
+		};
+	});
+	return { ...monitor, floating };
 }

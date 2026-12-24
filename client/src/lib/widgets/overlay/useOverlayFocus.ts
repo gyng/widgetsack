@@ -8,8 +8,6 @@ import { useEffect, useState } from 'react';
 import { isTextEntry, overlayFocusPolicy, type FocusTarget } from './overlayPresentation';
 
 export type UseOverlayFocusArgs = {
-	/** False for the studio (never participates). */
-	enabled: boolean;
 	editMode: boolean;
 	windowed: boolean;
 	/** The window adapter (overlay.ts `setOverlayFocusable`). */
@@ -19,11 +17,10 @@ export type UseOverlayFocusArgs = {
 const asTarget = (t: EventTarget | null): FocusTarget | null =>
 	t instanceof HTMLElement ? (t as FocusTarget) : null;
 
-export function useOverlayFocus({ enabled, editMode, windowed, apply }: UseOverlayFocusArgs): void {
+export function useOverlayFocus({ editMode, windowed, apply }: UseOverlayFocusArgs): void {
 	const [textEntry, setTextEntry] = useState(false);
 
 	useEffect(() => {
-		if (!enabled) return;
 		// pointerdown (not focusin): only a user PRESS may activate the overlay — a widget that
 		// autofocuses its input on mount must not pull activation from the foreground app.
 		const onPointerDown = (e: PointerEvent) => {
@@ -42,11 +39,10 @@ export function useOverlayFocus({ enabled, editMode, windowed, apply }: UseOverl
 			window.removeEventListener('blur', onBlur);
 			setTextEntry(false);
 		};
-	}, [enabled]);
+	}, []);
 
 	const { focusable, activate } = overlayFocusPolicy({ windowed, editMode, textEntry });
 	useEffect(() => {
-		if (!enabled) return;
 		void apply(focusable, activate);
-	}, [enabled, focusable, activate, apply]);
+	}, [focusable, activate, apply]);
 }

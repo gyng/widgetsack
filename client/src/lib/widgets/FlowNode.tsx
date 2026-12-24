@@ -8,7 +8,7 @@
 // group leaf id + '/'. If these drift, the measured map mis-keys and every consumer silently misses
 // (FlowNode.test.tsx guards this against collectRenderables/collectContainerRects).
 //
-// `renderLeaf` is injected so Canvas owns the WidgetHost wiring (sensor subscription, drag, etc.);
+// `renderLeaf` is injected so the Stage owns the WidgetHost wiring (sensor subscription, drag, etc.);
 // FlowNode stays a thin structural+style shell.
 
 import type { CSSProperties, ReactNode } from 'react';

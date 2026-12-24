@@ -1,8 +1,8 @@
-// Presets (saved layout slots, extracted from Canvas): name the current monitor's arrangement,
+// Presets (saved layout slots): name the current monitor's arrangement,
 // load one back (one undoable commit), delete a slot. Pure pack/unpack lives in core/savedLayout;
 // this hook owns the layouts/ file I/O + the outcome line the Presets panel shows. The preset name
 // arrives from the panel's inline field (no prompt()); only the destructive/overwriting steps keep
-// a confirm(). Reads the live monitor via the Canvas's monitorRef so a save mid-render captures the
+// a confirm(). Reads the live monitor via the editor's monitorRef so a save mid-render captures the
 // committed tree, not a stale closure.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MonitorLayout } from '../../core/layoutTree';
@@ -12,7 +12,6 @@ import type { SectionId } from './studioSections';
 import type { EditorModel } from './useEditorModel';
 
 type Deps = {
-	studio: boolean;
 	navSection: SectionId;
 	editingDefId: string | null;
 	monitorRef: React.RefObject<MonitorLayout>;
@@ -36,7 +35,6 @@ export type SavedLayouts = {
 const FINISH_EDITING = 'Finish editing the current custom widget (Done) before ';
 
 export function useSavedLayouts({
-	studio,
 	navSection,
 	editingDefId,
 	monitorRef,
@@ -54,8 +52,8 @@ export function useSavedLayouts({
 
 	// Load the saved layout names when the Presets section opens.
 	useEffect(() => {
-		if (studio && navSection === 'sacks') listLayouts().then(setLayoutNames);
-	}, [studio, navSection]);
+		if (navSection === 'sacks') listLayouts().then(setLayoutNames);
+	}, [navSection]);
 
 	const saveCurrentLayout = useCallback(
 		async (rawName: string) => {

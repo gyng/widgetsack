@@ -36,7 +36,7 @@ type Props = {
 	caps?: MediaCaps | null;
 	label?: string;
 	showArt?: boolean;
-	// Transport buttons bubble a media control up; WidgetHost adds the widget identity and Canvas
+	// Transport buttons bubble a media control up; WidgetHost adds the widget identity and stage/control.ts
 	// makes the Tauri `media_control` call (the meter stays prop-only / Tauri-free, AGENTS.md §6).
 	onControl?: (e: { domain: string; service: string; data?: Record<string, unknown> }) => void;
 };

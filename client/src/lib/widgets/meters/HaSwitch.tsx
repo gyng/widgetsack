@@ -1,5 +1,5 @@
 // Interactive HA meter (molecule): a switch toggle (on/off). Reads state from the entity JSON
-// (binds: 'json'); a tap emits onControl (switch.toggle), which Canvas turns into ha_call_service.
+// (binds: 'json'); a tap emits onControl (switch.toggle), which stage/control.ts turns into ha_call_service.
 // Prop-only + Tauri-free (AGENTS.md §6).
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';

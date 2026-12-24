@@ -3,9 +3,7 @@
 // the widget and corner/edge handles resize it (canvas/useWidgetDrag.ts).
 import {
 	memo,
-	useLayoutEffect,
 	useMemo,
-	useRef,
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,
 	type MouseEvent as ReactMouseEvent
@@ -61,13 +59,9 @@ type Props = {
 		service: string;
 		data?: Record<string, unknown>;
 	}) => void;
-	// Report hover enter/leave (selectId) so the Canvas can cross-highlight the Outline row.
+	// Report hover enter/leave (selectId) so an editor can cross-highlight the Outline row.
 	onHover?: (id: string | null) => void;
-	// Content-fit sizing: render the box at its natural (max-content) size instead of the solved rect,
-	// and report the measured size up so the solver can lay out siblings against it (basis 'content').
-	contentSize?: boolean;
-	onMeasure?: (id: string, size: { w: number; h: number }) => void;
-	// Whether to swallow this context menu: it follows a right-button drag. Armed by the Canvas, as
+	// Whether to swallow this context menu: it follows a right-button drag. Armed by the editor, as
 	// Chromium fires it on whatever is under the pointer, which may not be this widget.
 	suppressContextMenu?: () => boolean;
 } & DragCallbacks;
@@ -99,37 +93,11 @@ function WidgetHost({
 	onControl,
 	onHover,
 	onSuppressContextMenu,
-	suppressContextMenu,
-	contentSize = false,
-	onMeasure
+	suppressContextMenu
 }: Props) {
 	const rect = rectProp ?? instance.rect;
 	const selectId = selectIdProp ?? instance.id;
 	const domId = domIdProp ?? instance.id;
-
-	// Content-fit: observe the box's rendered size and report it (deduped) so the solver can size the
-	// flow around it. Guarded for ResizeObserver (absent in the test DOM). Measured at natural size
-	// because the box renders width/height:max-content in this mode (see the style below).
-	const boxRef = useRef<HTMLDivElement | null>(null);
-	const lastMeasured = useRef<{ w: number; h: number } | null>(null);
-	useLayoutEffect(() => {
-		if (!contentSize || !onMeasure || typeof ResizeObserver === 'undefined') return;
-		const el = boxRef.current;
-		/* v8 ignore next -- the layout effect runs only after the host div ref has attached. */
-		if (!el) return;
-		const report = () => {
-			const w = Math.round(el.offsetWidth);
-			const h = Math.round(el.offsetHeight);
-			const last = lastMeasured.current;
-			if (last && last.w === w && last.h === h) return; // dedupe → no solve churn
-			lastMeasured.current = { w, h };
-			onMeasure(domId, { w, h });
-		};
-		report();
-		const ro = new ResizeObserver(report);
-		ro.observe(el);
-		return () => ro.disconnect();
-	}, [contentSize, onMeasure, domId]);
 
 	// A sentinel id keeps the hook valid for self-sourcing widgets (no sensor).
 	const sensorState = useSensor(hub, instance.sensor ?? '__none__');
@@ -220,7 +188,7 @@ function WidgetHost({
 	});
 
 	// A plugin widget (e.g. an HA light) asks to actuate; the host adds its identity and bubbles up —
-	// the side-effecting Tauri call lives in the container (Canvas), not here (AGENTS.md §5/§6).
+	// the side-effecting Tauri call starts in stage/control.ts, not here (AGENTS.md §5/§6).
 	const handleControl = (e: { domain: string; service: string; data?: Record<string, unknown> }) =>
 		onControl?.({ id: instance.id, sensor: instance.sensor, ...e });
 
@@ -239,7 +207,7 @@ function WidgetHost({
 
 	// Keyboard access to the edit overlay: it is a real button — the widget's ONE tab stop — so
 	// Enter/Space select the widget the way a click does. (Move/resize stay pointer-only; Arrow nudges
-	// are the Canvas's global keyboard control once selected; the resize handles are tab stops only
+	// are the editor's global keyboard control once selected; the resize handles are tab stops only
 	// while the widget is selected, so tabbing across the stage is one stop per widget.)
 	const handleOverlayKey = (e: ReactKeyboardEvent) => {
 		if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -263,7 +231,6 @@ function WidgetHost({
 
 	return (
 		<div
-			ref={boxRef}
 			className={cls.join(' ')}
 			data-presentation={instance.tokens?.['--np-presentation-mode']}
 			style={
@@ -280,10 +247,8 @@ function WidgetHost({
 							...handleSize,
 							left: `${rect.x}px`,
 							top: `${rect.y}px`,
-							// Content-fit: let the box shrink-wrap its content (and report that size); otherwise
-							// use the solved rect (which for a 'content' leaf already equals the measured size).
-							width: contentSize ? 'max-content' : `${rect.w}px`,
-							height: contentSize ? 'max-content' : `${rect.h}px`,
+							width: `${rect.w}px`,
+							height: `${rect.h}px`,
 							transform: `translate(${ghost.dx}px, ${ghost.dy}px)`
 						}
 			}
@@ -361,8 +326,8 @@ function WidgetHost({
 	);
 }
 
-// Memoized: Canvas owns ALL editor state, so any selection/hover/drag/menu tick re-renders Canvas.
+// Memoized: the window owns ALL editor state, so any selection/hover/drag/menu tick re-renders the Stage.
 // Without this every WidgetHost (and its sensor/formula machinery) reconciles on each interaction.
-// The render-affecting props are primitives/stable refs and Canvas useCallback's the callbacks, so
+// The render-affecting props are primitives/stable refs and the editors useCallback's the callbacks, so
 // this memoizes cleanly — the single highest-leverage perf win in the studio tree.
 export default memo(WidgetHost);

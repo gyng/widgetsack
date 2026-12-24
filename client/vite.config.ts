@@ -126,10 +126,15 @@ export default defineConfig({
 				'src/App.tsx',
 				'src/lib/devMock.ts',
 				// e2e-driven (Playwright)
-				'src/lib/widgets/Canvas.tsx',
-				// Extracted Canvas orchestration retains the same Playwright coverage boundary.
-				'src/lib/widgets/canvas/useCanvasDrag.ts',
-				'src/lib/widgets/canvas/useLayoutSession.ts',
+				'src/lib/widgets/overlay/{Overlay,OverlayEditor}.tsx',
+				'src/lib/widgets/overlay/{useOverlayInit,useOverlayWindow}.ts',
+				'src/lib/widgets/stage/{Stage.tsx,useStageLayout.ts,useStageLook.ts}',
+				'src/lib/studio/{Studio,StudioFrame,StudioPages,StudioStageLayer,StudioDialogs,LeftColumn}.tsx',
+				'src/lib/studio/{useAgentStudio,useCatalogDrop}.ts',
+				// What the two editors share, behind the same Playwright coverage boundary.
+				'src/lib/widgets/canvas/{ContextMenu,PropertiesPanel,DefBanner,LayoutReadStatus}.tsx',
+				'src/lib/widgets/canvas/{useStageEditor,useJustAdded,useCanvasDrag}.ts',
+				'src/lib/widgets/canvas/{useLayoutSession,useLayoutDocument,useLayoutDraft}.ts',
 				// DOM-measurement glue: reads getBoundingClientRect off every [data-id] + reacts to
 				// Resize/MutationObserver (happy-dom returns zero rects). Its pure seam screenRectToLayout
 				// is unit-tested in core/measureMath.test.ts; the rest is runtime/e2e only.

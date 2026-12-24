@@ -2,9 +2,9 @@
 // count), and a self-sourcing RSS widget. Calling `registerRssPlugin()` (via plugins/index.ts)
 // registers the source + the settings panel + the `rss` widget type.
 
+import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
 import { rssSource } from './rss-source';
-import RssSettings from './RssSettings';
 import Rss from '../meters/Rss';
 import { asMeter } from '../registry';
 
@@ -15,7 +15,7 @@ export const registerRssPlugin = (): void =>
 		description:
 			'Headlines from any public RSS / Atom feed. Set the feed URL in this panel, then drop an RSS widget.',
 		sources: [rssSource],
-		settings: RssSettings,
+		settings: lazy(() => import('./RssSettings')),
 		statusSensor: 'rss.status',
 		widgets: [
 			{

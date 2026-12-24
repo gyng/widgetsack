@@ -1,4 +1,4 @@
-// Shared types for the Canvas editor model (the reducer + persistence hooks). The editor state
+// Shared types for the editor model (the reducer + persistence hooks). The editor state
 // is the snapshot-relevant slice of the old Canvas.svelte component locals (monitor / library /
 // selection / theme / tokens / def-edit / undo-redo / manual-save baseline). Everything else
 // (drag/marquee/pan bookkeeping, measured stage size, zoom) lives in refs/hooks, not here —
@@ -62,7 +62,7 @@ export type EditorState = {
 	// Cleared automatically when the container leaves the tree. Optional so the many op-level test
 	// fixtures needn't spell it out (absent ⇒ none).
 	addTarget?: string | null;
-	// The node the last add op created (widget or group), so the Canvas can flash it — an add that
+	// The node the last add op created (widget or group), so the editor can flash it — an add that
 	// lands off-screen or under another widget otherwise reads as a no-op. `pan` = also bring it into
 	// view (palette clicks / template inserts); a pointer-placed drop (addWidgetAt) sets it false so
 	// the stage never jumps out from under the cursor.

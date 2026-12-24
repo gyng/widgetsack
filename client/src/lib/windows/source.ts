@@ -1,7 +1,7 @@
 // Window-presence source (outer ring / Tauri adapter): polls the existing `list_windows` command and
 // feeds the open-window list into the telemetry hub as the WINDOWS_SENSOR json sensor, so appOpen
-// conditional containers re-evaluate reactively. Overlay-only and demand-gated: Canvas starts it only
-// when the passive overlay actually has an `appOpen` condition (see useConditionHidden / Canvas).
+// conditional containers re-evaluate reactively. Overlay-only and demand-gated: useStageLayout starts it only
+// when the passive overlay actually has an `appOpen` condition (see useConditionHidden).
 // EnumWindows is cheap but not free, so the cadence is coarse (~1.5s) — app open/close isn't latency
 // critical. Mirrors lib/telemetry/source.ts (a thin listen/poll → hub.ingest seam).
 import { listWindows } from '../overlay';

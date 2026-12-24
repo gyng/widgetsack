@@ -44,43 +44,38 @@ describe('usePaneSizes', () => {
 		return e as unknown as ReactPointerEvent;
 	};
 
-	it('overlay role uses defaults and emits no inline vars', () => {
-		const { result } = renderHook(() => usePaneSizes(false));
-		expect(result.current.vars).toEqual({});
-	});
-
-	it('studio role seeds from defaults and exposes inline CSS vars', () => {
-		const { result } = renderHook(() => usePaneSizes(true));
+	it('seeds from defaults and exposes inline CSS vars', () => {
+		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
 			'--rail-l': '264px',
 			'--rail-r': 'min(336px, max(280px, calc(100vw - var(--rail-l) - 400px)))'
 		});
 	});
 
-	it('studio role loads + clamps persisted sizes (ignoring bad fields)', () => {
+	it('loads + clamps persisted sizes (ignoring bad fields)', () => {
 		localStorage.setItem(
 			KEY,
 			JSON.stringify({ railL: 9999, railR: 'nope' }) // railL over max, railR wrong type
 		);
-		const { result } = renderHook(() => usePaneSizes(true));
+		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
 			'--rail-l': '520px', // clamped to max
 			'--rail-r': 'min(336px, max(280px, calc(100vw - var(--rail-l) - 400px)))' // non-number → default
 		});
 	});
 
-	it('studio role loads all-valid persisted numbers verbatim (within range)', () => {
+	it('loads all-valid persisted numbers verbatim (within range)', () => {
 		localStorage.setItem(KEY, JSON.stringify({ railL: 300, railR: 320 }));
-		const { result } = renderHook(() => usePaneSizes(true));
+		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
 			'--rail-l': '300px',
 			'--rail-r': 'min(320px, max(280px, calc(100vw - var(--rail-l) - 400px)))'
 		});
 	});
 
-	it('studio role falls back per-field when a number is missing/wrong type', () => {
+	it('falls back per-field when a number is missing/wrong type', () => {
 		localStorage.setItem(KEY, JSON.stringify({ railR: 300 })); // railL absent → default
-		const { result } = renderHook(() => usePaneSizes(true));
+		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
 			'--rail-l': '264px',
 			'--rail-r': 'min(300px, max(280px, calc(100vw - var(--rail-l) - 400px)))'
@@ -88,7 +83,7 @@ describe('usePaneSizes', () => {
 	});
 
 	it('a divider drag updates the matching var and persists on pointerup', () => {
-		const { result } = renderHook(() => usePaneSizes(true));
+		const { result } = renderHook(() => usePaneSizes());
 
 		act(() => result.current.startResize('left', reactDown(100)));
 		act(() => {
@@ -111,7 +106,7 @@ describe('usePaneSizes', () => {
 	});
 
 	it('the right rail grows as its divider moves left (-dx)', () => {
-		const { result } = renderHook(() => usePaneSizes(true));
+		const { result } = renderHook(() => usePaneSizes());
 		act(() => result.current.startResize('right', reactDown(200)));
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 150 })); // dx -50
@@ -123,7 +118,7 @@ describe('usePaneSizes', () => {
 	});
 
 	it('both edges resolve a start value', () => {
-		const { result } = renderHook(() => usePaneSizes(true));
+		const { result } = renderHook(() => usePaneSizes());
 		// Sanity: starting a resize on each edge does not throw and persists on release.
 		for (const edge of ['left', 'right'] as Edge[]) {
 			act(() => result.current.startResize(edge, reactDown(0)));

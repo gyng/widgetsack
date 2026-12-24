@@ -46,12 +46,12 @@ function load(): PaneSizes {
 }
 
 export type PaneSizing = {
-	vars: CSSProperties; // inline CSS custom properties for the `.canvas` root (studio only)
+	vars: CSSProperties; // inline CSS custom properties for the `.canvas` root
 	startResize: (edge: Edge, e: PointerEvent) => void;
 };
 
-export function usePaneSizes(studio: boolean): PaneSizing {
-	const [sizes, setSizes] = useState<PaneSizes>(() => (studio ? load() : PANE_DEFAULTS));
+export function usePaneSizes(): PaneSizing {
+	const [sizes, setSizes] = useState<PaneSizes>(load);
 	// Mirror the latest sizes for the pointer handlers (startResize / onUp read it later, off-render).
 	const sizesRef = useRef(sizes);
 	useEffect(() => {
@@ -75,12 +75,10 @@ export function usePaneSizes(studio: boolean): PaneSizing {
 		window.addEventListener('pointerup', onUp);
 	}, []);
 
-	const vars: CSSProperties = studio
-		? ({
-				'--rail-l': `${sizes.railL}px`,
-				'--rail-r': `min(${sizes.railR}px, max(280px, calc(100vw - var(--rail-l) - 400px)))`
-			} as CSSProperties)
-		: {};
+	const vars = {
+		'--rail-l': `${sizes.railL}px`,
+		'--rail-r': `min(${sizes.railR}px, max(280px, calc(100vw - var(--rail-l) - 400px)))`
+	} as CSSProperties;
 
 	return { vars, startResize };
 }

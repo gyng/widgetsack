@@ -14,7 +14,7 @@ Studio runs them:
 | File | Holds |
 | --- | --- |
 | `lib/llm/mcpStudioController.ts` | The request queue: claim, cancel, reply. |
-| `lib/llm/studioTools.ts` | The tools, over the `StudioActions` port that `Canvas.tsx` provides. |
+| `lib/llm/studioTools.ts` | The tools, over the `StudioActions` port that `lib/studio/useAgentStudio.ts` provides. |
 | `lib/core/studioOps.ts` | The edits: one table of fields per edit, validation and application. |
 | `lib/core/studioOutline.ts` | The short form of a layout that `studio_read` returns. |
 | `lib/core/studioCatalog.ts` | Search over widgets, templates, sensors and themes. |

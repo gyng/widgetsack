@@ -32,7 +32,7 @@ function deferred<T>() {
 	return { promise, resolve, reject };
 }
 
-function setup(opts: { studio?: boolean; selectedTheme?: string } = {}) {
+function setup(opts: { selectedTheme?: string } = {}) {
 	const dispatch = vi.fn() as unknown as EditorModel['dispatch'];
 	// Invoke the run callback like the real reducer does, so the `() => ({})` history-no-op patch
 	// arrows execute (they ignore the state arg, so passing none is safe).
@@ -40,11 +40,10 @@ function setup(opts: { studio?: boolean; selectedTheme?: string } = {}) {
 		run(undefined as never)
 	) as unknown as EditorModel['commitOp'];
 	const hook = renderHook(
-		(p: { studio: boolean; selectedTheme: string }) =>
-			useThemes({ studio: p.studio, selectedTheme: p.selectedTheme, dispatch, commitOp }),
+		(p: { selectedTheme: string }) =>
+			useThemes({ selectedTheme: p.selectedTheme, dispatch, commitOp }),
 		{
 			initialProps: {
-				studio: opts.studio ?? true,
 				selectedTheme: opts.selectedTheme ?? ''
 			}
 		}
@@ -116,7 +115,7 @@ describe('theme read failures', () => {
 
 describe('themeLabel', () => {
 	it('maps a built-in selection to its catalog name, blank to (default), and a user name verbatim', () => {
-		const { result } = setup({ studio: false });
+		const { result } = setup();
 		expect(result.current.themeLabel('builtin:nord')).toBe('Nord');
 		expect(result.current.themeLabel('')).toBe('Default');
 		expect(result.current.themeLabel('mytheme.css')).toBe('mytheme.css');
@@ -130,7 +129,7 @@ describe('the live CSS follows selectedTheme (undo/redo of a theme switch)', () 
 		const { result, rerender } = setup({ selectedTheme: 'builtin:nord' });
 		resolveThemeCss.mockClear();
 		// The reducer restored the previous theme (Ctrl+Z): only the prop changes.
-		rerender({ studio: true, selectedTheme: '' });
+		rerender({ selectedTheme: '' });
 		await waitFor(() => expect(result.current.themeCss).toBe('/*resolved*/'));
 		expect(resolveThemeCss).toHaveBeenCalledTimes(1);
 		expect(resolveThemeCss).toHaveBeenCalledWith('');
@@ -142,7 +141,7 @@ describe('the live CSS follows selectedTheme (undo/redo of a theme switch)', () 
 		resolveThemeCss.mockClear();
 		await act(async () => {
 			const done = result.current.setTheme('builtin:nord'); // writes the ref + resolves itself
-			rerender({ studio: true, selectedTheme: 'builtin:nord' }); // its dispatch lands (same batch)
+			rerender({ selectedTheme: 'builtin:nord' }); // its dispatch lands (same batch)
 			await done;
 		});
 		await waitFor(() => expect(result.current.themeCss).toBe('/*resolved*/'));
@@ -627,6 +626,7 @@ describe('deleteTheme', () => {
 	it('deleting the ACTIVE theme falls back to (default): dispatch setTheme "" + clears CSS', async () => {
 		vi.spyOn(window, 'confirm').mockReturnValue(true);
 		listThemes.mockResolvedValue([]);
+		resolveThemeCss.mockResolvedValue(''); // what (default) resolves to
 		const { result, dispatch, commitOp } = setup({ selectedTheme: 'mine' });
 		// themeRef tracks selectedTheme; deleting it must reset to default.
 		await act(async () => {
@@ -639,13 +639,13 @@ describe('deleteTheme', () => {
 });
 
 describe('per-user-theme swatches', () => {
-	it('parses a {bg,accent,fg} swatch for each theme once the list is set (studio only)', async () => {
+	it('parses a {bg,accent,fg} swatch for each theme once the list is set', async () => {
 		loadThemeCss.mockImplementation(async (name: string) =>
 			name === 'a'
 				? ':root{--ui-bg:#101010;--np-accent:#ff0000;--np-fg:#eeeeee}'
 				: ':root{--np-accent:#00ff00}'
 		);
-		const { result } = setup({ studio: true });
+		const { result } = setup();
 		act(() => result.current.setThemeList(['a', 'b']));
 		await waitFor(() => expect(Object.keys(result.current.userThemeSwatches)).toHaveLength(2));
 		expect(result.current.userThemeSwatches.a).toEqual({
@@ -659,18 +659,8 @@ describe('per-user-theme swatches', () => {
 
 	it('marks a theme that is always moving', async () => {
 		loadThemeCss.mockResolvedValue(':root { --np-shader: overdrive; }');
-		const { result } = setup({ studio: true });
+		const { result } = setup();
 		act(() => result.current.setThemeList(['a']));
 		await waitFor(() => expect(result.current.userThemeSwatches.a?.moves).toBe(true));
-	});
-
-	it('does not compute swatches outside the studio', async () => {
-		const { result } = setup({ studio: false });
-		act(() => result.current.setThemeList(['a']));
-		// Give any (suppressed) async effect a tick; loadThemeCss must not have been called for swatches.
-		await act(async () => {
-			await Promise.resolve();
-		});
-		expect(result.current.userThemeSwatches).toEqual({});
 	});
 });

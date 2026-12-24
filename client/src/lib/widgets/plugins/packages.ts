@@ -1,5 +1,5 @@
 // Third-party plugin packages — the orchestration half (the pure parse/validate lives in
-// core/pluginPackage.ts; the raw file I/O in packages-commands.ts). Canvas calls `initPackages()`
+// core/pluginPackage.ts; the raw file I/O in packages-commands.ts). each window calls `initPackages()`
 // once per window (both roles): discover `plugins/<id>/plugin.json`, parse every manifest
 // (failures become warn rows in the Plugins panel, like pluginLoadErrors), and apply the ENABLED
 // ones — register their templates as a named group in the Add palette / widget designer, inject
@@ -213,7 +213,7 @@ async function injectPackageTheme(d: Discovered): Promise<boolean> {
 // ---- sandboxed sensor sources (Phase 2) ----------------------------------------------------------
 // The poll loop itself lives in packages-source.ts; this module owns WHEN it runs: started by
 // applyPackage when a package is enabled AND its hosts fingerprint matches the stored network
-// consent, stopped on disable/remove/refresh. The hub arrives from Canvas via initPackages — the
+// consent, stopped on disable/remove/refresh. The hub arrives from the window via initPackages — the
 // loop ingests into THIS window's hub, exactly like the first-party sources.
 
 let hubRef: TelemetryHub | null = null;
@@ -256,7 +256,7 @@ function netConsented(d: Discovered): boolean {
 // with the manifest's label/unit) plus the implicit status sensor. Registered as a no-op-start
 // SensorSource purely so sourceCatalogEntries() — which reads the registry live — surfaces them
 // in the Inspector dropdown / Sensors browser; the poll loop's lifecycle is owned HERE (start on
-// enable+consent, stop on disable), not by the one-shot startAllSources at Canvas init.
+// enable+consent, stop on disable), not by the one-shot startAllSources at window init.
 function packageCatalog(m: PluginPackageManifest): SensorCatalogEntry[] {
 	const entries: SensorCatalogEntry[] = m.sensors.map((s) => ({
 		id: packageSensorId(m.id, s.id),
@@ -405,7 +405,7 @@ function onStorage(event: StorageEvent): void {
 
 let initialized = false;
 
-/** One-shot init per window (Canvas mount, both roles — idempotent like registerBuiltinPlugins).
+/** One-shot init per window (overlays and Studio — idempotent like registerBuiltinPlugins).
  * `hub` is this window's telemetry hub — package sources ingest into it (overlays poll too, so an
  * overlay-only widget bound to a package sensor works without the studio open). */
 export async function initPackages(hub: TelemetryHub): Promise<void> {

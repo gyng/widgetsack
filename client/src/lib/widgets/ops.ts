@@ -1,7 +1,7 @@
 import type { Presentation } from '../core/widgetPresentation';
 // The single editor-operation message both the Inspector and the Outline dispatch up to
-// the Canvas (which holds the layout state and applies it via core/layoutEdit). One
-// discriminated union keeps the wiring flat — Canvas has one `handleOp` switch.
+// the editor (which holds the layout state and applies it via core/layoutEdit). One
+// discriminated union keeps the wiring flat — the editor has one `handleOp` switch.
 
 import type {
 	AlignH,
@@ -103,7 +103,7 @@ export type LayoutOp =
 	// supplied node carries the new content (its id is coerced to `id` by the Inspector).
 	| { op: 'replaceNode'; id: string; node: LayoutNode }
 	// Multi-select align / distribute for FLOATING widgets (the MultiInspector's buttons + the
-	// multi-select context menu). `ids` are the selected floating widget ids; the Canvas looks up
+	// multi-select context menu). `ids` are the selected floating widget ids; the editor looks up
 	// their rects, runs core/align.ts alignRects / distributeRects, and patches the moved rects in
 	// ONE commit (one undo step). Ids that aren't floating widgets are ignored.
 	| { op: 'alignSelected'; ids: string[]; edge: AlignEdge }

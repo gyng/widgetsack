@@ -1,6 +1,6 @@
 // Where a widget dropped from the palette lands: centered on the drop point, snapped to the editor
 // grid so it aligns with everything else. Pure — unit-tested; the editor model uses it to position a
-// new floating widget (the drop's world coords come from the Canvas's toWorld transform).
+// new floating widget (the drop's world coords come from the editor's toWorld transform).
 export function dropPlacement(
 	size: { w: number; h: number },
 	x: number,

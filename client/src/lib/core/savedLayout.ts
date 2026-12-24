@@ -1,6 +1,6 @@
 // A saved layout PROFILE: ONE monitor's arrangement (root flow tree + floating widgets) the user
 // named in the studio so they can load it back later. Pure — no Tauri/DOM (overlay.ts does the file
-// I/O via the Rust list_layouts/read_layout/save_layout_as/delete_layout commands; the Canvas wires
+// I/O via the Rust list_layouts/read_layout/save_layout_as/delete_layout commands; the editor wires
 // save/load). Co-located vitest tests in savedLayout.test.ts.
 import { parseLayoutAny } from './migration';
 import type { MonitorLayout } from './layoutTree';

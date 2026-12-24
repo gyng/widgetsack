@@ -2,7 +2,7 @@ import { resolveProviderIcon } from '../core/providerIcons';
 import type { UsageProvider } from '../core/aiUsage';
 const assets = import.meta.glob<string>('../assets/provider-icons/*.svg', {
 	eager: true,
-	query: '?url',
+	query: '?url&no-inline', // 26 KB that few overlays use, so not in the script
 	import: 'default'
 });
 export default function ProviderIcon({ provider }: { provider: UsageProvider }) {

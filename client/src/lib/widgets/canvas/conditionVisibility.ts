@@ -1,6 +1,6 @@
 // Pure resolver for conditional-container visibility: walk the flow tree, find containers with a
 // `condition`, and (given the live window list + sensor values) compute which container ids are
-// currently HIDDEN. The React layer (Canvas) supplies the live ConditionContext and applies the set
+// currently HIDDEN. The React layer (useStageLayout) supplies the live ConditionContext and applies the set
 // as visibility:hidden in FlowNode. Kept pure + co-located-testable; no React/Tauri.
 
 import {

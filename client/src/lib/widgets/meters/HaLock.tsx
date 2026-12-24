@@ -1,6 +1,6 @@
 import Icon from '../Icon';
 // Interactive HA meter (molecule): a lock toggle. Reads locked/unlocked from the entity JSON
-// (binds: 'json'); a tap emits onControl (lock.lock / lock.unlock) which Canvas turns into
+// (binds: 'json'); a tap emits onControl (lock.lock / lock.unlock) which stage/control.ts turns into
 // ha_call_service. Prop-only (AGENTS.md §6).
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';

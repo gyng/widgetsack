@@ -3,7 +3,8 @@ import { expect, it, vi } from 'vitest';
 import { readEffect, writeEffect } from '../../core/effect';
 import { EFFECT_EXAMPLE } from '../../core/effectDocs';
 import { blockEffect } from './effectState';
-import GpuLayer, { EffectNote } from './GpuLayer';
+import EffectNote from '../../studio/pages/EffectNote';
+import GpuLayer from './GpuLayer';
 
 vi.mock('./TraceLayer', () => ({ default: ({ kind }: { kind: string }) => <i>trace {kind}</i> }));
 vi.mock('./EffectLayer', () => ({ default: () => <i>effect</i> }));

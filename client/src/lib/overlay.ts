@@ -36,7 +36,7 @@ import {
 	planOverlays
 } from './core/overlayPlan';
 import { readOverlayPrefs, type OverlayLayer } from './widgets/canvas/overlayPrefs';
-import type { OverlayPresentation } from './widgets/canvas/overlayPresentation';
+import type { OverlayPresentation } from './widgets/overlay/overlayPresentation';
 import { COMMANDS, EVENTS } from './bridge/contract';
 import { singleFlight } from './core/singleFlight';
 import { asyncCache } from './core/asyncCache';
@@ -274,7 +274,7 @@ export async function mainWindowExists(): Promise<boolean> {
 /** Re-create the primary MAIN window after `setMainWindowVisible(false)` tore it down to reclaim its
  * renderer. No-op when `main` already exists or the primary monitor's layout (`default`) is still
  * empty. Mirrors the static `main` config in tauri.conf.json; born hidden, it reveals itself once its
- * Canvas init runs `syncPrimaryOverlays` (or re-destroys if the primary is empty again). Callable from
+ * The overlay's init runs `syncPrimaryOverlays` (or re-destroys if the primary is empty again). Callable from
  * any surviving window — the studio calls it on close; Rust respawns `main` for external edits. */
 export async function recreateMain(): Promise<void> {
 	try {
@@ -308,7 +308,7 @@ export async function recreateMain(): Promise<void> {
 			shadow: false,
 			alwaysOnTop: layer === 'top',
 			// Seed the bottom flag for non-top layers (matches the static config) so a 'bottom'/'wallpaper'
-			// window doesn't flash on top before its Canvas reveal re-asserts the full layer.
+			// window doesn't flash on top before its own reveal re-asserts the full layer.
 			alwaysOnBottom: layer !== 'top',
 			skipTaskbar: true,
 			focus: false,
@@ -451,7 +451,7 @@ async function fitWindowToMonitor(
  * wrong display. Falls back to the current monitor if the primary can't be resolved.
  *
  * Fit only: the window's presentation (decorations, click-through, z-order — which depend on edit
- * mode and the windowed-debug pref) is owned by Canvas's presentation effect and re-applied by the
+ * mode and the windowed-debug pref) is owned by useOverlayWindow's presentation effect and re-applied by the
  * refit driver (useStudioInit) after every fit; forcing it here turned an edit-mode overlay
  * click-through and a windowed-debug window borderless on every topology tick. The one exception
  * is borderless/shadow-less in normal mode, re-asserted right after the resize because setSize can
@@ -473,7 +473,7 @@ export async function fillPrimaryMonitor(): Promise<void> {
 }
 
 // First reveal of THIS secondary overlay webview: click-through + z-order are applied once here,
-// before the window is ever visible (Canvas's presentation effect applies them too, but it races the
+// before the window is ever visible (useOverlayWindow's presentation effect applies them too, but it races the
 // reveal). Later fits leave presentation to that effect / the refit driver.
 let ownRevealed = false;
 
@@ -888,7 +888,7 @@ async function windowStateHints(): Promise<WindowGeometryHint[]> {
  * Idempotent — safe to re-run on every layout change. The primary monitor is the main window
  * itself (handled separately).
  *
- * Can be invoked concurrently (Canvas init, `layout_changed` events, and the topology watcher can
+ * Can be invoked concurrently (overlay init, `layout_changed` events, and the topology watcher can
  * all fire close together); each pass snapshots the existing windows via `getAllWebviewWindows()`
  * up front, so two overlapping passes could otherwise both try to create the same overlay label
  * (the loser errors). Wrapped in {@link singleFlight} below so overlapping calls collapse into the
@@ -947,7 +947,7 @@ async function reconcileOverlaysOnce(): Promise<void> {
 	}
 	const byLabel = new Map(existing.map((w) => [w.label, w]));
 	// The chosen z-order layer seeds each new overlay's initial flag; the secondary then self-applies
-	// the full layer (incl. wallpaper, which must be invoked from its OWN webview) via its Canvas.
+	// the full layer (incl. wallpaper, which must be invoked from its OWN webview) by itself.
 	const layer = readOverlayPrefs().overlayLayer;
 
 	// One `overlay-<key>` per connected, non-primary, populated monitor — and nothing else
@@ -997,7 +997,7 @@ async function reconcileOverlaysOnce(): Promise<void> {
 			dragDropEnabled: false
 		});
 		const w = new WebviewWindow(label, options);
-		// The overlay fits + reveals ITSELF (fillOwnMonitor in its own Canvas init) — there is
+		// The overlay fits + reveals ITSELF (fillOwnMonitor in its own init) — there is
 		// deliberately no creator-side fit here: it lived in the CREATING window's JS context (dying
 		// with an empty-primary `main`), raced the overlay's own fit with a second setPosition/setSize
 		// sequence, and leaked a label-keyed scale listener per respawn.
@@ -1047,7 +1047,7 @@ async function destroyOverlayWindow(w: WebviewWindow): Promise<void> {
 
 /** Primary window only: reconcile per-monitor overlays against the saved layout — see
  * {@link reconcileOverlaysOnce} for what a pass does. Single-flight with a trailing rerun
- * (core/singleFlight.ts): concurrent callers (Canvas init, `layout_changed`, the topology
+ * (core/singleFlight.ts): concurrent callers (overlay init, `layout_changed`, the topology
  * watcher) collapse into the in-flight pass plus at most one rerun afterwards, so two passes
  * never race to create the same overlay window. */
 export const reconcileOverlays = singleFlight(reconcileOverlaysOnce);

@@ -1,7 +1,7 @@
-// Error-isolated registration of the built-in plugins. Canvas calls `registerBuiltinPlugins()`
-// once (idempotent — Canvas remounts on role switches) instead of side-effect-importing each
+// Error-isolated registration of the built-in plugins. windowSetup.ts calls
+// `registerBuiltinPlugins()` in every window (idempotent) instead of side-effect-importing each
 // module: a plugin whose registration throws is recorded here and surfaced in the studio's
-// Plugins list as a "failed to load" row, rather than taking the whole Canvas down with it.
+// Plugins list as a "failed to load" row, rather than taking the whole window down with it.
 
 import { registerHomeAssistantPlugin } from './home-assistant';
 import { registerNowPlayingPlugin } from './now-playing';

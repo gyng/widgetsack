@@ -1,5 +1,5 @@
 // Framework-agnostic layout types. The versioned `Layout` is what `widgets.json`
-// (de)serializes to in Phase 3; for now Canvas hardcodes a list of instances.
+// (de)serializes to in Phase 3.
 // No Svelte/Tauri imports — reused as-is by a future React port.
 
 import type { Tokens } from './tokens';

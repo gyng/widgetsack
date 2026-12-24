@@ -130,7 +130,7 @@ export function usePersistence(
 	});
 
 	// While editing a def we must fold the scoped editing tree back into the library before a
-	// write — but the library set is reducer-owned. The Canvas runs `endDefEdit`/save through the
+	// write — but the library set is reducer-owned. The editor runs `endDefEdit`/save through the
 	// reducer; for a mid-def preview write we fold a LOCAL copy here (mirrors syncEditingDef) so the
 	// on-disk library stays in sync without mutating reducer state.
 	const queue = useRef<ReturnType<typeof writeQueue> | null>(null);
