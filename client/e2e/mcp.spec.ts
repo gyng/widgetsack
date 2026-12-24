@@ -76,3 +76,43 @@ test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	expect(log.errors).toEqual([]);
 	expect(log.mockWarns).toEqual([]);
 });
+
+test('MCP builds a Readings widget from scratch, corrects a bad row and changes one', async ({
+	page
+}) => {
+	const log = watchConsole(page);
+	await gotoStudio(page);
+	const request = await mcpClient(page);
+	const catalog = JSON.stringify(await request('look', 'studio_catalog', { types: ['readings'] }));
+	expect(catalog).toContain('cores and threads chart every CPU core');
+	const insert = (rows: unknown) => ({
+		op: 'insert',
+		rect: { x: 40, y: 40, w: 280, h: 160 },
+		node: { ref: 'card', type: 'readings', config: { rows } }
+	});
+	const rows = [
+		{ id: 'cpu', show: 'bar', sensor: 'cpu.total' },
+		{ id: 'free', show: 'number', formula: 'mem.total - mem.used.bytes', label: 'Free memory' }
+	];
+	await request('r1', 'studio_read', {});
+	const wrong = JSON.stringify(
+		await request('wrong', 'studio_apply', {
+			revision: 'r1',
+			ops: [insert([rows[0], { show: 'graph', formula: '1' }])]
+		})
+	);
+	expect(wrong).toContain('row 2 cannot graph a formula');
+	await request('r2', 'studio_read', {});
+	const made = (await request('made', 'studio_apply', { revision: 'r2', ops: [insert(rows)] })) as {
+		refs: Record<string, string>;
+	};
+	const labels = page.locator(`[data-w="${made.refs.card}"] .np-system-label`);
+	await expect(labels).toHaveText(['CPU', 'Free memory']);
+	await request('r3', 'studio_read', {});
+	await request('change', 'studio_apply', {
+		revision: 'r3',
+		ops: [{ op: 'setConfig', id: made.refs.card, config: { rows: [rows[1], { show: 'cores' }] } }]
+	});
+	await expect(labels.first()).toHaveText('Free memory');
+	expect(log.errors).toEqual([]);
+});

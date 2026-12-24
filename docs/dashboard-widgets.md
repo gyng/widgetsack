@@ -4,6 +4,30 @@ Open **Layout** in Studio. Select **Add** in the left column, then select a widg
 Select the widget on the canvas to change its settings in the right column.
 See the [widget reference](widgets.md) for all settings.
 
+## Readings: choose your own rows
+
+**Readings** shows the values you pick, one per row.
+
+1. Add **Readings** from the widget catalog.
+2. Under **Rows**, choose a sensor in **Add a row**. The label, unit and display are filled in for you.
+3. Select a row to change it. Select it again to close it.
+4. Drag a row to move it, or use **Up** and **Down**.
+
+| Setting | What it does |
+| --- | --- |
+| Show as | A number, bar or graph, or a chart for every CPU core or thread. |
+| Sensor, or **fx** | What the row reads. A [formula](templating.md) can be a number or a bar, but not a graph. |
+| Warn at, Alert at | Change the color at these values. Turn on **Warn below** for values that should stay high. |
+| Format, Unit | How the value is written. |
+| Lowest, Highest | The ends of a bar or graph. |
+
+A widget holds up to 24 rows. A row with nothing to read shows "—" and never warns.
+
+To change the rows of a **System monitor**, select it and choose **Edit rows**. It becomes a Readings widget with
+the same rows. **Undo** turns it back. Other System monitors stay as they are.
+
+Older versions of Widgetsack cannot show Readings and draw a placeholder instead.
+
 ## Status / Alerts
 
 Alerts appear when a numeric sensor reaches a configured threshold.

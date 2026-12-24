@@ -493,6 +493,19 @@ describe('applyAssistantOps', () => {
 });
 
 describe('sanitizeAssistantConfig', () => {
+	it('takes the rows of a Readings widget, or says which one is wrong', () => {
+		const rows = (value: unknown) => sanitizeAssistantConfig('readings', { rows: value });
+		expect(rows([{ show: 'bar', sensor: 'cpu.total' }])).toEqual({
+			config: { rows: [{ id: 'row1', show: 'bar', sensor: 'cpu.total' }] },
+			errors: []
+		});
+		const bad = rows([{ show: 'cores' }, { show: 'dial', sensor: 'x' }, { show: 'number' }]);
+		expect(bad.config).toEqual({});
+		expect(bad.errors).toEqual([
+			expect.stringMatching(/row 2 needs "show".*row 3 needs a "sensor"/)
+		]);
+	});
+
 	it('drops non-object config and reports an unknown widget type', () => {
 		expect(sanitizeAssistantConfig('gauge', null)).toEqual({ config: {}, errors: [] });
 		expect(sanitizeAssistantConfig('gauge', [1])).toEqual({ config: {}, errors: [] });

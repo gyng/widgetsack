@@ -63,26 +63,39 @@ const PHOTO =
 
 // Per-type tweaks so each widget renders a representative, good-looking demo. Anything not listed
 // uses the meta's own defaults (sensor + config + size).
-const OVERRIDES: Record<string, { sensor?: string; config?: Record<string, unknown> }> = {
-	alerts: { config: { rules: 'cpu.total|above|20|CPU is busy', meetingMinutes: 0 } },
-	servicehealth: { config: { label: 'Home server', url: 'https://home.example/health' } },
-	gauge: { sensor: 'cpu.total', config: { label: 'CPU', unit: '%' } },
-	bar: { sensor: 'mem.used', config: { label: 'MEM' } },
-	sparkline: { sensor: 'gpu.util', config: { seconds: 60, fill: true } },
-	text: { sensor: 'net.down', config: { format: 'rate', label: '↓ ' } },
-	cpu: { config: { mode: 'cores', cols: 6 } },
-	iframe: { config: { url: IFRAME_DEMO } },
-	ticker: { config: { symbol: 'NVDA' } },
-	// Event countdown to a fixed future date (the frozen clock is 2026-06-08, so this reads "~206d …").
-	countdown: { config: { mode: 'event', target: '2026-12-31T00:00', label: 'New Year' } },
-	rss: { config: { title: 'Headlines' } },
-	agenda: { config: { title: 'Agenda' } },
-	image: { config: { src: PHOTO, fit: 'cover' } },
-	'ha.sensor': { sensor: 'demo.temperature' },
-	'ha.light': { sensor: 'demo.light' },
-	'ha.climate': { sensor: 'demo.climate' },
-	monitorswitch: { config: { showStats: true } }
-};
+const OVERRIDES: Record<string, { sensor?: string; h?: number; config?: Record<string, unknown> }> =
+	{
+		alerts: { config: { rules: 'cpu.total|above|20|CPU is busy', meetingMinutes: 0 } },
+		servicehealth: { config: { label: 'Home server', url: 'https://home.example/health' } },
+		gauge: { sensor: 'cpu.total', config: { label: 'CPU', unit: '%' } },
+		bar: { sensor: 'mem.used', config: { label: 'MEM' } },
+		sparkline: { sensor: 'gpu.util', config: { seconds: 60, fill: true } },
+		text: { sensor: 'net.down', config: { format: 'rate', label: '↓ ' } },
+		cpu: { config: { mode: 'cores', cols: 6 } },
+		readings: {
+			h: 160,
+			config: {
+				rows: [
+					{ id: 'cpu', show: 'bar', sensor: 'cpu.total' },
+					{ id: 'memory', show: 'bar', sensor: 'mem.used', warn: 50, alert: 90 },
+					{ id: 'download', show: 'graph', sensor: 'net.down' },
+					{ id: 'cores', show: 'cores' },
+					{ id: 'uptime', show: 'number', sensor: 'host.uptime', label: 'Uptime' }
+				]
+			}
+		},
+		iframe: { config: { url: IFRAME_DEMO } },
+		ticker: { config: { symbol: 'NVDA' } },
+		// Event countdown to a fixed future date (the frozen clock is 2026-06-08, so this reads "~206d …").
+		countdown: { config: { mode: 'event', target: '2026-12-31T00:00', label: 'New Year' } },
+		rss: { config: { title: 'Headlines' } },
+		agenda: { config: { title: 'Agenda' } },
+		image: { config: { src: PHOTO, fit: 'cover' } },
+		'ha.sensor': { sensor: 'demo.temperature' },
+		'ha.light': { sensor: 'demo.light' },
+		'ha.climate': { sensor: 'demo.climate' },
+		monitorswitch: { config: { showStats: true } }
+	};
 
 function buildInstance(
 	type: string,
@@ -332,7 +345,7 @@ export default function Gallery() {
 					{widgetInstances.map((inst) => {
 						const meta = getMeta(inst.type);
 						const natW = meta?.defaultSize?.w ?? inst.rect.w;
-						const natH = meta?.defaultSize?.h ?? inst.rect.h;
+						const natH = OVERRIDES[inst.type]?.h ?? meta?.defaultSize?.h ?? inst.rect.h;
 						// Cap the thumbnail width so an oversized widget (e.g. the 600×400 zone) can't overflow
 						// its grid column and overlap a neighbour's shot. ≤224 keeps the stage (content + 36px
 						// pad) inside the grid's 260px minimum track. Proportional; the instance is resized to

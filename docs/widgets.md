@@ -230,6 +230,8 @@ Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs 
 
 ### Readings — `readings`
 
+![Readings widget](img/widgets/readings.png)
+
 Choose your own rows: any sensor or formula, as a number, bar or graph, with warning colors.
 
 - **Default size:** 240×94

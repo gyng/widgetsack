@@ -11,6 +11,7 @@
 // Keep the types here in lock-step with the serde structs in widgetsack/src/llm.rs (the bridge
 // contract) and with llm-types.ts (the adapter mirror).
 
+import { readingProblems, readingRows } from './readings';
 import { didYouMean } from './closest';
 import type { WidgetInstance } from './layout';
 import {
@@ -440,6 +441,10 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			return typeof value === 'boolean' ? null : 'a toggle (true or false)';
 		case 'macro':
 			return Array.isArray(value) ? null : 'a macro (a list of actions)';
+		case 'readings': {
+			const problems = readingProblems(value);
+			return problems.length ? `a list of rows: ${problems.join('; ')}` : null;
+		}
 		case 'select':
 			// A catalog fills its options at run time, so only a fixed list can be checked.
 			return typeof value === 'string' && (field.catalog || field.options.includes(value))
@@ -486,7 +491,12 @@ export function sanitizeAssistantConfig(
 				errors.push(`"${widgetType}": config "${key}" must be ${problem}`);
 				continue;
 			}
-			out[key] = field.kind === 'macro' ? normalizeMacro(value) : value;
+			out[key] =
+				field.kind === 'macro'
+					? normalizeMacro(value)
+					: field.kind === 'readings'
+						? readingRows(value)
+						: value;
 			continue;
 		}
 		if (Object.hasOwn(defaults, key)) {

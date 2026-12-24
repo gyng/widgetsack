@@ -3,6 +3,7 @@
 import { builtinName, BUILTIN_THEMES } from './builtinThemes';
 import { didYouMean } from './closest';
 import type { Library } from './layoutTree';
+import { MAX_READINGS, READING_DISPLAYS, READING_FORMATS } from './readings';
 import { displaySensorValue } from './sensorList';
 import type { SensorValue } from './telemetry';
 import { getTemplate, listTemplateGroups, type Template } from './templates';
@@ -28,12 +29,34 @@ const LIMIT = 40;
 const TOPICS = ['sensors', 'themes', 'theming', 'templating', 'effects'] as const;
 const short = (value: string | undefined) => value?.split(/(?<=\.)\s/)[0] ?? '';
 
+/** How to write the rows of a Readings widget. `readingProblems` checks them. */
+const READING_GUIDE = {
+	most: MAX_READINGS,
+	show: `required: ${READING_DISPLAYS.join(', ')}. A graph needs a sensor; cores and threads chart every CPU core and read nothing else`,
+	sensor: 'a sensor id, or use formula',
+	formula: 'replaces sensor, e.g. "mem.total - mem.used.bytes"',
+	label: 'optional; named after the sensor. Core charts have none',
+	format: `optional; automatic, or ${READING_FORMATS.join(', ')}`,
+	unit: 'optional text after the value',
+	'min, max': 'optional ends of a bar or graph',
+	'warn, alert': 'optional limits that change the color',
+	below: 'true when low values are the problem',
+	color: 'optional CSS color',
+	id: 'optional; keeps a row the same for CSS when rows move',
+	example: [
+		{ show: 'bar', sensor: 'cpu.total', warn: 80, alert: 95 },
+		{ show: 'graph', sensor: 'net.down', label: 'Download' },
+		{ show: 'number', formula: 'mem.total - mem.used.bytes', label: 'Free memory', format: 'bytes' }
+	]
+};
+
 const field = (f: ConfigField, meta: WidgetMeta) => {
 	const { showWhen: _hidden, group: _group, details, ...rest } = f;
 	const value = meta.defaultConfig?.[f.key] ?? f.default;
 	return {
 		...rest,
 		...(value === undefined ? {} : { default: value }),
+		...(f.kind === 'readings' ? { rows: READING_GUIDE } : {}),
 		...(details ? { help: [f.help, details].filter(Boolean).join(' ') } : {})
 	};
 };

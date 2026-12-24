@@ -25,7 +25,7 @@ Notable changes per release. Older releases are described by their auto-generate
 - Effects and glass can use your desktop picture, on macOS and Windows. Widgetsack reads the picture file,
   never the screen, and skips folders macOS would ask permission for.
 - Agents connected over **MCP** can now do everything needed to build and set up Widgetsack: search widgets,
-  templates and sensors, build a whole block in one step, change themes and their options, edit saved
+  templates and sensors, build a whole block in one step, set the rows of a Readings widget, change themes and their options, edit saved
   widgets, switch monitor, take a picture of one widget, undo and save. Studio opens by itself when
   an agent needs it.
 - Studio: **Duplicate** (Ctrl+D) copies the selected widgets.

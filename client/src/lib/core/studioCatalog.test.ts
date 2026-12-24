@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import type { Library } from './layoutTree';
-import { studioCatalog, type CatalogContext } from './studioCatalog';
+import { readingProblems } from './readings';
+import { describeWidget, studioCatalog, type CatalogContext } from './studioCatalog';
 import { listTemplateGroups } from './templates';
-import { registerMeta } from './widget';
+import { getMeta, registerMeta } from './widget';
 
 registerMeta({
 	type: 'cat-dial',
@@ -87,4 +88,10 @@ it('answers by topic', async () => {
 	expect(await ask({ topic: 'theming' })).toEqual({ topic: 'theming', text: 'about theming' });
 	expect(await ask({ topic: 'effects' })).toEqual({ topic: 'effects', text: 'about effects' });
 	await expect(ask({ topic: 'weather' })).rejects.toThrow('Topics: sensors');
+});
+
+it('teaches the rows of a Readings widget with an example that is valid', () => {
+	const { config } = describeWidget(getMeta('readings')!);
+	const { rows } = config.find((f) => f.key === 'rows') as { rows: { example: unknown } };
+	expect(readingProblems(rows.example)).toEqual([]);
 });
