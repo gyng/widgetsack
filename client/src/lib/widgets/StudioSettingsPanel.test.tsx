@@ -150,7 +150,7 @@ afterEach(async () => {
 });
 
 describe('StudioSettingsPanel — sections', () => {
-	const SECTIONS = SETTINGS_TABS.slice(4);
+	const SECTIONS = SETTINGS_TABS.slice(4).filter(({ id }) => id !== 'menubar');
 
 	it('keeps the everyday settings on the page and the rest in closed sections', async () => {
 		const { getByRole, getByLabelText } = render(<StudioSettingsPanel {...baseProps()} />);
@@ -160,6 +160,17 @@ describe('StudioSettingsPanel — sections', () => {
 		for (const { label } of SECTIONS)
 			expect(getByRole('button', { name: label })).toHaveAttribute('aria-expanded', 'false');
 		expect(SECTIONS.at(-1)!.id).toBe('danger');
+		await flush();
+	});
+
+	it('has a Menu bar section on a Mac only', async () => {
+		const { queryByRole, unmount } = render(<StudioSettingsPanel {...baseProps()} />);
+		expect(queryByRole('button', { name: 'Menu bar' })).toBeNull();
+		await flush();
+		unmount();
+		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh AppleWebKit');
+		const mac = render(<StudioSettingsPanel {...baseProps()} />);
+		expect(mac.getByRole('button', { name: 'Menu bar' })).toBeVisible();
 		await flush();
 	});
 

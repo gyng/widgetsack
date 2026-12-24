@@ -1,10 +1,9 @@
 // The readings of a widget: a compact list with what each one says now, one of them open for editing.
-import { useContext, useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import {
 	addReading,
 	drawsCores,
 	MAX_READINGS,
-	moveReading,
 	READING_DISPLAYS,
 	READING_FORMATS,
 	readingLabel,
@@ -15,14 +14,16 @@ import {
 	type ReadingDisplay,
 	type ReadingRow
 } from '../../core/readings';
+import { moveItem } from '../../core/reorder';
 import type { TelemetryHub } from '../../core/telemetry';
 import { useFormulaFields } from '../../formula/useFormula';
 import ColorField from '../../widgets/ColorField';
 import Select, { type SelectOption } from '../../widgets/Select';
 import { TelemetryHubContext } from '../../widgets/telemetryContext';
 import { useSensor } from '../../widgets/useSensor';
-import { Action, Actions, Field, Input, Item, Label, Note, Switch } from '../kit';
+import { Field, Input, Label, Note, Switch } from '../kit';
 import FormulaRow, { type Formula } from './FormulaRow';
+import ReorderList from './ReorderList';
 
 const DISPLAY_NAMES: Record<ReadingDisplay, string> = {
 	number: 'Number',
@@ -49,6 +50,7 @@ const FORMULA_SETTING: Formula = {
 	result: 'number',
 	target: 'sensor'
 };
+type Only = 'sensor' | 'named';
 const NOTHING: ReadonlySet<string> = new Set();
 
 function FormulaValue({ hub, row }: { hub: TelemetryHub; row: ReadingRow }) {
@@ -72,22 +74,20 @@ const rowName = (row: ReadingRow): string =>
 export default function ReadingsEditor({
 	value,
 	options,
-	sensorsOnly = false,
+	only,
 	max = MAX_READINGS,
 	onChange
 }: {
 	value: unknown;
 	options: SelectOption[];
-	/** Each reading is a sensor and nothing else, for a widget that has one look for all of them. */
-	sensorsOnly?: boolean;
+	/** Offer less, for something with one look for all of them: just sensors, or sensors with a label. */
+	only?: Only;
 	max?: number;
 	/** `typed`: one key press of many, so the edits fold into one undo step. */
 	onChange: (rows: ReadingRow[], typed?: boolean) => void;
 }) {
 	const rows = useMemo(() => readingRows(value), [value]);
 	const [open, setOpen] = useState<string | null>(null);
-	const [over, setOver] = useState<string | null>(null);
-	const dragged = useRef<string | null>(null);
 
 	const add = (choice: string) => {
 		const next = addReading(rows, choice);
@@ -97,96 +97,41 @@ export default function ReadingsEditor({
 		setOpen(id);
 		onChange(next);
 	};
-	const endDrag = () => {
-		dragged.current = null;
-		setOver(null);
-	};
-	const noun = sensorsOnly ? 'sensor' : 'reading';
-	const used = new Set(sensorsOnly ? rows.map(({ sensor }) => sensor) : []);
-	const from = rows.findIndex(({ id }) => id === dragged.current);
+	const noun = only === 'sensor' ? 'sensor' : 'reading';
+	const used = new Set(only === 'sensor' ? rows.map(({ sensor }) => sensor) : []);
 
 	return (
 		<>
 			{rows.length === 0 && <Note>No {noun}s yet. Add one below.</Note>}
-			<ul className="st-readings" aria-label={sensorsOnly ? 'Sensors' : 'Readings'}>
-				{rows.map((row, i) => {
-					const name = rowName(row);
-					return (
-						<li
-							key={row.id}
-							data-drop={
-								over === row.id && from !== i ? (from < i ? 'after' : 'before') : undefined
-							}
-							onDragOver={(e) => {
-								if (dragged.current === null) return;
-								e.preventDefault();
-								setOver(row.id);
-							}}
-							onDrop={(e) => {
-								if (dragged.current === null) return;
-								e.preventDefault();
-								if (from !== i) onChange(moveReading(rows, dragged.current, i));
-								endDrag();
-							}}
-						>
-							<Item
-								name={name}
-								meta={<RowValue row={row} />}
-								on={open === row.id}
-								aria-expanded={open === row.id}
-								draggable
-								onDragStart={() => {
-									dragged.current = row.id;
-								}}
-								onDragEnd={endDrag}
-								onClick={() => setOpen(open === row.id ? null : row.id)}
-							/>
-							{open === row.id && (
-								<div className="st-sub" role="group" aria-label={name}>
-									<RowFields
-										row={row}
-										sensorsOnly={sensorsOnly}
-										options={options}
-										onPatch={(patch, typed) => onChange(updateReading(rows, row.id, patch), typed)}
-									/>
-									<Actions>
-										<Action
-											tone="quiet"
-											aria-label={`Move ${noun} up`}
-											disabled={i === 0}
-											onClick={() => onChange(moveReading(rows, row.id, i - 1))}
-										>
-											Up
-										</Action>
-										<Action
-											tone="quiet"
-											aria-label={`Move ${noun} down`}
-											disabled={i === rows.length - 1}
-											onClick={() => onChange(moveReading(rows, row.id, i + 1))}
-										>
-											Down
-										</Action>
-										<Action
-											tone="quiet"
-											aria-label={`Remove ${noun}`}
-											onClick={() => onChange(removeReading(rows, row.id))}
-										>
-											Remove
-										</Action>
-									</Actions>
-								</div>
-							)}
-						</li>
-					);
-				})}
-			</ul>
+			<ReorderList
+				label={only === 'sensor' ? 'Sensors' : 'Readings'}
+				noun={noun}
+				items={rows.map((row) => ({
+					id: row.id,
+					name: rowName(row),
+					meta: <RowValue row={row} />
+				}))}
+				open={open}
+				onOpen={setOpen}
+				onMove={(id, index) => onChange(moveItem(rows, id, index))}
+				onRemove={(id) => onChange(removeReading(rows, id))}
+			>
+				{(id) => (
+					<RowFields
+						row={rows.find((row) => row.id === id)!}
+						only={only}
+						options={options}
+						onPatch={(patch, typed) => onChange(updateReading(rows, id, patch), typed)}
+					/>
+				)}
+			</ReorderList>
 			<Select
 				value=""
 				placeholder={rows.length < max ? `Add a ${noun}…` : `At most ${max} ${noun}s`}
 				disabled={rows.length >= max}
 				searchable
 				options={
-					sensorsOnly
+					only
 						? options.filter((option) => !used.has(option.value))
 						: [
 								{ value: BLANK, label: 'Blank reading' },
@@ -205,11 +150,11 @@ export default function ReadingsEditor({
 function RowFields({
 	row,
 	options,
-	sensorsOnly,
+	only,
 	onPatch
 }: {
 	row: ReadingRow;
-	sensorsOnly: boolean;
+	only?: Only;
 	options: SelectOption[];
 	onPatch: (patch: Partial<ReadingRow>, typed?: boolean) => void;
 }) {
@@ -296,10 +241,16 @@ function RowFields({
 			commitOn="blur"
 			selectAllOnFocus
 			onChange={(sensor) => onPatch({ sensor: sensor.trim() || undefined })}
-			aria-label={sensorsOnly ? 'Sensor' : 'Reading sensor'}
+			aria-label={only ? 'Sensor' : 'Reading sensor'}
 		/>
 	);
-	if (sensorsOnly) return <Field label="Sensor">{sensor}</Field>;
+	if (only)
+		return (
+			<>
+				<Field label="Sensor">{sensor}</Field>
+				{only === 'named' && text('label', 'Label', 'None')}
+			</>
+		);
 	// Core charts have nothing to read or to warn about.
 	if (cores) return look;
 	return (

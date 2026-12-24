@@ -133,3 +133,12 @@ Widget CSS can override theme sizes. Presets do not enlarge fixed boxes.
 See [Widget design presets](design-presets.md) for the supported styles, densities, and limits.
 
 Changes appear on the desktop immediately. Select **Save** to keep them, or **Undo** to reverse one edit.
+
+## Set up the macOS menu bar
+
+Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
+
+- **Beside the icon** holds up to 8 readings. Clear a label to show the value alone.
+- **In the panel** holds up to 12 widgets. Click the menu bar icon to open the panel.
+- Turn off **Show readings and panel** to keep only the icon, which then opens Studio.
+- **Reset menu bar** goes back to the defaults.

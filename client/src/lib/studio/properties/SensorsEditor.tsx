@@ -21,7 +21,7 @@ export default function SensorsEditor({
 	const sensors = sensorList(value, max);
 	return (
 		<ReadingsEditor
-			sensorsOnly
+			only="sensor"
 			max={max}
 			value={sensors.map((sensor) => ({ id: ids.get(sensor), sensor, show: 'graph' }))}
 			options={options}

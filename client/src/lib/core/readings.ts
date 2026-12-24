@@ -243,15 +243,6 @@ export const updateReading = (
 export const removeReading = (rows: ReadingRow[], id: string): ReadingRow[] =>
 	rows.filter((row) => row.id !== id);
 
-/** Move a row to `index` in the list as it is without that row. */
-export function moveReading(rows: ReadingRow[], id: string, index: number): ReadingRow[] {
-	const row = rows.find((item) => item.id === id);
-	if (!row) return rows;
-	const rest = removeReading(rows, id);
-	const at = Math.max(0, Math.min(rest.length, index));
-	return [...rest.slice(0, at), row, ...rest.slice(at)];
-}
-
 /** A System monitor as a Readings widget that looks the same, or null for any other widget. */
 export function toReadings(widget: WidgetInstance): WidgetInstance | null {
 	if (widget.type !== 'system') return null;

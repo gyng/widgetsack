@@ -72,3 +72,8 @@
 .st-sections {
 	margin-top: 12px;
 }
+
+/* A second list in the same section. */
+.st-more {
+	margin-top: 24px;
+}

@@ -32,6 +32,7 @@ import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import Select from './Select';
 import McpSettingsPanel from './McpSettingsPanel';
+import MenuBarSettings from './MenuBarSettings';
 import mascotUrl from '../../assets/mascot.png';
 import { Action, Actions, Field, Head, Note, Switch } from '../studio/kit';
 import { Fact, PageSection, useOpenSection } from './settingsRows';
@@ -240,6 +241,7 @@ export const SETTINGS_TABS = [
 	{ id: 'overlay', label: 'Overlay' },
 	{ id: 'startup', label: 'Startup' },
 	{ id: 'gpu', label: 'GPU effects' },
+	{ id: 'menubar', label: 'Menu bar' }, // macOS only
 	{ id: 'controls', label: 'Shortcuts' },
 	{ id: 'mcp', label: 'Agent connection (MCP)' },
 	{ id: 'diagnostics', label: 'Diagnostics' },
@@ -392,6 +394,7 @@ export default function StudioSettingsPanel({
 			</Fact>
 
 			<div className="st-sections">
+				{isMacWebview(navigator.userAgent) && section('menubar', <MenuBarSettings />)}
 				{section(
 					'controls',
 					<ControlsPanel

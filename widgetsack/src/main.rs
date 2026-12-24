@@ -409,6 +409,8 @@ async fn main() -> Result<(), ()> {
             #[cfg(target_os = "macos")]
             menubar::menubar_config,
             #[cfg(target_os = "macos")]
+            menubar::menubar_save,
+            #[cfg(target_os = "macos")]
             menubar::menubar_open_studio,
             command::layouts::load_layout,
             command::layouts::save_layout,

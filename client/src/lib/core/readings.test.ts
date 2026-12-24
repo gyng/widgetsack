@@ -3,7 +3,6 @@ import {
 	MAX_READINGS,
 	READINGS_META,
 	addReading,
-	moveReading,
 	readingColumns,
 	readingLabel,
 	readingLevel,
@@ -157,10 +156,7 @@ describe('editing', () => {
 		]);
 	});
 
-	it('moves, removes and changes rows', () => {
-		expect(ids(moveReading(rows, 'a', 1))).toBe('bac');
-		expect(ids(moveReading(rows, 'a', 99))).toBe('bca');
-		expect(moveReading(rows, 'z', 0)).toBe(rows);
+	it('removes and changes rows', () => {
 		expect(ids(removeReading(rows, 'b'))).toBe('ac');
 		const [first, second] = updateReading(rows, 'a', { warn: 5, sensor: undefined });
 		expect(first).toEqual({ id: 'a', show: 'graph', warn: 5 });

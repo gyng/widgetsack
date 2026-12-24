@@ -4,6 +4,7 @@
 // stripped from production builds (`cargo tauri build` sets `import.meta.env.DEV` false → dead-code
 // eliminated). It forces the STUDIO role and answers the boot commands with empty/canned data; the
 // goal is a clean-booting editor to exercise, not real telemetry.
+import type { MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { COMMANDS } from './bridge/contract';
 
@@ -16,6 +17,20 @@ const MONITOR = {
 	workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1032 } },
 	scaleFactor: 1
 };
+
+// The backend's own defaults, kept for as long as the page is open.
+const MENU_BAR: MenuBarConfig = {
+	enabled: true,
+	items: [
+		{ sensor: 'cpu.total', label: 'CPU' },
+		{ sensor: 'mem.used', label: 'MEM' }
+	],
+	widgets: [
+		{ type: 'readings', height: 94, config: {} },
+		{ type: 'volume', height: 40, config: {} }
+	]
+};
+let menuBar = MENU_BAR;
 
 export function installDevMock(opts: { layout?: string } = {}): void {
 	// Current window label === 'studio' → App.isStudioWindow() picks the editor role.
@@ -71,6 +86,11 @@ export function installDevMock(opts: { layout?: string } = {}): void {
 						mcpServers: { widgetsack: { command: 'C:/mock/widgetsack.exe', args: ['--mcp'] } }
 					}
 				};
+			case COMMANDS.menubarConfig:
+				return menuBar;
+			case COMMANDS.menubarSave:
+				menuBar = ((args as Record<string, unknown>).config ?? MENU_BAR) as typeof MENU_BAR;
+				return menuBar;
 			case COMMANDS.mcpStudioClaim:
 				return true;
 			case COMMANDS.mcpStudioReply:

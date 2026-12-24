@@ -46,6 +46,7 @@ export const EVENTS = {
  * widgetsack/src/main.rs `invoke_handler`; a command's wire name IS its Rust fn name). */
 export const COMMANDS = {
 	menubarConfig: 'menubar_config',
+	menubarSave: 'menubar_save',
 	menubarOpenStudio: 'menubar_open_studio',
 	mcpStatus: 'mcp_status',
 	mcpSetPreferences: 'mcp_set_preferences',

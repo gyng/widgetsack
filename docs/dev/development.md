@@ -140,13 +140,5 @@ Do not publish before the installer is attached.
 - `cargo test` never touches the Keychain. To test the real one, run
   `cargo test keychain_key -- --ignored`. It creates one temporary item and removes it.
 - WebKit keeps `localStorage` outside the config folder, so `--multi` does not isolate it.
-- The menu bar item is a prototype without a studio editor. To change it, create `menubar.json` in the
-  config folder. The text reloads when the panel opens. Any key you leave out keeps its default:
-
-  ```json
-  {
-    "enabled": true,
-    "items": [{ "sensor": "cpu.total", "label": "CPU" }],
-    "widgets": [{ "type": "battery", "height": 50, "config": {} }]
-  }
-  ```
+- **Settings**, **Menu bar** saves `menubar.json` in the config folder. If that file cannot be read, saving
+  keeps it as `menubar.json.bak`. Any key a hand-written file leaves out keeps its default.

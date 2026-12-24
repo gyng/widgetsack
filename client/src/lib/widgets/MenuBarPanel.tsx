@@ -7,7 +7,8 @@ import { startAllSources } from '../core/plugin';
 import { disposalScope } from '../core/disposalScope';
 import '../telemetry/source'; // side-effect: registers the built-in `system` source
 import { onAppQuitting } from '../bridge/appQuit';
-import { loadMenuBarConfig, openStudioFromMenuBar, type MenuBarWidget } from '../bridge/menubar';
+import { loadMenuBarConfig, openStudioFromMenuBar } from '../bridge/menubar';
+import { panelConfig, type MenuBarWidget } from '../core/menuBar';
 import { registerBuiltinPlugins } from './plugins';
 import { TelemetryHubContext } from './telemetryContext';
 import WidgetHost from './WidgetHost';
@@ -61,7 +62,8 @@ export default function MenuBarPanel() {
 									id: `menubar-${i}`,
 									type: widget.type,
 									rect: { x: 0, y: 0, w: 296, h: widget.height },
-									config: widget.config
+									config: panelConfig(widget),
+									sensor: widget.sensor
 								}}
 							/>
 						</div>

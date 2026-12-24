@@ -1,8 +1,8 @@
 //! macOS menu bar: live readings beside the tray icon, and a panel of widgets under it.
 //!
-//! PROTOTYPE. Configured by an optional `menubar.json` in the config folder (the defaults below apply
-//! without one), read at startup and each time the panel opens; there is no studio editor yet. The text
-//! is made here rather than in a webview so an idle menu bar costs no renderer. The panel is an ordinary
+//! Set up in Studio (client: MenuBarSettings.tsx), which saves `menubar.json` in the config folder. The
+//! defaults below apply without one. It is read at startup and each time the panel opens. The text is
+//! made here rather than in a webview so an idle menu bar costs no renderer. The panel is an ordinary
 //! webview window (client: MenuBarPanel.tsx) created on first use and hidden, not destroyed, after.
 
 use std::collections::{BTreeMap, HashSet};
@@ -26,7 +26,7 @@ const PANEL_FOOTER: f64 = 36.0;
 /// click. Within this long, that click means "close", not "open again".
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
 
-/// Mirrors `MenuBarConfig` in client/src/lib/bridge/menubar.ts.
+/// Mirrors `MenuBarConfig` in client/src/lib/core/menuBar.ts.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
@@ -48,6 +48,8 @@ struct PanelWidget {
     height: f64,
     #[serde(default)]
     config: serde_json::Map<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sensor: Option<String>,
 }
 
 impl Default for Config {
@@ -60,13 +62,13 @@ impl Default for Config {
             r#type: r#type.into(),
             height,
             config: Default::default(),
+            sensor: None,
         };
         Config {
             enabled: true,
             items: vec![item("cpu.total", "CPU"), item("mem.used", "MEM")],
             widgets: vec![
-                widget("cpu", 120.0),
-                widget("gpu", 70.0),
+                widget("readings", 94.0),
                 widget("disks", 80.0),
                 widget("battery", 50.0),
                 widget("wifi", 60.0),
@@ -357,6 +359,56 @@ pub fn menubar_config(app: AppHandle) -> Config {
     load(&app)
 }
 
+/// PURE SEAM: what Studio may save. Mirrors the limits in client/src/lib/core/menuBar.ts.
+fn check(config: &Config) -> Result<(), String> {
+    if config.items.len() > 8 {
+        return Err("at most 8 readings".into());
+    }
+    if config.widgets.len() > 12 {
+        return Err("at most 12 widgets".into());
+    }
+    Ok(())
+}
+
+/// Write `config`, or go back to the defaults without one. A file that cannot be read was edited by
+/// hand, so it is kept as `menubar.json.bak` rather than lost.
+fn store(dir: &std::path::Path, config: Option<&Config>) -> Result<(), String> {
+    let path = dir.join("menubar.json");
+    if let Ok(text) = std::fs::read_to_string(&path)
+        && serde_json::from_str::<Config>(&text).is_err()
+    {
+        std::fs::rename(&path, dir.join("menubar.json.bak")).map_err(|e| e.to_string())?;
+    }
+    match config {
+        Some(config) => {
+            check(config)?;
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+            crate::file_io::atomic_write(&path, &text)
+        }
+        None => match std::fs::remove_file(&path) {
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err.to_string()),
+            _ => Ok(()),
+        },
+    }
+}
+
+/// Settings → Menu bar: save and apply at once. Returns what is now in use.
+#[tauri::command(async)]
+pub fn menubar_save(
+    app: AppHandle,
+    window: tauri::Window,
+    config: Option<Config>,
+) -> Result<Config, String> {
+    if window.label() != "studio" {
+        return Err("only Studio can change the menu bar".into());
+    }
+    store(&crate::file_io::config_root(&app)?, config.as_ref())?;
+    let config = load(&app);
+    apply(&app, config.clone());
+    Ok(config)
+}
+
 /// The panel's "Open studio" button.
 #[tauri::command]
 pub async fn menubar_open_studio(app: AppHandle) {
@@ -409,6 +461,46 @@ mod tests {
         assert!(config.enabled);
         assert_eq!(config.items.len(), 1);
         assert_eq!(config.widgets, Config::default().widgets);
+    }
+
+    #[test]
+    fn saving_round_trips_and_reset_removes_the_file() {
+        let dir = std::env::temp_dir().join(format!("widgetsack-menubar-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("menubar.json");
+        let config: Config = serde_json::from_str(
+            r#"{ "items": [{ "sensor": "gpu.util" }],
+                 "widgets": [{ "type": "gauge", "height": 90, "sensor": "cpu.total" }] }"#,
+        )
+        .unwrap();
+        store(&dir, Some(&config)).unwrap();
+        let read = || serde_json::from_str::<Config>(&std::fs::read_to_string(&path).unwrap());
+        assert_eq!(read().unwrap(), config);
+
+        // Broken by hand: kept beside the new file.
+        std::fs::write(&path, "{ oops").unwrap();
+        store(&dir, Some(&config)).unwrap();
+        assert_eq!(read().unwrap(), config);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("menubar.json.bak")).unwrap(),
+            "{ oops"
+        );
+
+        store(&dir, None).unwrap();
+        store(&dir, None).unwrap();
+        assert!(!path.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_list_that_is_too_long_is_refused() {
+        let mut config = Config::default();
+        assert_eq!(check(&config), Ok(()));
+        config.items = vec![config.items[0].clone(); 9];
+        assert!(check(&config).is_err());
+        config.items.clear();
+        config.widgets = vec![config.widgets[0].clone(); 13];
+        assert!(check(&config).is_err());
     }
 
     #[test]
