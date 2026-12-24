@@ -15,10 +15,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplicationActivationOptions, NSBitmapImageFileType, NSBitmapImageRep, NSFont,
-    NSFontWeightRegular, NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSRunningApplication,
-    NSScreen, NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode,
-    NSWorkspace,
+    NSApplicationActivationOptions, NSAutoresizingMaskOptions, NSBitmapImageFileType,
+    NSBitmapImageRep, NSFont, NSFontWeightRegular, NSGlassEffectView, NSGlassEffectViewStyle,
+    NSImage, NSRunningApplication, NSScreen, NSStatusItem, NSView, NSWindow,
+    NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
@@ -162,6 +162,13 @@ pub fn set_glass(window: &WebviewWindow, panes: Vec<GlassPane>) -> bool {
                 if i == shown.len() {
                     let glass = NSGlassEffectView::new(mtm);
                     glass.setContentView(Some(&NSView::new(mtm)));
+                    // A pane keeps its distance to the top when the window is fitted to its monitor,
+                    // as the page does. That is the far edge where y grows upwards.
+                    glass.setAutoresizingMask(if parent.isFlipped() {
+                        NSAutoresizingMaskOptions::ViewMaxYMargin
+                    } else {
+                        NSAutoresizingMaskOptions::ViewMinYMargin
+                    });
                     parent.addSubview_positioned_relativeTo(
                         &glass,
                         NSWindowOrderingMode::Below,
