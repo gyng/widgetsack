@@ -1,4 +1,4 @@
-// Def editor (widget designer) entry points, extracted from Canvas: every "open a widget in the
+// Def editor (widget designer) entry points: every "open a widget in the
 // designer" path folds any open def first (foldOpenDef) so the reducer's re-entry guard never
 // blocks switching widgets from the list while one is already open. The def-edit MODE itself
 // (enterDefEdit / endDefEdit / preview) lives in the editor model's reducer — this hook is just
@@ -27,7 +27,7 @@ async function savedMonitorsBesides(myMonitor: string): Promise<MonitorLayout[]>
 type Deps = {
 	editingDefId: string | null;
 	previewing: boolean;
-	/** The Canvas's live-state mirror (deleteWidget's in-use check reads it synchronously). */
+	/** The editor's live-state mirror (deleteWidget's in-use check reads it synchronously). */
 	stateRef: React.RefObject<EditorState>;
 	dispatch: EditorModel['dispatch'];
 	handleOp: (op: LayoutOp) => void;

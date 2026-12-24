@@ -1,5 +1,5 @@
 // Lazy boundary for the CSS editor. CodeMirror is studio-only, so it loads as its own chunk on first
-// use — overlay windows (which render the same Canvas but never edit CSS) never parse it. Matches the
+// use — overlay windows never parse it. Matches the
 // codebase's existing split of the spectrum WASM FFT and the QuickJS formula engine. Callers use this
 // exactly like a plain component; the heavy implementation lives in CssEditorImpl.
 import { lazy, Suspense } from 'react';

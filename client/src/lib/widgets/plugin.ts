@@ -16,7 +16,7 @@ import { registerWidget, type MeterComponent } from './registry';
 
 export type PluginWidget = { meta: WidgetMeta; component: MeterComponent };
 
-/** A control-action handler a plugin contributes: Canvas's universal control sink looks the
+/** A control-action handler a plugin contributes: stage/control.ts looks the
  * action's `domain` up here instead of baking in per-plugin dispatch. `domain: '*'` is the
  * catch-all (Home Assistant claims it — every non-media bang is an HA service call, the
  * pre-registry behavior). `ctx.sensor` is the firing widget's bound sensor id, for handlers
@@ -29,7 +29,7 @@ export type ActionHandler = {
 
 export type StudioApplyResult = { applied: number; addedIds: string[]; errors: string[] };
 
-/** The studio surface Canvas hands to `Plugin.studio` hooks (studio window only): read the
+/** The studio surface Studio hands to `Plugin.studio` hooks (studio window only): read the
  * current monitor layout and apply assistant ops to the live editor as one undo step. */
 export type StudioApi = {
 	monitor(): MonitorLayout;

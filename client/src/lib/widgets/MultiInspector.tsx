@@ -1,6 +1,6 @@
 // The properties column for two or more selected widgets: the settings they share (written to all of
 // them at once), alignment, sizing and bulk actions. Presentational: canvas/multiSelect.ts merges the
-// fields, and Canvas applies each change as one undo step.
+// fields, and PropertiesPanel applies each change as one undo step.
 import type { AlignEdge, DistributeAxis } from '../core/align';
 import { Action, Field, Head, Input, Item, MoreMenu, Note, Switch } from '../studio/kit';
 import Part from '../studio/properties/Part';

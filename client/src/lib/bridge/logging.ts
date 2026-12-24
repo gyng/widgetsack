@@ -7,7 +7,7 @@ import { COMMANDS } from './contract';
  *  the backend `log_client` invoke NEVER throws or recurses into this helper, so a logging
  *  failure can't itself take down the overlay. `component` names the caller's subsystem
  *  ('overlay', 'layout', …); put queryable details (role, duration, monitor key) in `fields`.
- *  Exported for the OTHER boot-path choke points (Canvas reloadLayout, useStudioInit's init catch)
+ *  Exported for the OTHER boot-path choke points (useLayoutDocument's reload, useStudioInit's init catch)
  *  so no startup failure is ever console-only again. */
 export function logClient(
 	level: 'info' | 'warn' | 'error',

@@ -1,6 +1,6 @@
 // A "sack": a portable bundle of studio content (widget library + active theme + token overrides)
 // that a user can export and re-import to share a set. Pure — no Tauri/DOM (the overlay.ts adapters
-// do the file I/O via the Rust read_sack/write_sack commands; the Canvas wires export/import).
+// do the file I/O via the Rust read_sack/write_sack commands; the editor wires export/import).
 // Co-located vitest tests in sack.test.ts.
 import {
 	isContainer,

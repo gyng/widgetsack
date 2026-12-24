@@ -2,7 +2,7 @@ import Icon from '../Icon';
 // Interactive HA meter (molecule): a media_player — album art + now-playing text + transport (prev /
 // play-pause / next) + a volume slider with mute. Reads title/artist/state/volume from the entity
 // JSON (binds: 'json'); controls emit onControl (media_player.media_play_pause / media_next_track /
-// media_previous_track / volume_set / volume_mute) which Canvas turns into ha_call_service. volume
+// media_previous_track / volume_set / volume_mute) which stage/control.ts turns into ha_call_service. volume
 // service_data is built by the pure core/haControls helper. Prop-only (AGENTS.md §6) — the `art` URL
 // is resolved by the sibling HaMediaPlayerHost (entity_picture → ha_media_art → art-scheme URL).
 import { mediaVolumeSet } from '../../core/haControls';

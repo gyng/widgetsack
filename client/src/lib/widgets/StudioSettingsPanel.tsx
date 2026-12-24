@@ -1,7 +1,7 @@
-// The Settings page (extracted from Canvas): the everyday settings, then the rest in sections that open
-// in place. The prefs/handlers it surfaces stay owned by Canvas and arrive as grouped props; the only
+// The Settings page : the everyday settings, then the rest in sections that open
+// in place. The prefs/handlers it surfaces stay owned by Studio and arrive as grouped props; the only
 // module calls it makes itself are the stateless overlay helpers (devtools / rescue / clipboard /
-// launch at login). Lazy-loaded like the other studio panels (Canvas's lazy() block), so the overlay
+// launch at login). Lazy-loaded like the other studio panels (studio/StudioPages.tsx), so the overlay
 // never fetches it.
 import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
 import { desktopWords, isMacWebview } from '../core/platform';
@@ -235,7 +235,7 @@ function EditHotkeySetting() {
 }
 
 // Where the page can be opened. 'display', 'overlay' and 'startup' are the everyday settings at the
-// top; every other id is a section that opens. Ids are stable (Canvas state + e2e).
+// top; every other id is a section that opens. Ids are stable (Studio state + e2e).
 export const SETTINGS_TABS = [
 	{ id: 'display', label: 'Monitor' },
 	{ id: 'overlay', label: 'Overlay' },

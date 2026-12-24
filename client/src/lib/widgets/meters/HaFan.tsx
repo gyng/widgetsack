@@ -1,6 +1,6 @@
 // Interactive HA meter (molecule): a fan toggle + optional speed slider + oscillate toggle. Reads
 // on/off + percentage + oscillating from the entity JSON (binds: 'json'); controls emit onControl
-// (fan.toggle / set_percentage / oscillate) which Canvas turns into ha_call_service. service_data is
+// (fan.toggle / set_percentage / oscillate) which stage/control.ts turns into ha_call_service. service_data is
 // built by the pure core/haControls helper. Prop-only (AGENTS.md §6).
 import { fanSetPercentage, type FanAttrs } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';

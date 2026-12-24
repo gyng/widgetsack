@@ -1,5 +1,5 @@
 // Action button (presentational): pressing it emits a single `macro` ControlEvent carrying its
-// configured action list; Canvas.onWidgetControl runs the sequence (HA service calls / media
+// configured action list; stage/control.ts runs the sequence (HA service calls / media
 // transport). Prop-only and Tauri-free (AGENTS.md §6) — the meter just normalizes its config and
 // bubbles intent. With no actions it's an inert label (and the per-widget click-through canary:
 // `interactive: true` lets it catch clicks in passive mode). Themeable via --np-accent / -bg / -fg.

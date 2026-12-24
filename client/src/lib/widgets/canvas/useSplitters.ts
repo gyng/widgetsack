@@ -1,4 +1,4 @@
-// Splitter interactions (extracted from Canvas): drag a boundary between adjacent fr children of
+// Splitter interactions: drag a boundary between adjacent fr children of
 // a row/col (or two flexible grid tracks), resize live (no-commit) on move, commit on release.
 // Computing from the captured start + cumulative delta avoids drift as the layout reflows. Also
 // the keyboard alternative (WCAG 2.5.7: arrows nudge, Shift = bigger step) and the double-click

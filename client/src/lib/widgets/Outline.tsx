@@ -1,6 +1,6 @@
 // The Layout column: what is on this monitor, as an indented tree of the flow `root` plus the floating
 // layer. Structural editing only — select, reorder, reparent, snap / float, remove, and add
-// containers. All changes go up as a single `op` event; the Canvas applies them via core/layoutEdit.
+// containers. All changes go up as a single `op` event; the editor applies them via core/layoutEdit.
 // It returns content only: the parent draws the column (Studio) or the floating panel (desktop).
 //
 // Keyboard: a WAI-ARIA tree with a roving tabindex — ONE tab stop (the focused row), then
@@ -44,7 +44,7 @@ type Props = {
 	/** Every selected id, when there are several. */
 	selected?: ReadonlySet<string>;
 	// Cross-highlight (studio): the id hovered on the stage glows its row here; hovering a row here
-	// reports back via onHover so the Canvas glows the matching widget/container.
+	// reports back via onHover so the editor glows the matching widget/container.
 	hoverId?: string | null;
 	onHover?: (id: string | null) => void;
 	showIds?: boolean;
@@ -52,7 +52,7 @@ type Props = {
 	scopeLabel?: string;
 	onOp?: (op: LayoutOp) => void;
 	// Right-click on a ROW opens the same node context menu as right-clicking the widget on the
-	// stage (the Canvas supplies the handler and owns the menu). Only rows claim the event — the
+	// stage (the editor supplies the handler and owns the menu). Only rows claim the event — the
 	// rest of the panel keeps the native menu (text fields keep copy/paste). Absent (overlay /
 	// preview) → rows stay native too.
 	onNodeContextMenu?: (e: { id: string; x: number; y: number }) => void;
@@ -264,7 +264,7 @@ function Outline({
 				case 'ContextMenu':
 				case 'F10':
 					// Open the row's More actions (tree rows only: on the root and floating rows the native
-					// contextmenu event, and the Canvas menu it opens, still gets through).
+					// contextmenu event, and the editor menu it opens, still gets through).
 					if (row && (e.key === 'ContextMenu' || e.shiftKey)) {
 						focusMenuFor.current = id;
 						setMenuFor(id);
@@ -510,7 +510,7 @@ function Outline({
 	);
 }
 
-// Memoized: the Outline re-renders on every Canvas render (hover, selection, drag) even though its
+// Memoized: the Outline re-renders on every editor render (hover, selection, drag) even though its
 // props rarely change. Memo so a pointer move on the stage only repaints the two affected rows via
-// the hoverId prop diff, not the whole tree. Props are stable (root memo + Canvas useCallback'd).
+// the hoverId prop diff, not the whole tree. Props are stable (root memo + editor useCallback'd).
 export default memo(Outline);

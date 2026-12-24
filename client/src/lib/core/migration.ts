@@ -7,7 +7,7 @@ import { normalizeGridTrackCount } from './gridDimensions';
 //
 // Lives alongside ./layout.ts (v1) and ./layoutTree.ts (v2). The v1 `parseLayout` in
 // layout.ts is left intact for v1-only callers; `parseLayoutAny` is the new
-// version-aware front door the Canvas uses — it always normalises to v2.
+// version-aware front door the editor uses — it always normalises to v2.
 
 import {
 	type Layout as LayoutV1,
@@ -138,7 +138,7 @@ export function migrateMonitorKeys<T>(
 // A structurally broken monitor entry is DROPPED rather than failing the
 // whole file: one hand-edited or truncated record must not take every other monitor's layout down
 // with it. The caller can tell "dropped" from "absent" by checking the raw `monitors` keys — the
-// Canvas backs the file up + loads an empty root for a dropped entry instead of the demo seed.
+// useLayoutDocument backs the file up + loads an empty root for a dropped entry instead of the demo seed.
 function parseLayoutV2(obj: Record<string, unknown>): LayoutV2 | null {
 	if (typeof obj.monitors !== 'object' || obj.monitors === null || Array.isArray(obj.monitors)) {
 		return null;

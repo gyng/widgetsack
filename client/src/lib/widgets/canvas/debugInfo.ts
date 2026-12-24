@@ -1,6 +1,6 @@
 // A copy-pasteable debug snapshot of the editor/solver state, for diagnosing layout problems
 // (panes that vanish, solve outside the canvas, collapse to zero, etc.). PURE: it takes the live
-// state in and returns a formatted string — the Canvas gathers the args, an overlay adapter does the
+// state in and returns a formatted string — the editor gathers the args, an overlay adapter does the
 // clipboard write. It auto-flags every container box that is collapsed (zero-size) or escapes the
 // work-area bounds, so the report points straight at the cause. Co-located tests in debugInfo.test.ts.
 

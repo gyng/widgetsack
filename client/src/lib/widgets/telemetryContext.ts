@@ -1,4 +1,4 @@
-// The telemetry hub provided once at the Canvas root (replaces setContext('telemetryHub', hub)).
+// The telemetry hub provided once at the root of each window (replaces setContext('telemetryHub', hub)).
 // Held in a ref/memo by the provider so the Context value is referentially stable across renders
 // (a fresh hub per render would re-subscribe every sensor and tear useSyncExternalStore).
 import { createContext, useContext } from 'react';

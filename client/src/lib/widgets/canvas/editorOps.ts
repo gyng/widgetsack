@@ -5,7 +5,7 @@ import { definitionReaches } from '../../core/groupReferences';
 // Each takes the current EditorState and returns a Patch (the new monitor/library/selection);
 // none of them touch React, history, or disk — the reducer's commit chokepoint does that. Grouped
 // by concern: flow-tree edits, floating + dock, defs + library, tokens + background, widget
-// patches + bulk/selection. `floatNode` needs the live solved map at call time; the Canvas
+// patches + bulk/selection. `floatNode` needs the live solved map at call time; the editor
 // supplies it explicitly with each operation.
 import { type Rect, type WidgetInstance } from '../../core/layout';
 import { configureWidget, createWidget, getMeta, type ReadSensor } from '../../core/widget';
@@ -66,7 +66,7 @@ export const cfgNum = (c: Record<string, unknown> | undefined, k: string): numbe
 // chokepoint (record undo + bump saveSeq). Selection-only edits leave it false.
 export type Patch = Partial<EditorState>;
 
-// --- selection lookup (shared with the Canvas's derived state) ------------------------------
+// --- selection lookup (shared with the editor's derived state) ------------------------------
 
 export function lookup(id: string, m: MonitorLayout): LayoutNode | null {
 	return findNode(m.root, id) ?? m.floating.find((l) => l.id === id) ?? null;

@@ -1,6 +1,6 @@
 // Pure builders of Home Assistant light/climate `service_data`, driven by the entity's live
 // attributes so a meter offers only valid actions within the device's real ranges. Domain logic
-// (AGENTS.md §5): no React/Tauri — attributes in, {service, data} out. The container (Canvas) makes
+// (AGENTS.md §5): no React/Tauri — attributes in, {service, data} out. stage/control.ts makes
 // the actual ha_call_service call; the meter just emits the {domain, service, data} control event.
 
 export type ServiceCall = { service: string; data: Record<string, unknown> };

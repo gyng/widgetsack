@@ -2,7 +2,7 @@ import Icon from '../Icon';
 // Interactive HA meter (molecule): a cover (blinds/garage) — open / stop / close buttons + an
 // optional position slider for covers that report current_position. Reads from the entity JSON
 // (binds: 'json'); controls emit onControl (cover.open_cover / stop_cover / close_cover /
-// set_cover_position) which Canvas turns into ha_call_service. Prop-only (AGENTS.md §6).
+// set_cover_position) which stage/control.ts turns into ha_call_service. Prop-only (AGENTS.md §6).
 import { coverSetPosition } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';

@@ -1,4 +1,4 @@
-// Per-widget render profiling for the studio's "widget render cost" diagnostics. Canvas wraps each
+// Per-widget render profiling for the studio's "widget render cost" diagnostics. The Stage wraps each
 // WidgetHost in a React <Profiler> (studio only) that calls recordWidgetRender on every commit; the
 // Diagnostics panel polls widgetCosts() to surface churning (re-rendering too often) or slow widgets —
 // e.g. a meter that re-renders every tick when nothing changed. Module singleton (the studio is one

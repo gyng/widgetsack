@@ -29,8 +29,10 @@ built-in visual editor (the **studio**).
 
 ### Two window roles (memorize this)
 
-Both roles render the **same** [Canvas.tsx](client/src/lib/widgets/Canvas.tsx) component;
-[App.tsx](client/src/App.tsx) picks the role via `isStudioWindow()` (window label `studio`):
+[App.tsx](client/src/App.tsx) picks the role by window label and lazy-loads only that role's entry:
+[Overlay.tsx](client/src/lib/widgets/overlay/Overlay.tsx) or [Studio.tsx](client/src/lib/studio/Studio.tsx).
+Both draw the monitor with the same [Stage.tsx](client/src/lib/widgets/stage/Stage.tsx). Overlays must stay
+light: never import editor or Studio code statically from what an overlay loads.
 
 - **Overlay** — transparent, always-on-top, click-through, borderless. One per monitor; the
   primary is the `main` window, secondaries spawn on demand ([overlay.ts](client/src/lib/overlay.ts)
@@ -85,7 +87,7 @@ Studio editor (core/editorReducer via useEditorModel)              widgets.json 
    ▼                                                    ▼
 backend command/layouts.rs writes widgets.json ──▶ notify file watcher ──▶ emit("layout_changed")
                                                                        │
-                                            useStudioInit.ts listens ──┘ ──▶ overlays reload
+                                          useOverlayInit.ts listens ──┘ ──▶ overlays reload
 ```
 
 Themes (`themes/*.css`) follow the same write → watch → `themes_changed` → reload pattern.
@@ -137,7 +139,7 @@ widgetsack/                 Rust / Tauri backend (the workspace member)
 client/                     React frontend
   src/
     main.tsx                React root bootstrap (no StrictMode — Tauri effects aren't idempotent)
-    App.tsx                 Picks studio vs overlay role; mounts <Canvas studio={…} />
+    App.tsx                 Picks the role by window label; lazy-loads Overlay, Studio or MenuBarPanel
     lib/
       core/                 Framework-agnostic DOMAIN — pure, NO React/Tauri imports, all tested
         layout.ts / layoutTree.ts   v1 + v2 (tree) layout grammar
@@ -158,19 +160,24 @@ client/                     React frontend
         geometry.ts / align.ts / format.ts / migration.ts
         *.test.ts                   co-located tests for every module above
       widgets/              REACT layer
-        Canvas.tsx                  the organism — studio/overlay root, owns editor state
+        overlay/                    Overlay.tsx (the overlay window), OverlayEditor.tsx (its edit mode, loaded
+                                    on demand), window presentation, click-through rects, init
+        stage/                      a monitor's widgets, look and layout; shared by overlay and Studio
         WidgetHost.tsx              container — sensor wiring, drag/resize, selection
         Inspector.tsx / Outline.tsx / WidgetCatalog.tsx / SensorList.tsx / StyleLayer.tsx
         registry.tsx                widget type → component map
         useSensor.ts / telemetryContext.ts / meterProps.ts / ops.ts
         meters/                     presentational widgets (props-only): Gauge, Bar, Sparkline,
                                     Clock, Text, Button, Cpu, NowPlaying, Ha*  (+ *.test.tsx)
-        canvas/                     editor hooks: useEditorModel, useLayoutSession, usePersistence, useKeyboard,
-                                    useStudioInit, useCanvasDrag, editorActions, dragIntent, dropPlacement, … (+ *.test.ts)
+        canvas/                     editor hooks: useStageEditor (what both editors share), useEditorModel,
+                                    useLayoutSession, usePersistence, useKeyboard, useStudioInit, useCanvasDrag,
+                                    editorActions, dragIntent, dropPlacement, … (+ *.test.ts)
         plugins/                    plugin registrations + Tauri command adapters:
                                     home-assistant / now-playing / mqtt / stocks / llm (ai-provider)
       studio/               Studio design system and frame (see docs/dev/design-system.md)
         studio.css / kit.tsx / Dialog.tsx   shared styles, controls and dialog
+        Studio.tsx                  the Studio window: owns its state; StudioFrame, LeftColumn, StudioPages,
+                                    StudioStageLayer and StudioDialogs are its parts, useAgentStudio is MCP
         Frame.tsx                   top line, bottom line and section navigation
         pages/                      full pages (Themes, Sensors, Saved and shared) + theme editor
         properties/                 the parts of the properties column (used by Inspector)
@@ -385,7 +392,7 @@ Inner rings know nothing about outer rings — the domain must not import framew
         │   │  • main.rs (wires channels + builder)       │  │
         │   │  • command/* (#[tauri::command])           │  │
         │   │  • stores.ts handle*() + mediaStore         │  │
-        │   │  • Canvas.tsx + canvas/ hooks (container)   │  │
+        │   │  • Overlay/Studio.tsx + canvas/ hooks       │  │
         │   │   ┌─────────────────────────────────────┐   │  │
         │   │   │  Domain / Core (innermost)           │   │  │
         │   │   │  • SessionRecord, updater()          │   │  │
@@ -427,7 +434,7 @@ Inner rings know nothing about outer rings — the domain must not import framew
   owns pending microphone acquisition and processing for both dictation UIs. Speech synthesis and
   playback share a generation in `llm-tts.ts`; stale work must never play or fall back. Layout
   proposals capture their editor/monitor in `llm-studio.ts` and reject a changed target before apply.
-- **React mirror:** presentational meters are inner (pure, props-only); `Canvas.tsx`, the
+- **React mirror:** presentational meters are inner (pure, props-only); `Overlay.tsx`, `Studio.tsx`, the
   `canvas/` hooks, and stores are the orchestration ring; Tauri API calls are the outer
   ring. See §6.
 - **Type-mirroring is a domain contract.** The TS types in
@@ -449,8 +456,8 @@ presentational (pure) components**. Current code already models the key split:
 
 | Atomic level | In this repo | Rule |
 |--------------|--------------|------|
-| **Pages** | [App.tsx](client/src/App.tsx) (studio vs overlay role) | Thin. Just pick the role and mount `<Canvas>`; no business logic. |
-| **Organisms** (containers) | [Canvas.tsx](client/src/lib/widgets/Canvas.tsx) + `canvas/` hooks | Own editor state (`useEditorModel`), wire Tauri events (`useStudioInit`), persist (`usePersistence`), pass plain props down. |
+| **Pages** | [App.tsx](client/src/App.tsx) (studio vs overlay role) | Thin. Just pick the role and lazy-load its entry; no business logic. |
+| **Organisms** (containers) | [Overlay.tsx](client/src/lib/widgets/overlay/Overlay.tsx), [Studio.tsx](client/src/lib/studio/Studio.tsx) + `canvas/` hooks | Own editor state (`useEditorState` / `useEditorModel`), wire Tauri events (`useOverlayInit` / `useStudioInit`), persist (`usePersistence`), pass plain props down. |
 | **Molecules** (containers) | [WidgetHost.tsx](client/src/lib/widgets/WidgetHost.tsx), `Inspector`, `Outline`, `WidgetCatalog` | Wire one widget's sensor (`useSensor`), drag/resize, selection — then render a pure meter. |
 | **Atoms** (presentational) | `meters/*` (`Gauge`, `Bar`, `Sparkline`, `Clock`, `Text`, `Cpu`, `NowPlaying`, `Ha*`) | Driven entirely by props; no store access, no Tauri, no `useSensor`. |
 
@@ -469,7 +476,7 @@ presentational (pure) components**. Current code already models the key split:
   over a dedicated Tauri channel), and `Transcribe` (push-to-talk microphone + transcription
   calls). Don't add new ones.
 - **Containers own the wiring.** Subscriptions, `invoke`, `listen`, monitor/window controls,
-  and persistence belong in `Canvas.tsx`, the `canvas/` hooks, the Tauri adapters, or the
+  and persistence belong in `Overlay.tsx`, `Studio.tsx`, the `canvas/` hooks, the Tauri adapters, or the
   store — not in leaf meters.
 - **Adding a new widget type** = (1) add a presentational meter under
   [meters/](client/src/lib/widgets/meters/) consuming props, with a co-located test;

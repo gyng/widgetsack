@@ -1,6 +1,6 @@
 // Self-sourcing CPU meter that toggles between a COMBINED view (a gauge of cpu.total) and a
 // PER-CORE view (a grid of cpu.core.* sparklines — like the classic System skin's LINE meters).
-// It reads the telemetry hub from context (provided by Canvas) rather than a single bound sensor,
+// It reads the telemetry hub from context (provided by each window) rather than a single bound sensor,
 // since it needs cpu.total AND every core. `binds: 'none'`. Composes Gauge + Sparkline.
 import { useContext, useEffect, useState } from 'react';
 import { TelemetryHubContext } from '../telemetryContext';

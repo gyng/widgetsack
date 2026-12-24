@@ -1,5 +1,5 @@
 // The Studio frame: the top line, the bottom line and the navigation around the three columns.
-// Presentational only. Canvas owns every value and passes callbacks.
+// Presentational only. StudioFrame.tsx passes the values and callbacks.
 import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';

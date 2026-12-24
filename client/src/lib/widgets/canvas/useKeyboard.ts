@@ -1,6 +1,6 @@
 // Global keyboard, now DISPATCHED THROUGH the central controls registry: each keydown is normalized
 // to a chord, matched (with live overrides) against the registered controls under the current
-// ControlContext, and the matched control's id is run via the Canvas-supplied handler map. Two
+// ControlContext, and the matched control's id is run via the editor-supplied handler map. Two
 // controls are serviced locally because they need hook-internal data: `studio.panHold` owns the
 // `spaceDown` ref/state shared with the canvas-pointer hook (Space+left-drag pan), and `studio.nudge`
 // derives its delta from the arrow key + Shift (grid step). The text-field focus guard and the
@@ -29,7 +29,7 @@ const NUDGE: Record<string, [number, number]> = {
 	arrowdown: [0, 1]
 };
 
-// The slice of ControlContext the Canvas supplies; the hook fills scope + spaceDown (its own ref) +
+// The slice of ControlContext the editor supplies; the hook fills scope + spaceDown (its own ref) +
 // panning (irrelevant to keyboard matching).
 export type KeyboardCtx = Pick<
 	ControlContext,
@@ -103,7 +103,7 @@ export function useKeyboard(deps: KeyboardDeps): {
 			if (hit.preventDefault !== false) event.preventDefault();
 
 			// Nudge derives its delta from the pressed arrow + Shift (grid step), so it can't be a plain
-			// id→handler entry. One undo step + persist is the Canvas-supplied `nudge`.
+			// id→handler entry. One undo step + persist is the editor-supplied `nudge`.
 			if (hit.id === 'studio.nudge') {
 				/* v8 ignore next -- the nudge control is registered only for the four Arrow keys. */
 				const delta = NUDGE[chord.key ?? ''];

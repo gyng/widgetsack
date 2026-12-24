@@ -3,7 +3,7 @@
 // (ignore filter + source-priority sort, same as the np.* sensor source), and fetches the session's
 // transport capabilities — then renders the pure meters/NowPlaying meter with plain props.
 // Registered as the type's component in plugins/now-playing.ts; the `onControl` upward-event
-// pattern is unchanged (WidgetHost adds the widget identity, Canvas makes the Tauri call).
+// pattern is unchanged (WidgetHost adds the widget identity, stage/control.ts finds the plugin that makes the Tauri call).
 import { useEffect, useState } from 'react';
 import { mediaStore } from '../../stores/stores';
 import { useStore } from '../../stores/createStore';

@@ -6,7 +6,17 @@ Read [AGENTS.md](../../AGENTS.md) for repository conventions and testing require
 ## Windows and roles
 
 [App.tsx](../../client/src/App.tsx) selects the role by window label.
-Both roles render [Canvas.tsx](../../client/src/lib/widgets/Canvas.tsx).
+Each role is a separate entry that loads on its own, so an overlay never fetches or runs Studio code:
+
+| Window | Entry | Loads |
+| --- | --- | --- |
+| Overlay | [Overlay.tsx](../../client/src/lib/widgets/overlay/Overlay.tsx) | The stage, and [OverlayEditor.tsx](../../client/src/lib/widgets/overlay/OverlayEditor.tsx) when edit mode is first switched on. |
+| Studio | [Studio.tsx](../../client/src/lib/studio/Studio.tsx) | The stage, then each page and column by itself. |
+| macOS menu bar panel | [MenuBarPanel.tsx](../../client/src/lib/widgets/MenuBarPanel.tsx) | Widgets only. |
+
+`widgets/stage/` lays out and draws a monitor for both roles and knows nothing of editing.
+[useStageEditor.ts](../../client/src/lib/widgets/canvas/useStageEditor.ts) adds selection, dragging, menus and keys to it, for Studio and for overlay edit mode.
+Code an overlay reaches with a static import is parsed in every overlay window. Import editor code with `lazy` or from an editor module. `e2e/overlay.spec.ts` checks this.
 
 - Overlay windows display the current layout on each monitor, including live Studio previews. Empty areas let clicks reach the desktop.
 - Studio edits layouts, widget definitions, themes, connections, and shared bundles.

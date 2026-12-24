@@ -2,7 +2,7 @@
 // helper kind from the entity's domain (read off the state's entity_id) and renders the matching
 // control: input_boolean → toggle, input_button → press, input_select → dropdown, input_number →
 // slider, input_text → text field. Each emits onControl with the right {domain, service, data}, which
-// Canvas turns into ha_call_service. service_data is built by the pure core/haControls helpers.
+// stage/control.ts turns into ha_call_service. service_data is built by the pure core/haControls helpers.
 import { useEffect, useState, type ReactNode } from 'react';
 import {
 	entityDomain,

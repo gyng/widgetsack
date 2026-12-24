@@ -12,7 +12,7 @@ import { Hidden, Input, Note, Section } from '../studio/kit';
 import './SensorList.css';
 
 // Memoized: a catalog can be hundreds of rows, each with its own live useSensor subscription. Without
-// memo, any SensorList parent re-render (the studio Canvas, on any interaction) reconciles every row;
+// memo, any SensorList parent re-render (Studio, on any interaction) reconciles every row;
 // memo keeps a re-render scoped to the rows whose own sensor actually ticked (or whose props changed).
 const SensorRow = memo(function SensorRow({
 	hub,

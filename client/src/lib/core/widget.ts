@@ -69,7 +69,7 @@ export type ConfigField =
 	  } & FieldMeta)
 	// A macro field: an ordered list of {domain, service, data?} action calls (core/macro.ts), edited
 	// as rows in the inspector and run in sequence when the widget is pressed. The value is a
-	// MacroAction[]; the side-effecting dispatch lives in Canvas.onWidgetControl (domain 'macro').
+	// MacroAction[]; the side-effecting dispatch lives in widgets/stage/control.ts (domain 'macro').
 	| ({ key: string; label: string; kind: 'macro' } & FieldMeta)
 	// A monitor-sources field (the Monitor Switch widget): a friendly checklist of the chosen monitor's
 	// detected DDC inputs — pick which to show and optionally rename each. The value is the same
@@ -682,7 +682,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		// An action button: pressing it runs its `actions` macro (a sequence of {domain,service,data}
 		// calls — HA services or media transport) in order. interactive:true so it catches clicks in
 		// passive overlay mode (per-widget click-through). With no actions it's an inert label (also
-		// the click-through canary). See core/macro.ts + Canvas.onWidgetControl (domain 'macro').
+		// the click-through canary). See core/macro.ts + widgets/stage/control.ts (domain 'macro').
 		type: 'button',
 		description: 'Run Home Assistant service calls or media controls when you select the button.',
 		binds: 'none',

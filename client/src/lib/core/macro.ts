@@ -3,7 +3,7 @@
 // call — structurally the widgets-layer ControlEvent — run in sequence when the button is clicked.
 // This is the pure DOMAIN: the schema, the sequential runner, and the immutable edit ops all live
 // here so they're testable without Tauri/React. The side-effecting dispatch (the actual `invoke`)
-// lives in Canvas.onWidgetControl (AGENTS.md §5/§6).
+// lives in widgets/stage/control.ts (AGENTS.md §5/§6).
 
 export type MacroAction = {
 	domain: string;
