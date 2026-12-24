@@ -4,12 +4,19 @@
 //! through its public AppleScript interface. The first request makes macOS ask the user whether
 //! widgetsack may control that player. To never prompt (or poll) needlessly, a player is only asked
 //! while it is already running AND a saved layout or the menu bar panel contains a now-playing widget.
+//!
+//! Asking starts an `osascript` process (about 0.1 s of CPU), so it happens when a player announces a
+//! change or was just controlled from here; the timer only catches what neither says, such as a seek.
 
+use std::ffi::c_void;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::{class, msg_send};
+use objc2_core_foundation::{
+    CFDictionary, CFNotificationCenter, CFNotificationSuspensionBehavior, CFString,
+};
 use objc2_foundation::{NSArray, NSObject, NSString};
 use tauri::AppHandle;
 use tokio::sync::mpsc;
@@ -20,7 +27,13 @@ use crate::media::MediaCaps;
 use crate::media_model::*;
 use widgetsack_core::log;
 
+/// How often to look for a player, and to ask one that is new.
 const INTERVAL: Duration = Duration::from_secs(2);
+/// How often to ask a player that is playing, or paused, without having heard from it.
+const PLAYING_INTERVAL: Duration = Duration::from_secs(5);
+const PAUSED_INTERVAL: Duration = Duration::from_secs(10);
+/// How far the position may be from where steady playback puts it before it counts as a seek.
+const SEEK_S: f64 = 1.0;
 /// After a refusal ("Don't Allow", or a script failure), leave the player alone for a while.
 const REFUSED_BACKOFF: Duration = Duration::from_secs(60);
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -29,6 +42,9 @@ const MAX_ART_BYTES: usize = 8 * 1024 * 1024;
 const TICKS_PER_SECOND: f64 = 10_000_000.0;
 /// AppleScript `character id 31`: a separator no track title contains.
 const SEPARATOR: char = '\u{1f}';
+
+/// Something changed: ask the players now.
+static CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 /// Always available: there is nothing to connect to until a player runs.
 pub struct SessionSource;
@@ -57,6 +73,14 @@ impl Player {
         match self {
             Player::Spotify => "com.spotify.client",
             Player::Music => "com.apple.Music",
+        }
+    }
+
+    /// The notification it posts to every app on play, pause, stop and a new track.
+    fn announcement(self) -> &'static str {
+        match self {
+            Player::Spotify => "com.spotify.client.PlaybackStateChanged",
+            Player::Music => "com.apple.Music.playerInfo",
         }
     }
 
@@ -282,33 +306,112 @@ async fn fetch_cover(player: Player, track: &Track) -> Option<ImageWrapper> {
     Some(ImageWrapper::new(content_type.into(), bytes))
 }
 
-/// PURE SEAM: whether a layout, or the panel under the menu bar icon, contains a now-playing widget.
-fn wants_media(dir: &std::path::Path) -> bool {
-    ["widgets.json", "menubar.json"].iter().any(|file| {
-        std::fs::read_to_string(dir.join(file)).is_ok_and(|text| text.contains("\"nowplaying\""))
-    })
+/// Whether a layout, or the panel under the menu bar icon, contains a now-playing widget.
+#[derive(Default)]
+struct Wanted {
+    /// The answer for each file, and the modification time it was read at.
+    files: [(Option<SystemTime>, bool); 2],
+}
+
+impl Wanted {
+    /// Reads a file only when it changed.
+    fn check(&mut self, dir: &std::path::Path) -> bool {
+        for (file, (read_at, found)) in ["widgets.json", "menubar.json"].iter().zip(&mut self.files)
+        {
+            let path = dir.join(file);
+            let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+            if modified.is_none() || modified != *read_at {
+                *read_at = modified;
+                *found =
+                    std::fs::read_to_string(path).is_ok_and(|text| text.contains("\"nowplaying\""));
+            }
+        }
+        self.files.iter().any(|(_, found)| *found)
+    }
+}
+
+/// PURE SEAM: does `now` say anything the last report, `elapsed_s` ago, does not already imply? The
+/// webview moves the position of a playing track along by itself.
+fn is_news(last: &Track, elapsed_s: f64, now: &Track) -> bool {
+    let expected = last.position_s + if last.playing { elapsed_s } else { 0.0 };
+    let same = Track {
+        position_s: last.position_s,
+        ..now.clone()
+    };
+    same != *last || (now.position_s - expected).abs() > SEEK_S
+}
+
+/// Hear the players' own announcements. They arrive on the main thread's run loop.
+fn listen_for_changes() {
+    unsafe extern "C-unwind" fn heard(
+        _center: *mut CFNotificationCenter,
+        _observer: *mut c_void,
+        _name: *const CFString,
+        _object: *const c_void,
+        _info: *const CFDictionary,
+    ) {
+        CHANGED.notify_one();
+    }
+    let Some(center) = CFNotificationCenter::distributed_center() else {
+        return;
+    };
+    for player in Player::ALL {
+        // SAFETY: `heard` reads none of its arguments and lives as long as the app. AppKit holds
+        // notifications back from an app that is not in front, which this one rarely is, unless they
+        // are to be delivered immediately.
+        unsafe {
+            center.add_observer(
+                std::ptr::null(),
+                Some(heard),
+                Some(&CFString::from_static_str(player.announcement())),
+                std::ptr::null(),
+                CFNotificationSuspensionBehavior::DeliverImmediately,
+            );
+        }
+    }
 }
 
 /// What was last reported for one player.
 #[derive(Default)]
 struct Session {
     live: bool,
-    track: Option<Track>,
+    /// The track, and when it was read.
+    track: Option<(Track, Instant)>,
+    asked_at: Option<Instant>,
     retry_at: Option<Instant>,
+}
+
+impl Session {
+    /// Has it been long enough since this player was asked?
+    fn due(&self) -> bool {
+        let interval = match &self.track {
+            Some((track, _)) if track.playing => PLAYING_INTERVAL,
+            Some(_) => PAUSED_INTERVAL,
+            None => INTERVAL,
+        };
+        self.asked_at.is_none_or(|at| at.elapsed() >= interval)
+    }
 }
 
 /// Poll the players until the app's event channel closes.
 pub async fn run(app: AppHandle, _source: SessionSource, tx: mpsc::Sender<NpSessionEvent>) {
+    let _ = app.run_on_main_thread(listen_for_changes);
     let mut sessions = [Session::default(), Session::default()];
+    let mut layouts = Wanted::default();
+    let mut changed = false;
     while !tx.is_closed() {
         let running = Player::ALL.map(Player::is_running);
-        let wanted =
-            running.contains(&true) && crate::config_root(&app).is_ok_and(|dir| wants_media(&dir));
+        let wanted = running.contains(&true)
+            && crate::config_root(&app).is_ok_and(|dir| layouts.check(&dir));
         for ((player, session), running) in Player::ALL.into_iter().zip(&mut sessions).zip(running)
         {
-            poll(player, session, running && wanted, &tx).await;
+            if changed || !running || !wanted || session.due() {
+                poll(player, session, running && wanted, &tx).await;
+            }
         }
-        tokio::time::sleep(INTERVAL).await;
+        changed = tokio::time::timeout(INTERVAL, CHANGED.notified())
+            .await
+            .is_ok();
     }
 }
 
@@ -325,6 +428,7 @@ async fn poll(
             return;
         }
         session.retry_at = None;
+        session.asked_at = Some(Instant::now());
         match run_script(&player.state_script()).await {
             Ok(reply) => track = parse_state(player, &reply),
             Err(err) => {
@@ -351,11 +455,17 @@ async fn poll(
         };
         let _ = tx.send(created.into()).await;
     }
+    let read_at = Instant::now();
+    if let Some((last, at)) = &session.track
+        && !is_news(last, (read_at - *at).as_secs_f64(), &track)
+    {
+        return;
+    }
     let now_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64);
     let model = model(player, &track, now_ms);
-    let new_track = session.track.as_ref().is_none_or(|last| {
+    let new_track = session.track.as_ref().is_none_or(|(last, _)| {
         (&last.title, &last.artist, &last.album) != (&track.title, &track.artist, &track.album)
     });
     let update = if new_track {
@@ -364,7 +474,7 @@ async fn poll(
     } else {
         SessionUpdateEventWrapper::Model(model)
     };
-    session.track = Some(track);
+    session.track = Some((track, read_at));
     let _ = tx
         .send(NpSessionEvent::from_session_update_event(
             update, session_id,
@@ -416,9 +526,9 @@ pub async fn control(
     value: Option<f64>,
 ) -> Result<(), String> {
     let player = target(source.as_deref()).ok_or("no media player is running")?;
-    run_script(&control_script(player, &action, value)?)
-        .await
-        .map(|_| ())
+    run_script(&control_script(player, &action, value)?).await?;
+    CHANGED.notify_one();
+    Ok(())
 }
 
 pub fn capabilities(source: Option<&str>) -> Option<MediaCaps> {
@@ -448,9 +558,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("widgetsack-media-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("widgets.json"), r#"{ "type": "clock" }"#).unwrap();
-        assert!(!wants_media(&dir));
+        let mut layouts = Wanted::default();
+        assert!(!layouts.check(&dir));
         std::fs::write(dir.join("menubar.json"), r#"{ "type": "nowplaying" }"#).unwrap();
-        assert!(wants_media(&dir));
+        assert!(layouts.check(&dir));
+        std::fs::remove_file(dir.join("menubar.json")).unwrap();
+        assert!(!layouts.check(&dir));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -483,6 +596,32 @@ mod tests {
         assert_eq!(playback.status, PlaybackStatus::Playing);
         assert!(playback.shuffle);
         assert_eq!(model.media.unwrap().track_number, Some(3));
+    }
+
+    #[test]
+    fn only_what_playback_does_not_imply_is_news() {
+        let track = |playing, position_s| Track {
+            playing,
+            title: "Song".into(),
+            artist: String::new(),
+            album: String::new(),
+            album_artist: String::new(),
+            number: None,
+            duration_s: 200.0,
+            position_s,
+            shuffle: false,
+            repeat: AutoRepeatMode::None,
+            art_url: String::new(),
+        };
+        assert!(!is_news(&track(true, 10.0), 5.0, &track(true, 15.3)));
+        assert!(is_news(&track(true, 10.0), 5.0, &track(true, 90.0))); // a seek
+        assert!(is_news(&track(true, 10.0), 5.0, &track(false, 15.0)));
+        assert!(!is_news(&track(false, 10.0), 60.0, &track(false, 10.0)));
+        let renamed = Track {
+            title: "Next".into(),
+            ..track(false, 10.0)
+        };
+        assert!(is_news(&track(false, 10.0), 60.0, &renamed));
     }
 
     #[test]
