@@ -254,10 +254,15 @@ describe('HaInput infers the control from the entity domain', () => {
 		fireEvent.keyUp(range, { key: 'ArrowRight' });
 		expect(onControl).toHaveBeenCalledTimes(1);
 		expect(onControl).toHaveBeenLastCalledWith(expect.objectContaining({ data: { value: 21 } }));
-		// Dragging back to the current state sends nothing.
-		fireEvent.change(range, { target: { value: '20' } });
+		// The same again sends nothing; back to the state it still reports does, as 21 is on its way.
+		fireEvent.change(range, { target: { value: '22' } });
+		fireEvent.change(range, { target: { value: '21' } });
 		fireEvent.pointerUp(range);
 		expect(onControl).toHaveBeenCalledTimes(1);
+		fireEvent.change(range, { target: { value: '20' } });
+		fireEvent.pointerUp(range);
+		expect(onControl).toHaveBeenCalledTimes(2);
+		expect(onControl).toHaveBeenLastCalledWith(expect.objectContaining({ data: { value: 20 } }));
 	});
 
 	it('input_text keeps what the user is typing when the entity state changes mid-edit', () => {

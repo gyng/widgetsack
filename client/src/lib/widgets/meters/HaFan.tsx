@@ -5,6 +5,7 @@
 import { fanSetPercentage, type FanAttrs } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';
+import HaSlider from './HaSlider';
 import HaTileNotice from './HaTileNotice';
 import './HaControls.css';
 
@@ -60,15 +61,14 @@ export default function HaFan({
 				</span>
 			</button>
 			{hasSpeed && (
-				<input
-					type="range"
+				<HaSlider
 					min={1}
 					max={100}
 					value={pct}
 					className="ha-fan-speed"
 					data-part="speed"
 					aria-label={`${name} speed`}
-					onChange={(e) => setSpeed(Number(e.currentTarget.value))}
+					onCommit={setSpeed}
 				/>
 			)}
 			{canOscillate && (

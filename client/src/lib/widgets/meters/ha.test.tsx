@@ -51,7 +51,19 @@ describe('HaLight', () => {
 		let detail: unknown = null;
 		const { getByRole } = render(<HaLight value={dimmable} onControl={(e) => (detail = e)} />);
 		fireEvent.change(getByRole('slider'), { target: { value: '40' } });
-		expect(detail).toEqual({ domain: 'light', service: 'turn_on', data: { brightness_pct: 40 } });
+		fireEvent.change(getByRole('slider'), { target: { value: '41' } });
+		expect(detail).toBeNull();
+		fireEvent.pointerUp(getByRole('slider'));
+		// Held at what was sent until the light reports back.
+		expect(getByRole('slider')).toHaveValue('41');
+		// Back to what it still reports: sent as well, or the light would stay at 41.
+		fireEvent.change(getByRole('slider'), { target: { value: '50' } });
+		fireEvent.pointerUp(getByRole('slider'));
+		expect(detail).toMatchObject({ data: { brightness_pct: 50 } });
+		detail = null;
+		fireEvent.change(getByRole('slider'), { target: { value: '41' } });
+		fireEvent.pointerUp(getByRole('slider'));
+		expect(detail).toEqual({ domain: 'light', service: 'turn_on', data: { brightness_pct: 41 } });
 	});
 
 	it('shows no brightness slider for a non-dimmable (onoff) light', () => {

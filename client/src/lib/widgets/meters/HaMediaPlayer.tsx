@@ -8,6 +8,7 @@ import Icon from '../Icon';
 import { mediaVolumeSet } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';
+import HaSlider from './HaSlider';
 import HaTileNotice from './HaTileNotice';
 import './HaControls.css';
 
@@ -106,13 +107,12 @@ export default function HaMediaPlayer({
 						>
 							<Icon name={muted ? 'mute' : 'speaker-high'} />
 						</button>
-						<input
-							type="range"
+						<HaSlider
 							min={0}
 							max={100}
 							value={Math.round(vol * 100)}
 							aria-label={`${name} volume`}
-							onChange={(e) => setVol(Number(e.currentTarget.value))}
+							onCommit={setVol}
 						/>
 					</div>
 				)}

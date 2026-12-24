@@ -6,6 +6,7 @@ import Icon from '../Icon';
 import { coverSetPosition } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';
+import HaSlider from './HaSlider';
 import HaTileNotice from './HaTileNotice';
 import './HaControls.css';
 
@@ -69,15 +70,14 @@ export default function HaCover({
 				</div>
 			)}
 			{hasPosition && (
-				<input
-					type="range"
+				<HaSlider
 					min={0}
 					max={100}
 					value={Math.round(position)}
 					className="ha-cover-pos"
 					data-part="position"
 					aria-label={`${name} position`}
-					onChange={(e) => setPos(Number(e.currentTarget.value))}
+					onCommit={setPos}
 				/>
 			)}
 		</div>

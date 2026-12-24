@@ -3,10 +3,9 @@
 // control: input_boolean → toggle, input_button → press, input_select → dropdown, input_number →
 // slider, input_text → text field. Each emits onControl with the right {domain, service, data}, which
 // stage/control.ts turns into ha_call_service. service_data is built by the pure core/haControls helpers.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
 	entityDomain,
-	HA_HELD_MS,
 	inputNumberSetValue,
 	inputSelectOption,
 	inputTextSetValue,
@@ -15,6 +14,7 @@ import {
 import type { ControlEvent } from '../meterProps';
 import { haTileState } from '../../core/haTileState';
 import HaTileNotice from './HaTileNotice';
+import { useHeldSlider } from './useHeldSlider';
 import './HaControls.css';
 
 type HaState = { entity_id?: string; state?: string; attributes?: Record<string, unknown> };
@@ -82,8 +82,7 @@ function HaTextInput({
 	);
 }
 
-/** An input_number slider that drags a LOCAL draft and sends one set_value on release (pointer up,
- * key up, blur), then shows the sent value until the entity state changes. */
+/** An input_number slider: the number beside it follows the drag. */
 function HaNumberInput({
 	name,
 	state,
@@ -97,29 +96,11 @@ function HaNumberInput({
 }) {
 	const num = Number(state);
 	const current = Number.isFinite(num) ? num : (attrs.min ?? 0);
-	const [local, setLocal] = useState<{ value: number; sent: boolean } | null>(null);
-	// A sent value is held until the entity reports a new state; an unsent drag survives any echo.
-	const [prevState, setPrevState] = useState(state);
-	if (state !== prevState) {
-		setPrevState(state);
-		if (local?.sent) setLocal(null);
-	}
-	// A call that failed (or that HA ignored) never changes the state: let the slider snap back.
-	useEffect(() => {
-		if (!local?.sent) return;
-		const t = setTimeout(() => setLocal(null), HA_HELD_MS);
-		return () => clearTimeout(t);
-	}, [local]);
-	const shown = local?.value ?? current;
-	const commit = (): void => {
-		if (!local || local.sent) return;
-		setLocal({ value: local.value, sent: true });
-		if (local.value !== current) onCommit(local.value);
-	};
+	const { draft, inputProps } = useHeldSlider(current, onCommit);
 	return (
 		<>
 			<span className="hi-num" data-part="value">
-				{local ? String(local.value) : state}
+				{draft === null ? state : String(draft)}
 			</span>
 			<input
 				type="range"
@@ -128,13 +109,8 @@ function HaNumberInput({
 				min={attrs.min ?? 0}
 				max={attrs.max ?? 100}
 				step={attrs.step ?? 1}
-				value={shown}
 				aria-label={`${name} value`}
-				onChange={(e) => setLocal({ value: Number(e.currentTarget.value), sent: false })}
-				onPointerUp={commit}
-				onLostPointerCapture={commit}
-				onKeyUp={commit}
-				onBlur={commit}
+				{...inputProps}
 			/>
 		</>
 	);

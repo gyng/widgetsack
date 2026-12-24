@@ -137,11 +137,12 @@ export function coverSetPosition(pct: number): ServiceCall {
 
 export type InputNumberAttrs = { min?: number; max?: number; step?: number };
 
-/** input_number.set_value, clamped to the helper's configured min/max. */
+/** input_number.set_value, clamped to the helper's configured min/max. Its step can be any size, so only
+ * floating-point noise is rounded off. */
 export function inputNumberSetValue(value: number, attrs: InputNumberAttrs): ServiceCall {
 	const lo = attrs.min ?? 0;
 	const hi = attrs.max ?? 100;
-	return { service: 'set_value', data: { value: round1(clamp(value, lo, hi)) } };
+	return { service: 'set_value', data: { value: Number(clamp(value, lo, hi).toFixed(6)) } };
 }
 
 /** input_select.select_option. */

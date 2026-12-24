@@ -60,6 +60,7 @@ describe('HaFan', () => {
 			/>
 		);
 		fireEvent.change(getByRole('slider'), { target: { value: '80' } });
+		fireEvent.pointerUp(getByRole('slider'));
 		expect(detail).toEqual({ domain: 'fan', service: 'set_percentage', data: { percentage: 80 } });
 	});
 
@@ -96,6 +97,7 @@ describe('HaCover', () => {
 		fireEvent.click(getByLabelText('Close Blind'));
 		expect(detail).toEqual({ domain: 'cover', service: 'close_cover' });
 		fireEvent.change(getByRole('slider'), { target: { value: '30' } });
+		fireEvent.pointerUp(getByRole('slider'));
 		expect(detail).toEqual({
 			domain: 'cover',
 			service: 'set_cover_position',
@@ -310,6 +312,7 @@ describe('HaMediaPlayer', () => {
 		fireEvent.click(getByLabelText('Next on Speaker'));
 		expect(detail).toEqual({ domain: 'media_player', service: 'media_next_track' });
 		fireEvent.change(getByRole('slider'), { target: { value: '80' } });
+		fireEvent.pointerUp(getByRole('slider'));
 		expect(detail).toEqual({
 			domain: 'media_player',
 			service: 'volume_set',

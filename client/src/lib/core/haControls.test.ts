@@ -149,6 +149,9 @@ describe('haControls — fan / cover / input helpers', () => {
 		expect(inputNumberSetValue(50, {}).data.value).toBe(50);
 		expect(inputNumberSetValue(150, {}).data.value).toBe(100);
 		expect(inputNumberSetValue(-10, {}).data.value).toBe(0);
+		// Fine steps are kept; only floating-point noise goes.
+		expect(inputNumberSetValue(0.25, { step: 0.05 }).data.value).toBe(0.25);
+		expect(inputNumberSetValue(0.1 + 0.2, { step: 0.01 }).data.value).toBe(0.3);
 	});
 
 	it('builds input_select.select_option + input_text.set_value', () => {
