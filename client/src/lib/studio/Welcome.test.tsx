@@ -30,7 +30,7 @@ it('shows only to someone with no layout, until they save', () => {
 	expect(setup().result.current.open).toBe(false);
 });
 
-it('puts the picked set in place of the widgets, once per pick', () => {
+it('puts the picked set in place of the widgets', () => {
 	const { result, commitOp } = setup();
 	act(() => result.current.pick(result.current.picked));
 	expect(commitOp).not.toHaveBeenCalled(); // already there
@@ -44,6 +44,8 @@ it('puts the picked set in place of the widgets, once per pick', () => {
 	expect(screen.getByRole('status')).toHaveTextContent('Minimal: time, download speed and CPU.');
 	const [change] = commitOp.mock.calls[0];
 	expect(change().monitor.floating).toHaveLength(1);
+	act(() => result.current.pick(result.current.picked)); // brings it back after an undo
+	expect(commitOp).toHaveBeenCalledTimes(2);
 });
 
 it('names the edit shortcut in use, or none', async () => {

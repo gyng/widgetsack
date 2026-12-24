@@ -23,6 +23,7 @@ import { frameLoop } from './frameLoop';
 import { MAX_WAVES, ShaderRenderer, type Wave } from './renderer';
 import { registerStill } from './stills';
 import { TRACE_EVENT } from './traces';
+import { observeStyles } from '../StyleLayer';
 import './ShaderLayer.css';
 
 /** Reading the page costs layout: at most this often, in ms. Dragging still looks continuous. */
@@ -151,8 +152,8 @@ export default function TraceLayer({ kind, limits }: { kind: TraceKind; limits: 
 		// Style and attribute edits are how every meter moves; the theme's own <style> is outside `root`.
 		const watcher = new MutationObserver(change);
 		watcher.observe(root, { subtree: true, childList: true, attributes: true });
-		const head = new MutationObserver(change);
-		head.observe(document.head, { subtree: true, childList: true, characterData: true });
+		const styles = new MutationObserver(change);
+		observeStyles(styles);
 		const size = new ResizeObserver(change);
 		size.observe(canvas);
 		const events: [EventTarget, string, EventListener][] = [
@@ -180,7 +181,7 @@ export default function TraceLayer({ kind, limits }: { kind: TraceKind; limits: 
 			changed.current = () => undefined;
 			forget();
 			watcher.disconnect();
-			head.disconnect();
+			styles.disconnect();
 			size.disconnect();
 			for (const [target, name, listener] of events) target.removeEventListener(name, listener);
 			delete root.dataset.shader;

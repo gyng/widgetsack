@@ -341,6 +341,15 @@ describe('agent control', () => {
 		expect(provider()).toHaveTextContent('Anthropic');
 	});
 
+	it('loads the models again when the switch interrupts them', async () => {
+		vi.mocked(llmListModels).mockReturnValueOnce(new Promise(() => undefined));
+		await openPanel(/^Advanced/);
+		await waitFor(() => expect(button('Loading models…')).toBeDisabled());
+		fireEvent.click(toggle());
+		expect(await screen.findByText('Loaded 2 models')).toBeVisible();
+		expect(button('Refresh models')).toBeEnabled();
+	});
+
 	it('stops the server when switched off', async () => {
 		vi.mocked(llmConfigStatus).mockResolvedValue(configuredStatus({ agentControl: true }));
 		await openPanel(/^Advanced/);

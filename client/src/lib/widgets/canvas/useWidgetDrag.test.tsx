@@ -11,10 +11,11 @@ const calls = {
 	onSuppressContextMenu: vi.fn()
 } satisfies DragCallbacks;
 
-function Thing({ movable = true }: { movable?: boolean }) {
+function Thing({ movable = true, editMode = true }: { movable?: boolean; editMode?: boolean }) {
 	const { action, bind } = useWidgetDrag({
 		id: 'w',
 		rect: { x: 0, y: 0, w: 100, h: 40 },
+		editMode,
 		movable,
 		selected: true,
 		grid: 8,
@@ -114,4 +115,17 @@ it('stops listening for keys when it goes away', () => {
 	unmount();
 	fireEvent.keyDown(window, { key: 'Escape' });
 	expect(calls.onCancel).not.toHaveBeenCalled();
+});
+
+it('lets go when edit mode ends mid-drag', () => {
+	const view = render(<Thing />);
+	el = view.getByTestId('thing');
+	press();
+	move(80);
+	view.rerender(<Thing editMode={false} />);
+	expect(calls.onCancel).toHaveBeenCalledWith({ commit: true });
+	expect(el).toHaveAttribute('data-action', '');
+	const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+	window.dispatchEvent(escape);
+	expect(escape.defaultPrevented).toBe(false); // its keys are free again
 });

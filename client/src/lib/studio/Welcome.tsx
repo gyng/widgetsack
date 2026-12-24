@@ -1,6 +1,6 @@
 // The first thing a new user sees: sets of widgets to start from, in the column where a widget's
 // settings go. A pick shows on the canvas and the desktop at once; Save keeps it.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
 import { defaultEditHotkey } from '../core/editHotkey';
 import { desktopWords } from '../core/platform';
@@ -14,6 +14,7 @@ import { Action, Actions, Head, Item, Label, Link, Note } from './kit';
 /** Shows until the first save, or until it is skipped. */
 export function useWelcome(isNew: boolean, saved: boolean, commitOp: EditorOps['commitOp']) {
 	const [open, setOpen] = useState(() => !isWelcomed());
+	const touched = useRef(false);
 	const [picked, setPicked] = useState(WELCOME_SETS[0]);
 	const close = () => {
 		markWelcomed();
@@ -25,7 +26,9 @@ export function useWelcome(isNew: boolean, saved: boolean, commitOp: EditorOps['
 		setOpen(false);
 	}, [saved]);
 	const pick = (set: WelcomeSet) => {
-		if (set === picked) return;
+		// The first set is there already. Later a second press brings one back after an undo.
+		if (set === picked && !touched.current) return;
+		touched.current = true;
 		setPicked(set);
 		commitOp(() => ({ monitor: set.make(onMac), selectedId: null, selectedIds: [] }));
 	};

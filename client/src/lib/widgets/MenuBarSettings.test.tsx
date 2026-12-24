@@ -161,6 +161,27 @@ it('takes your own image as the icon', async () => {
 	expect(chooser).toHaveBeenCalledTimes(2);
 });
 
+it('keeps an edit made while an image loads or a reset is saved', async () => {
+	await open();
+	await click(/^CPU/);
+	let loaded: (value: object) => void = () => undefined;
+	menuBarImage.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
+	const own = new File(['x'], 'me.png', { type: 'image/png' });
+	fireEvent.change(screen.getByLabelText('Icon image'), { target: { files: [own] } });
+	await click('Remove reading');
+	await act(async () => loaded({ image: 'data:image/png;base64,AA', tint: false }));
+	expect(saved()).toMatchObject({ items: [], look: { icon: 'custom' } });
+
+	let reset: (value: MenuBarConfig) => void = () => undefined;
+	saveMenuBarConfig.mockReturnValueOnce(new Promise((resolve) => (reset = resolve)));
+	await click('Reset menu bar');
+	fireEvent.click(screen.getByRole('radio', { name: 'Cat' }));
+	await act(async () => reset(START));
+	expect(saved().look.icon).toBe('cat');
+	expect(screen.getByRole('radio', { name: 'Cat' })).toHaveAttribute('aria-checked', 'true');
+	expect(screen.queryByRole('button', { name: 'Remove reading' })).toBeNull();
+});
+
 it('can be turned off, and reset', async () => {
 	await open();
 	fireEvent.click(screen.getByRole('checkbox'));

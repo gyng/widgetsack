@@ -274,6 +274,7 @@ export default function EffectLayer({ effect, limits, picture, solid, glass }: E
 		layer.current = {
 			update(next) {
 				settings = next;
+				widgets = null; // the change can be which widgets have glass, or how light the text on it is
 				wake();
 			},
 			show(next) {

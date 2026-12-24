@@ -29,6 +29,7 @@ type Props = {
 	stage?: StageControls;
 	rightOpen: boolean;
 	startResize: PaneSizing['startResize'];
+	resizeKey: PaneSizing['resizeKey'];
 	onNavigate: (id: SectionId) => void;
 	openSettings: (tab: SettingsTab) => void;
 };
@@ -164,18 +165,19 @@ export default function StudioFrame(props: Props) {
 						: `${layoutBackup.path ? `backed up to ${layoutBackup.path}` : 'nothing to back up'}; loaded an empty layout. Rebuild here — saving writes a fresh file`}
 				</Banner>
 			)}
-			<div
-				className="pane-resize left"
-				title="Drag to resize"
-				onPointerDown={(e) => props.startResize('left', e)}
-			/>
-			{props.rightOpen && (
+			{(props.rightOpen ? (['left', 'right'] as const) : (['left'] as const)).map((edge) => (
 				<div
-					className="pane-resize right"
+					key={edge}
+					className={`pane-resize ${edge}`}
+					role="separator"
+					aria-orientation="vertical"
+					aria-label={`Resize the ${edge} column (arrow keys; Shift for a larger step)`}
+					tabIndex={0}
 					title="Drag to resize"
-					onPointerDown={(e) => props.startResize('right', e)}
+					onPointerDown={(e) => props.startResize(edge, e)}
+					onKeyDown={(e) => props.resizeKey(edge, e)}
 				/>
-			)}
+			))}
 		</div>
 	);
 }

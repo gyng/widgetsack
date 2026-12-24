@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buildCustomHtmlDocument, type CustomHtmlState } from '../core/customHtml';
 import { DEFAULT_TOKENS, TOKEN_NAMES } from '../core/tokens';
 import type { SensorStateMap } from './useSensorMap';
+import { observeStyles } from './StyleLayer';
 import CustomHtml from './meters/CustomHtml';
 import { registerCustomHtml, releaseCustomHtml } from './plugins/customhtml-commands';
 
@@ -91,7 +92,7 @@ function CustomHtmlSession({
 			mutation.observe(ancestor, { attributes: true, attributeFilter: ['style', 'class'] });
 			ancestor = ancestor.parentElement;
 		}
-		mutation.observe(window.document.head, { childList: true, subtree: true, characterData: true });
+		observeStyles(mutation);
 		window.addEventListener('resize', update);
 		return () => {
 			resize.disconnect();

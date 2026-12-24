@@ -25,6 +25,8 @@ vi.mock('../core/plugin', async (original) => ({
 }));
 
 import { DEFAULT_MENU_BAR_LOOK } from '../core/menuBar';
+import type { MeterProps } from './meterProps';
+import { registerPlugin } from './plugin';
 import MenuBarPanel from './MenuBarPanel';
 
 const config = {
@@ -67,6 +69,42 @@ describe('MenuBarPanel', () => {
 		await act(async () => {});
 		const css = container.querySelector('style')?.textContent ?? '';
 		expect(css.lastIndexOf("--np-font: 'Geist'")).toBeGreaterThan(css.indexOf('--np-font:'));
+	});
+
+	it('gives Now Playing its own look, and passes its buttons on', async () => {
+		const play = vi.fn();
+		registerPlugin({
+			id: 'panel-test',
+			name: 'Test',
+			widgets: [
+				{
+					meta: {
+						type: 'panelbutton',
+						label: 'B',
+						defaultSize: { w: 1, h: 1 },
+						defaultCss: '.go { color: red; }'
+					},
+					component: ({ onControl }: MeterProps) => (
+						<button onClick={() => onControl?.({ domain: 'media', service: 'next' })}>Next</button>
+					)
+				}
+			],
+			actions: [{ domain: 'media', dispatch: play }]
+		});
+		loadMenuBarConfig.mockResolvedValue({
+			...config,
+			widgets: [{ type: 'panelbutton', height: 40, config: {} }]
+		});
+		const { container } = render(<MenuBarPanel />);
+		await act(async () => {});
+		expect(container.querySelector('style')?.textContent).toContain(
+			'[data-w="menubar-0"] {\n.go { color: red; }'
+		);
+		fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+		expect(play).toHaveBeenCalledWith(
+			expect.objectContaining({ service: 'next' }),
+			expect.anything()
+		);
 	});
 
 	it('wears a theme, with its background, when one is chosen', async () => {

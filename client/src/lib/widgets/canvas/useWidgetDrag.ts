@@ -7,6 +7,7 @@ import type { Rect } from '../../core/layout';
 import type { DragKeys } from '../../core/dropPlan';
 import { dragMoveIntent } from './dragIntent';
 import { startSwing, type Swing } from './dragMotion';
+import { useLatest } from './useLatest';
 import { selectionRequest } from './selectionRequest';
 
 // A press only becomes a drag past this many screen px; below it, it is a click that just selects.
@@ -38,6 +39,7 @@ const NO_GHOST = { dx: 0, dy: 0 };
 export function useWidgetDrag({
 	id,
 	rect,
+	editMode,
 	movable = true,
 	selected,
 	grid,
@@ -46,6 +48,8 @@ export function useWidgetDrag({
 }: DragCallbacks & {
 	id: string;
 	rect: Rect;
+	/** Leaving it ends a drag: what the pointer held is gone from the page. */
+	editMode: boolean;
 	/** False inside a row, column or grid, where the layout owns the position. */
 	movable?: boolean;
 	selected: boolean;
@@ -225,6 +229,11 @@ export function useWidgetDrag({
 		finish();
 		callbacks.onCancel?.({ commit });
 	}
+
+	const cancelRef = useLatest(cancel);
+	useEffect(() => {
+		if (!editMode) cancelRef.current();
+	}, [editMode, cancelRef]);
 
 	const bind = (kind: 'move' | ResizeHandle) => ({
 		onPointerDown: (e: ReactPointerEvent) => begin(kind, e),

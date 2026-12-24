@@ -14,6 +14,9 @@ import { ensureFont } from '../bridge/fonts';
 import { DEFAULT_TOKENS, extractFontFamilies, tokensToCss } from '../core/tokens';
 import { DEFAULT_MENU_BAR_LOOK, panelConfig, type MenuBarWidget } from '../core/menuBar';
 import { TelemetryHubContext } from './telemetryContext';
+import { getMeta } from '../core/widget';
+import { scopeCss } from '../core/style';
+import { controlWidget } from './stage/control';
 import StyleLayer from './StyleLayer';
 import WidgetHost from './WidgetHost';
 import './MenuBarPanel.css';
@@ -21,6 +24,12 @@ import './MenuBarPanel.css';
 // The look widgets have on the desktop; MenuBarPanel.css then swaps in colours that suit the popover.
 const BASE = tokensToCss(DEFAULT_TOKENS);
 const LOOK = `${BASE}\n${DEFAULT_THEME_CSS}`;
+
+/** On the desktop a widget is created with its type's own CSS. Here it is looked up. */
+const ownCss = (widgets: MenuBarWidget[]) =>
+	widgets.flatMap(
+		({ type }, i) => scopeCss(getMeta(type)?.defaultCss, `[data-w="menubar-${i}"]`) || []
+	);
 
 const isVisible = () => document.visibilityState === 'visible';
 
@@ -66,7 +75,7 @@ export default function MenuBarPanel() {
 
 	return (
 		<TelemetryHubContext.Provider value={hub}>
-			<StyleLayer css={themeCss ? `${BASE}\n${themeCss}` : LOOK} />
+			<StyleLayer css={[themeCss ? `${BASE}\n${themeCss}` : LOOK, ...ownCss(widgets)].join('\n')} />
 			<div className="menubar-panel" data-themed={!!themeCss || undefined}>
 				{visible &&
 					widgets.map((widget, i) => (
@@ -74,6 +83,7 @@ export default function MenuBarPanel() {
 							<WidgetHost
 								flow
 								hub={hub}
+								onControl={controlWidget}
 								instance={{
 									id: `menubar-${i}`,
 									type: widget.type,

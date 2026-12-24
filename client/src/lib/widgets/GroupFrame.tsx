@@ -3,7 +3,13 @@
 // FlowNode, passed as `children`); this frame makes it behave like ONE widget: select, move, resize and
 // drop into the layout as a unit. It carries no WidgetInstance — its `id` IS the group leaf id, so
 // selection + the multi-select group-drag wiring treat it as one.
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type {
+	KeyboardEvent as ReactKeyboardEvent,
+	MouseEvent as ReactMouseEvent,
+	ReactNode
+} from 'react';
+import { contextMenuAnchor } from './canvas/menuPosition';
+import { selectionRequest } from './canvas/selectionRequest';
 import type { Rect } from '../core/layout';
 import { HANDLES, useWidgetDrag, type DragCallbacks } from './canvas/useWidgetDrag';
 
@@ -51,6 +57,7 @@ export default function GroupFrame({
 	const { action, bind } = useWidgetDrag({
 		id,
 		rect,
+		editMode,
 		selected,
 		grid,
 		scale,
@@ -67,7 +74,14 @@ export default function GroupFrame({
 		e.stopPropagation();
 		if (suppressContextMenu?.()) return;
 		onSelect?.({ id });
-		onContextMenu?.({ id, x: e.clientX, y: e.clientY });
+		const at = contextMenuAnchor(e, e.currentTarget.getBoundingClientRect());
+		onContextMenu?.({ id, x: at.x, y: at.y });
+	};
+	// One tab stop per group, as for a widget: Enter or Space selects it.
+	const handleOverlayKey = (e: ReactKeyboardEvent) => {
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		e.preventDefault();
+		onSelect?.(selectionRequest(id, e));
 	};
 
 	const cls = ['widget', 'floating-group'];
@@ -103,6 +117,7 @@ export default function GroupFrame({
 						className="drag-overlay"
 						aria-label={`Move ${name ?? 'group'} widget`}
 						{...bind('move')}
+						onKeyDown={handleOverlayKey}
 					/>
 					{HANDLES.map((handle) => (
 						<button
@@ -110,6 +125,7 @@ export default function GroupFrame({
 							type="button"
 							className={`handle ${handle}`}
 							aria-label={`Resize ${handle}`}
+							tabIndex={selected ? 0 : -1}
 							{...bind(handle)}
 						/>
 					))}

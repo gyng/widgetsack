@@ -8,6 +8,7 @@ import {
 	useRef,
 	useState,
 	type CSSProperties,
+	type KeyboardEvent,
 	type PointerEvent
 } from 'react';
 
@@ -48,6 +49,8 @@ function load(): PaneSizes {
 export type PaneSizing = {
 	vars: CSSProperties; // inline CSS custom properties for the `.canvas` root
 	startResize: (edge: Edge, e: PointerEvent) => void;
+	/** Arrow keys on a focused divider. */
+	resizeKey: (edge: Edge, e: KeyboardEvent) => void;
 };
 
 export function usePaneSizes(): PaneSizing {
@@ -77,10 +80,22 @@ export function usePaneSizes(): PaneSizing {
 		window.addEventListener('pointercancel', onUp); // interrupted: keep the width it has
 	}, []);
 
+	const resizeKey = useCallback((edge: Edge, e: KeyboardEvent) => {
+		const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+		if (!step) return;
+		e.preventDefault();
+		e.stopPropagation(); // the arrows also nudge the selected widget
+		const now = sizesRef.current;
+		const from = edge === 'left' ? now.railL : now.railR;
+		const next = applyDelta(now, edge, from, step * (e.shiftKey ? 40 : 8));
+		setSizes(next);
+		writeJson(KEY, next);
+	}, []);
+
 	const vars = {
 		'--rail-l': `${sizes.railL}px`,
 		'--rail-r': `min(${sizes.railR}px, max(280px, calc(100vw - var(--rail-l) - 400px)))`
 	} as CSSProperties;
 
-	return { vars, startResize };
+	return { vars, startResize, resizeKey };
 }

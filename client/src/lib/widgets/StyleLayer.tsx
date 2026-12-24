@@ -4,5 +4,11 @@
 type Props = { css?: string };
 
 export default function StyleLayer({ css = '' }: Props) {
-	return <style dangerouslySetInnerHTML={{ __html: css }} />;
+	return <style data-style-layer="" dangerouslySetInnerHTML={{ __html: css }} />;
+}
+
+/** Watch for a change of theme or widget styles, which touches nothing in the widgets themselves. */
+export function observeStyles(observer: MutationObserver): void {
+	for (const layer of document.querySelectorAll('[data-style-layer]'))
+		observer.observe(layer, { childList: true, characterData: true, subtree: true });
 }

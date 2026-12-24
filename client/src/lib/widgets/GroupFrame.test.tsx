@@ -81,6 +81,21 @@ describe('GroupFrame', () => {
 		expect(container.querySelector('.handle')).toBeNull();
 	});
 
+	it('is one tab stop, selected with Enter or Space', () => {
+		const onSelect = vi.fn();
+		const props = { id: 'grp-1', rect, editMode: true, onSelect };
+		const { container, rerender } = render(<GroupFrame {...props} />);
+		const stops = () => container.querySelectorAll('button:not([tabindex="-1"])').length;
+		expect(stops()).toBe(1);
+		fireEvent.keyDown(overlay(container), { key: 'a' });
+		expect(onSelect).not.toHaveBeenCalled();
+		fireEvent.keyDown(overlay(container), { key: 'Enter' });
+		fireEvent.keyDown(overlay(container), { key: ' ' });
+		expect(onSelect).toHaveBeenCalledTimes(2);
+		rerender(<GroupFrame {...props} selected />);
+		expect(stops()).toBe(9);
+	});
+
 	it('context menu in edit mode selects the group then opens the menu at the cursor', () => {
 		const onSelect = vi.fn();
 		const onContextMenu = vi.fn();
@@ -93,7 +108,7 @@ describe('GroupFrame', () => {
 				onContextMenu={onContextMenu}
 			/>
 		);
-		fireEvent.contextMenu(box(container), { clientX: 33, clientY: 44 });
+		fireEvent.contextMenu(box(container), { button: 2, clientX: 33, clientY: 44 });
 		expect(onSelect).toHaveBeenCalledWith({ id: 'grp-1' });
 		expect(onContextMenu).toHaveBeenCalledWith({ id: 'grp-1', x: 33, y: 44 });
 	});

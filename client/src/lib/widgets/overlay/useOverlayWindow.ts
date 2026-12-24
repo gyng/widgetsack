@@ -13,6 +13,7 @@ import { useLatest } from '../canvas/useLatest';
 import type { StageLayout } from '../stage/useStageLayout';
 import { isWholeWindowInteractive, layerNow, overlayPresentation } from './overlayPresentation';
 import { useOverlayFocus } from './useOverlayFocus';
+import { visibleBox } from './visibleBox';
 
 // What in a widget takes clicks. data-seekable is the now-playing seek bar; data-interactive opts in.
 const CONTROLS =
@@ -38,7 +39,7 @@ function clickRects(world: HTMLElement | null, renderables: Renderable[], measur
 		const controls = element.querySelectorAll<HTMLElement>(CONTROLS);
 		if (!controls.length) add(screenRectToLayout(element.getBoundingClientRect(), origin, 1));
 		for (const control of controls) {
-			const box = control.getBoundingClientRect();
+			const box = visibleBox(control, element);
 			if (box.width >= 1 && box.height >= 1) add(screenRectToLayout(box, origin, 1));
 		}
 	}
@@ -97,7 +98,9 @@ export function useOverlayWindow(options: Options) {
 			attributes: true,
 			attributeFilter: ['class', 'data-seekable', 'hidden']
 		});
+		world.addEventListener('scroll', syncSoon, true);
 		return () => {
+			world.removeEventListener('scroll', syncSoon, true);
 			observer.disconnect();
 			clearTimeout(timer.current);
 		};

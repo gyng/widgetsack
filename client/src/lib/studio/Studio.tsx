@@ -383,7 +383,7 @@ export default function Studio() {
 	});
 
 	// --- on screen -----------------------------------------------------------------------------------------
-	const { vars, startResize } = usePaneSizes();
+	const { vars, startResize, resizeKey } = usePaneSizes();
 	const developer = prefs.developerMode;
 	const [menuPreview, setMenuPreview] = useState<LayoutOp | null>(null);
 	const zoomToContent = () => {
@@ -510,6 +510,7 @@ export default function Studio() {
 							}
 							rightOpen={editable}
 							startResize={startResize}
+							resizeKey={resizeKey}
 							onNavigate={navigate}
 							openSettings={openSettings}
 						/>

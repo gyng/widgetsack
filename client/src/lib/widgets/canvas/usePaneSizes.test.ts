@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { clampPane, applyDelta, PANE_DEFAULTS, usePaneSizes, type Edge } from './usePaneSizes';
@@ -129,5 +129,17 @@ describe('usePaneSizes', () => {
 			});
 		}
 		expect(localStorage.getItem(KEY)).toBeTruthy();
+	});
+	it('arrow keys move a divider, further with Shift, and are remembered', () => {
+		const { result } = renderHook(() => usePaneSizes());
+		const key = (edge: Edge, name: string, shiftKey = false) => {
+			const e = { key: name, shiftKey, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+			act(() => result.current.resizeKey(edge, e as never));
+			return e.preventDefault.mock.calls.length;
+		};
+		expect(key('left', 'ArrowRight')).toBe(1);
+		expect(key('right', 'ArrowLeft', true)).toBe(1);
+		expect(key('left', 'Tab')).toBe(0);
+		expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ railL: 272, railR: 376 });
 	});
 });

@@ -77,15 +77,23 @@ export default function MenuBarSettings() {
 		writes.current = write.then(() => setError(null), failed);
 		return write;
 	};
-	const update = (patch: Partial<MenuBarDraft>) => {
-		const next = { ...draft!, ...patch };
+	// The newest draft, for a change that was started earlier: an image that took a moment to read.
+	const newest = useRef<MenuBarDraft | null>(null);
+	const show = (next: MenuBarDraft) => {
+		newest.current = next;
 		setDraft(next);
+	};
+	const update = (patch: Partial<MenuBarDraft>) => {
+		const next = { ...(newest.current ?? draft!), ...patch };
+		show(next);
 		void save(menuBarConfig(next)).catch(() => undefined);
 	};
 	const reset = () => {
 		setOpen(null);
+		const before = newest.current;
 		save(null).then(
-			(config) => setDraft(menuBarDraft(config)),
+			// An edit made meanwhile was saved after the reset, so it is the one to show.
+			(config) => before === newest.current && show(menuBarDraft(config)),
 			() => undefined
 		);
 	};
@@ -93,7 +101,8 @@ export default function MenuBarSettings() {
 	const problem = error && <Note tone="error">Couldn’t change the menu bar: {error}</Note>;
 	if (!draft) return problem || <Note>Loading…</Note>;
 	const { enabled, items, widgets, look } = draft;
-	const restyle = (patch: Partial<MenuBarLook>) => update({ look: { ...look, ...patch } });
+	const restyle = (patch: Partial<MenuBarLook>) =>
+		update({ look: { ...(newest.current ?? draft).look, ...patch } });
 	const read = (id: string) => hub?.sensor(id).getSnapshot().value ?? null;
 	const add = (type: string) => {
 		const next = addPanelWidget(widgets, type, read);

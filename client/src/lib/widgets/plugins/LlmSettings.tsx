@@ -196,6 +196,7 @@ export default function LlmSettings() {
 		)
 			return;
 		const id = provider;
+		setModelsState({ kind: 'idle' }); // saving drops a list that is still loading
 		await save(
 			async () => {
 				await llmClearKey(id);
@@ -217,6 +218,7 @@ export default function LlmSettings() {
 		if (saving) return;
 		const previous = agentControl;
 		setAgentControl(next);
+		const listing = modelsState.kind === 'loading';
 		await save(
 			async () => {
 				try {
@@ -229,6 +231,7 @@ export default function LlmSettings() {
 			},
 			() => undefined
 		);
+		if (listing) void onLoadModels(); // saving dropped the answer
 	};
 	const onTest = async () => {
 		setTest({ kind: 'idle' });

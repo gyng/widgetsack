@@ -174,6 +174,7 @@ function WidgetHost({
 	const { action, ghost, bind } = useWidgetDrag({
 		id: selectId,
 		rect,
+		editMode,
 		movable,
 		selected,
 		grid,
