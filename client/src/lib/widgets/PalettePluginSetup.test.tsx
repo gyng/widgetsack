@@ -3,6 +3,20 @@ import { expect, it, vi } from 'vitest';
 import { createTelemetryHub } from '../core/telemetry';
 import PalettePluginSetup from './PalettePluginSetup';
 
+it('can name what it sets up', () => {
+	const { getByRole } = render(
+		<PalettePluginSetup
+			hub={createTelemetryHub()}
+			id="ai-provider"
+			name="AI Provider"
+			sensor=""
+			action="Set up provider"
+			onConfigure={vi.fn()}
+		/>
+	);
+	expect(getByRole('button', { name: 'Set up provider' })).toBeVisible();
+});
+
 it('links to the owning plugin and updates its setup indicator without confusing offline with unconfigured', () => {
 	const hub = createTelemetryHub();
 	const configure = vi.fn();

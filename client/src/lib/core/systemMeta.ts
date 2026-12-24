@@ -61,7 +61,7 @@ const history = (config: Record<string, unknown>) => config.graphs === true || s
 export const SYSTEM_META: WidgetMeta = {
 	type: 'system',
 	label: 'System monitor',
-	category: 'Meters',
+	category: 'System',
 	description:
 		'Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread. Readings replaces this widget.',
 	replacedBy: 'readings',

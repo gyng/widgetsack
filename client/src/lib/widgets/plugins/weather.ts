@@ -26,6 +26,7 @@ export const registerWeatherPlugin = (): void =>
 					// Multi-sensor (binds:'none'): the `sensors` map binds the fixed weather.* ids; WidgetHost
 					// passes the meter a props-only `sensors` snapshot.
 					type: 'weather',
+					category: 'Weather and news',
 					binds: 'none',
 					sensors: (config) => {
 						// The forecast strip subscribes weather.day.N.* for the configured days (backend ≤7).
@@ -93,6 +94,7 @@ export const registerWeatherPlugin = (): void =>
 				// multi-sensor — the sensors map binds weather.sun.{rise,set}; the moon needs no backend.
 				meta: {
 					type: 'sunmoon',
+					category: 'Time and tasks',
 					binds: 'none',
 					sensors: () => ({ rise: 'weather.sun.rise', set: 'weather.sun.set' }),
 					label: 'Sun & Moon',
@@ -131,6 +133,7 @@ export const registerWeatherPlugin = (): void =>
 				// index (from the forecast current). binds:'none', multi-sensor.
 				meta: {
 					type: 'airquality',
+					category: 'Weather and news',
 					binds: 'none',
 					sensors: () => ({ aqi: 'weather.air.aqi', pm25: 'weather.air.pm25', uv: 'weather.uv' }),
 					label: 'Air Quality',

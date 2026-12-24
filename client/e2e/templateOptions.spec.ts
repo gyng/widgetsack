@@ -33,10 +33,10 @@ test('template options reach the inserted widgets', async ({ page }) => {
 	await expect(values.nth(1)).toHaveText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/);
 });
 
-test('System monitor and Network offer smooth charts on insertion', async ({ page }) => {
+test('System monitor and Network speed offer smooth charts on insertion', async ({ page }) => {
 	await gotoStudio(page);
 	await addWidget(page, 'Clock');
-	for (const name of ['System monitor (legacy)', 'Network']) {
+	for (const name of ['System monitor (legacy)', 'Network speed']) {
 		await setUp(page, name);
 		const option = page.getByRole('combobox', { name: `${name} — Smooth charts`, exact: true });
 		await expect(option).toContainText('Off');

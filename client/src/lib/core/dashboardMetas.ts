@@ -8,7 +8,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'alerts',
 		label: 'Status / Alerts',
-		category: 'Tools',
+		category: 'System',
 		binds: 'none',
 		interactive: true,
 		defaultSize: { w: 320, h: 150 },
@@ -69,7 +69,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'servicehealth',
 		label: 'Service Health',
-		category: 'Tools',
+		category: 'Network',
 		binds: 'none',
 		defaultSize: { w: 260, h: 85 },
 		description:
@@ -120,7 +120,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'audiomixer',
 		label: 'App Audio / Microphone',
-		category: 'Controls',
+		category: 'Sound and media',
 		binds: 'none',
 		interactive: true,
 		defaultSize: { w: 340, h: 200 },
@@ -140,7 +140,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'checklist',
 		label: 'Task Checklist',
-		category: 'Tools',
+		category: 'Time and tasks',
 		binds: 'none',
 		interactive: true,
 		defaultSize: { w: 270, h: 200 },
@@ -160,7 +160,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'history',
 		label: 'Sensor History',
-		category: 'Meters',
+		category: 'System',
 		binds: 'none',
 		defaultSize: { w: 360, h: 150 },
 		description:

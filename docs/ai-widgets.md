@@ -4,7 +4,7 @@
 2. Open **Layout** and select **Add** in the left column.
 3. Select **AI Prompt** or **AI Chat**.
 
-**Templates** in the same list also has a starting layout for each widget.
+They are in the **AI** group, with **Transcribe / Translate** and the AI usage widgets.
 
 | Widget        | Use it for                                                             | Controls                                                                               |
 | ------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |

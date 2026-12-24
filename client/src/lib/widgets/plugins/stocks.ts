@@ -25,6 +25,7 @@ export const registerStocksPlugin = (): void =>
 					// config; WidgetHost subscribes and passes the meter a props-only `sensors` map (no single
 					// bound sensor → binds:none).
 					type: 'ticker',
+					category: 'Weather and news',
 					binds: 'none',
 					sensors: (config): Record<string, string> => {
 						const sym = String(config.symbol ?? '')

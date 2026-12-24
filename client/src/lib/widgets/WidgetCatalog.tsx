@@ -12,12 +12,14 @@ import { startCatalogDrag } from './canvas/catalogDrag';
 import { getMeta } from '../core/widget';
 import type { WidgetDef } from '../core/layoutTree';
 import {
-	nameInSection,
-	resolveTemplateOptions,
-	templateSections,
-	type Template
-} from '../core/templates';
-import { Action, Actions, Field, Input, Label, Note } from '../studio/kit';
+	catalogGroups,
+	LEGACY_GROUP,
+	templateLabel,
+	type CatalogGroup,
+	type PaletteEntry
+} from '../core/catalogGroups';
+import { resolveTemplateOptions, type Template } from '../core/templates';
+import { Action, Actions, Field, Input, Note } from '../studio/kit';
 import { useCatalogFavourites } from './useCatalogFavourites';
 import { useTemplateGroups } from './useTemplateGroups';
 import { usePalettePreview } from './usePalettePreview';
@@ -30,35 +32,8 @@ import Select from './Select';
 import type { LayoutOp } from './ops';
 import './leftColumn.css';
 
-// Older names, and plugins with a single widget, share a group so the list stays short.
-const GROUP_OF: Record<string, string> = {
-	Utility: 'Tools',
-	Utilities: 'Tools',
-	System: 'Tools',
-	'Now Playing': 'News and media',
-	Stocks: 'News and media',
-	RSS: 'News and media',
-	Agenda: 'News and media'
-};
-const LEGACY = 'Legacy';
-
-// Palette entries by group in first-seen order, except that Readings leads its group and "Other" is
-// last. Pure (exported for tests).
-export type PaletteEntry = { type: string; label: string; category?: string };
-export function groupPalette(items: PaletteEntry[]): { category: string; items: PaletteEntry[] }[] {
-	const groups = new Map<string, PaletteEntry[]>();
-	for (const it of items) {
-		const category = it.category ?? 'Other';
-		const key = GROUP_OF[category] ?? category;
-		const list = groups.get(key) ?? [];
-		if (it.type === 'readings') list.unshift(it);
-		else list.push(it);
-		groups.set(key, list);
-	}
-	return Array.from(groups, ([category, list]) => ({ category, items: list })).sort(
-		(a, b) => Number(a.category === 'Other') - Number(b.category === 'Other')
-	);
-}
+/** These start closed, as few people need them. So do ready-made groups, to keep the widgets near. */
+const CLOSED = ['Home Assistant', LEGACY_GROUP];
 
 // A template with options: its row opens a short form. The draft survives Cancel, and adding uses the
 // same params as a cloned definition.
@@ -139,7 +114,7 @@ function TemplateSetupEntry({
 	);
 }
 
-export type CatalogTab = 'Widgets' | 'Templates' | 'My widgets';
+export type CatalogTab = 'Catalog' | 'My widgets';
 export type WidgetCatalogProps = {
 	/** Go to a group: clears the search, opens the group and moves there. A new object each time. */
 	request?: { tab: CatalogTab };
@@ -218,22 +193,23 @@ export default function WidgetCatalog({
 	const revealing = (tab: CatalogTab, index = 0) =>
 		reveal === tab && index === 0 ? onRevealed : undefined;
 
-	// One search narrows widgets, templates and saved widgets by name, type and description.
+	// One search narrows widgets, templates and saved widgets by name, type, description and group.
 	const query = filter.trim().toLowerCase();
 	const searching = !!query;
 	const matches = (...parts: (string | undefined)[]): boolean =>
 		!query || parts.some((part) => part?.toLowerCase().includes(query));
-	const shownTypes = widgetTypes.filter((w) =>
-		matches(w.label, w.type, getMeta(w.type)?.description)
-	);
 	const shownDefs = defs.filter(
 		(d) =>
 			matches(d.name) &&
 			!(!build && editingDefId && definitionReaches({ version: 1, defs }, d.id, editingDefId))
 	);
-	const shownTemplates = templateSections(templateGroups)
-		.map((g) => ({ ...g, templates: g.templates.filter((t) => matches(t.name, t.description)) }))
-		.filter((g) => g.templates.length);
+	const groups = catalogGroups(widgetTypes, templateGroups)
+		.map((g) => ({
+			...g,
+			types: g.types.filter((w) => matches(w.label, w.type, getMeta(w.type)?.description, g.name)),
+			templates: g.templates.filter((t) => matches(t.name, t.description, g.name))
+		}))
+		.filter((g) => g.types.length || g.templates.length);
 
 	const dragging = (item: CatalogItem) => (e: ReactDragEvent) => {
 		hidePreview();
@@ -300,12 +276,16 @@ export default function WidgetCatalog({
 			/>
 		);
 	};
-	const templateEntry = (t: Template, copy = false, label = t.name) => {
+	const templateEntry = (
+		t: Template,
+		{ copy = false, label = t.name, meta }: { copy?: boolean; label?: string; meta?: string } = {}
+	) => {
 		const star = favourite(`template:${t.id}`, t.name);
 		const setup = !build && !!t.params?.length;
 		const entry = {
 			...hover,
 			on: previewName === t.name,
+			meta,
 			spec: {
 				label,
 				desc: t.description,
@@ -388,30 +368,32 @@ export default function WidgetCatalog({
 			/>
 		);
 	};
-	// What something newer replaces: one closed group at the end, whatever kind it is.
-	const isLegacy = (name: string) => name === LEGACY;
-	const templates = shownTemplates.filter((g) => !isLegacy(g.name));
-	const groups = groupPalette(shownTypes);
-	const widgets = groups.filter((g) => !isLegacy(g.category));
-	const legacy = [
-		...groups.filter((g) => isLegacy(g.category)).flatMap((g) => g.items.map(typeEntry)),
-		...shownTemplates
-			.filter((g) => isLegacy(g.name))
-			.flatMap((g) =>
-				g.templates.map((t) => templateEntry(t, false, `${nameInSection(t.name, LEGACY)} template`))
-			)
-	];
+	const groupEntries = ({ name, own, types, templates }: CatalogGroup) => {
+		const widgets = types.map(typeEntry);
+		const label = (t: Template) => templateLabel(t, name);
+		// Widgets and templates of one name can both be here, so the name tells them apart.
+		if (name === LEGACY_GROUP)
+			return [
+				...widgets,
+				...templates.map((t) => templateEntry(t, { label: `${label(t)} template` }))
+			];
+		const meta = own ? undefined : 'template';
+		return [...templates.map((t) => templateEntry(t, { label: label(t), meta })), ...widgets];
+	};
 	const starred = searching
 		? []
 		: [
 				...shownDefs
 					.filter((d) => favourites.includes(`definition:${d.id}`))
 					.map((d) => defEntry(d, true)),
-				...shownTemplates
+				...groups
 					.flatMap((g) => g.templates)
 					.filter((t) => favourites.includes(`template:${t.id}`))
-					.map((t) => templateEntry(t, true)),
-				...shownTypes.filter((w) => favourites.includes(`widget:${w.type}`)).map(typeEntry)
+					.map((t) => templateEntry(t, { copy: true })),
+				...groups
+					.flatMap((g) => g.types)
+					.filter((w) => favourites.includes(`widget:${w.type}`))
+					.map(typeEntry)
 			];
 
 	return (
@@ -455,13 +437,12 @@ export default function WidgetCatalog({
 			)}
 			<div className="st-scroll" onWheel={hidePreview}>
 				{starred.length > 0 && (
-					<PaletteSection top id="favourites" label="Favourites" tiles={tiles}>
+					<PaletteSection id="favourites" label="Favourites" tiles={tiles}>
 						{starred}
 					</PaletteSection>
 				)}
 				{(shownDefs.length > 0 || (build && !searching)) && (
 					<PaletteSection
-						top
 						id="my-widgets"
 						label={build ? 'Saved' : 'My widgets'}
 						tiles={tiles && shownDefs.length > 0}
@@ -475,51 +456,24 @@ export default function WidgetCatalog({
 						)}
 					</PaletteSection>
 				)}
-				{/* In Layout each template group starts as one line, so the widgets stay near. */}
-				{templates.length > 0 && (
-					<section aria-label="Templates">
-						<Label>Templates</Label>
-						{templates.map((g, index) => (
-							<PaletteSection
-								key={g.id}
-								id={build ? `templates:${g.id}` : `add-templates:${g.id}`}
-								folded={!build}
-								label={g.name}
-								tiles={tiles}
-								searching={searching}
-								onReveal={revealing('Templates', index)}
-							>
-								{g.templates.map((t) => templateEntry(t, false, nameInSection(t.name, g.name)))}
-							</PaletteSection>
-						))}
-					</section>
-				)}
-				{widgets.length > 0 && (
-					<section aria-label="Widgets">
-						<Label>Widgets</Label>
-						{widgets.map((g, index) => (
-							<PaletteSection
-								key={g.category}
-								// A plugin that needs an account starts closed. Its own id: older choices meant the reverse.
-								folded={g.category in paletteSetup}
-								id={`${g.category in paletteSetup ? 'setup' : 'widgets'}:${g.category}`}
-								label={g.category}
-								tiles={tiles}
-								searching={searching}
-								setup={paletteSetup[g.category]}
-								onReveal={revealing('Widgets', index)}
-							>
-								{g.items.map(typeEntry)}
-							</PaletteSection>
-						))}
-					</section>
-				)}
-				{legacy.length > 0 && (
-					<PaletteSection top folded id="legacy" label={LEGACY} tiles={tiles} searching={searching}>
-						{legacy}
+				{groups.map((g, index) => (
+					<PaletteSection
+						key={g.id}
+						// Its own id where it starts closed: an older choice for `widgets:` meant the reverse.
+						id={
+							g.own ? `add-${g.id}` : `${CLOSED.includes(g.name) ? 'setup' : 'widgets'}:${g.name}`
+						}
+						folded={g.own || CLOSED.includes(g.name)}
+						label={g.name}
+						tiles={tiles}
+						searching={searching}
+						setup={g.own ? undefined : paletteSetup[g.name]}
+						onReveal={revealing('Catalog', index)}
+					>
+						{groupEntries(g)}
 					</PaletteSection>
-				)}
-				{searching && !shownTypes.length && !shownDefs.length && !shownTemplates.length && (
+				))}
+				{searching && !groups.length && !shownDefs.length && (
 					<p className="st-note" role="status">
 						No matches for “{filter}”.
 					</p>

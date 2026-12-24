@@ -1,4 +1,5 @@
 import { Action } from '../studio/kit';
+import Icon from './Icon';
 
 /** Rows, or a live sample above each row. */
 export default function CatalogViewToggle({
@@ -11,11 +12,12 @@ export default function CatalogViewToggle({
 	return (
 		<Action
 			tone="quiet"
+			aria-label="Previews"
 			aria-pressed={tiles}
-			title="Show a sample of each widget"
+			title="Previews: show a sample of each widget"
 			onClick={() => onChange(!tiles)}
 		>
-			Previews
+			<Icon name="image" size={18} />
 		</Action>
 	);
 }

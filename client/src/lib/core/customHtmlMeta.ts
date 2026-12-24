@@ -4,7 +4,7 @@ import { customHtmlSensors } from './customHtml';
 export const customHtmlMeta: WidgetMeta = {
 	type: 'customhtml',
 	label: 'Custom HTML',
-	category: 'Content',
+	category: 'Basics',
 	binds: 'none',
 	// Eligible for overlay hit testing; the meter's sentinel keeps decorative mode click-through.
 	interactive: true,

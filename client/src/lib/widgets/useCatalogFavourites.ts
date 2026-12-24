@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getTemplate } from '../core/templates';
 
 const KEY = 'widgetsack.catalog.favourites';
 const CHANGED = 'widgetsack:catalog-favourites';
+/** A template that is now listed as the widget it wraps stays a favourite as that. */
+function currentKey(key: string): string {
+	const type = key.startsWith('template:') && getTemplate(key.slice(9))?.sameAs;
+	return type ? `widget:${type}` : key;
+}
 function readFavourites(): string[] {
 	try {
 		const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
 		return Array.isArray(value)
-			? [...new Set(value.filter((entry): entry is string => typeof entry === 'string'))]
+			? [...new Set(value.filter((entry) => typeof entry === 'string').map(currentKey))]
 			: [];
 	} catch {
 		return [];

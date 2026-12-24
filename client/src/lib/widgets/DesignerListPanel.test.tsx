@@ -67,7 +67,7 @@ it('uses sample tooltips for Custom templates and dismisses hover previews with 
 	try {
 		const props = baseProps();
 		const view = render(<DesignerListPanel {...props} />);
-		const button = view.getByRole('button', { name: 'Network' });
+		const button = view.getByRole('button', { name: 'Network speed' });
 		fireEvent.mouseEnter(button);
 		act(() => vi.advanceTimersByTime(300));
 		expect(view.getByRole('tooltip')).toHaveTextContent('Sample meter');
@@ -199,32 +199,34 @@ describe('DesignerListPanel library list', () => {
 });
 
 describe('DesignerListPanel template groups', () => {
-	it('renders the built-in Templates group with the preset rows', () => {
+	it('lists a built-in template with the widgets about the same', () => {
 		const view = render(<DesignerListPanel {...baseProps()} />);
-		const { getByRole } = view;
-		expect(view.getByRole('heading', { name: 'Templates' })).toBeVisible();
-		// The built-in template names (core/templates.ts TEMPLATES).
-		expect(getByRole('button', { name: 'Now playing' })).toBeTruthy();
+		const group = within(view.getByRole('region', { name: 'Time and tasks' }));
+		expect(group.getByRole('button', { name: 'Clock (JP weekday)' })).toHaveTextContent('template');
+		expect(group.getByRole('button', { name: /^Clock —/ })).toBeVisible();
 	});
 
 	it('clicking a template name previews it (read-only)', () => {
 		const props = baseProps();
 		const { getByRole } = render(<DesignerListPanel {...props} />);
-		fireEvent.click(getByRole('button', { name: 'Now playing' }));
-		expect(props.actions.previewTemplate).toHaveBeenCalledWith('nowplaying');
+		fireEvent.click(getByRole('button', { name: 'Clock (JP weekday)' }));
+		expect(props.actions.previewTemplate).toHaveBeenCalledWith('clock-jp');
 	});
 
 	it('Use clones a template into a new library widget', () => {
 		const props = baseProps();
 		const view = render(<DesignerListPanel {...props} />);
-		more(view, 'Network');
-		fireEvent.click(view.getByRole('button', { name: 'Use Network template' }));
+		more(view, 'Network speed');
+		fireEvent.click(view.getByRole('button', { name: 'Use Network speed template' }));
 		expect(props.actions.newFromTemplate).toHaveBeenCalledWith('network');
 	});
 
 	it('highlights the previewed template row by name', () => {
-		const view = render(<DesignerListPanel {...baseProps()} previewName="Network" />);
-		expect(view.getByRole('button', { name: 'Network' })).toHaveAttribute('aria-current', 'true');
+		const view = render(<DesignerListPanel {...baseProps()} previewName="Network speed" />);
+		expect(view.getByRole('button', { name: 'Network speed' })).toHaveAttribute(
+			'aria-current',
+			'true'
+		);
 	});
 
 	it('lists a plugin package as a group of its own, above the built-in ones', () => {
@@ -233,10 +235,11 @@ describe('DesignerListPanel template groups', () => {
 		try {
 			const view = render(<DesignerListPanel {...baseProps()} />);
 			unmount = view.unmount;
-			const groups = within(view.getByRole('region', { name: 'Templates' }))
+			const groups = view
 				.getAllByRole('button', { name: / section$/ })
 				.map((el) => el.getAttribute('aria-label'));
 			expect(groups.indexOf('My Pack section')).toBeLessThan(groups.indexOf('Network section'));
+			fireEvent.click(view.getByRole('button', { name: 'My Pack section' }));
 			expect(view.getByRole('button', { name: 'Pack System' })).toBeVisible();
 		} finally {
 			unmount();
@@ -335,13 +338,12 @@ it('goes to the chosen starting group, clears a stale search, and can be cancell
 		fireEvent.click(view.getByRole('button', { name: choice }));
 	};
 	fireEvent.change(view.getByRole('searchbox'), { target: { value: 'nothing matches' } });
-	start('Start with a template');
+	start('Start from a widget or template');
 	expect(view.getByRole('searchbox')).toHaveValue('');
-	const templates = within(view.getByRole('region', { name: 'Templates' }));
-	expect(templates.getAllByRole('button')[0]).toHaveFocus();
+	expect(view.getByRole('button', { name: 'System section' })).toHaveFocus();
 	start('Copy from My widgets');
 	expect(view.getByRole('button', { name: 'Saved section' })).toHaveFocus();
-	start('Start with a built-in widget');
+	start('Start from a widget or template');
 	expect(document.activeElement).toHaveAttribute('aria-expanded', 'true');
 	fireEvent.click(view.getByRole('button', { name: /^Clock —/ }));
 	expect(onNewFromWidget).toHaveBeenCalledWith('clock');

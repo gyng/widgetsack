@@ -17,8 +17,10 @@ test('starting points and favourites are shared by both catalogs', async ({ page
 		await page.getByRole('button', { name: 'New custom widget', exact: true }).click();
 		const start = page.getByRole('dialog', { name: 'Start a widget' });
 		await expect(start.getByRole('button', { name: 'Create blank widget' })).toBeVisible();
-		await start.getByRole('button', { name: 'Start with a built-in widget', exact: true }).click();
-		// The widget groups come into view and take focus, past the saved widgets and templates.
+		await start
+			.getByRole('button', { name: 'Start from a widget or template', exact: true })
+			.click();
+		// The groups come into view and take focus, past the saved widgets.
 		await expect(
 			leftColumn(page)
 				.getByRole('button', { name: / section$/ })

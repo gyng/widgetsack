@@ -22,7 +22,6 @@ export default function PaletteSection({
 	searching = false,
 	tiles = false,
 	folded = false,
-	top = false,
 	setup,
 	onReveal,
 	children
@@ -33,8 +32,6 @@ export default function PaletteSection({
 	tiles?: boolean;
 	/** Starts closed. */
 	folded?: boolean;
-	/** Stands on its own, not inside Templates or Widgets. */
-	top?: boolean;
 	setup?: ReactNode;
 	/** Given: open, scroll here and take focus, then report back. Must be stable. */
 	onReveal?: () => void;
@@ -62,7 +59,7 @@ export default function PaletteSection({
 		}
 	};
 	return (
-		<section className="st-group" data-top={top || undefined} aria-label={label}>
+		<section className="st-group" aria-label={label}>
 			{searching ? (
 				<h3 className="st-group-name">{label}</h3>
 			) : (

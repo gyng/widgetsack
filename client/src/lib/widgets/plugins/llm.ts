@@ -68,6 +68,7 @@ export const registerLlmPlugin = (): void =>
 			{
 				meta: {
 					type: 'aichat',
+					category: 'AI',
 					label: 'AI Chat',
 					description:
 						'An interactive chat with your configured AI provider. Send messages, stop a reply, or clear the conversation. Chat is shared within each window.',
@@ -93,6 +94,7 @@ export const registerLlmPlugin = (): void =>
 					// schedule and feeds the pure meter. interactive so the refresh control catches clicks in
 					// the passive overlay.
 					type: 'assistant',
+					category: 'AI',
 					binds: 'none',
 					interactive: true,
 					label: 'AI Prompt',
@@ -153,6 +155,7 @@ export const registerLlmPlugin = (): void =>
 					// Push-to-talk speech-to-text, optionally translated. Self-sourcing + interactive (the
 					// mic must catch clicks in the passive overlay).
 					type: 'transcribe',
+					category: 'AI',
 					binds: 'none',
 					interactive: true,
 					label: 'Transcribe / Translate',

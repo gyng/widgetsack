@@ -38,6 +38,19 @@ describe('widgetReferenceMarkdown', () => {
 		expect(md).toContain('### Clock — `clock`');
 	});
 
+	it('groups widgets the way the Add list does', () => {
+		const md = widgetReferenceMarkdown([
+			{ ...metas[1]!, category: 'Time and tasks' },
+			{ ...metas[0]!, type: 'gpu', category: 'System' }
+		]);
+		expect(md.match(/^##+ .*/gm)).toEqual([
+			'## System',
+			'### Gauge — `gpu`',
+			'## Time and tasks',
+			'### Clock — `clock`'
+		]);
+	});
+
 	it('includes only available screenshots when a catalog is supplied', () => {
 		const md = widgetReferenceMarkdown(metas, new Set(['gauge']));
 		expect(md).toContain('img/widgets/gauge.png');

@@ -1,14 +1,14 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import WidgetCatalog, { groupPalette, type WidgetCatalogProps } from './WidgetCatalog';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import WidgetCatalog, { type WidgetCatalogProps } from './WidgetCatalog';
 import { registerTemplates, unregisterTemplates } from '../core/templates';
 import { leaf, type WidgetDef } from '../core/layoutTree';
 vi.mock('./WidgetPreview', () => ({ default: () => <span>Sample widget</span> }));
 beforeEach(() => localStorage.clear());
 
 const widgetTypes = [
-	{ type: 'gauge', label: 'Gauge', category: 'Meters' },
-	{ type: 'clock', label: 'Clock', category: 'Clocks' }
+	{ type: 'gauge', label: 'Gauge', category: 'Basics' },
+	{ type: 'clock', label: 'Clock', category: 'Time and tasks' }
 ];
 const clock = (id: string) =>
 	leaf({ id, type: 'clock', rect: { x: 0, y: 0, w: 1, h: 1 }, config: {} });
@@ -27,30 +27,13 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const search = (value: string) =>
 	fireEvent.change(screen.getByLabelText('Filter the add palette'), { target: { value } });
 
-it('merges category aliases and puts uncategorized widgets last', () => {
-	const groups = groupPalette([
-		{ type: 'a', label: 'A' },
-		{ type: 'b', label: 'B', category: 'Utility' },
-		{ type: 'c', label: 'C', category: 'Utilities' },
-		{ type: 'd', label: 'D', category: 'System' },
-		{ type: 'gauge', label: 'Gauge', category: 'Meters' },
-		{ type: 'readings', label: 'Readings', category: 'Meters' }
-	]);
-	expect(groups.map((g) => [g.category, g.items.length])).toEqual([
-		['Tools', 3],
-		['Meters', 2],
-		['Other', 1]
-	]);
-	expect(groups[1].items[0].type).toBe('readings');
-});
-
 describe('built-in widgets', () => {
 	it('adds a widget on click and carries its type when dragged', () => {
 		const { onOp } = show();
 		click(/^Gauge —/);
 		expect(onOp).toHaveBeenCalledWith({ op: 'addWidget', widgetType: 'gauge' });
 		const setData = vi.fn();
-		const row = within(screen.getByRole('region', { name: 'Meters' })).getByRole('button', {
+		const row = within(screen.getByRole('region', { name: 'Basics' })).getByRole('button', {
 			name: /^Gauge —/
 		});
 		expect(row).toHaveAttribute('draggable', 'true');
@@ -69,15 +52,23 @@ describe('built-in widgets', () => {
 		click('Clear add target');
 		expect(onClearAddTarget).toHaveBeenCalledOnce();
 	});
-	it('keeps a plugin that needs setup closed, with its setup inside', () => {
-		show({ paletteSetup: { Meters: <button type="button">Configure Meters</button> } });
-		expect(screen.queryByRole('button', { name: /^Gauge —/ })).toBeNull();
-		click('Meters section');
-		expect(
-			within(screen.getByRole('region', { name: 'Meters' })).getByRole('button', {
-				name: 'Configure Meters'
-			})
-		).toBeVisible();
+	it('keeps Home Assistant closed, and shows a plugin’s setup in its group', () => {
+		show({
+			widgetTypes: [
+				...widgetTypes,
+				{ type: 'ha.light', label: 'HA Light', category: 'Home Assistant' }
+			],
+			paletteSetup: {
+				'Home Assistant': <button type="button">Configure it</button>,
+				Basics: <button type="button">Configure basics</button>
+			}
+		});
+		expect(screen.queryByRole('button', { name: 'Configure it' })).toBeNull();
+		click('Home Assistant section');
+		const group = within(screen.getByRole('region', { name: 'Home Assistant' }));
+		expect(group.getByRole('button', { name: 'Configure it' })).toBeVisible();
+		expect(group.getByRole('button', { name: 'HA Light' })).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Configure basics' })).toBeVisible();
 	});
 	it('files replaced widgets and templates in one closed group, still found by search', () => {
 		const { onOp } = show({
@@ -136,25 +127,40 @@ describe('favourites', () => {
 });
 
 describe('templates', () => {
-	it('keeps templates folded until opened, then adds one', () => {
+	it('lists a template with the widgets about the same, and adds it', () => {
 		const onPreviewTemplate = vi.fn();
 		const { onOp } = show({ onPreviewTemplate });
-		expect(screen.queryByRole('button', { name: /^Now playing/ })).toBeNull();
-		expect(screen.getByRole('button', { name: 'Clock and media section' })).toHaveTextContent(
-			'2 +'
-		);
-		click('Clock and media section');
-		click(/^Now playing/);
-		expect(onOp).toHaveBeenCalledWith({ op: 'insertTemplate', templateId: 'nowplaying' });
+		const group = within(screen.getByRole('region', { name: 'AI' }));
+		const row = group.getByRole('button', { name: /^AI Usage · Compact quotas/ });
+		expect(row).toHaveTextContent('Compact quotastemplate');
+		fireEvent.click(row);
+		expect(onOp).toHaveBeenCalledWith({ op: 'insertTemplate', templateId: 'ai-usage-compact' });
 		// Its group already says it is a legacy template.
 		click('Legacy section');
 		click('More actions for System monitor template');
 		click('Preview System monitor (legacy) in the widget builder');
 		expect(onPreviewTemplate).toHaveBeenCalledWith('system');
 	});
+	it('lists a widget once, not also as a template of the same name', () => {
+		show({ widgetTypes: [{ type: 'command', label: 'CLI Command', category: 'Controls' }] });
+		expect(screen.getAllByRole('button', { name: /^(Set up )?CLI Command/ })).toHaveLength(1);
+	});
+	it('starts a registered group closed, with its number of templates', () => {
+		registerTemplates('Pack', [
+			{ id: 'p', name: 'Pack · One', description: '', size: { w: 1, h: 1 }, tree: () => clock('p') }
+		]);
+		try {
+			const { view } = show();
+			expect(screen.getByRole('button', { name: 'Pack section' })).toHaveTextContent('1 +');
+			click('Pack section');
+			expect(screen.getByRole('button', { name: 'Pack · One' })).toHaveTextContent(/^One$/);
+			view.unmount();
+		} finally {
+			unregisterTemplates('Pack');
+		}
+	});
 	it('asks for a template’s options before adding it', () => {
 		const { onOp } = show();
-		click('Clock and media section');
 		click('Set up Clock (JP weekday)');
 		const dialog = within(screen.getByRole('dialog', { name: 'Set up Clock (JP weekday)' }));
 		fireEvent.click(dialog.getByLabelText('Clock (JP weekday) — Weekday'));
@@ -170,11 +176,22 @@ describe('templates', () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 	it('keeps the draft on Cancel and Escape, and returns focus to the row', () => {
+		registerTemplates('Pack', [
+			{
+				id: 'pack-1',
+				name: 'Packed',
+				description: '',
+				size: { w: 10, h: 10 },
+				params: [{ key: 'command', label: 'Shell command', target: 'unit.config.command' }],
+				tree: () => clock('p')
+			}
+		]);
+		onTestFinished(() => unregisterTemplates('Pack'));
 		const { onOp } = show();
-		click('Tools section');
-		const row = screen.getByRole('button', { name: 'Set up CLI Command' });
+		click('Pack section');
+		const row = screen.getByRole('button', { name: 'Set up Packed' });
 		fireEvent.click(row);
-		const input = screen.getByLabelText('CLI Command — Shell command');
+		const input = screen.getByLabelText('Packed — Shell command');
 		expect(input).toHaveFocus();
 		fireEvent.change(input, { target: { value: 'Get-Date' } });
 		fireEvent.keyDown(input, { key: 'Tab' });
@@ -182,7 +199,7 @@ describe('templates', () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(row).toHaveFocus();
 		fireEvent.click(row);
-		expect(screen.getByLabelText('CLI Command — Shell command')).toHaveValue('Get-Date');
+		expect(screen.getByLabelText('Packed — Shell command')).toHaveValue('Get-Date');
 		// Escape that closed an open select must not close the dialog too.
 		const handled = new KeyboardEvent('keydown', {
 			key: 'Escape',
@@ -262,6 +279,9 @@ it('searches widgets, templates and saved widgets together', () => {
 	expect(screen.getByRole('button', { name: 'Set up Clock (JP weekday)' })).toBeVisible();
 	expect(screen.getByRole('button', { name: 'My Clock' })).toBeVisible();
 	expect(screen.queryByRole('button', { name: /^Gauge —/ })).toBeNull();
+	// A group's name finds everything in it.
+	search('basics');
+	expect(screen.getByRole('button', { name: /^Gauge —/ })).toBeVisible();
 	search('zzz-nothing');
 	expect(screen.getByRole('status')).toHaveTextContent('No matches for “zzz-nothing”.');
 });

@@ -108,8 +108,8 @@ test('a section change leaves the catalog and a read-only preview', async ({ pag
 
 	// A template preview from the catalog offers nothing that edits it.
 	await openCatalog(page);
-	await left.getByRole('button', { name: 'AI usage section' }).click();
 	await left
+		.getByRole('region', { name: 'AI', exact: true })
 		.getByRole('button', { name: /^(More|Options)/ })
 		.first()
 		.click();
@@ -127,7 +127,7 @@ test('a section change leaves the catalog and a read-only preview', async ({ pag
 	await openSection(page, 'sensors');
 	await expect(navItem(page, 'sensors')).toHaveAttribute('aria-current', 'page');
 	await expect(banner).toHaveCount(0);
-	await previewTemplate(page, 'Network');
+	await previewTemplate(page, 'Network speed');
 	await expect(banner).toContainText('Previewing');
 	await banner.getByRole('button', { name: 'Close' }).click();
 	await expect(banner).toHaveCount(0);

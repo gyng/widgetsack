@@ -20,6 +20,18 @@ it('shares favourites across catalog hosts, persists them and supports removal',
 	const restored = renderHook(useCatalogFavourites);
 	expect(restored.result.current.favourites).toEqual(['template:network']);
 });
+it('keeps a favourite template that is now listed as its widget', () => {
+	localStorage.setItem(
+		'widgetsack.catalog.favourites',
+		'["template:cli-command","widget:command","template:network","template:gone"]'
+	);
+	const view = renderHook(useCatalogFavourites);
+	expect(view.result.current.favourites).toEqual([
+		'widget:command',
+		'template:network',
+		'template:gone'
+	]);
+});
 it('normalizes malformed preferences and follows storage changes only for its key', () => {
 	localStorage.setItem('widgetsack.catalog.favourites', '["widget:clock",42,"widget:clock"]');
 	const view = renderHook(useCatalogFavourites);

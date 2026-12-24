@@ -35,6 +35,7 @@ export const registerNowPlayingPlugin = (): void =>
 					// No bound sensor (binds:none): the NowPlayingHost container subscribes to the GSMTC media
 					// feed and passes the active session to the pure NowPlaying meter as props.
 					type: 'nowplaying',
+					category: 'Sound and media',
 					binds: 'none',
 					label: 'Now Playing',
 					defaultSize: { w: 160, h: 200 },

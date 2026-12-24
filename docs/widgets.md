@@ -13,221 +13,7 @@ Open **Sensors** to find sensor IDs. Configure external data sources in **Plugin
 The tables include configuration keys for the Inspector.
 For the layout file structure, see the [developer reference](dev/layout-format.md).
 
-## Widgets
-
-### CLI Command — `command`
-
-![CLI Command widget](img/widgets/command.png)
-
-Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
-
-- **Default size:** 360×220
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "CLI Command" |  | Header displayed above the output. |
-| `command` | text | "" |  | Command or script to run when you press Run. Executes with your user permissions. |
-
-### Gauge — `gauge`
-
-![Gauge widget](img/widgets/gauge.png)
-
-Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. The default range is 0–100%.
-
-- **Data:** Numeric sensor. Default: `cpu.total`.
-- **Default size:** 110×110
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "CPU" |  | caption shown with the value |
-| `unit` | text | "%" |  | suffix after the value, e.g. % or °C |
-| `min` | number | 0 |  | value mapped to an empty gauge |
-| `max` | number | 100 |  | value mapped to a full gauge |
-| `value` | expr |  | → number | overrides the sensor, e.g. round(mem.used, 0) or cpu.total / 2 |
-| `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-gauge value (overrides min) |
-| `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-gauge value (overrides max) |
-| `color` | color |  |  | fill color of the arc (blank = theme accent) |
-| `track` | color |  |  | color of the unfilled arc |
-| `style` | select | "arc" | `arc`, `circle`, `linear`, `pips`, `needle` | arc ring (default), closed circle, linear bar, discrete pips, or analog needle dial |
-| `direction` | select | "arc" | `arc`, `ltr`, `rtl`, `btt`, `ttb` | pips + linear styles only: arc keeps pips on the ring; ltr/rtl/btt/ttb lay the bar or pip row along an axis |
-| `pips` | number | 10 | min 3, max 40, step 1 | pips style only: number of segments |
-| `sweep` | number | 270 | min 90, max 360, step 15 | arc/pips/needle styles: arc span in degrees (180 = semicircle); the gap stays centred at the bottom |
-
-### Bar — `bar`
-
-![Bar widget](img/widgets/bar.png)
-
-Show one numeric sensor as a horizontal or vertical bar.
-
-- **Data:** Numeric sensor. Default: `mem.used`.
-- **Default size:** 140×16
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "MEM" |  | caption shown beside the bar |
-| `min` | number | 0 |  | value mapped to an empty bar |
-| `max` | number | 100 |  | value mapped to a full bar |
-| `value` | expr |  | → number | overrides the sensor, e.g. clamp(cpu.total, 0, 100) |
-| `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-bar value (overrides min) |
-| `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-bar value (overrides max) |
-| `orientation` | select |  | `horizontal`, `vertical` | fill direction |
-| `color` | color |  |  | fill color (blank = theme accent) |
-| `track` | color |  |  | color of the unfilled track |
-
-### Sparkline — `sparkline`
-
-![Sparkline widget](img/widgets/sparkline.png)
-
-Show sensor history as a line, area chart, or histogram.
-
-- **Data:** Sensor history. Default: `cpu.total`.
-- **Default size:** 140×30
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `smooth` | toggle | false |  | Play buffered recorded samples smoothly. Respects reduced motion; recorded values stay unchanged. |
-| `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
-| `seconds` | number | 60 | min 5, step 5 | seconds of history to show |
-| `color` | color |  |  | line / bar color (blank = theme accent) |
-| `fill` | toggle |  |  | fill the area under the line |
-| `histogram` | toggle |  |  | draw bars instead of a line |
-| `axis` | toggle | true |  | show a baseline axis line under the bars (histogram mode) |
-| `barGap` | number | 0.2 | min 0, max 0.9, step 0.05 | gap between histogram bars, 0–0.9 of a slot (0 = touching) |
-| `lineWidth` | number |  | min 0.5, step 0.5 | stroke thickness (line mode) |
-
-### Text — `text`
-
-![Text widget](img/widgets/text.png)
-
-Show a formatted sensor value with an optional label and inline history sparkline. Formats include percentages, rates, bytes, durations, and integers.
-
-- **Data:** Numeric sensor. Default: `net.down`.
-- **Default size:** 100×18
-- **Intrinsic size:** adjusts to the displayed content.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "↓" |  | prefix shown before the value |
-| `format` | text | "rate" |  | percent \| rate (binary bytes/s) \| rate-short (one decimal / three significant figures, e.g. 1.2M/s) \| bytes \| duration \| integer; else raw |
-| `value` | expr |  | → text | template: text + {expressions}, e.g. CPU {round(cpu.total)}% · {bytes(mem.used.bytes)} |
-| `color` | color |  |  | text and inline graph color (blank = theme) |
-| `showSparkline` | toggle | false |  | Show the bound sensor history beside its current value. |
-| `sparklineSeconds` | number | 60 | min 5, max 600 | History window for the inline graph, in seconds. |
-| `sparklineWidth` | number | 40 | min 24, max 160, step 4 | Inline graph width in pixels. |
-| `sparklineStretch` | toggle | false |  | Expand the inline graph to fill the space beside the value instead of using a fixed width. |
-| `sparklineSmooth` | toggle | true |  | Scroll recorded samples left between readings. Enabled by default; respects reduced motion. |
-| `sparklineDelay` | number | 1.5 | min 1, max 10, step 0.5 | Smooth playback delay. Buffers recorded data; does not shorten the selected history window. |
-| `sparklineScale` | select | "auto" | `auto`, `percent` | Auto for rates and unbounded values; percent fixes the graph to 0–100 for percentage readings. |
-
-### Clock — `clock`
-
-![Clock widget](img/widgets/clock.png)
-
-Show the date and time using a configurable format.
-
-- **Default size:** 160×40
-- **Intrinsic size:** adjusts to the displayed content.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `format` | text | "HH:mm:ss" |  | moment-style tokens: YYYY MMMM MMM MM M dddd ddd DD D HH H hh h mm m ss s A a; literals in [brackets], e.g. HH:mm:ss or dddd D MMMM |
-| `locale` | select |  | `en`, `ja`, `zh` | month/day names |
-| `label` | text |  |  | caption shown before the time |
-| `color` | color |  |  | text color (blank = theme) |
-
-### Calendar — `calendar`
-
-![Calendar widget](img/widgets/calendar.png)
-
-Show a month calendar and highlight today. Choose the first weekday and whether to show dates from the next month.
-
-- **Default size:** 220×200
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `firstDay` | select | "Sunday" | `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday`, `Saturday` | which weekday starts each row |
-| `locale` | select | "en" | `en`, `ja`, `zh` | weekday / month names |
-| `weekdayHeader` | toggle | true |  | show the row of weekday names above the grid |
-| `continuous` | toggle | false |  | spill dimmed days through the end of next month |
-| `highlightToday` | toggle | true |  | mark the current day with the accent color |
-| `showTitle` | toggle | true |  | show the month + year heading |
-| `color` | color |  |  | today highlight color (blank = theme accent) |
-
-### Analog Clock — `analogclock`
-
-![Analog Clock widget](img/widgets/analogclock.png)
-
-Show the time on an analog clock with hour, minute, and second hands.
-
-- **Default size:** 120×120
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showSeconds` | toggle | true |  | show the sweeping second hand |
-| `showTicks` | toggle | false |  | show minute / hour tick marks around the ring |
-| `showNumbers` | toggle | false |  | show the 12 hour numerals |
-| `showCap` | toggle | false |  | show a small disc where the hands meet |
-| `color` | color |  |  | hour + minute hands, ticks, ring |
-| `accent` | color |  |  | second hand color |
-| `face` | color |  |  | face fill (default transparent) |
-| `lineWidth` | number | 0 | min 0, max 6, step 0.25 | ring and hand thickness in pixels; 0 scales with the dial size |
-| `updateMs` | number | 1000 | min 16, step 50 | redraw interval; lower = smoother second hand, higher = lighter |
-
-### Button / Macro — `button`
-
-![Button / Macro widget](img/widgets/button.png)
-
-Run Home Assistant service calls or media controls when you select the button.
-
-- **Default size:** 90×44
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "Tap" |  | text on the button |
-| `actions` | macro | [] |  | run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous) |
-| `tray` | toggle | false |  | adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
-
-### CPU — `cpu`
-
-![CPU widget](img/widgets/cpu.png)
-
-Show CPU usage as per-core charts or one combined gauge. Readings replaces this widget.
-
-- **Default size:** 160×90
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `smooth` | toggle | false |  | Play buffered per-core samples smoothly; respects reduced motion. |
-| `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
-| `mode` | select | "cores" | `cores`, `combined` | per-core sparkline grid vs one combined gauge |
-| `per` | select | "thread" | `thread`, `core` | chart every thread, or average the threads of each physical core |
-| `seconds` | number | 30 | min 5, step 5 | seconds of history to show |
-| `label` | text |  |  | caption for the combined gauge |
-| `cols` | number | 8 | min 1 | columns in the per-core grid (blank = 8; clamped to the core count) |
-| `histogram` | toggle |  |  | draw bars instead of lines |
-| `lineWidth` | number |  | min 0.5, step 0.5 | per-core stroke thickness |
-| `color` | color |  |  | line / gauge color (blank = theme accent) |
-
-### System monitor — `system`
-
-![System monitor widget](img/widgets/system.png)
-
-Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread. Readings replaces this widget.
-
-- **Default size:** 240×102
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `cpu` | select | "total" | `total`, `per core`, `per thread` | Add a chart for each physical core, or for each thread. They are the same on CPUs with one thread per core. |
-| `graphs` | toggle | false |  | Show recent history beside each reading instead of a bar. |
-| `showSwap` | toggle | false |  | Show swap use. |
-| `showGpu` | toggle | true |  | Show GPU load. |
-| `showVram` | toggle | false |  | Show graphics memory use. NVIDIA only. |
-| `smooth` | toggle | false |  | Scroll charts smoothly between samples; respects reduced motion. |
-| `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
-| `cols` | number | 8 | min 1 | How many core charts to put side by side. |
+## System
 
 ### Readings — `readings`
 
@@ -245,18 +31,26 @@ Choose your own readings: any sensor or formula, as a number, bar or graph, with
 | `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
 | `cols` | number | 8 | min 1 | How many core charts to put side by side. |
 
-### Battery — `battery`
+### Sensor History — `history`
 
-![Battery widget](img/widgets/battery.png)
+![Sensor History widget](img/widgets/history.png)
 
-Show battery charge and charging status or remaining time. A computer without a battery shows “—”.
+Compare sensor histories on one scale, with a threshold band and min/average/max summaries.
 
-- **Default size:** 150×44
+- **Default size:** 360×150
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `showStatus` | toggle | true |  | show charging / time-remaining under the percent |
-| `color` | color |  |  | battery icon fill (blank = theme accent) |
+| `label` | text | "History" |  | Heading above the comparison chart. |
+| `sensorIds` | sensors | "cpu.total,gpu.util" |  | Up to 8 sensors, one line each. Compare sensors with the same units. — Stored as comma-separated sensor IDs. |
+| `seconds` | number | 60 | min 5, max 600 | Number of recent samples to display (roughly seconds for 1 Hz system sensors). |
+| `fixedScale` | toggle | true |  | Pin the shared range instead of automatically scaling all lines together. |
+| `smooth` | toggle | false |  | Blend chart changes between readings. Charts do not animate when reduced motion is on. Recorded values and summaries stay unchanged. |
+| `min` | number | 0 |  | Bottom of the fixed chart scale. |
+| `max` | number | 100 |  | Top of the fixed chart scale. |
+| `showThreshold` | toggle | false |  | Shade the area at or above the threshold. |
+| `threshold` | number | 80 |  | Beginning of the shaded warning band. |
+| `showStats` | toggle | true |  | Show summaries of each visible history window in the legend. |
 
 ### GPU — `gpu`
 
@@ -285,6 +79,19 @@ Show used space for each detected drive. Nearly full drives show a warning.
 | `showBytes` | toggle | true |  | append used/total bytes after the percent |
 | `color` | color |  |  | usage bar color (blank = theme accent) |
 
+### Battery — `battery`
+
+![Battery widget](img/widgets/battery.png)
+
+Show battery charge and charging status or remaining time. A computer without a battery shows “—”.
+
+- **Default size:** 150×44
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showStatus` | toggle | true |  | show charging / time-remaining under the percent |
+| `color` | color |  |  | battery icon fill (blank = theme accent) |
+
 ### Top Process — `topproc`
 
 ![Top Process widget](img/widgets/topproc.png)
@@ -312,6 +119,316 @@ Show whether a named process is running. Combine CPU and memory usage across its
 | `name` | text | "chrome.exe" |  | executable name, e.g. chrome.exe, obs64.exe, Spotify.exe |
 | `label` | text |  |  | override the shown name (defaults to the process) |
 | `color` | color |  |  | running-state color (blank = theme accent) |
+
+### Recycle Bin — `recyclebin`
+
+![Recycle Bin widget](img/widgets/recyclebin.png)
+
+Show the Recycle Bin item count and size. Set a size threshold for a warning.
+
+- **Default size:** 150×48
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `color` | color |  |  | icon color (blank = theme accent) |
+| `warnGb` | number | 0 | min 0, step 1 | highlight when the bin reaches this many GB (0 = never) |
+
+### Status / Alerts — `alerts`
+
+![Status / Alerts widget](img/widgets/alerts.png)
+
+Show sensor threshold alerts only when attention is needed; snooze individual alerts.
+
+- **Default size:** 320×150
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "Needs attention" |  | Heading above active alerts. |
+| `rules` | text | "cpu.total\|above\|90\|CPU busy;mem.used\|above\|90\|Memory nearly full;disk.c.used.pct\|above\|90\|Disk C nearly full" |  | Separate rules with semicolons: sensor\|above/below\|threshold\|message. Thresholds are inclusive; missing readings do not alert. |
+| `snoozeMin` | number | 15 | min 1, max 1440 | Hide an individual alert for this many minutes. |
+| `meetingMinutes` | number | 10 | min 0, max 120 | Show upcoming timed events from the configured Agenda feed; 0 disables reminders. |
+
+## Time and tasks
+
+### Clock — `clock`
+
+![Clock widget](img/widgets/clock.png)
+
+Show the date and time using a configurable format.
+
+- **Default size:** 160×40
+- **Intrinsic size:** adjusts to the displayed content.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `format` | text | "HH:mm:ss" |  | moment-style tokens: YYYY MMMM MMM MM M dddd ddd DD D HH H hh h mm m ss s A a; literals in [brackets], e.g. HH:mm:ss or dddd D MMMM |
+| `locale` | select |  | `en`, `ja`, `zh` | month/day names |
+| `label` | text |  |  | caption shown before the time |
+| `color` | color |  |  | text color (blank = theme) |
+
+### Analog Clock — `analogclock`
+
+![Analog Clock widget](img/widgets/analogclock.png)
+
+Show the time on an analog clock with hour, minute, and second hands.
+
+- **Default size:** 120×120
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showSeconds` | toggle | true |  | show the sweeping second hand |
+| `showTicks` | toggle | false |  | show minute / hour tick marks around the ring |
+| `showNumbers` | toggle | false |  | show the 12 hour numerals |
+| `showCap` | toggle | false |  | show a small disc where the hands meet |
+| `color` | color |  |  | hour + minute hands, ticks, ring |
+| `accent` | color |  |  | second hand color |
+| `face` | color |  |  | face fill (default transparent) |
+| `lineWidth` | number | 0 | min 0, max 6, step 0.25 | ring and hand thickness in pixels; 0 scales with the dial size |
+| `updateMs` | number | 1000 | min 16, step 50 | redraw interval; lower = smoother second hand, higher = lighter |
+
+### Calendar — `calendar`
+
+![Calendar widget](img/widgets/calendar.png)
+
+Show a month calendar and highlight today. Choose the first weekday and whether to show dates from the next month.
+
+- **Default size:** 220×200
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `firstDay` | select | "Sunday" | `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday`, `Saturday` | which weekday starts each row |
+| `locale` | select | "en" | `en`, `ja`, `zh` | weekday / month names |
+| `weekdayHeader` | toggle | true |  | show the row of weekday names above the grid |
+| `continuous` | toggle | false |  | spill dimmed days through the end of next month |
+| `highlightToday` | toggle | true |  | mark the current day with the accent color |
+| `showTitle` | toggle | true |  | show the month + year heading |
+| `color` | color |  |  | today highlight color (blank = theme accent) |
+
+### Agenda — `agenda`
+
+![Agenda widget](img/widgets/agenda.png)
+
+Show upcoming events from the configured ICS calendar feed.
+
+- **Default size:** 280×260
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `title` | text | "" |  | optional title above the list |
+| `maxRows` | number | 6 | min 1, max 20, step 1 | how many upcoming events to show |
+| `color` | color |  |  | time / timeline color (blank = theme accent) |
+
+### Countdown — `countdown`
+
+![Countdown widget](img/widgets/countdown.png)
+
+Count down to a date and time, or alternate Pomodoro work and break periods. Use Timer if you need start and pause controls.
+
+- **Default size:** 170×80
+- **Intrinsic size:** adjusts to the displayed content.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | select | "event" | `event`, `pomodoro` | count down to a date, or run a repeating work/break rhythm |
+| `target` | text | "" |  | event mode: a date/time, e.g. 2026-12-31 or 2026-12-31T18:00 |
+| `workMin` | number | 25 | min 1, step 1 | pomodoro work length |
+| `breakMin` | number | 5 | min 1, step 1 | pomodoro break length |
+| `label` | text | "" |  | caption above the remaining time |
+| `format` | select | "auto" | `auto`, `dhms`, `hms`, `ms` | event display: auto trims units; dhms/hms/ms are fixed |
+| `color` | color |  |  | text color (blank = theme) |
+| `countUp` | toggle | false |  | event mode: once the target passes, count the time elapsed since (instead of stopping at 0) |
+
+### Timer — `timer`
+
+![Timer widget](img/widgets/timer.png)
+
+Use a countdown timer or stopwatch with start, pause, and reset controls. Drag the dial to set up to 60 minutes. Release to start.
+
+- **Default size:** 160×96
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | select | "countdown" | `countdown`, `stopwatch` | count down from a duration, or up from zero |
+| `duration` | number | 300 | min 0 | countdown length in seconds |
+| `label` | text | "" |  | header text |
+| `style` | select | "digital" | `digital`, `dial` | Dial: drag to set 0–60 minutes; release to start. Countdown only. Use a taller widget (about 220 × 280). |
+| `format` | select | "auto" | `auto`, `mm:ss`, `hh:mm:ss`, `ss` | time display format |
+| `color` | color | "" |  | text color (blank = theme) |
+| `loop` | toggle | false |  | restart automatically when a countdown reaches zero |
+
+### Sun & Moon — `sunmoon`
+
+![Sun & Moon widget](img/widgets/sunmoon.png)
+
+Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.
+
+- **Default size:** 210×64
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showSun` | toggle | true |  | show today’s sunrise + sunset times (location is set in Plugins → Weather) |
+| `showMoon` | toggle | true |  | show the current moon phase + illumination |
+| `color` | color |  |  | sun / moon icon color (blank = theme accent) |
+
+### Task Checklist — `checklist`
+
+![Task Checklist widget](img/widgets/checklist.png)
+
+Persistent task list with checkboxes and add/remove controls; syncs across studio and overlay.
+
+- **Default size:** 270×200
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "Today" |  | Heading above your tasks and completed count. |
+
+### Sticky Note — `note`
+
+![Sticky Note widget](img/widgets/note.png)
+
+Enter a note on the overlay. The widget keeps the text across restarts.
+
+- **Default size:** 200×140
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `placeholder` | text | "Notes…" |  | shown when the note is empty |
+| `color` | color |  |  | the note’s left edge accent |
+
+## Sound and media
+
+### Now Playing — `nowplaying`
+
+![Now Playing widget](img/widgets/nowplaying.png)
+
+- **Default size:** 160×200
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showArt` | toggle | true |  | show the cover above the title |
+| `label` | text |  |  | text shown while nothing is playing |
+
+### Volume — `volume`
+
+![Volume widget](img/widgets/volume.png)
+
+Adjust or mute the default audio output device.
+
+- **Default size:** 190×36
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `color` | color |  |  | slider color (blank = theme accent) |
+
+### Audio Switcher — `audioswitch`
+
+![Audio Switcher widget](img/widgets/audioswitch.png)
+
+Select the default audio output device. The widget lists available devices and marks the active one.
+
+- **Default size:** 200×120
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `color` | color |  |  | active-device color (blank = theme accent) |
+
+### App Audio / Microphone — `audiomixer`
+
+![App Audio / Microphone widget](img/widgets/audiomixer.png)
+
+Independent app-session volume and mute, plus default communications microphone mute.
+
+- **Default size:** 340×200
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showMicrophone` | toggle | true |  | Show mute status and a toggle for the default communications microphone. |
+
+### Spectrum — `spectrum`
+
+![Spectrum widget](img/widgets/spectrum.png)
+
+Show output audio as frequency bars or a scrolling spectrogram.
+
+- **Default size:** 220×90
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `device` | select | "" | (runtime list) — from `audioOutputs` | which audio output to visualise (blank = system default) — App-wide: one capture stream per app, so the last spectrum widget to (re)start sets the device for all spectrum widgets. |
+| `scale` | select | "log" | `log`, `linear` | log spreads the low frequencies (musical, default); linear is even Hz/bar — App-wide like the device: shared by every spectrum widget. |
+| `mode` | select | "bars" | `bars`, `spectrogram` | frequency bars vs a scrolling spectrogram heatmap |
+| `pips` | toggle | false |  | gridline markers at 100 Hz / 1 kHz / 10 kHz |
+| `bars` | number | 48 | min 8, max 128, step 1 | number of frequency bars (bars mode) |
+| `gap` | number | 0.15 | min 0, max 0.9, step 0.05 | spacing between bars (0..1) |
+| `color` | color |  |  | bars mode; defaults to the theme accent |
+
+## Weather and news
+
+### Weather — `weather`
+
+![Weather widget](img/widgets/weather.png)
+
+- **Default size:** 220×160
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showHiLo` | toggle | true |  | show today’s high / low beside the temperature (location is set in Plugins → Weather) |
+| `showDetail` | toggle | true |  | show the feels-like temperature, humidity and wind line |
+| `forecastDays` | number | 5 | min 0, max 7, step 1 | how many days of forecast to show below (0 = off; up to 7) |
+| `color` | color |  |  | temperature / icon color (blank = theme accent) |
+
+### Air Quality — `airquality`
+
+![Air Quality widget](img/widgets/airquality.png)
+
+Show the European Air Quality Index, PM2.5, and UV index for the configured weather location.
+
+- **Default size:** 190×86
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showPm` | toggle | true |  | show the PM2.5 reading (location is set in Plugins → Weather) |
+| `showUv` | toggle | true |  | show the UV index |
+| `color` | color |  |  | AQI band color override (blank = color-coded by band) |
+
+### RSS — `rss`
+
+![RSS widget](img/widgets/rss.png)
+
+Show headlines from the configured RSS or Atom feed.
+
+- **Default size:** 260×150
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `title` | text | "" |  | optional title above the list |
+| `maxRows` | number | 8 | min 1, max 30, step 1 | how many headlines to show |
+| `color` | color |  |  | header / bullet color (blank = theme accent) |
+
+### Stock Ticker — `ticker`
+
+![Stock Ticker widget](img/widgets/ticker.png)
+
+- **Default size:** 180×110
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `symbol` | text | "NVDA" |  | e.g. AAPL, SPY, BTC-USD — must be in the Stocks plugin’s symbol list |
+| `label` | text | "" |  | header text (defaults to the symbol) |
+| `decimals` | number | 2 |  | price decimal places |
+| `showSparkline` | toggle | true |  | show the intraday mini-chart |
+| `invertColors` | toggle | false |  | red = up, green = down (East-Asian-market convention) |
+
+## Network
 
 ### Connections — `netconn`
 
@@ -356,191 +473,118 @@ Show the Wi-Fi network name, signal strength, and connection details. The widget
 | `showDetail` | toggle | true |  | show band / channel / generation / RSSI / link rate under the SSID |
 | `color` | color |  |  | signal bars color (blank = theme accent) |
 
-### Spectrum — `spectrum`
+### Service Health — `servicehealth`
 
-![Spectrum widget](img/widgets/spectrum.png)
+![Service Health widget](img/widgets/servicehealth.png)
 
-Show output audio as frequency bars or a scrolling spectrogram.
+HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden.
 
-- **Default size:** 220×90
+- **Default size:** 260×85
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `device` | select | "" | (runtime list) — from `audioOutputs` | which audio output to visualise (blank = system default) — App-wide: one capture stream per app, so the last spectrum widget to (re)start sets the device for all spectrum widgets. |
-| `scale` | select | "log" | `log`, `linear` | log spreads the low frequencies (musical, default); linear is even Hz/bar — App-wide like the device: shared by every spectrum widget. |
-| `mode` | select | "bars" | `bars`, `spectrogram` | frequency bars vs a scrolling spectrogram heatmap |
-| `pips` | toggle | false |  | gridline markers at 100 Hz / 1 kHz / 10 kHz |
-| `bars` | number | 48 | min 8, max 128, step 1 | number of frequency bars (bars mode) |
-| `gap` | number | 0.15 | min 0, max 0.9, step 0.05 | spacing between bars (0..1) |
-| `color` | color |  |  | bars mode; defaults to the theme accent |
+| `label` | text | "Service health" |  | Name of the service being monitored. |
+| `url` | text | "" |  | HTTP or HTTPS health endpoint. Tries HEAD, then GET if unsupported; reads headers only and reports redirects without following them. |
+| `interval` | number | 60 | min 15, max 3600 | Seconds between checks; requests time out after 10 seconds. |
+| `slowMs` | number | 1000 | min 1 | Mark responses at or above this latency as slow. |
+| `warnDays` | number | 14 | min 0 | Warn when the HTTPS certificate expires within this many days. Unavailable for plain HTTP. |
 
-### Web Frame — `iframe`
+## AI
 
-![Web Frame widget](img/widgets/iframe.png)
+### AI Usage — `aiusage`
 
-Show a web page in a frame. Enable interaction to use its controls.
+![AI Usage widget](img/widgets/aiusage.png)
 
-- **Default size:** 320×240
+Claude and Codex quotas, token activity, credit balances and banked resets, with optional local history graphs and consumption estimates. Add OpenRouter, OMP or custom JSON commands.
+
+- **Default size:** 265×44
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `providerIcons` | toggle | true |  | Monochrome provider marks replace names in Compact and accompany names in Detailed. Choose each mark in the provider row. |
+| `layout` | select | "compact" | `detailed`, `compact`, `minimal` | Detailed shows full readings; Compact wraps readings by provider; Minimal hides reading labels. Provider rows can override Detailed or Compact. |
+| `minimalIcons` | toggle | false |  | Optional provider icons instead of hiding labels entirely. |
+| `showHeader` | toggle | false |  | Optional heading above the provider rows. |
+| `label` | text | "AI Usage" |  | Widget heading. |
+| `providers` | usageProviders | [{"icon":"auto","settings":{"session":{},"week":{},"other":{},"tokens":{},"credits":{},"banked":{},"graph":{},"eta":{},"resets":{}},"labels":{},"order":["session","week","other","tokens","credits","banked","graph","eta","resets"],"id":"codex","source":"codex","label":"Codex","enabled":true,"command":"","env":"OPENROUTER_API_KEY","account":"","compact":"inherit","session":true,"week":true,"other":false,"tokens":false,"credits":false,"banked":true,"eta":false,"resets":false,"graph":false},{"icon":"auto","settings":{"session":{},"week":{},"other":{},"tokens":{},"credits":{},"banked":{},"graph":{},"eta":{},"resets":{}},"labels":{},"order":["session","week","other","tokens","credits","banked","graph","eta","resets"],"id":"claude","source":"claude","label":"Claude","enabled":true,"command":"","env":"OPENROUTER_API_KEY","account":"","compact":"inherit","session":true,"week":true,"other":false,"tokens":false,"credits":false,"banked":true,"eta":false,"resets":false,"graph":false}] |  | Codex and Claude are enabled initially. Add providers, override commands and choose visible readings independently. |
+| `interval` | number | 900 | min 60, max 3600 | Backend requests are shared for 60 seconds across windows. Default: fifteen minutes. |
+| `timeout` | number | 20 | min 5, max 60 | Maximum duration of each provider refresh. |
+
+### AI Chat — `aichat`
+
+An interactive chat with your configured AI provider. Send messages, stop a reply, or clear the conversation. Chat is shared within each window.
+
+- **Default size:** 360×300
 - **Controls:** available on the desktop.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `url` | text | "" |  | bare domains get https://; only https:// loads (the CSP blocks plain http://); javascript:/data: are rejected |
-| `title` | text | "" |  | accessible label for the frame (screen readers / tooltip) |
-| `refresh` | number | 0 | min 0, max 3600, step 5 | auto-reload interval in seconds (0 = never); reloads cost CPU/network |
-| `scroll` | toggle | false |  | allow scrolling inside the frame |
-| `interact` | toggle | false |  | off: clicks pass through to the desktop; on: the frame catches clicks (passive overlay only — dragging always works in edit mode) |
-| `sandbox` | toggle | true |  | recommended: isolates the page (scripts only, no parent/popups/top-nav) — Turn off only for a trusted page needing same-origin features (e.g. a Home Assistant login). |
-| `referrerPolicy` | select | "no-referrer" | `no-referrer`, `origin`, `same-origin` | what Referer the embedded page sees (no-referrer leaks nothing) |
-| `timeoutMs` | number | 6000 | min 1000, max 30000, step 500 | how long to wait for a load before showing a 'blocked or unreachable' hint |
+| `label` | text | "AI Chat" |  | Header displayed above the conversation. |
 
-### Zone — `zone`
+### AI Prompt — `assistant`
 
-![Zone widget](img/widgets/zone.png)
+Run a saved prompt with live sensor readings, manually or on an interval or cron schedule. Displays the latest response; use AI Chat for conversations.
 
-Define an area for application windows. Hold Shift while dragging a window into it to snap. The zone is hidden on the overlay.
-
-- **Default size:** 600×400
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `matchExe` | text | "" |  | auto-arrange: snap a window of this exe here, e.g. Spotify.exe (blank = drag-only) |
-| `matchClass` | text | "" |  | optional window-class glob refiner, e.g. Chrome_WidgetWin_1 |
-| `matchTitle` | text | "" |  | optional title glob refiner, e.g. *Gmail* |
-
-### Audio Switcher — `audioswitch`
-
-![Audio Switcher widget](img/widgets/audioswitch.png)
-
-Select the default audio output device. The widget lists available devices and marks the active one.
-
-- **Default size:** 200×120
+- **Default size:** 280×96
 - **Controls:** available on the desktop.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `color` | color |  |  | active-device color (blank = theme accent) |
-
-### Recycle Bin — `recyclebin`
-
-![Recycle Bin widget](img/widgets/recyclebin.png)
-
-Show the Recycle Bin item count and size. Set a size threshold for a warning.
-
-- **Default size:** 150×48
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `color` | color |  |  | icon color (blank = theme accent) |
-| `warnGb` | number | 0 | min 0, step 1 | highlight when the bin reaches this many GB (0 = never) |
-
-### Volume — `volume`
-
-![Volume widget](img/widgets/volume.png)
-
-Adjust or mute the default audio output device.
-
-- **Default size:** 190×36
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `color` | color |  |  | slider color (blank = theme accent) |
-
-### Keep awake — `keepawake`
-
-![Keep awake widget](img/widgets/keepawake.png)
-
-Stop the computer from falling asleep, until you turn it off or for a set time. It is also in the tray menu, or on a Mac in the menu bar.
-
-- **Default size:** 190×36
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "Keep awake" |  | its name here and in the tray menu |
-| `minutes` | number | 0 | min 0, max 10080, step 15 | 0 keeps it on until you turn it off or quit widgetsack |
-| `screen` | toggle | true |  | off: the screen may turn off while the computer stays awake |
-| `tray` | toggle | true |  | adds the switch to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
-| `color` | color | "" |  | color while on (blank = theme accent) |
-
-### Image — `image`
-
-![Image widget](img/widgets/image.png)
-
-Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.
-
-- **Default size:** 200×150
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `src` | text | "" |  | an image URL (https:// or data:), or a filename in your wallpapers folder |
-| `alt` | text | "" |  | accessible description (screen readers) |
-| `fit` | select | "contain" | `contain`, `cover`, `fill`, `none` | how the image fills the box (contain = whole image, cover = fill + crop) |
-
-### Sticky Note — `note`
-
-![Sticky Note widget](img/widgets/note.png)
-
-Enter a note on the overlay. The widget keeps the text across restarts.
-
-- **Default size:** 200×140
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `placeholder` | text | "Notes…" |  | shown when the note is empty |
-| `color` | color |  |  | the note’s left edge accent |
-
-### Spacer — `spacer`
-
-![Spacer widget](img/widgets/spacer.png)
-
-Reserve empty space between widgets. Studio shows an outline while editing.
-
-- **Default size:** 60×40
-
-_No configurable fields._
-
-
-### Countdown — `countdown`
-
-![Countdown widget](img/widgets/countdown.png)
-
-Count down to a date and time, or alternate Pomodoro work and break periods. Use Timer if you need start and pause controls.
-
-- **Default size:** 170×80
-- **Intrinsic size:** adjusts to the displayed content.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `mode` | select | "event" | `event`, `pomodoro` | count down to a date, or run a repeating work/break rhythm |
-| `target` | text | "" |  | event mode: a date/time, e.g. 2026-12-31 or 2026-12-31T18:00 |
-| `workMin` | number | 25 | min 1, step 1 | pomodoro work length |
-| `breakMin` | number | 5 | min 1, step 1 | pomodoro break length |
-| `label` | text | "" |  | caption above the remaining time |
-| `format` | select | "auto" | `auto`, `dhms`, `hms`, `ms` | event display: auto trims units; dhms/hms/ms are fixed |
-| `color` | color |  |  | text color (blank = theme) |
-| `countUp` | toggle | false |  | event mode: once the target passes, count the time elapsed since (instead of stopping at 0) |
-
-### Timer — `timer`
-
-![Timer widget](img/widgets/timer.png)
-
-Use a countdown timer or stopwatch with start, pause, and reset controls. Drag the dial to set up to 60 minutes. Release to start.
-
-- **Default size:** 160×96
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `mode` | select | "countdown" | `countdown`, `stopwatch` | count down from a duration, or up from zero |
-| `duration` | number | 300 | min 0 | countdown length in seconds |
-| `label` | text | "" |  | header text |
-| `style` | select | "digital" | `digital`, `dial` | Dial: drag to set 0–60 minutes; release to start. Countdown only. Use a taller widget (about 220 × 280). |
-| `format` | select | "auto" | `auto`, `mm:ss`, `hh:mm:ss`, `ss` | time display format |
+| `prompt` | text | "Summarize my system status in one short, friendly sentence." |  | what to ask the AI (your live sensors are included automatically) |
+| `schedule` | text | "10m" |  | Interval: 30s, 5m, 2h (15s minimum). Cron: minute hour day month weekday, e.g. 0 9 * * * for 09:00 local time. Blank or manual disables automatic runs. Runs while the overlay is open; Studio refreshes manually. |
+| `sensors` | text | "auto" |  | comma-separated sensor ids to feed the prompt, or "auto" |
+| `speak` | toggle | false |  | speak each update (TTS) |
+| `label` | text | "AI Prompt" |  | header text |
 | `color` | color | "" |  | text color (blank = theme) |
-| `loop` | toggle | false |  | restart automatically when a countdown reaches zero |
+
+### Transcribe / Translate — `transcribe`
+
+Select the microphone to record speech. Select it again to stop and transcribe. Configure an OpenAI-compatible AI Provider. Translation and speech playback are optional.
+
+- **Default size:** 320×120
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | select | "transcribe" | `transcribe`, `translate` | transcribe speech, or transcribe then translate. Click the mic to talk (push-to-talk — never always-listening). |
+| `targetLang` | text | "English" |  | target language for translate mode (e.g. English, Spanish, 日本語) |
+| `sourceLang` | text | "auto" |  | a hint for accuracy, or "auto" to detect (e.g. auto, en, ja, es) |
+| `audioSource` | select | "" | (runtime list) — from `microphones` | which microphone to record from (blank = system default) |
+| `model` | text | "" |  | blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe |
+| `speak` | toggle | false |  | speak the result (TTS) |
+| `label` | text | "" |  | header text |
+| `color` | color | "" |  | text color (blank = theme) |
+
+## Controls
+
+### Button / Macro — `button`
+
+![Button / Macro widget](img/widgets/button.png)
+
+Run Home Assistant service calls or media controls when you select the button.
+
+- **Default size:** 90×44
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "Tap" |  | text on the button |
+| `actions` | macro | [] |  | run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous) |
+| `tray` | toggle | false |  | adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
+
+### CLI Command — `command`
+
+![CLI Command widget](img/widgets/command.png)
+
+Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
+
+- **Default size:** 360×220
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "CLI Command" |  | Header displayed above the output. |
+| `command` | text | "" |  | Command or script to run when you press Run. Executes with your user permissions. |
 
 ### Monitor Switch — `monitorswitch`
 
@@ -563,121 +607,24 @@ Switch monitor inputs and show the current source. Enable DDC/CI in the monitor 
 | `volumeTarget` | select | "off" | `off`, `system`, `monitor` | what a source’s paired volume changes when you switch (off = volumes are ignored) — The paired volume is the @NN in sources. system = the Windows master volume, set after the switch; monitor = the monitor’s own speakers over DDC/CI, set just before the switch. |
 | `volumeDevice` | select |  | (runtime list) — from `audioOutputs` | which Windows output’s volume to set (blank = whatever is the default output at the time) |
 
-### Status / Alerts — `alerts`
+### Keep awake — `keepawake`
 
-![Status / Alerts widget](img/widgets/alerts.png)
+![Keep awake widget](img/widgets/keepawake.png)
 
-Show sensor threshold alerts only when attention is needed; snooze individual alerts.
+Stop the computer from falling asleep, until you turn it off or for a set time. It is also in the tray menu, or on a Mac in the menu bar.
 
-- **Default size:** 320×150
+- **Default size:** 190×36
 - **Controls:** available on the desktop.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `label` | text | "Needs attention" |  | Heading above active alerts. |
-| `rules` | text | "cpu.total\|above\|90\|CPU busy;mem.used\|above\|90\|Memory nearly full;disk.c.used.pct\|above\|90\|Disk C nearly full" |  | Separate rules with semicolons: sensor\|above/below\|threshold\|message. Thresholds are inclusive; missing readings do not alert. |
-| `snoozeMin` | number | 15 | min 1, max 1440 | Hide an individual alert for this many minutes. |
-| `meetingMinutes` | number | 10 | min 0, max 120 | Show upcoming timed events from the configured Agenda feed; 0 disables reminders. |
+| `label` | text | "Keep awake" |  | its name here and in the tray menu |
+| `minutes` | number | 0 | min 0, max 10080, step 15 | 0 keeps it on until you turn it off or quit widgetsack |
+| `screen` | toggle | true |  | off: the screen may turn off while the computer stays awake |
+| `tray` | toggle | true |  | adds the switch to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
+| `color` | color | "" |  | color while on (blank = theme accent) |
 
-### Service Health — `servicehealth`
-
-![Service Health widget](img/widgets/servicehealth.png)
-
-HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden.
-
-- **Default size:** 260×85
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "Service health" |  | Name of the service being monitored. |
-| `url` | text | "" |  | HTTP or HTTPS health endpoint. Tries HEAD, then GET if unsupported; reads headers only and reports redirects without following them. |
-| `interval` | number | 60 | min 15, max 3600 | Seconds between checks; requests time out after 10 seconds. |
-| `slowMs` | number | 1000 | min 1 | Mark responses at or above this latency as slow. |
-| `warnDays` | number | 14 | min 0 | Warn when the HTTPS certificate expires within this many days. Unavailable for plain HTTP. |
-
-### App Audio / Microphone — `audiomixer`
-
-![App Audio / Microphone widget](img/widgets/audiomixer.png)
-
-Independent app-session volume and mute, plus default communications microphone mute.
-
-- **Default size:** 340×200
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showMicrophone` | toggle | true |  | Show mute status and a toggle for the default communications microphone. |
-
-### Task Checklist — `checklist`
-
-![Task Checklist widget](img/widgets/checklist.png)
-
-Persistent task list with checkboxes and add/remove controls; syncs across studio and overlay.
-
-- **Default size:** 270×200
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "Today" |  | Heading above your tasks and completed count. |
-
-### Sensor History — `history`
-
-![Sensor History widget](img/widgets/history.png)
-
-Compare sensor histories on one scale, with a threshold band and min/average/max summaries.
-
-- **Default size:** 360×150
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "History" |  | Heading above the comparison chart. |
-| `sensorIds` | sensors | "cpu.total,gpu.util" |  | Up to 8 sensors, one line each. Compare sensors with the same units. — Stored as comma-separated sensor IDs. |
-| `seconds` | number | 60 | min 5, max 600 | Number of recent samples to display (roughly seconds for 1 Hz system sensors). |
-| `fixedScale` | toggle | true |  | Pin the shared range instead of automatically scaling all lines together. |
-| `smooth` | toggle | false |  | Blend chart changes between readings. Charts do not animate when reduced motion is on. Recorded values and summaries stay unchanged. |
-| `min` | number | 0 |  | Bottom of the fixed chart scale. |
-| `max` | number | 100 |  | Top of the fixed chart scale. |
-| `showThreshold` | toggle | false |  | Shade the area at or above the threshold. |
-| `threshold` | number | 80 |  | Beginning of the shaded warning band. |
-| `showStats` | toggle | true |  | Show summaries of each visible history window in the legend. |
-
-### AI Usage — `aiusage`
-
-![AI Usage widget](img/widgets/aiusage.png)
-
-Claude and Codex quotas, token activity, credit balances and banked resets, with optional local history graphs and consumption estimates. Add OpenRouter, OMP or custom JSON commands.
-
-- **Default size:** 265×44
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `providerIcons` | toggle | true |  | Monochrome provider marks replace names in Compact and accompany names in Detailed. Choose each mark in the provider row. |
-| `layout` | select | "compact" | `detailed`, `compact`, `minimal` | Detailed shows full readings; Compact wraps readings by provider; Minimal hides reading labels. Provider rows can override Detailed or Compact. |
-| `minimalIcons` | toggle | false |  | Optional provider icons instead of hiding labels entirely. |
-| `showHeader` | toggle | false |  | Optional heading above the provider rows. |
-| `label` | text | "AI Usage" |  | Widget heading. |
-| `providers` | usageProviders | [{"icon":"auto","settings":{"session":{},"week":{},"other":{},"tokens":{},"credits":{},"banked":{},"graph":{},"eta":{},"resets":{}},"labels":{},"order":["session","week","other","tokens","credits","banked","graph","eta","resets"],"id":"codex","source":"codex","label":"Codex","enabled":true,"command":"","env":"OPENROUTER_API_KEY","account":"","compact":"inherit","session":true,"week":true,"other":false,"tokens":false,"credits":false,"banked":true,"eta":false,"resets":false,"graph":false},{"icon":"auto","settings":{"session":{},"week":{},"other":{},"tokens":{},"credits":{},"banked":{},"graph":{},"eta":{},"resets":{}},"labels":{},"order":["session","week","other","tokens","credits","banked","graph","eta","resets"],"id":"claude","source":"claude","label":"Claude","enabled":true,"command":"","env":"OPENROUTER_API_KEY","account":"","compact":"inherit","session":true,"week":true,"other":false,"tokens":false,"credits":false,"banked":true,"eta":false,"resets":false,"graph":false}] |  | Codex and Claude are enabled initially. Add providers, override commands and choose visible readings independently. |
-| `interval` | number | 900 | min 60, max 3600 | Backend requests are shared for 60 seconds across windows. Default: fifteen minutes. |
-| `timeout` | number | 20 | min 5, max 60 | Maximum duration of each provider refresh. |
-
-### Custom HTML — `customhtml`
-
-![Custom HTML widget](img/widgets/customhtml.png)
-
-Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and selected sensors.
-
-- **Default size:** 320×100
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `title` | text | "Custom HTML widget" |  | Accessible frame title. |
-| `html` | text | "<main><span>CPU</span><strong id=\"value\">—</strong></main>" |  | Body markup, saved with the widget. Inline data images and SVG are supported. |
-| `css` | text | "main { height: 100%; display: flex; align-items: center; gap: var(--np-row-gap); } span { color: var(--np-label); } strong { color: var(--np-fg); font-size: var(--np-text-heading); font-variant-numeric: tabular-nums; }" |  | Document styles. Use inherited --np-* theme tokens for a consistent look. |
-| `javascript` | text | "widgetsack.subscribe(({ sensors }) => { const value = sensors['cpu.total']?.value; document.querySelector('#value').textContent = value?.kind === 'scalar' ? Math.round(value.value) + '%' : '—'; });" |  | Isolated module. Use widgetsack.subscribe(state => …) for selected sensors, theme tokens and viewport size. |
-| `sensorIds` | text | "cpu.total" |  | Comma or newline separated sensor IDs; only these sensors are exposed (maximum 32). |
-| `interact` | toggle | false |  | Catch mouse clicks in the overlay. Off passes clicks through to the desktop. |
+## Home Assistant
 
 ### HA Sensor — `ha.sensor`
 
@@ -819,143 +766,214 @@ Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and se
 | `showTransport` | toggle | true |  | show previous / play-pause / next buttons |
 | `showVolume` | toggle | true |  | show a volume slider |
 
-### Now Playing — `nowplaying`
+## Basics
 
-![Now Playing widget](img/widgets/nowplaying.png)
+### Text — `text`
 
-- **Default size:** 160×200
+![Text widget](img/widgets/text.png)
+
+Show a formatted sensor value with an optional label and inline history sparkline. Formats include percentages, rates, bytes, durations, and integers.
+
+- **Data:** Numeric sensor. Default: `net.down`.
+- **Default size:** 100×18
+- **Intrinsic size:** adjusts to the displayed content.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "↓" |  | prefix shown before the value |
+| `format` | text | "rate" |  | percent \| rate (binary bytes/s) \| rate-short (one decimal / three significant figures, e.g. 1.2M/s) \| bytes \| duration \| integer; else raw |
+| `value` | expr |  | → text | template: text + {expressions}, e.g. CPU {round(cpu.total)}% · {bytes(mem.used.bytes)} |
+| `color` | color |  |  | text and inline graph color (blank = theme) |
+| `showSparkline` | toggle | false |  | Show the bound sensor history beside its current value. |
+| `sparklineSeconds` | number | 60 | min 5, max 600 | History window for the inline graph, in seconds. |
+| `sparklineWidth` | number | 40 | min 24, max 160, step 4 | Inline graph width in pixels. |
+| `sparklineStretch` | toggle | false |  | Expand the inline graph to fill the space beside the value instead of using a fixed width. |
+| `sparklineSmooth` | toggle | true |  | Scroll recorded samples left between readings. Enabled by default; respects reduced motion. |
+| `sparklineDelay` | number | 1.5 | min 1, max 10, step 0.5 | Smooth playback delay. Buffers recorded data; does not shorten the selected history window. |
+| `sparklineScale` | select | "auto" | `auto`, `percent` | Auto for rates and unbounded values; percent fixes the graph to 0–100 for percentage readings. |
+
+### Image — `image`
+
+![Image widget](img/widgets/image.png)
+
+Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.
+
+- **Default size:** 200×150
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `src` | text | "" |  | an image URL (https:// or data:), or a filename in your wallpapers folder |
+| `alt` | text | "" |  | accessible description (screen readers) |
+| `fit` | select | "contain" | `contain`, `cover`, `fill`, `none` | how the image fills the box (contain = whole image, cover = fill + crop) |
+
+### Gauge — `gauge`
+
+![Gauge widget](img/widgets/gauge.png)
+
+Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. The default range is 0–100%.
+
+- **Data:** Numeric sensor. Default: `cpu.total`.
+- **Default size:** 110×110
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "CPU" |  | caption shown with the value |
+| `unit` | text | "%" |  | suffix after the value, e.g. % or °C |
+| `min` | number | 0 |  | value mapped to an empty gauge |
+| `max` | number | 100 |  | value mapped to a full gauge |
+| `value` | expr |  | → number | overrides the sensor, e.g. round(mem.used, 0) or cpu.total / 2 |
+| `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-gauge value (overrides min) |
+| `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-gauge value (overrides max) |
+| `color` | color |  |  | fill color of the arc (blank = theme accent) |
+| `track` | color |  |  | color of the unfilled arc |
+| `style` | select | "arc" | `arc`, `circle`, `linear`, `pips`, `needle` | arc ring (default), closed circle, linear bar, discrete pips, or analog needle dial |
+| `direction` | select | "arc" | `arc`, `ltr`, `rtl`, `btt`, `ttb` | pips + linear styles only: arc keeps pips on the ring; ltr/rtl/btt/ttb lay the bar or pip row along an axis |
+| `pips` | number | 10 | min 3, max 40, step 1 | pips style only: number of segments |
+| `sweep` | number | 270 | min 90, max 360, step 15 | arc/pips/needle styles: arc span in degrees (180 = semicircle); the gap stays centred at the bottom |
+
+### Bar — `bar`
+
+![Bar widget](img/widgets/bar.png)
+
+Show one numeric sensor as a horizontal or vertical bar.
+
+- **Data:** Numeric sensor. Default: `mem.used`.
+- **Default size:** 140×16
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "MEM" |  | caption shown beside the bar |
+| `min` | number | 0 |  | value mapped to an empty bar |
+| `max` | number | 100 |  | value mapped to a full bar |
+| `value` | expr |  | → number | overrides the sensor, e.g. clamp(cpu.total, 0, 100) |
+| `minExpr` | expr |  | → number (sets `min`) | a formula for the empty-bar value (overrides min) |
+| `maxExpr` | expr |  | → number (sets `max`) | a formula for the full-bar value (overrides max) |
+| `orientation` | select |  | `horizontal`, `vertical` | fill direction |
+| `color` | color |  |  | fill color (blank = theme accent) |
+| `track` | color |  |  | color of the unfilled track |
+
+### Sparkline — `sparkline`
+
+![Sparkline widget](img/widgets/sparkline.png)
+
+Show sensor history as a line, area chart, or histogram.
+
+- **Data:** Sensor history. Default: `cpu.total`.
+- **Default size:** 140×30
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `smooth` | toggle | false |  | Play buffered recorded samples smoothly. Respects reduced motion; recorded values stay unchanged. |
+| `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
+| `seconds` | number | 60 | min 5, step 5 | seconds of history to show |
+| `color` | color |  |  | line / bar color (blank = theme accent) |
+| `fill` | toggle |  |  | fill the area under the line |
+| `histogram` | toggle |  |  | draw bars instead of a line |
+| `axis` | toggle | true |  | show a baseline axis line under the bars (histogram mode) |
+| `barGap` | number | 0.2 | min 0, max 0.9, step 0.05 | gap between histogram bars, 0–0.9 of a slot (0 = touching) |
+| `lineWidth` | number |  | min 0.5, step 0.5 | stroke thickness (line mode) |
+
+### Web Frame — `iframe`
+
+![Web Frame widget](img/widgets/iframe.png)
+
+Show a web page in a frame. Enable interaction to use its controls.
+
+- **Default size:** 320×240
 - **Controls:** available on the desktop.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `showArt` | toggle | true |  | show the cover above the title |
-| `label` | text |  |  | text shown while nothing is playing |
+| `url` | text | "" |  | bare domains get https://; only https:// loads (the CSP blocks plain http://); javascript:/data: are rejected |
+| `title` | text | "" |  | accessible label for the frame (screen readers / tooltip) |
+| `refresh` | number | 0 | min 0, max 3600, step 5 | auto-reload interval in seconds (0 = never); reloads cost CPU/network |
+| `scroll` | toggle | false |  | allow scrolling inside the frame |
+| `interact` | toggle | false |  | off: clicks pass through to the desktop; on: the frame catches clicks (passive overlay only — dragging always works in edit mode) |
+| `sandbox` | toggle | true |  | recommended: isolates the page (scripts only, no parent/popups/top-nav) — Turn off only for a trusted page needing same-origin features (e.g. a Home Assistant login). |
+| `referrerPolicy` | select | "no-referrer" | `no-referrer`, `origin`, `same-origin` | what Referer the embedded page sees (no-referrer leaks nothing) |
+| `timeoutMs` | number | 6000 | min 1000, max 30000, step 500 | how long to wait for a load before showing a 'blocked or unreachable' hint |
 
-### Stock Ticker — `ticker`
+### Custom HTML — `customhtml`
 
-![Stock Ticker widget](img/widgets/ticker.png)
+![Custom HTML widget](img/widgets/customhtml.png)
 
-- **Default size:** 180×110
+Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and selected sensors.
 
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `symbol` | text | "NVDA" |  | e.g. AAPL, SPY, BTC-USD — must be in the Stocks plugin’s symbol list |
-| `label` | text | "" |  | header text (defaults to the symbol) |
-| `decimals` | number | 2 |  | price decimal places |
-| `showSparkline` | toggle | true |  | show the intraday mini-chart |
-| `invertColors` | toggle | false |  | red = up, green = down (East-Asian-market convention) |
-
-### Weather — `weather`
-
-![Weather widget](img/widgets/weather.png)
-
-- **Default size:** 220×160
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showHiLo` | toggle | true |  | show today’s high / low beside the temperature (location is set in Plugins → Weather) |
-| `showDetail` | toggle | true |  | show the feels-like temperature, humidity and wind line |
-| `forecastDays` | number | 5 | min 0, max 7, step 1 | how many days of forecast to show below (0 = off; up to 7) |
-| `color` | color |  |  | temperature / icon color (blank = theme accent) |
-
-### Sun & Moon — `sunmoon`
-
-![Sun & Moon widget](img/widgets/sunmoon.png)
-
-Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.
-
-- **Default size:** 210×64
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showSun` | toggle | true |  | show today’s sunrise + sunset times (location is set in Plugins → Weather) |
-| `showMoon` | toggle | true |  | show the current moon phase + illumination |
-| `color` | color |  |  | sun / moon icon color (blank = theme accent) |
-
-### Air Quality — `airquality`
-
-![Air Quality widget](img/widgets/airquality.png)
-
-Show the European Air Quality Index, PM2.5, and UV index for the configured weather location.
-
-- **Default size:** 190×86
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showPm` | toggle | true |  | show the PM2.5 reading (location is set in Plugins → Weather) |
-| `showUv` | toggle | true |  | show the UV index |
-| `color` | color |  |  | AQI band color override (blank = color-coded by band) |
-
-### RSS — `rss`
-
-![RSS widget](img/widgets/rss.png)
-
-Show headlines from the configured RSS or Atom feed.
-
-- **Default size:** 260×150
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `title` | text | "" |  | optional title above the list |
-| `maxRows` | number | 8 | min 1, max 30, step 1 | how many headlines to show |
-| `color` | color |  |  | header / bullet color (blank = theme accent) |
-
-### Agenda — `agenda`
-
-![Agenda widget](img/widgets/agenda.png)
-
-Show upcoming events from the configured ICS calendar feed.
-
-- **Default size:** 280×260
+- **Default size:** 320×100
 - **Controls:** available on the desktop.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `title` | text | "" |  | optional title above the list |
-| `maxRows` | number | 6 | min 1, max 20, step 1 | how many upcoming events to show |
-| `color` | color |  |  | time / timeline color (blank = theme accent) |
+| `title` | text | "Custom HTML widget" |  | Accessible frame title. |
+| `html` | text | "<main><span>CPU</span><strong id=\"value\">—</strong></main>" |  | Body markup, saved with the widget. Inline data images and SVG are supported. |
+| `css` | text | "main { height: 100%; display: flex; align-items: center; gap: var(--np-row-gap); } span { color: var(--np-label); } strong { color: var(--np-fg); font-size: var(--np-text-heading); font-variant-numeric: tabular-nums; }" |  | Document styles. Use inherited --np-* theme tokens for a consistent look. |
+| `javascript` | text | "widgetsack.subscribe(({ sensors }) => { const value = sensors['cpu.total']?.value; document.querySelector('#value').textContent = value?.kind === 'scalar' ? Math.round(value.value) + '%' : '—'; });" |  | Isolated module. Use widgetsack.subscribe(state => …) for selected sensors, theme tokens and viewport size. |
+| `sensorIds` | text | "cpu.total" |  | Comma or newline separated sensor IDs; only these sensors are exposed (maximum 32). |
+| `interact` | toggle | false |  | Catch mouse clicks in the overlay. Off passes clicks through to the desktop. |
 
-### AI Chat — `aichat`
+### Zone — `zone`
 
-An interactive chat with your configured AI provider. Send messages, stop a reply, or clear the conversation. Chat is shared within each window.
+![Zone widget](img/widgets/zone.png)
 
-- **Default size:** 360×300
-- **Controls:** available on the desktop.
+Define an area for application windows. Hold Shift while dragging a window into it to snap. The zone is hidden on the overlay.
 
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "AI Chat" |  | Header displayed above the conversation. |
-
-### AI Prompt — `assistant`
-
-Run a saved prompt with live sensor readings, manually or on an interval or cron schedule. Displays the latest response; use AI Chat for conversations.
-
-- **Default size:** 280×96
-- **Controls:** available on the desktop.
+- **Default size:** 600×400
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `prompt` | text | "Summarize my system status in one short, friendly sentence." |  | what to ask the AI (your live sensors are included automatically) |
-| `schedule` | text | "10m" |  | Interval: 30s, 5m, 2h (15s minimum). Cron: minute hour day month weekday, e.g. 0 9 * * * for 09:00 local time. Blank or manual disables automatic runs. Runs while the overlay is open; Studio refreshes manually. |
-| `sensors` | text | "auto" |  | comma-separated sensor ids to feed the prompt, or "auto" |
-| `speak` | toggle | false |  | speak each update (TTS) |
-| `label` | text | "AI Prompt" |  | header text |
-| `color` | color | "" |  | text color (blank = theme) |
+| `matchExe` | text | "" |  | auto-arrange: snap a window of this exe here, e.g. Spotify.exe (blank = drag-only) |
+| `matchClass` | text | "" |  | optional window-class glob refiner, e.g. Chrome_WidgetWin_1 |
+| `matchTitle` | text | "" |  | optional title glob refiner, e.g. *Gmail* |
 
-### Transcribe / Translate — `transcribe`
+### Spacer — `spacer`
 
-Select the microphone to record speech. Select it again to stop and transcribe. Configure an OpenAI-compatible AI Provider. Translation and speech playback are optional.
+![Spacer widget](img/widgets/spacer.png)
 
-- **Default size:** 320×120
-- **Controls:** available on the desktop.
+Reserve empty space between widgets. Studio shows an outline while editing.
+
+- **Default size:** 60×40
+
+_No configurable fields._
+
+
+## Legacy
+
+### CPU — `cpu`
+
+![CPU widget](img/widgets/cpu.png)
+
+Show CPU usage as per-core charts or one combined gauge. Readings replaces this widget.
+
+- **Default size:** 160×90
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `mode` | select | "transcribe" | `transcribe`, `translate` | transcribe speech, or transcribe then translate. Click the mic to talk (push-to-talk — never always-listening). |
-| `targetLang` | text | "English" |  | target language for translate mode (e.g. English, Spanish, 日本語) |
-| `sourceLang` | text | "auto" |  | a hint for accuracy, or "auto" to detect (e.g. auto, en, ja, es) |
-| `audioSource` | select | "" | (runtime list) — from `microphones` | which microphone to record from (blank = system default) |
-| `model` | text | "" |  | blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe |
-| `speak` | toggle | false |  | speak the result (TTS) |
-| `label` | text | "" |  | header text |
-| `color` | color | "" |  | text color (blank = theme) |
+| `smooth` | toggle | false |  | Play buffered per-core samples smoothly; respects reduced motion. |
+| `smoothDelay` | number | 1.5 | min 1, max 10, step 0.5 | Playback delay for smooth charts. Buffers recorded samples so the right edge has known data. History duration stays unchanged. |
+| `mode` | select | "cores" | `cores`, `combined` | per-core sparkline grid vs one combined gauge |
+| `per` | select | "thread" | `thread`, `core` | chart every thread, or average the threads of each physical core |
+| `seconds` | number | 30 | min 5, step 5 | seconds of history to show |
+| `label` | text |  |  | caption for the combined gauge |
+| `cols` | number | 8 | min 1 | columns in the per-core grid (blank = 8; clamped to the core count) |
+| `histogram` | toggle |  |  | draw bars instead of lines |
+| `lineWidth` | number |  | min 0.5, step 0.5 | per-core stroke thickness |
+| `color` | color |  |  | line / gauge color (blank = theme accent) |
+
+### System monitor — `system`
+
+![System monitor widget](img/widgets/system.png)
+
+Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread. Readings replaces this widget.
+
+- **Default size:** 240×102
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `cpu` | select | "total" | `total`, `per core`, `per thread` | Add a chart for each physical core, or for each thread. They are the same on CPUs with one thread per core. |
+| `graphs` | toggle | false |  | Show recent history beside each reading instead of a bar. |
+| `showSwap` | toggle | false |  | Show swap use. |
+| `showGpu` | toggle | true |  | Show GPU load. |
+| `showVram` | toggle | false |  | Show graphics memory use. NVIDIA only. |
+| `smooth` | toggle | false |  | Scroll charts smoothly between samples; respects reduced motion. |
+| `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
+| `cols` | number | 8 | min 1 | How many core charts to put side by side. |

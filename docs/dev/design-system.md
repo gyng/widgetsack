@@ -44,7 +44,7 @@ All sizes below are CSS pixels before the user's display scaling.
 | Part    | 18 / 24            | A page part made of sections     |
 | Title   | 22 / 28            | The one title of a column or page |
 
-In a long list, a group inside a section is body text at weight 700 (see the Add list).
+In a long list of names, set the group headings in the quiet color, so they stand apart (see the Add list).
 
 Do not use size alone to show importance. Combine placement, spacing, and weight. Avoid reducing
 normal content to 10–11px to fit a fixed box. Allow controls to wrap or panels to scroll instead.

@@ -90,7 +90,7 @@ export type WidgetMeta = {
 	type: string;
 	binds?: SensorKind; // what sensor kind it reads ('none' = self-sourcing)
 	label?: string; // palette name
-	// Palette group header — without it the Add palette is a wall of ~20 same-weight chips.
+	// The group it is listed under (core/catalogGroups.ts).
 	// Plugin widgets default to the plugin's name at registration (widgets/plugin.ts).
 	category?: string;
 	/** The widget type to use instead. The palette files this one under Legacy; layouts keep it. */
@@ -262,7 +262,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. The default range is 0–100%.',
 		binds: 'scalar',
 		label: 'Gauge',
-		category: 'Meters',
+		category: 'Basics',
 		defaultSensor: 'cpu.total',
 		defaultSize: { w: 110, h: 110 },
 		defaultConfig: { label: 'CPU', unit: '%', min: 0, max: 100 },
@@ -331,7 +331,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show one numeric sensor as a horizontal or vertical bar.',
 		binds: 'scalar',
 		label: 'Bar',
-		category: 'Meters',
+		category: 'Basics',
 		defaultSensor: 'mem.used',
 		defaultSize: { w: 140, h: 16 },
 		defaultConfig: { min: 0, max: 100, label: 'MEM' },
@@ -370,7 +370,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show sensor history as a line, area chart, or histogram.',
 		binds: 'series',
 		label: 'Sparkline',
-		category: 'Meters',
+		category: 'Basics',
 		defaultSensor: 'cpu.total',
 		defaultSize: { w: 140, h: 30 },
 		defaultConfig: { seconds: 60, barGap: 0.2, axis: true, smooth: false, smoothDelay: 1.5 },
@@ -438,7 +438,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Show a formatted sensor value with an optional label and inline history sparkline. Formats include percentages, rates, bytes, durations, and integers.',
 		binds: 'scalar',
 		label: 'Text',
-		category: 'Meters',
+		category: 'Basics',
 		intrinsic: true, // text meter → basis:'content' shrink-wraps to the rendered value
 		defaultSensor: 'net.down',
 		defaultSize: { w: 100, h: 18 },
@@ -523,7 +523,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show the date and time using a configurable format.',
 		binds: 'none',
 		label: 'Clock',
-		category: 'Clocks',
+		category: 'Time and tasks',
 		intrinsic: true, // text meter → basis:'content' shrink-wraps to the rendered string
 		defaultSize: { w: 160, h: 40 },
 		defaultConfig: { format: 'HH:mm:ss' },
@@ -553,7 +553,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Show a month calendar and highlight today. Choose the first weekday and whether to show dates from the next month.',
 		binds: 'none',
 		label: 'Calendar',
-		category: 'Clocks',
+		category: 'Time and tasks',
 		defaultSize: { w: 220, h: 200 },
 		defaultConfig: {
 			firstDay: 'Sunday',
@@ -620,7 +620,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show the time on an analog clock with hour, minute, and second hands.',
 		binds: 'none',
 		label: 'Analog Clock',
-		category: 'Clocks',
+		category: 'Time and tasks',
 		defaultSize: { w: 120, h: 120 },
 		// Defaults to the minimal Enigma "Icon" look: ring + 3 hands, no ticks/numerals/cap, 1s tick.
 		defaultConfig: {
@@ -718,7 +718,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		replacedBy: 'readings',
 		binds: 'none',
 		label: 'CPU',
-		category: 'Meters',
+		category: 'System',
 		defaultSize: { w: 160, h: 90 },
 		defaultConfig: {
 			mode: 'cores',
@@ -800,7 +800,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: () => ({ percent: 'battery.percent', state: 'battery.state', time: 'battery.time' }),
 		label: 'Battery',
-		category: 'Meters',
+		category: 'System',
 		defaultSize: { w: 150, h: 44 },
 		defaultConfig: { showStatus: true },
 		configFields: [
@@ -836,7 +836,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			fan: 'gpu.fan'
 		}),
 		label: 'GPU',
-		category: 'Meters',
+		category: 'System',
 		defaultSize: { w: 260, h: 144 },
 		defaultConfig: { showName: true },
 		configFields: [
@@ -860,7 +860,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show used space for each detected drive. Nearly full drives show a warning.',
 		binds: 'none',
 		label: 'Disks',
-		category: 'Meters',
+		category: 'System',
 		defaultSize: { w: 200, h: 80 },
 		defaultConfig: { showBytes: true },
 		configFields: [
@@ -885,7 +885,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: (config) => topProcessSensors(String(config.by ?? 'cpu')),
 		label: 'Top Process',
-		category: 'Meters',
+		category: 'System',
 		defaultSize: { w: 200, h: 44 },
 		defaultConfig: { by: 'cpu' },
 		configFields: [
@@ -911,7 +911,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: (config) => procWatchSensors(String(config.name ?? 'chrome.exe')),
 		label: 'Process Watcher',
-		category: 'Meters',
+		category: 'System',
 		defaultSize: { w: 200, h: 44 },
 		defaultConfig: { name: 'chrome.exe' },
 		configFields: [
@@ -1033,7 +1033,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show output audio as frequency bars or a scrolling spectrogram.',
 		binds: 'none',
 		label: 'Spectrum',
-		category: 'Meters',
+		category: 'Sound and media',
 		defaultSize: { w: 220, h: 90 },
 		defaultConfig: { mode: 'bars', bars: 48, gap: 0.15, device: '', scale: 'log', pips: false },
 		configFields: [
@@ -1098,7 +1098,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show a web page in a frame. Enable interaction to use its controls.',
 		binds: 'none',
 		label: 'Web Frame',
-		category: 'Content',
+		category: 'Basics',
 		defaultSize: { w: 320, h: 240 },
 		interactive: true,
 		defaultConfig: {
@@ -1177,7 +1177,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Define an area for application windows. Hold Shift while dragging a window into it to snap. The zone is hidden on the overlay.',
 		binds: 'none',
 		label: 'Zone',
-		category: 'Content',
+		category: 'Basics',
 		defaultSize: { w: 600, h: 400 },
 		defaultConfig: { matchExe: '', matchClass: '', matchTitle: '' },
 		configFields: [
@@ -1205,7 +1205,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Audio Switcher',
-		category: 'Controls',
+		category: 'Sound and media',
 		defaultSize: { w: 200, h: 120 },
 		defaultConfig: {},
 		configFields: [
@@ -1221,7 +1221,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: () => ({ items: 'recyclebin.items', bytes: 'recyclebin.bytes' }),
 		label: 'Recycle Bin',
-		category: 'Tools',
+		category: 'System',
 		defaultSize: { w: 150, h: 48 },
 		defaultConfig: { warnGb: 0 },
 		configFields: [
@@ -1243,7 +1243,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Volume',
-		category: 'Controls',
+		category: 'Sound and media',
 		defaultSize: { w: 190, h: 36 },
 		defaultConfig: {},
 		configFields: [
@@ -1296,7 +1296,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.',
 		binds: 'none',
 		label: 'Image',
-		category: 'Content',
+		category: 'Basics',
 		defaultSize: { w: 200, h: 150 },
 		defaultConfig: { src: '', fit: 'contain', alt: '' },
 		configFields: [
@@ -1324,7 +1324,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Sticky Note',
-		category: 'Tools',
+		category: 'Time and tasks',
 		defaultSize: { w: 200, h: 140 },
 		defaultConfig: { placeholder: 'Notes…' },
 		configFields: [
@@ -1339,7 +1339,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Reserve empty space between widgets. Studio shows an outline while editing.',
 		binds: 'none',
 		label: 'Spacer',
-		category: 'Content',
+		category: 'Basics',
 		defaultSize: { w: 60, h: 40 }
 	},
 	{
@@ -1351,7 +1351,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Count down to a date and time, or alternate Pomodoro work and break periods. Use Timer if you need start and pause controls.',
 		binds: 'none',
 		label: 'Countdown',
-		category: 'Clocks',
+		category: 'Time and tasks',
 		intrinsic: true,
 		defaultSize: { w: 170, h: 80 },
 		defaultConfig: {
@@ -1411,7 +1411,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Timer',
-		category: 'Clocks',
+		category: 'Time and tasks',
 		defaultSize: { w: 160, h: 96 },
 		defaultConfig: {
 			mode: 'countdown',
@@ -1598,11 +1598,11 @@ export function fieldsMissingHelp(metaList: WidgetMeta[]): string[] {
 
 const metas = new Map<string, WidgetMeta>();
 
-/** Register (or replace) a widget meta. Built-ins are registered on module load. */
 /** What a type is listed under: its own category, or Legacy once something replaces it. */
 export const metaCategory = ({ category, replacedBy }: WidgetMeta): string | undefined =>
 	replacedBy ? 'Legacy' : category;
 
+/** Register (or replace) a widget meta. Built-ins are registered on module load. */
 export function registerMeta(meta: WidgetMeta): void {
 	metas.set(meta.type, meta);
 }

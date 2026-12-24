@@ -31,7 +31,7 @@ dialog/keyboard checks, and the delayed-module loading regression cover these ch
   Inline charts now match the reading's capital height and baseline, with a 2 px margin
   added to the row's existing gap (about 6 px total in the current layout). The shared
   Text widget rule applies to existing layouts and the Local desktop, System monitor ·
-  Inline, and Network · Inline templates. Explicit height and gap overrides remain
+  Inline, and Network speed, one line templates. Explicit height and gap overrides remain
   available. Browser checks cover 16/20 px readings, fixed columns, and narrow network rows.
 - [x] **Custom widget pane UI, UX, IA, and design-system audit and fixes.** Review the
   Custom / widget-designer workspace end to end: saved definitions and template browsing,

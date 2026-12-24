@@ -279,7 +279,7 @@ const charts = has((row) => row.show === 'graph' || drawsCores(row));
 export const READINGS_META: WidgetMeta = {
 	type: 'readings',
 	label: 'Readings',
-	category: 'Meters',
+	category: 'System',
 	description:
 		'Choose your own readings: any sensor or formula, as a number, bar or graph, with warning colors.',
 	binds: 'none',

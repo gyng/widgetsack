@@ -29,8 +29,6 @@ import type { LayoutOp } from './ops';
 import WidgetCatalog from './WidgetCatalog';
 import '../studio/properties/properties.css';
 
-export { groupPalette } from './WidgetCatalog';
-
 type Props = {
 	onEditDefinition?: (id: string) => void;
 	onArrange?: () => void;

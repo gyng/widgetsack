@@ -7,6 +7,7 @@ import { MAX_READINGS, READING_DISPLAYS, READING_FORMATS } from './readings';
 import { displaySensorValue } from './sensorList';
 import type { SensorValue } from './telemetry';
 import { getTemplate, listTemplateGroups, type Template } from './templates';
+import { groupWidgets, listedTemplates } from './catalogGroups';
 import { getMeta, metaCategory, type ConfigField, type WidgetMeta } from './widget';
 
 export type CatalogContext = {
@@ -99,7 +100,7 @@ const describeTemplate = (t: Template) => ({
 
 const metasOf = (context: CatalogContext) =>
 	context.types.flatMap((type) => getMeta(type) ?? []).filter((m) => m.type !== 'spacer');
-const allTemplates = () => listTemplateGroups().flatMap((g) => g.templates);
+const allTemplates = () => listTemplateGroups().flatMap((g) => listedTemplates(g.templates));
 const allThemes = (context: CatalogContext) => [
 	...BUILTIN_THEMES.map((t) => ({ theme: builtinName(t.id), name: t.name, group: t.group })),
 	...context.userThemes.map((name) => ({ theme: name, name, group: 'yours' }))
@@ -113,10 +114,15 @@ const readings = (context: CatalogContext, ids: string[]) =>
 
 function overview(context: CatalogContext) {
 	const widgets: Record<string, Record<string, string>> = {};
-	for (const meta of metasOf(context))
-		(widgets[metaCategory(meta) ?? 'Other'] ??= {})[meta.type] = meta.replacedBy
+	const listed = metasOf(context).map((meta) => ({
+		type: meta.type,
+		category: metaCategory(meta),
+		about: meta.replacedBy
 			? `Replaced by ${meta.replacedBy}; use that for new widgets.`
-			: short(meta.description);
+			: short(meta.description)
+	}));
+	for (const { name, items } of groupWidgets(listed))
+		widgets[name] = Object.fromEntries(items.map(({ type, about }) => [type, about]));
 	return {
 		widgets,
 		templates: Object.fromEntries(allTemplates().map((t) => [t.id, short(t.description)])),
@@ -146,8 +152,10 @@ function find(context: CatalogContext, words: string[], how: 'every' | 'some') {
 		const all = texts.join(' ').toLowerCase();
 		return words[how]((word) => all.includes(word));
 	};
-	const widgets = metasOf(context).filter((m) => hit(m.type, m.label, m.category, m.description));
-	const templates = allTemplates().filter((t) => hit(t.id, t.name, t.description));
+	const widgets = metasOf(context).filter((m) =>
+		hit(m.type, m.label, metaCategory(m), m.description)
+	);
+	const templates = allTemplates().filter((t) => hit(t.id, t.name, t.category, t.description));
 	const sensors = context.sensorIds.filter((id) => hit(id));
 	const themes = allThemes(context).filter((t) => hit(t.name, t.group));
 	const saved = (context.library?.defs ?? []).filter((d) => hit(d.name));

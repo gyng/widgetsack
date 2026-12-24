@@ -5,7 +5,6 @@ import {
 	navItem,
 	openPart,
 	openSection,
-	previewTemplate,
 	properties,
 	studioPage,
 	watchConsole
@@ -81,8 +80,8 @@ test('widgets take their settings from the properties', async ({ page }) => {
 						})
 					: original(command, args);
 		});
-		await previewTemplate(page, 'App Audio / Microphone');
-		const mixer = page.getByRole('region', { name: 'App audio mixer' }).first();
+		const added = await addWidget(page, 'App Audio / Microphone');
+		const mixer = added.getByRole('region', { name: 'App audio mixer' }).first();
 		await expect(mixer.locator('.mixer-session')).toHaveCount(2);
 		for (const width of [340, 220]) {
 			await mixer.evaluate((node, size) => {

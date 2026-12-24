@@ -3,7 +3,7 @@ import { defaultUsageProviders } from './aiUsage';
 export const aiUsageMeta: WidgetMeta = {
 	type: 'aiusage',
 	label: 'AI Usage',
-	category: 'Tools',
+	category: 'AI',
 	binds: 'none',
 	description:
 		'Claude and Codex quotas, token activity, credit balances and banked resets, with optional local history graphs and consumption estimates. Add OpenRouter, OMP or custom JSON commands.',

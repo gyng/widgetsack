@@ -23,6 +23,7 @@ export const registerRssPlugin = (): void =>
 					// Self-sourcing (binds:'none'): reads the rss.list JSON sensor from the hub (which
 					// demand-gates the backend poll), like the Connections widget.
 					type: 'rss',
+					category: 'Weather and news',
 					binds: 'none',
 					label: 'RSS',
 					description: 'Show headlines from the configured RSS or Atom feed.',

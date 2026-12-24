@@ -2,8 +2,7 @@ import { Action, Actions, Item } from '../studio/kit';
 import Dialog from '../studio/Dialog';
 
 const STARTS = [
-	['Start with a template', 'Templates'],
-	['Start with a built-in widget', 'Widgets'],
+	['Start from a widget or template', 'Catalog'],
 	['Copy from My widgets', 'My widgets']
 ] as const;
 
@@ -12,7 +11,7 @@ export default function WidgetStartDialog({
 	onBlank,
 	onClose
 }: {
-	onChoose: (tab: 'Templates' | 'Widgets' | 'My widgets') => void;
+	onChoose: (tab: 'Catalog' | 'My widgets') => void;
 	onBlank: () => void;
 	onClose: () => void;
 }) {

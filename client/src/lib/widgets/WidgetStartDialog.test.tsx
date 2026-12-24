@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import WidgetStartDialog from './WidgetStartDialog';
-it('offers three starting points and, apart from them, a blank widget', () => {
+it('offers starting points and, apart from them, a blank widget', () => {
 	const onChoose = vi.fn();
 	const onBlank = vi.fn();
 	const onClose = vi.fn();
@@ -9,8 +9,7 @@ it('offers three starting points and, apart from them, a blank widget', () => {
 		<WidgetStartDialog onChoose={onChoose} onBlank={onBlank} onClose={onClose} />
 	);
 	for (const [name, tab] of [
-		['Start with a template', 'Templates'],
-		['Start with a built-in widget', 'Widgets'],
+		['Start from a widget or template', 'Catalog'],
 		['Copy from My widgets', 'My widgets']
 	]) {
 		fireEvent.click(view.getByRole('button', { name }));

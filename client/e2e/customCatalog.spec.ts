@@ -6,11 +6,11 @@ test('My widgets shows samples in a tooltip or as cards, and remembers which', a
 	await test.step('tooltip', async () => {
 		await openSection(page, 'widget-designer');
 		const create = page.getByRole('button', { name: 'New custom widget', exact: true });
-		const network = leftColumn(page).getByRole('button', { name: 'Network', exact: true });
+		const network = leftColumn(page).getByRole('button', { name: 'Network speed', exact: true });
 		await expect(network).not.toHaveAttribute('title');
 		await network.hover();
 		const tooltip = page.getByRole('tooltip');
-		await expect(tooltip.getByText('Network', { exact: true })).toBeVisible();
+		await expect(tooltip.getByText('Network speed', { exact: true })).toBeVisible();
 		await expect(tooltip.locator('.st-specimen')).toBeVisible();
 		await expect(tooltip).toContainText('Click to preview');
 		await expect(tooltip).toHaveCSS(
@@ -27,13 +27,13 @@ test('My widgets shows samples in a tooltip or as cards, and remembers which', a
 		await expect(tooltip).toBeVisible();
 		await network.click();
 		await expect(tooltip).toHaveCount(0);
-		await expect(page.locator('.def-banner')).toContainText('Previewing Network');
+		await expect(page.locator('.def-banner')).toContainText('Previewing Network speed');
 	});
 	await test.step('cards', async () => {
-		await previewTemplate(page, 'Network');
+		await previewTemplate(page, 'Network speed');
 		const list = leftColumn(page);
-		await list.getByRole('button', { name: 'More actions for Network', exact: true }).click();
-		await list.getByRole('button', { name: 'Use Network template', exact: true }).click();
+		await list.getByRole('button', { name: 'More actions for Network speed', exact: true }).click();
+		await list.getByRole('button', { name: 'Use Network speed template', exact: true }).click();
 		await list.getByRole('textbox', { name: 'Custom widget name' }).fill('Desk traffic');
 		await page.keyboard.press('Tab');
 		await page.locator('.def-banner').getByRole('button', { name: 'Done', exact: true }).click();

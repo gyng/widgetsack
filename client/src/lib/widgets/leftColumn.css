@@ -4,8 +4,13 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 16px;
+	gap: 8px;
 	margin-bottom: 8px;
+}
+/* The Previews icon: as easy to hit as a word, and in line with the column's edge. */
+.st .st-search > [aria-label='Previews'] {
+	justify-content: flex-end;
+	min-width: 32px;
 }
 .st-spread {
 	display: flex;
@@ -23,24 +28,14 @@
 .st-group:not(:last-child):has(> :nth-child(2)) {
 	margin-bottom: 12px;
 }
-/* A group stands out from its rows by weight; a section above it by size and the display font. */
+/* A group's name is a heading, in the kit's quiet grey so it stands apart from the names under it. */
 .st-group-name {
 	padding: 6px 0;
-	font: 700 14px/20px var(--ui-font);
+	color: var(--st-mute);
 }
-.st-group > .st-item[data-quiet='true']:first-child {
-	color: var(--st-fg);
-}
-.st-group > .st-item[data-quiet='true']:first-child .st-item-name {
-	font-weight: 700;
-}
-.st-group[data-top] > .st-item:first-child .st-item-name,
-.st-group[data-top] > .st-group-name {
+.st-group > .st-item[data-quiet='true']:first-child .st-item-name,
+.st-group-name {
 	font: 700 16px/20px var(--ui-font-display);
-}
-/* After Templates and Widgets, which end without a gap of their own. */
-section:not(.st-group) + .st-group[data-top] {
-	margin-top: 24px;
 }
 /* Rows nested one level deeper than the kit expects keep their overhang. */
 .st-outdent {

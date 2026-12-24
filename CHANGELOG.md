@@ -15,8 +15,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - **Readings**: a widget made of your own readings. Each one shows any sensor or formula as a number, bar or
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
   widgets are unchanged; **Edit readings** on a System monitor turns that one into readings you can change.
-- The **Add** list has fewer groups. **CPU** and **System monitor**, which **Readings** replaces, are in a
-  closed **Legacy** group with the older templates. Layouts that use them don't change.
+- **CPU** and **System monitor**, which **Readings** replaces, are in a closed **Legacy** group of the
+  **Add** list, with the older templates. Layouts that use them don't change.
 - On macOS, **Settings**, **Menu bar** chooses the readings beside the menu bar icon and the widgets in the
   panel under it, and how they look: the icon (or your own image, or none), the text and the panel's theme.
 - **Sensor History** picks its sensors from a list instead of typed IDs. Existing ones are unchanged.
@@ -27,8 +27,9 @@ Notable changes per release. Older releases are described by their auto-generate
   Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
 - **Ungroup** works on floating groups with several parts, and leaves each part where it was. A copy's own
   settings and color overrides are kept. **Unlink** frees a linked copy from its shared widget.
-- The Add list has two parts, **Templates** and **Widgets**, with bold group names and a count on closed
-  groups. Built-in templates are grouped by subject. **Plugins** separates built-in plugins from packages.
+- The **Add** list is grouped by subject, such as **System**, **Network** and **AI**, with templates beside
+  the widgets about the same. Search finds a group by its name, and a widget that was also a template is
+  listed once. The widget guide and MCP use the same groups. **Plugins** separates built-in plugins from packages.
 - **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget
   under **Appearance**. Variable fonts installed for one user can now use their whole range.
 - **Pixel shape** in Themes, while the font is Geist Pixel: square, circle, grid, triangle or line, or a blend of

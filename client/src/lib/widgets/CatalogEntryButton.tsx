@@ -7,6 +7,7 @@ import './leftColumn.css';
 /** One catalog row: click to use it, hover or focus to see a sample, `more` opens under it. */
 export default function CatalogEntryButton({
 	spec,
+	meta,
 	ariaLabel,
 	defId,
 	on,
@@ -21,6 +22,8 @@ export default function CatalogEntryButton({
 	hidePreview
 }: {
 	spec: PalettePreviewSpec;
+	/** A quiet word after the name. */
+	meta?: string;
 	ariaLabel: string;
 	/** The saved widget this row stands for. */
 	defId?: string;
@@ -44,6 +47,7 @@ export default function CatalogEntryButton({
 				ref={buttonRef}
 				data-row-def={defId}
 				name={spec.label}
+				meta={meta}
 				on={on}
 				aria-current={on || undefined}
 				aria-haspopup={hasPopup}

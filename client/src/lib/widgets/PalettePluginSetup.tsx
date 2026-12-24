@@ -9,12 +9,15 @@ export default function PalettePluginSetup({
 	id,
 	name,
 	sensor,
+	action = 'Configure',
 	onConfigure
 }: {
 	hub: TelemetryHub;
 	id: string;
 	name: string;
 	sensor: string;
+	/** The button's text, where the group's name doesn't say what this sets up. */
+	action?: string;
 	onConfigure(id: string): void;
 }) {
 	const state = useSensor(hub, sensor);
@@ -24,8 +27,12 @@ export default function PalettePluginSetup({
 			<span className="st-mute" role="status">
 				{raw ? statusDotFrom(raw).label : 'Setup status unknown'}
 			</span>
-			<Action aria-label={`Configure ${name}`} onClick={() => onConfigure(id)}>
-				Configure
+			<Action
+				title={`Configure ${name}`}
+				aria-label={action === 'Configure' ? `Configure ${name}` : undefined}
+				onClick={() => onConfigure(id)}
+			>
+				{action}
 			</Action>
 		</div>
 	);

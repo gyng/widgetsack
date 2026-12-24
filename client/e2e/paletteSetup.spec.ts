@@ -15,10 +15,15 @@ test('setup links open their integration, and a preset fills the monitor', async
 	page.on('dialog', (dialog) => dialog.accept());
 	await test.step('setup links', async () => {
 		await addWidget(page, 'Clock');
-		for (const name of ['Home Assistant', 'AI Provider']) {
-			await openCatalog(page);
-			await page.getByRole('button', { name: `${name} section`, exact: true }).click();
-			await page.getByRole('button', { name: `Configure ${name}`, exact: true }).click();
+		for (const [name, action] of [
+			['Home Assistant', 'Configure Home Assistant'],
+			['AI Provider', 'Set up provider']
+		]) {
+			const catalog = await openCatalog(page);
+			// Closed until asked for; AI has widgets that need no provider, so it is open.
+			if (name === 'Home Assistant')
+				await catalog.getByRole('button', { name: `${name} section`, exact: true }).click();
+			await catalog.getByRole('button', { name: action, exact: true }).click();
 			await expect(navItem(page, 'plugins')).toHaveAttribute('aria-current', 'page');
 			await expect(
 				studioPage(page).getByRole('button', { name: new RegExp(`^${name}`), expanded: true })

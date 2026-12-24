@@ -12,7 +12,7 @@ import type { EditorOps } from '../widgets/canvas/useEditorModel';
 import type { StageEditor } from '../widgets/canvas/useStageEditor';
 import type { SectionId } from '../widgets/canvas/studioSections';
 import type { Plugin } from '../widgets/plugin';
-import type { PaletteEntry } from '../widgets/WidgetCatalog';
+import type { PaletteEntry } from '../core/catalogGroups';
 import { StudioNav as Navigation } from './Frame';
 import InlineName from './InlineName';
 import { Action, Head, Note } from './kit';
@@ -41,7 +41,10 @@ type Props = {
 };
 
 /** Plugins with widgets that show nothing until they are set up. */
-const NEED_SETUP = ['home-assistant', 'ai-provider'];
+const NEED_SETUP: Record<string, { group: string; action?: string }> = {
+	'home-assistant': { group: 'Home Assistant' },
+	'ai-provider': { group: 'AI', action: 'Set up provider' }
+};
 const INTO = { row: 'this row', col: 'this column', grid: 'this grid' } as const;
 
 export default function LeftColumn(props: Props) {
@@ -130,15 +133,16 @@ function Catalog(props: Props) {
 	const container = selected && isContainer(selected) ? selected : null;
 	const into = container ? INTO[container.kind] : (addTarget?.label ?? null);
 	const setup = plugins
-		.filter((plugin) => NEED_SETUP.includes(plugin.id))
+		.filter((plugin) => plugin.id in NEED_SETUP)
 		.map((plugin) => [
-			plugin.name,
+			NEED_SETUP[plugin.id].group,
 			<PalettePluginSetup
 				key={plugin.id}
 				hub={hub}
 				id={plugin.id}
 				name={plugin.name}
 				sensor={plugin.statusSensor ?? ''}
+				action={NEED_SETUP[plugin.id].action}
 				onConfigure={(id) => {
 					nav.setPluginId(id);
 					onNavigate('plugins');

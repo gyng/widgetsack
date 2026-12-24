@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import Inspector, { groupPalette } from './Inspector';
+import Inspector from './Inspector';
 import { container, group, leaf, type WidgetDef } from '../core/layoutTree';
 import { createWidget } from '../core/widget';
 
@@ -11,10 +11,6 @@ const panel = () => screen.getByRole('region', { name: 'Properties' });
 const catalog = () => document.querySelector<HTMLElement>('.st-props-add')!;
 
 beforeEach(() => localStorage.clear());
-
-it('still exports the palette grouping', () => {
-	expect(groupPalette([{ type: 'a', label: 'A' }])).toHaveLength(1);
-});
 
 describe('Edit readings', () => {
 	const system = createWidget('system', 's1');

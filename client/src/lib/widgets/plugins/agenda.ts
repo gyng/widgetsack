@@ -23,6 +23,7 @@ export const registerAgendaPlugin = (): void =>
 					// Self-sourcing (binds:'none'): reads the agenda.list JSON sensor from the hub (which
 					// demand-gates the backend poll), like the Connections / RSS widgets.
 					type: 'agenda',
+					category: 'Time and tasks',
 					binds: 'none',
 					interactive: true,
 					label: 'Agenda',

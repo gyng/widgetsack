@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoStudio, openSection, previewTemplate, watchConsole } from './helpers';
+import { addWidget, gotoStudio, openSection, previewTemplate, watchConsole } from './helpers';
 
 // Built-in template geometry, asserted as relations between boxes so that it holds under any zoom. The
 // previews share one page: a preview replaces the last one.
@@ -80,7 +80,7 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 		expect(g.coresY, 'cores grid fills below the value rows').toBeGreaterThan(g.gpu.y);
 	});
 	await test.step('Network: up above down, up rate left of down rate', async () => {
-		await previewTemplate(page, 'Network');
+		await previewTemplate(page, 'Network speed');
 		await expect(page.locator('[data-type="sparkline"][data-sensor="net.up"]')).toBeVisible();
 
 		const g = await page.evaluate(() => {
@@ -162,18 +162,15 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 			'Task Checklist',
 			'Sensor History'
 		]) {
-			await previewTemplate(page, name);
-			await expect(page.locator('.np-dashboard').first()).toBeVisible();
+			await expect((await addWidget(page, name)).locator('.np-dashboard')).toBeVisible();
 		}
 	});
-	await test.step('tools: nothing runs in a preview', async () => {
-		await previewTemplate(page, 'AI Chat');
-		await expect(page.locator('.np-ai-chat')).toBeVisible();
-		await expect(page.locator('.np-ai-chat')).toContainText('Configure it in Settings');
-		await previewTemplate(page, 'CLI Command');
-		await expect(page.locator('.world .np-command')).toBeVisible();
+	await test.step('tools: nothing runs while editing', async () => {
+		const chat = await addWidget(page, 'AI Chat');
+		await expect(chat.locator('.np-ai-chat')).toContainText('Configure it in Settings');
+		const command = await addWidget(page, 'CLI Command');
 		await expect(
-			page.locator('.world .np-command').getByRole('button', { name: 'Run', exact: true })
+			command.locator('.np-command').getByRole('button', { name: 'Run', exact: true })
 		).toBeDisabled();
 	});
 	expect(log.errors).toEqual([]);
@@ -182,8 +179,8 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 
 test('inline templates line up numbers and charts', async ({ page }) => {
 	await gotoStudio(page);
-	await test.step('Network · Inline', async () => {
-		await previewTemplate(page, 'Network · Inline');
+	await test.step('Network speed, one line', async () => {
+		await previewTemplate(page, 'Network speed, one line');
 		const readings = page.locator('.world .np-text');
 		await expect(readings).toHaveCount(2);
 		await expect(readings.first().locator('.label')).toHaveText('▼');
