@@ -689,7 +689,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		label: 'Button / Macro',
 		category: 'Controls',
 		defaultSize: { w: 90, h: 44 },
-		defaultConfig: { label: 'Tap', actions: [] },
+		defaultConfig: { label: 'Tap', actions: [], tray: false },
 		interactive: true,
 		configFields: [
 			text('label', 'label', { group: DATA, help: 'text on the button' }),
@@ -699,6 +699,13 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				kind: 'macro',
 				group: DO,
 				help: 'run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous)'
+			},
+			{
+				key: 'tray',
+				label: 'Show in the tray menu',
+				kind: 'toggle',
+				group: DO,
+				help: "adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon)"
 			}
 		]
 	},
@@ -1241,6 +1248,44 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		defaultConfig: {},
 		configFields: [
 			color('color', 'accent', { group: LOOK, help: 'slider color (blank = theme accent)' })
+		]
+	},
+	{
+		// Keep awake (binds:'none', interactive): one switch. The app holds the request (awake.rs), so it
+		// lasts while no widget is on screen. Wiring in KeepAwakeHost.
+		type: 'keepawake',
+		description:
+			'Stop the computer from falling asleep, until you turn it off or for a set time. It is also in the tray menu, or on a Mac in the menu bar.',
+		binds: 'none',
+		interactive: true,
+		label: 'Keep awake',
+		category: 'Controls',
+		defaultSize: { w: 190, h: 36 },
+		defaultConfig: { label: 'Keep awake', minutes: 0, screen: true, tray: true, color: '' },
+		configFields: [
+			text('label', 'label', { group: DATA, help: 'its name here and in the tray menu' }),
+			num('minutes', 'turn off after (minutes)', {
+				min: 0,
+				max: 10080,
+				step: 15,
+				group: DO,
+				help: '0 keeps it on until you turn it off or quit widgetsack'
+			}),
+			{
+				key: 'screen',
+				label: 'Keep the screen on',
+				kind: 'toggle',
+				group: DO,
+				help: 'off: the screen may turn off while the computer stays awake'
+			},
+			{
+				key: 'tray',
+				label: 'Show in the tray menu',
+				kind: 'toggle',
+				group: DO,
+				help: "adds the switch to the tray icon's right-click menu too (on a Mac, the menu bar icon)"
+			},
+			color('color', 'accent', { group: LOOK, help: 'color while on (blank = theme accent)' })
 		]
 	},
 	{

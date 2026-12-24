@@ -28,6 +28,7 @@ describe('WidgetPreview — offline samples', () => {
 			'audiomixer',
 			'servicehealth',
 			'volume',
+			'keepawake',
 			'aichat',
 			'transcribe',
 			'spacer',

@@ -8,6 +8,10 @@ Notable changes per release. Older releases are described by their auto-generate
 ### Added
 
 - A welcome for new installs: pick a set of widgets, see it on your desktop straight away, then save it.
+- **Keep awake**: a widget that stops the computer from falling asleep, until you turn it off or for a set
+  time. The same switch is in the tray menu, and on a Mac in the menu bar panel and the icon's right-click
+  menu, where the cat is filled in while it is on.
+- Widgets can add to the tray menu. **Button** has a **Show in the tray menu** setting too.
 - **Readings**: a widget made of your own readings. Each one shows any sensor or formula as a number, bar or
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
   widgets are unchanged; **Edit readings** on a System monitor turns that one into readings you can change.

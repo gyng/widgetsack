@@ -26,6 +26,7 @@ export const MENU_BAR_WIDGETS: ReadonlySet<string> = new Set([
 	'calendar',
 	'nowplaying',
 	'volume',
+	'keepawake',
 	'battery',
 	'wifi',
 	'netconn',

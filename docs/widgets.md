@@ -187,6 +187,7 @@ Run Home Assistant service calls or media controls when you select the button.
 | --- | --- | --- | --- | --- |
 | `label` | text | "Tap" |  | text on the button |
 | `actions` | macro | [] |  | run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous) |
+| `tray` | toggle | false |  | adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
 
 ### CPU — `cpu`
 
@@ -445,6 +446,23 @@ Adjust or mute the default audio output device.
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `color` | color |  |  | slider color (blank = theme accent) |
+
+### Keep awake — `keepawake`
+
+![Keep awake widget](img/widgets/keepawake.png)
+
+Stop the computer from falling asleep, until you turn it off or for a set time. It is also in the tray menu, or on a Mac in the menu bar.
+
+- **Default size:** 190×36
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "Keep awake" |  | its name here and in the tray menu |
+| `minutes` | number | 0 | min 0, max 10080, step 15 | 0 keeps it on until you turn it off or quit widgetsack |
+| `screen` | toggle | true |  | off: the screen may turn off while the computer stays awake |
+| `tray` | toggle | true |  | adds the switch to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
+| `color` | color | "" |  | color while on (blank = theme accent) |
 
 ### Image — `image`
 

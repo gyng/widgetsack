@@ -119,7 +119,7 @@ widgetsack/                 The Tauri app
   src/
     main.rs                 Entry point, AppState, wires channels + Tauri builder + tray + hotkeys
     hotkey.rs               Configurable global edit hotkey (prefs.json `edit_hotkey`, default Ctrl+Alt+E,
-                            "Off" = none): parse/validate seam + runtime re-registration
+                            Ctrl+Alt+W on macOS, "Off" = none): parse/validate seam + runtime re-registration
     listener.rs             Media-session events + the per-platform source (`connect` / `run`)
     event.rs                NpSessionEvent model + emit_to_bridge (Tauri adapter)
     state.rs                SessionRecord + updater() — the pure session reducer
@@ -139,6 +139,8 @@ widgetsack/                 The Tauri app
     display.rs              Friendly monitor names via the Windows CCD API
     desktop_picture.rs      The desktop picture as a texture for GPU effects: `desktoppicture` URI scheme,
                             change watcher; OS calls in desktop_picture_{macos,windows}.rs
+    awake.rs                Keeps the computer awake (Keep awake widget), for as long as the app runs
+    tray_items.rs           Items that widgets put in the tray menu (client: lib/tray/)
     control.rs              Opt-in localhost agent-control HTTP endpoint (media/HA actuation)
     clickthrough.rs         Per-widget interactive rects + click-through cursor watcher
     process_diag.rs         Host-process CPU/mem snapshot for the studio Diagnostics panel

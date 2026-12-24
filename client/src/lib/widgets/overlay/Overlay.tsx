@@ -14,7 +14,9 @@ import {
 } from 'react';
 import '../windowSetup';
 import { toggleOverlayEdit } from '../../bridge/editMode';
+import { connectTrayItems } from '../../bridge/trayItems';
 import { currentWindowLabel } from '../../bridge/studioWindow';
+import { disposalScope } from '../../core/disposalScope';
 import { DEFAULT_MONITOR, type Rect } from '../../core/layout';
 import { monitorHasWidgets, type Leaf } from '../../core/layoutTree';
 import { isMacWebview } from '../../core/platform';
@@ -27,6 +29,7 @@ import {
 	reconcileOverlays,
 	setMainWindowVisible
 } from '../../overlay';
+import { trayRegistry } from '../../tray/useTrayItem';
 import DragSnapLayer from '../DragSnapLayer';
 import ErrorBoundary from '../ErrorBoundary';
 import StyleLayer from '../StyleLayer';
@@ -141,6 +144,11 @@ export default function Overlay() {
 		showBackground: prefs.overlayLayer !== 'top',
 		nativeGlass
 	});
+	useEffect(() => {
+		const scope = disposalScope((err) => console.warn('tray items cleanup failed', err));
+		connectTrayItems(trayRegistry).then(scope.add, (err) => console.warn('tray items failed', err));
+		return () => scope.dispose();
+	}, []);
 	useNativeGlass({
 		on: look.nativeGlass,
 		editMode,

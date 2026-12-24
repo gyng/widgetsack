@@ -141,4 +141,5 @@ Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
 - **Beside the icon** holds up to 8 readings. Clear a label to show the value alone.
 - **In the panel** holds up to 12 widgets. Click the menu bar icon to open the panel.
 - Turn off **Show readings and panel** to keep only the icon, which then opens Studio.
+- **Keep awake** in the panel is also in the icon's right-click menu. The cat is filled in while it is on.
 - **Reset menu bar** goes back to the defaults.

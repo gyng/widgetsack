@@ -40,6 +40,7 @@ const paths = {
 	web: 'M2 3h16v14H2zM2 7h16M5 5h.01M8 5h.01M8 10l-3 2 3 2M12 10l3 2-3 2',
 	zone: 'M2 3h16v14H2zM8 3v14M8 10h10',
 	speaker: 'M3 8h4l5-4v12l-5-4H3zM15 7a4 4 0 0 1 0 6',
+	cup: 'M3 8h11v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM14 9h1a2.500 2.500 0 0 1 0 5h-1M6 2v3M10.500 2v3',
 	trash: 'M4 6h12M7 6V3h6v3M5 6l1 11h8l1-11M8 9v5M12 9v5',
 	image: 'M2 3h16v14H2zM3 15l5-6 4 4 2-2 3 4M13 6h.01',
 	note: 'M3 3h14v9l-5 5H3zM12 17v-5h5M6 7h8M6 10h4',

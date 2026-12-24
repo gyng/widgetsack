@@ -25,6 +25,7 @@ pub mod art;
 pub mod audio;
 pub mod audio_mixer;
 pub mod autostart;
+mod awake;
 pub mod clickthrough;
 pub mod command;
 pub mod control;
@@ -67,12 +68,41 @@ mod process_job;
 pub mod service_health;
 pub mod state;
 pub mod telemetry;
+mod tray_items;
 pub mod update;
 pub mod watchdog;
 pub mod windowmgr;
 
 pub struct AppState {
     pub sessions: Mutex<HashMap<usize, SessionRecord>>,
+}
+
+fn tray_tooltip(app: &tauri::AppHandle, awake: bool) -> String {
+    // A dev or extra instance says so, like the studio's "dev" badge.
+    format!(
+        "widgetsack v{}{}: {}",
+        app.package_info().version,
+        if is_dev_instance() { " (dev)" } else { "" },
+        if awake {
+            "keeping the computer awake"
+        } else {
+            "click to open studio"
+        }
+    )
+}
+
+/// The tray says while the computer is kept awake. On a Mac the cat is filled in, too.
+fn show_awake_in_tray(app: &tauri::AppHandle, awake: bool) {
+    let Some(tray) = app.tray_by_id("main") else {
+        return;
+    };
+    let _ = tray.set_tooltip(Some(tray_tooltip(app, awake)));
+    #[cfg(target_os = "macos")]
+    let _ = tray.set_icon_templated(Some(if awake {
+        tauri::include_image!("icons/menubar-awake.png")
+    } else {
+        tauri::include_image!("icons/menubar.png")
+    }));
 }
 
 /// Open the studio window, or focus it if already open. Always built HERE, never delegated to the
@@ -330,6 +360,7 @@ async fn main() -> Result<(), ()> {
                     .app_handle()
                     .state::<clickthrough::InteractiveRects>();
                 clickthrough::forget_window(&rects, window.label());
+                tray_items::window_destroyed(window.app_handle(), window.label());
                 let pictures = window
                     .app_handle()
                     .state::<desktop_picture::DesktopPictures>();
@@ -357,6 +388,8 @@ async fn main() -> Result<(), ()> {
         // embedded iframe widget can never steer the overlay/studio (and its IPC bridge) elsewhere.
         .plugin(navguard::init())
         .plugin(telemetry::init())
+        .manage(awake::Awake::default())
+        .manage(tray_items::TrayItems::default())
         .manage(AppState {
             sessions: Default::default(),
         })
@@ -403,6 +436,9 @@ async fn main() -> Result<(), ()> {
             command::layouts::backup_layout,
             command::layouts::window_state_hints,
             keepalive::main_reclaimed,
+            awake::keep_awake_status,
+            awake::set_keep_awake,
+            tray_items::set_tray_items,
             command::controls::load_controls,
             command::controls::save_controls,
             windowmgr::list_windows,
@@ -677,9 +713,6 @@ async fn main() -> Result<(), ()> {
                 .item(&update_item)
                 .item(&quit_item)
                 .build()?;
-            // Mark a dev / extra instance in the tooltip too (matches the studio "dev" badge), so a
-            // --multi / debug instance is identifiable from the tray.
-            let dev_suffix = if is_dev_instance() { " (dev)" } else { "" };
             let tray = TrayIconBuilder::with_id("main");
             // The macOS menu bar takes one-colour glyphs, which it tints to suit the desktop picture.
             #[cfg(target_os = "macos")]
@@ -687,11 +720,7 @@ async fn main() -> Result<(), ()> {
             #[cfg(not(target_os = "macos"))]
             let tray = tray.icon(app.default_window_icon().unwrap().clone());
             let _tray = tray
-                .tooltip(format!(
-                    "widgetsack v{}{}: click to open studio",
-                    app.package_info().version,
-                    dev_suffix
-                ))
+                .tooltip(tray_tooltip(app.handle(), false))
                 .menu(&tray_menu)
                 // The menu is RIGHT-click only; left-click opens the studio (on_tray_icon_event below).
                 // Tauri's default ALSO pops the menu on left-click, so a left-click would do both — off.
@@ -732,7 +761,9 @@ async fn main() -> Result<(), ()> {
                         update::open_release_page(app);
                     }
                     "quit" => command::windows::quit_after_flush(app),
-                    _ => {}
+                    id => {
+                        tray_items::clicked(app, id);
+                    }
                 })
                 // Left-click (primary button release) opens the designer; right-click still shows
                 // the menu above. Match on the button-up edge so a single click fires once.
@@ -763,6 +794,7 @@ async fn main() -> Result<(), ()> {
                     }
                 })
                 .build(app)?;
+            tray_items::init(app.handle(), tray_menu);
             #[cfg(target_os = "macos")]
             {
                 app.manage(menubar::MenuBar::default());

@@ -166,7 +166,7 @@ export default defineConfig({
 				// Tauri IO adapters (invoke/listen/emit + window/monitor manipulation)
 				'src/lib/overlay.ts',
 				// Capability adapters extracted from overlay.ts (same invoke/window IO boundary).
-				'src/lib/bridge/{application,controls,desktopPicture,fonts,foreignWindows,layouts,logging,menubar,sacks,studioWindow,themes,wallpapers}.ts',
+				'src/lib/bridge/{application,awake,controls,desktopPicture,fonts,foreignWindows,layouts,logging,menubar,sacks,studioWindow,themes,trayItems,wallpapers}.ts',
 				'src/lib/diag.ts',
 				'src/lib/utils/**',
 				'src/lib/audio/**',

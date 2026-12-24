@@ -49,6 +49,12 @@ pub const RESYNC_INTERACTIVE_RECTS_EVENT: &str = "resync_interactive_rects";
 /// window asks for its own again.
 pub const DESKTOP_PICTURE_CHANGED_EVENT: &str = "desktop_picture_changed";
 
+/// Keep awake was turned on or off, or ran out (awake.rs). Payload: its status.
+pub const AWAKE_CHANGED_EVENT: &str = "awake_changed";
+/// A widget's own item in the tray menu was clicked (tray_items.rs). Sent to the window that added it;
+/// payload = the item's id.
+pub const TRAY_ITEM_EVENT: &str = "tray_item";
+
 /// Foreign-window drag watcher (windowmgr.rs → DragSnapLayer.tsx).
 pub const WIN_DRAG_START_EVENT: &str = "win_drag_start";
 pub const WIN_DRAG_END_EVENT: &str = "win_drag_end";

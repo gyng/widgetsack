@@ -16,6 +16,7 @@ const GALLERY_INVOKE: Record<string, unknown> = {
 	],
 	default_audio_output: 'spk',
 	get_audio_volume: { level: 0.62, muted: false },
+	keep_awake_status: { active: true, screen: true, until_ms: null },
 	get_audio_mixer: {
 		sessions: [
 			{ id: 'player', name: 'Music player', level: 0.65, muted: false },

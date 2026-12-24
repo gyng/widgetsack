@@ -1,5 +1,6 @@
 // Offline specimens for widgets whose containers would otherwise contact devices or providers.
 import MonitorSwitch from './meters/MonitorSwitch';
+import KeepAwake from './meters/KeepAwake';
 import Volume from './meters/Volume';
 import Assistant from './meters/Assistant';
 import AiChat from './meters/AiChat';
@@ -19,6 +20,7 @@ const TYPES = new Set([
 	'monitorswitch',
 	'audioswitch',
 	'volume',
+	'keepawake',
 	'image',
 	'iframe',
 	'audiomixer',
@@ -33,6 +35,9 @@ export default function PreviewSample({ type }: { type: string }) {
 	switch (type) {
 		case 'volume':
 			content = <Volume level={0.65} muted={false} />;
+			break;
+		case 'keepawake':
+			content = <KeepAwake on state="On" />;
 			break;
 		case 'monitorswitch':
 			content = (

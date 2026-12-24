@@ -1,0 +1,41 @@
+/* Keep awake: a cup, a name and a state. It lights up while on. */
+.np-keepawake {
+	display: flex;
+	align-items: center;
+	gap: var(--ka-gap, 8px);
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--np-label, rgba(255, 255, 255, 0.7));
+	font-family: var(--np-font-display, 'Bahnschrift', 'Arial Narrow', sans-serif);
+	font-size: var(--np-text-body, 13px);
+	text-align: left;
+	cursor: pointer;
+	overflow: hidden;
+}
+.np-keepawake svg {
+	flex: 0 0 auto;
+	width: var(--ka-icon-size, 1.4em);
+	height: var(--ka-icon-size, 1.4em);
+}
+.np-keepawake .ka-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.np-keepawake .ka-state {
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+}
+.np-keepawake[data-on] {
+	color: var(--np-fg, rgb(255, 255, 255));
+}
+.np-keepawake[data-on] svg,
+.np-keepawake[data-on] .ka-state {
+	color: var(--ka-accent, var(--np-accent, rgb(119, 196, 211)));
+}

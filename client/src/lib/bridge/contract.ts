@@ -31,6 +31,10 @@ export const EVENTS = {
 	resyncInteractiveRects: 'resync_interactive_rects',
 	// the desktop picture behind a subscribed window changed (desktop_picture.rs; no payload)
 	desktopPictureChanged: 'desktop_picture_changed',
+	// keep awake was turned on or off, or ran out (awake.rs)
+	awakeChanged: 'awake_changed',
+	// a widget's own item in the tray menu was clicked (tray_items.rs); payload = its id
+	trayItem: 'tray_item',
 	// foreign-window drag watcher (windowmgr.rs)
 	winDragStart: 'win_drag_start',
 	winDragEnd: 'win_drag_end',
@@ -112,6 +116,10 @@ export const COMMANDS = {
 	setOverlayWallpaper: 'set_overlay_wallpaper',
 	setOverlayDesktop: 'set_overlay_desktop',
 	setOverlayFocusable: 'set_overlay_focusable',
+	// keep awake (awake.rs; bridge/awake.ts) and widgets' items in the tray menu (tray_items.rs)
+	keepAwakeStatus: 'keep_awake_status',
+	setKeepAwake: 'set_keep_awake',
+	setTrayItems: 'set_tray_items',
 	// macOS's own glass behind widgets (macos.rs; bridge/glass.ts)
 	setGlass: 'set_glass',
 	// the desktop picture as a texture (desktop_picture.rs; bridge/desktopPicture.ts)

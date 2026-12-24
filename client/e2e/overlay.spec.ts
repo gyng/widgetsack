@@ -143,8 +143,11 @@ test('the menu bar panel shows its widgets without the editor or the overlay', a
 	const scripts: string[] = [];
 	page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
 	await page.goto('/?mockWindow=menubar');
-	await expect(page.locator('.mb-slot')).toHaveCount(2);
+	await expect(page.locator('.mb-slot')).toHaveCount(3);
 	await expect(page.locator('.mb-slot [data-type="readings"]')).toBeVisible();
+	const awake = page.getByRole('switch', { name: /^Keep awake/ });
+	await awake.click();
+	await expect(awake).toBeChecked();
 	await page.waitForTimeout(500);
 	expect(scripts.filter((path) => EDITOR.test(path) || /Overlay/.test(path))).toEqual([]);
 });

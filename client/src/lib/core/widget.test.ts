@@ -65,6 +65,7 @@ describe('meta registry', () => {
 			'audioswitch',
 			'recyclebin',
 			'volume',
+			'keepawake',
 			'image',
 			'note',
 			'spacer',

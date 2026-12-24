@@ -25,7 +25,7 @@ import Calendar from './meters/Calendar';
 import Countdown from './meters/Countdown';
 import AnalogClock from './meters/AnalogClock';
 import Bar from './meters/Bar';
-import Button from './meters/Button';
+import ButtonHost from './ButtonHost';
 import Cpu from './meters/Cpu';
 import Readings from './meters/Readings';
 import SystemMonitor from './meters/SystemMonitor';
@@ -46,6 +46,7 @@ import Recyclebin from './meters/Recyclebin';
 import StickyNote from './meters/StickyNote';
 import AudioSwitcherHost from './AudioSwitcherHost';
 import MonitorSwitchHost from './MonitorSwitchHost';
+import KeepAwakeHost from './KeepAwakeHost';
 import VolumeHost from './VolumeHost';
 import ImageHost from './ImageHost';
 import './meters/Interactive.css';
@@ -70,7 +71,7 @@ const components: Record<string, MeterComponent> = {
 	countdown: asMeter(Countdown),
 	analogclock: asMeter(AnalogClock),
 	bar: asMeter(Bar),
-	button: asMeter(Button),
+	button: asMeter(ButtonHost),
 	cpu: asMeter(Cpu),
 	system: asMeter(SystemMonitor),
 	readings: asMeter(Readings),
@@ -91,6 +92,7 @@ const components: Record<string, MeterComponent> = {
 	audioswitch: asMeter(AudioSwitcherHost),
 	monitorswitch: asMeter(MonitorSwitchHost),
 	volume: asMeter(VolumeHost),
+	keepawake: asMeter(KeepAwakeHost),
 	image: asMeter(ImageHost),
 	note: asMeter(StickyNote)
 };

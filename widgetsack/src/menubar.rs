@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, Rect, WebviewUrl, WindowEvent};
 
+use crate::awake;
+use crate::tray_items::{self, TrayItem};
 use widgetsack_core::{bridge, log};
 use widgetsack_telemetry::Telemetry;
 use widgetsack_telemetry::samples::{SensorSample, SensorValue};
@@ -75,6 +77,7 @@ impl Default for Config {
                 widget("battery", 50.0),
                 widget("wifi", 60.0),
                 widget("volume", 40.0),
+                widget("keepawake", 40.0),
             ],
         }
     }
@@ -290,6 +293,69 @@ fn apply(app: &AppHandle, config: Config) {
         .set_demand("menubar-text", demand, || true);
     app.state::<MenuBar>().lock().config = config;
     redraw(app);
+    show_tray_items(app);
+}
+
+/// Mirrors `KEEP_AWAKE_ITEM` in client/src/lib/core/awake.ts.
+const KEEP_AWAKE_ITEM: &str = "app:keepawake";
+
+#[derive(Debug, PartialEq)]
+struct KeepAwake {
+    label: String,
+    minutes: u32,
+    screen: bool,
+}
+
+/// PURE SEAM: the settings of the panel's Keep awake widget, if there is a panel and the widget wants to
+/// be in the icon's menu too.
+/// The defaults follow its meta in client/src/lib/core/widget.ts.
+fn keep_awake(config: &Config) -> Option<KeepAwake> {
+    if !config.enabled {
+        return None;
+    }
+    let config = &config
+        .widgets
+        .iter()
+        .find(|w| w.r#type == "keepawake")?
+        .config;
+    let flag = |key| config.get(key).and_then(|v| v.as_bool()).unwrap_or(true);
+    flag("tray").then(|| KeepAwake {
+        label: config
+            .get("label")
+            .and_then(|v| v.as_str())
+            .filter(|label| !label.trim().is_empty())
+            .unwrap_or("Keep awake")
+            .into(),
+        minutes: config
+            .get("minutes")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0) as u32,
+        screen: flag("screen"),
+    })
+}
+
+/// The panel's Keep awake is in the icon's right-click menu as well. The panel's page only runs while it
+/// is open, so this is done here.
+pub fn show_tray_items(app: &AppHandle) {
+    let found = keep_awake(&app.state::<MenuBar>().lock().config);
+    let items = found
+        .map(|widget| TrayItem::switch(KEEP_AWAKE_ITEM, &widget.label, awake::is_on(app)))
+        .into_iter()
+        .collect();
+    tray_items::set_menu_bar_items(app, items);
+}
+
+pub fn tray_item_clicked(app: &AppHandle, id: &str) {
+    let found = keep_awake(&app.state::<MenuBar>().lock().config);
+    let Some(widget) = found.filter(|_| id == KEEP_AWAKE_ITEM) else {
+        return;
+    };
+    let on = !awake::is_on(app);
+    if let Err(err) = awake::set(app.clone(), on, widget.minutes, widget.screen) {
+        log::warn("menubar", "could not change keep awake")
+            .field("error", err)
+            .emit();
+    }
 }
 
 fn redraw(app: &AppHandle) {
@@ -562,6 +628,40 @@ pub async fn menubar_open_studio(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_icons_menu_has_the_panels_keep_awake() {
+        assert_eq!(
+            keep_awake(&Config::default()),
+            Some(KeepAwake {
+                label: "Keep awake".into(),
+                minutes: 0,
+                screen: true
+            })
+        );
+        let with = |config: serde_json::Value| -> Config {
+            serde_json::from_value(serde_json::json!({
+                "widgets": [{ "type": "keepawake", "height": 40, "config": config }]
+            }))
+            .unwrap()
+        };
+        let mut set =
+            with(serde_json::json!({ "label": "Coffee", "minutes": 30, "screen": false }));
+        assert_eq!(
+            keep_awake(&set),
+            Some(KeepAwake {
+                label: "Coffee".into(),
+                minutes: 30,
+                screen: false
+            })
+        );
+        assert_eq!(
+            keep_awake(&with(serde_json::json!({ "tray": false }))),
+            None
+        );
+        set.enabled = false;
+        assert_eq!(keep_awake(&set), None);
+    }
 
     #[test]
     fn values_are_compact_and_carry_the_right_unit() {

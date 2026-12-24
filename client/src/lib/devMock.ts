@@ -5,6 +5,7 @@
 // eliminated). It takes the STUDIO role unless told otherwise and answers the boot commands with empty/canned data; the
 // goal is a clean-booting editor to exercise, not real telemetry.
 import { markWelcomed } from './widgets/canvas/firstRun';
+import { ASLEEP } from './core/awake';
 import type { MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
@@ -29,10 +30,12 @@ const MENU_BAR: MenuBarConfig = {
 	],
 	widgets: [
 		{ type: 'readings', height: 94, config: {} },
-		{ type: 'volume', height: 40, config: {} }
+		{ type: 'volume', height: 40, config: {} },
+		{ type: 'keepawake', height: 40, config: {} }
 	]
 };
 let menuBar = MENU_BAR;
+let awake = ASLEEP;
 
 type MockOptions = {
 	layout?: string;
@@ -333,6 +336,20 @@ export function installDevMock(opts: MockOptions = {}): void {
 				return undefined;
 			case COMMANDS.getAudioVolume:
 				return { level: 0.5, muted: false };
+			case COMMANDS.keepAwakeStatus:
+				return awake;
+			case COMMANDS.setKeepAwake: {
+				const { on, minutes, screen } = args as { on: boolean; minutes: number; screen: boolean };
+				awake = {
+					active: on,
+					screen: on && screen,
+					until_ms: on && minutes ? Date.now() + minutes * 60_000 : null
+				};
+				void emit(EVENTS.awakeChanged, awake);
+				return awake;
+			}
+			case COMMANDS.setTrayItems:
+				return undefined;
 			case COMMANDS.setAudioVolume:
 			case COMMANDS.setAudioMute:
 				return undefined;
