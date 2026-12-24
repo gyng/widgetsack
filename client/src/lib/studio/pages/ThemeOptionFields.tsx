@@ -2,13 +2,14 @@
 // declares. Everything defaults to the theme's own look, so a choice can always be put back.
 import { useEffect, useState } from 'react';
 import { fontStepsOf } from '../../bridge/fonts';
+import { MAX_PIXEL_SHAPE } from '../../core/bundledFonts';
 import type { FontSteps } from '../../core/fontFace';
 import {
 	COLOR_CHOICES,
 	CUSTOM,
 	FONT_CHOICES,
-	FONT_VARIANTS,
 	readThemeOptions,
+	SHAPE_CHOICES,
 	SIZE_CHOICES,
 	STYLE_CHOICES,
 	type Choice,
@@ -18,7 +19,7 @@ import {
 import type { Tokens } from '../../core/tokens';
 import Select from '../../widgets/Select';
 import { useThemeValues } from '../../widgets/useThemeValues';
-import { Field } from '../kit';
+import { Field, Range } from '../kit';
 
 export type ThemeOptionFieldsProps = {
 	overrides: Tokens;
@@ -28,7 +29,7 @@ export type ThemeOptionFieldsProps = {
 	onSetting: (key: string, value: string) => void;
 };
 
-const FONT_KEYS = ['--np-font-display'];
+const FONT_KEYS = ['--np-font-display', '--np-font-shape'];
 const THEME: Choice = { value: '', label: 'From theme' };
 
 function Pick({
@@ -76,7 +77,9 @@ export default function ThemeOptionFields({
 	onSetting
 }: ThemeOptionFieldsProps) {
 	const now = readThemeOptions(overrides);
-	const { weights, widths } = useFontSteps(useThemeValues(FONT_KEYS)['--np-font-display'] ?? '');
+	const theme = useThemeValues(FONT_KEYS);
+	const { weights, widths, shapes } = useFontSteps(theme['--np-font-display'] ?? '');
+	const shape = theme['--np-font-shape'] || '0';
 	const option = (label: string, key: keyof ThemeOptions, choices: Choice[]) => (
 		<Pick
 			label={label}
@@ -88,9 +91,23 @@ export default function ThemeOptionFields({
 	return (
 		<>
 			{option('Font', 'font', [THEME, ...FONT_CHOICES])}
-			{now.font === 'pixel' && option('Font variant', 'variant', FONT_VARIANTS)}
 			{weights.length > 0 && option('Font weight', 'weight', [THEME, ...weights])}
 			{widths.length > 0 && option('Font width', 'width', [THEME, ...widths])}
+			{shapes && (
+				<>
+					{option('Pixel shape', 'shape', [THEME, ...SHAPE_CHOICES])}
+					<Field label="Blend shapes">
+						<Range
+							aria-label="Blend shapes"
+							min={0}
+							max={MAX_PIXEL_SHAPE}
+							value={shape}
+							readout={shape}
+							onChange={(e) => onOption('shape', e.currentTarget.value)}
+						/>
+					</Field>
+				</>
+			)}
 			{option('Colors', 'colors', [THEME, ...COLOR_CHOICES])}
 			{option('Style', 'style', [THEME, ...STYLE_CHOICES])}
 			{option('Text size', 'size', [THEME, ...SIZE_CHOICES])}

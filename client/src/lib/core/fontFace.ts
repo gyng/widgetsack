@@ -99,7 +99,8 @@ export const FONT_WIDTHS = [
 	{ value: '150%', label: 'Extra expanded' }
 ];
 type Step = { value: string; label: string };
-export type FontSteps = { weights: Step[]; widths: Step[] };
+/** `shapes`: whether it is the bundled pixel font, whose shape can be set. */
+export type FontSteps = { weights: Step[]; widths: Step[]; shapes?: boolean };
 
 /** The named weights and widths the first available font of a CSS `font-family` list really has. A
  * font with one of either has nothing to choose, so that list is empty. */
@@ -114,7 +115,7 @@ export function fontSteps(fonts: readonly SystemFont[], stack: string): FontStep
 		const family = firstFontFamily(name);
 		// A generic name is the system's own font, whose weights vary and whose widths can't be known.
 		if (!family || family === 'Geist') return { weights: FONT_WEIGHTS, widths: [] };
-		if (BUNDLED_FONTS.has(family)) return { weights: [], widths: [] };
+		if (BUNDLED_FONTS.has(family)) return { weights: [], widths: [], shapes: true };
 		const faces = matchFontFaces(fonts, family);
 		if (faces.length)
 			return {

@@ -518,10 +518,6 @@
 								"type": "string",
 								"description": "Font"
 							},
-							"variant": {
-								"type": "string",
-								"description": "Geist Pixel variant"
-							},
 							"colors": {
 								"type": "string",
 								"description": "Colors of a theme, by id"
@@ -541,6 +537,10 @@
 							"width": {
 								"type": "string",
 								"description": "Font width, for a font that has several"
+							},
+							"shape": {
+								"type": "string",
+								"description": "Shape of the dots of Geist Pixel: \"0\" square, \"20\" circle, \"40\" grid, \"60\" triangle, \"80\" line. Numbers between blend two. For one widget, set its token --np-font-shape"
 							}
 						},
 						"additionalProperties": false

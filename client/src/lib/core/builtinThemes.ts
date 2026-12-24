@@ -7,8 +7,15 @@
 // existing string-based persistence (widgets.json `theme`) + dirty diff keep working unchanged.
 // Co-located tests in builtinThemes.test.ts.
 import { readableInk } from './palette';
-import { DEFAULT_TOKENS, swatchFromTokens, tokensToCss, type Swatch, type Tokens } from './tokens';
-import { PIXEL_VARIANTS, pixelFont } from './bundledFonts';
+import {
+	DEFAULT_TOKENS,
+	fontAxisCss,
+	swatchFromTokens,
+	tokensToCss,
+	type Swatch,
+	type Tokens
+} from './tokens';
+import { PIXEL_FONT, PIXEL_SHAPES } from './bundledFonts';
 import { alwaysMoves, writeEffect } from './effect';
 import { FROSTED_GLASS, LIQUID_GLASS, LIQUID_SETTINGS, STATIC_GLASS } from './glassEffects';
 import { EFFECT_TEXT_CSS, OVERDRIVE_CSS, VECTORSCOPE_GPU_CSS } from './shaderThemes';
@@ -68,6 +75,8 @@ type Spec = {
 	npBg?: string;
 	font?: string;
 	fontDisplay?: string;
+	/** Of Geist Pixel (PIXEL_SHAPES). */
+	fontShape?: string;
 	/** Rules beyond tokens, appended after the `:root` block (see widgetStyles.ts). */
 	rules?: string;
 };
@@ -125,7 +134,8 @@ function specTokens(s: Spec): Tokens {
 		'--np-accent-up': ink(s.success),
 		'--np-accent-down': ink(s.danger),
 		'--np-font': s.font ?? DEFAULT_TOKENS['--np-font'],
-		'--np-font-display': s.fontDisplay ?? s.font ?? DEFAULT_TOKENS['--np-font-display']
+		'--np-font-display': s.fontDisplay ?? s.font ?? DEFAULT_TOKENS['--np-font-display'],
+		...(s.fontShape && { '--np-font-shape': s.fontShape })
 	};
 }
 
@@ -187,12 +197,13 @@ const MINIMAL_SPECS: Spec[] = [
 		font: GEIST,
 		rules: TYPE_CSS
 	},
-	...PIXEL_VARIANTS.map((variant) => ({
+	...PIXEL_SHAPES.map(({ value, label }) => ({
 		...MINIMAL_DARK,
-		id: `pixel-${variant.toLowerCase()}`,
-		name: `Pixel ${variant}`,
-		font: `'${pixelFont(variant)}', 'Geist', monospace`,
-		rules: PIXEL_CSS
+		id: `pixel-${label.toLowerCase()}`,
+		name: `Pixel ${label}`,
+		font: `'${PIXEL_FONT}', 'Geist', monospace`,
+		fontShape: value,
+		rules: `${PIXEL_CSS}\n${fontAxisCss('--np-font-shape:')}`
 	})),
 	// The original look (condensed DIN numerals, teal, mint captions) drawn with the thin geometry.
 	// Bahnschrift is Windows-only; DIN Alternate is the closest face macOS ships.
@@ -229,7 +240,7 @@ const SCOPE = {
 	npMuted: '#a9b8b0',
 	npBg: '#050807',
 	font: GEIST,
-	fontDisplay: `'${pixelFont('Square')}', ${GEIST}`,
+	fontDisplay: `'${PIXEL_FONT}', ${GEIST}`,
 	rules: VECTORSCOPE_CSS
 } satisfies Partial<Spec>;
 /** Hairline over a still effect: a pane of glass behind each widget. */

@@ -251,7 +251,7 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 					commitOp((s) => setToken(s, op.key, op.value));
 					return;
 				case 'setTokens':
-					commitOp((s) => setTokens(s, op.tokens));
+					commitOp((s) => setTokens(s, op.tokens), op.coalesce);
 					return;
 				case 'clearTokens':
 					commitOp((s) => clearTokens(s));

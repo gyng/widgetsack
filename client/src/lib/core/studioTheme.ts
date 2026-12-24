@@ -12,6 +12,7 @@ import {
 } from './effect';
 import { GOOD_MS, MAX_CHANGE } from './effectGuard';
 import { shaderOf } from './traceScene';
+import { MAX_PIXEL_SHAPE } from './bundledFonts';
 import { didYouMean } from './closest';
 import { DESIGN_DENSITIES } from './designPresets';
 import { cssProblem, tokenProblem } from './studioOps';
@@ -19,8 +20,8 @@ import {
 	COLOR_CHOICES,
 	composeTheme,
 	FONT_CHOICES,
-	FONT_VARIANTS,
 	readThemeOptions,
+	SHAPE_CHOICES,
 	SIZE_CHOICES,
 	STYLE_CHOICES,
 	themeOptionEdit,
@@ -53,9 +54,9 @@ export type ThemeState = { theme: string; css: string; overrides: Tokens; userTh
 
 const CHOICES: Record<keyof ThemeOptions, Choice[]> = {
 	font: FONT_CHOICES,
-	variant: FONT_VARIANTS,
 	weight: WEIGHT_CHOICES,
 	width: WIDTH_CHOICES,
+	shape: SHAPE_CHOICES,
 	colors: COLOR_CHOICES,
 	style: STYLE_CHOICES,
 	size: SIZE_CHOICES
@@ -86,7 +87,8 @@ export function describeTheme({ theme, css, overrides }: ThemeState) {
 		})),
 		tokens: Object.fromEntries(
 			Object.entries(overrides).filter(
-				([key]) => !/^--np-(theme-|design-|font-w)/.test(key) && !known.includes(key)
+				([key]) =>
+					!/^--np-(theme-|design-|font-(weight|width|shape))/.test(key) && !known.includes(key)
 			)
 		),
 		...(effect && {
@@ -122,7 +124,9 @@ export function themeTokenEdits(request: ThemeRequest, state: ThemeState): Token
 			throw new Error(`There is no option "${key}". Options: ${Object.keys(CHOICES).join(', ')}`);
 		const option = key as keyof ThemeOptions;
 		const values = CHOICES[option].map((c) => c.value);
-		if (value !== '' && !values.includes(value))
+		const blend =
+			option === 'shape' && /^\d+(\.\d+)?$/.test(value) && Number(value) <= MAX_PIXEL_SHAPE;
+		if (value !== '' && !blend && !values.includes(value))
 			throw new Error(
 				`"${value}" is not a ${key}.${didYouMean(value, values)} Use "" for the theme's own, or: ${values.join(', ')}`
 			);

@@ -137,3 +137,15 @@ it('reports what an effect costs, and what to improve', () => {
 	);
 	expect(() => effectReport(effect, { refused: 'It is too slow.' }, [])).toThrow('It is too slow.');
 });
+
+it('takes a named shape of the pixel font or a blend of two', () => {
+	const state = { theme: '', css: '', overrides: {}, userThemes: [] };
+	const shape = (value: string) => themeTokenEdits({ options: { shape: value } }, state);
+	expect(shape('20')).toEqual({ '--np-font-shape': '20' });
+	expect(shape('32.5')).toEqual({ '--np-font-shape': '32.5' });
+	for (const bad of ['90', '-1', 'circle']) expect(() => shape(bad)).toThrow('is not a shape');
+	expect(describeTheme({ ...state, overrides: { '--np-font-shape': '30' } })).toMatchObject({
+		options: { shape: { value: '30' } },
+		tokens: {}
+	});
+});

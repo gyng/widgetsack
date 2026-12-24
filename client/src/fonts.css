@@ -1,5 +1,5 @@
-/* Bundled fonts (OFL, client/public/licenses/geist.txt). Geist is the Studio face; the Geist Pixel
-   variants are for headings and the pixel widget styles (lib/core/widgetStyles.ts). Every window
+/* Bundled fonts (OFL, client/public/licenses/geist.txt). Geist is the Studio face; Geist Pixel is
+   for headings and the pixel widget styles (lib/core/widgetStyles.ts). Every window
    loads this sheet, but a face is only read from disk once something on screen uses it. Keep the
    family names in step with BUNDLED_FONTS in lib/core/bundledFonts.ts. */
 @font-face {
@@ -8,33 +8,10 @@
 	font-weight: 100 900;
 	font-display: swap;
 }
+/* One axis, ELSH, is the shape of its dots: see PIXEL_SHAPES. Every shape has the same widths. */
 @font-face {
-	font-family: 'Geist Pixel Square';
-	src: url('./lib/assets/fonts/GeistPixel-Square.woff2') format('woff2');
-	font-weight: 400;
-	font-display: swap;
-}
-@font-face {
-	font-family: 'Geist Pixel Grid';
-	src: url('./lib/assets/fonts/GeistPixel-Grid.woff2') format('woff2');
-	font-weight: 400;
-	font-display: swap;
-}
-@font-face {
-	font-family: 'Geist Pixel Circle';
-	src: url('./lib/assets/fonts/GeistPixel-Circle.woff2') format('woff2');
-	font-weight: 400;
-	font-display: swap;
-}
-@font-face {
-	font-family: 'Geist Pixel Triangle';
-	src: url('./lib/assets/fonts/GeistPixel-Triangle.woff2') format('woff2');
-	font-weight: 400;
-	font-display: swap;
-}
-@font-face {
-	font-family: 'Geist Pixel Line';
-	src: url('./lib/assets/fonts/GeistPixel-Line.woff2') format('woff2');
+	font-family: 'Geist Pixel';
+	src: url('./lib/assets/fonts/GeistPixel-Variable.woff2') format('woff2');
 	font-weight: 400;
 	font-display: swap;
 }

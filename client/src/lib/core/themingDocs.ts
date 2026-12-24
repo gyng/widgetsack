@@ -151,7 +151,7 @@ To change single colors and fonts without CSS, open **Custom values** on the sam
 
 The options at the top of **Themes** work on any theme:
 
-- **Font** sets the widget font. **Geist Pixel** also has a **Font variant**, and keeps small text in Geist.
+- **Font** sets the widget font. **Geist Pixel** also has a **Pixel shape**: square, circle, grid, triangle, line, or a blend of two. It keeps small text in Geist.
 - **Colors** takes the colors of another theme.
 - **Style** changes how bars, dials and buttons are drawn.
 - **Text size** scales widget text.

@@ -29,7 +29,7 @@ body {
 :root {
 	/* Spacing scale (gaps, paddings, margins) */
 	--ui-font: 'Geist', 'Segoe UI', 'Helvetica Neue', sans-serif;
-	--ui-font-display: 'Geist Pixel Square', var(--ui-font); /* panel titles and the wordmark */
+	--ui-font-display: 'Geist Pixel', var(--ui-font); /* panel titles and the wordmark */
 	--ui-font-mono: 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
 	--ui-font-weight: 400;
 	--space-1: 2px;

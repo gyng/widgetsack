@@ -27,7 +27,7 @@ To change single colors and fonts without CSS, open **Custom values** on the sam
 
 The options at the top of **Themes** work on any theme:
 
-- **Font** sets the widget font. **Geist Pixel** also has a **Font variant**, and keeps small text in Geist.
+- **Font** sets the widget font. **Geist Pixel** also has a **Pixel shape**: square, circle, grid, triangle, line, or a blend of two. It keeps small text in Geist.
 - **Colors** takes the colors of another theme.
 - **Style** changes how bars, dials and buttons are drawn.
 - **Text size** scales widget text.
@@ -203,7 +203,7 @@ Use them with `rgb()` or `rgba()` in CSS.
 Select a built-in theme from the catalog below.
 Built-in themes are read-only. Use **Duplicate** to create a copy you can edit.
 
-- **Minimal** — Hairline, Hairline Light, Type Only, Type Only Light, Pixel Square, Pixel Grid, Pixel Circle, Pixel Triangle, Pixel Line, Teal Hairline
+- **Minimal** — Hairline, Hairline Light, Type Only, Type Only Light, Pixel Square, Pixel Circle, Pixel Grid, Pixel Triangle, Pixel Line, Teal Hairline
 - **Vectorscope** — Vectorscope, Vectorscope Blue, Vectorscope White
 - **GPU** — Vectorscope GPU, Overdrive GPU, Static glass, Frosted glass, Liquid glass
 - **Classic** — Original, Mono, Amber, Slate, Steel

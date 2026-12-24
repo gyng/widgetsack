@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Tokens } from '../../core/tokens';
 import ThemeOptionFields from './ThemeOptionFields';
@@ -35,11 +35,21 @@ function choose(name: string, option: string) {
 	fireEvent.click(screen.getByRole('option', { name: option }));
 }
 
-it('offers the pixel variants only for the pixel font', () => {
+it('shapes the pixel font, by name or in between', async () => {
 	show();
-	expect(screen.queryByRole('combobox', { name: 'Font variant' })).toBeNull();
-	show({ '--np-theme-font': 'pixel-line' });
-	expect(box('Font variant')).toHaveTextContent('Line');
+	expect(screen.queryByRole('combobox', { name: 'Pixel shape' })).toBeNull();
+	cleanup();
+	steps.mockResolvedValueOnce({ weights: [], widths: [], shapes: true });
+	const { onOption } = show({ '--np-font-shape': '30' });
+	expect(await screen.findByRole('combobox', { name: 'Pixel shape' })).toHaveTextContent('Custom');
+	choose('Pixel shape', 'Line');
+	fireEvent.change(screen.getByRole('slider', { name: 'Blend shapes' }), {
+		target: { value: '50' }
+	});
+	expect(onOption.mock.calls).toEqual([
+		['shape', '80'],
+		['shape', '50']
+	]);
 });
 
 it('reports a chosen option', () => {

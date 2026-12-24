@@ -57,8 +57,11 @@ test('simple options restyle any theme and reach the widgets', async ({ page }) 
 	await expect(page.getByRole('combobox', { name: 'Persistence' })).toHaveCount(0);
 
 	await choose(page, 'Font', 'Geist Pixel');
-	await choose(page, 'Font variant', 'Circle');
-	await expectToken(page, '--np-font-display').toContain('Geist Pixel Circle');
+	await choose(page, 'Pixel shape', 'Circle');
+	await expectToken(page, '--np-font-shape').toBe('20');
+	await page.getByRole('slider', { name: 'Blend shapes' }).fill('30');
+	await expectToken(page, '--np-font-shape').toBe('30');
+
 	await choose(page, 'Colors', 'Nord');
 	await expectToken(page, '--ui-bg').toBe('#2e3440');
 	await choose(page, 'Style', 'Vector');

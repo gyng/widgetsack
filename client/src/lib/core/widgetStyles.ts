@@ -104,7 +104,7 @@ export const READING_FONT_CSS = `${W} :where(${READINGS}, ${FIGURES}, .value, .n
 
 const SEGMENTS = '#000 0 8px, transparent 8px 10px';
 
-/** Segmented bars and larger numerals. The same for every Geist Pixel face: only the font differs. */
+/** Segmented bars and larger numerals. The same for every shape of Geist Pixel. */
 export const PIXEL_CSS = `${QUIET}
 :root { --np-radius: 0px; --gpu-bar-h: 8px; --disk-bar-h: 8px; }
 .np-gauge-linear:is([data-dir='ltr'], [data-dir='rtl']) .linear-track { height: 8px; }

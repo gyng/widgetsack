@@ -181,17 +181,18 @@ export function extractFontFamilies(css: string): string[] {
 
 const FONT_AXES = [
 	['--np-font-weight', 'font-weight'],
-	['--np-font-width', 'font-stretch']
+	['--np-font-width', 'font-stretch'],
+	['--np-font-shape', 'font-variation-settings', "'ELSH' "]
 ] as const;
 
-/** Rules that put `--np-font-weight` and `--np-font-width` on all the text in `scope`. Only for the ones
+/** Rules that put `--np-font-weight`, `--np-font-width` and `--np-font-shape` on all the text in `scope`. Only for the ones
  * `css` sets: without them every widget keeps its own mix of weights. The scope is repeated to beat
  * the widgets' built-in styles, while a widget's own CSS, which comes later, still wins. */
 export function fontAxisCss(css: string, scope = '[data-w]'): string {
 	return FONT_AXES.filter(([token]) => new RegExp(`${token}\\s*:`).test(css))
 		.map(
-			([token, property]) =>
-				`${scope}${scope}, ${scope}${scope} :where(*) { ${property}: var(${token}); }`
+			([token, property, axis = '']) =>
+				`${scope}${scope}, ${scope}${scope} :where(*) { ${property}: ${axis}var(${token}); }`
 		)
 		.join('\n');
 }

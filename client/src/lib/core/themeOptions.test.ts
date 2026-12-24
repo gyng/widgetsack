@@ -6,7 +6,6 @@ import {
 	composeTheme,
 	CUSTOM,
 	FONT_CHOICES,
-	FONT_VARIANTS,
 	readThemeOptions,
 	SIZE_CHOICES,
 	STYLE_CHOICES,
@@ -38,7 +37,7 @@ describe('theme options', () => {
 		expect(composeTheme('mine', '.x{}', { '--np-accent': '#123456' })).toBe('.x{}');
 		expect(readThemeOptions({})).toEqual({
 			font: '',
-			variant: '',
+			shape: '',
 			weight: '',
 			width: '',
 			colors: '',
@@ -68,13 +67,15 @@ describe('theme options', () => {
 			}
 	});
 
-	it('keeps small text in Geist under a pixel variant', () => {
-		const chosen = pick(pick({}, 'font', 'pixel'), 'variant', 'circle');
-		expect(readThemeOptions(chosen)).toMatchObject({ font: 'pixel', variant: 'circle' });
+	it('keeps small text in Geist under the pixel font', () => {
+		const chosen = pick(pick({}, 'font', 'pixel'), 'shape', '20');
+		expect(readThemeOptions(chosen)).toMatchObject({ font: 'pixel', shape: '20' });
 		const css = composeTheme('', DEFAULT_THEME_CSS, chosen);
-		expect(last(css, '--np-font-display')).toMatch(/^'Geist Pixel Circle'/);
+		expect(last(css, '--np-font-display')).toMatch(/^'Geist Pixel'/);
 		expect(last(css, '--np-font')).toMatch(/^'Geist'/);
-		expect(FONT_VARIANTS).toHaveLength(5);
+		expect(css).toContain("font-variation-settings: 'ELSH' var(--np-font-shape)");
+		// The shape means nothing to another font.
+		expect(readThemeOptions(pick(chosen, 'font', 'din')).shape).toBe('');
 	});
 
 	it('takes the palette of one theme and the style of another', () => {

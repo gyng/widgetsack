@@ -88,7 +88,8 @@ describe('fontSteps', () => {
 	it('knows the bundled fonts, and that a generic font has weights', () => {
 		const all = '100 200 300 400 500 600 700 800 900';
 		expect(steps([], "'Geist', sans-serif")).toEqual([all, '']);
-		expect(steps([], "'Geist Pixel Grid', 'Geist'")).toEqual(['', '']);
+		expect(steps([], "'Geist Pixel', 'Geist'")).toEqual(['', '']);
+		expect(fontSteps([], "'Geist Pixel', 'Geist'").shapes).toBe(true);
 		expect(steps([], 'system-ui')).toEqual([all, '']);
 		expect(steps([], "'Missing'")).toEqual([all, '']);
 	});

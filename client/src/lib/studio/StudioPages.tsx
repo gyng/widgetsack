@@ -196,7 +196,11 @@ export default function StudioPages(props: Props) {
 					overrides: tokenOverrides,
 					settings: themeSettings(look.composedTheme),
 					onOption: (option, value) =>
-						onOp({ op: 'setTokens', tokens: themeOptionEdit(tokenOverrides, option, value) }),
+						onOp({
+							op: 'setTokens',
+							tokens: themeOptionEdit(tokenOverrides, option, value),
+							coalesce: `theme:${option}` // a slider sends every step
+						}),
 					onSetting: (key, value) => onOp({ op: 'setToken', key, value })
 				}}
 				onEditCss={() => void themes.openThemeEditor()}

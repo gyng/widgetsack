@@ -31,6 +31,8 @@ Notable changes per release. Older releases are described by their auto-generate
   groups. Built-in templates are grouped by subject. **Plugins** separates built-in plugins from packages.
 - **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget
   under **Appearance**. Variable fonts installed for one user can now use their whole range.
+- **Pixel shape** in Themes, while the font is Geist Pixel: square, circle, grid, triangle or line, or a blend of
+  two. For a single widget, it is **pixel shape** under **Appearance**.
 - Theme options: change any theme's font, colors, style and text size at the top of **Themes**, without
   CSS. A theme can add options of its own.
 - **Vectorscope** themes in green, blue and white: thin lines of light on black, with **Glow** and
