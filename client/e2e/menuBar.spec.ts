@@ -48,12 +48,13 @@ test('your own picture becomes the menu bar icon', async ({ page }) => {
 	const tint = page.getByRole('checkbox', { name: /^Match/ });
 	await pick('shape.svg', '<circle cx="20" cy="10" r="8"/>');
 	await expect(tint).toBeChecked();
-	await expect(page.locator('.mb-icons img')).toHaveAttribute('src', /^data:image\/png/);
+	await expect(page.locator('.mb-shape')).toHaveCSS('mask-image', /^url\("data:image\/png/);
 	await pick(
 		'flag.svg',
 		'<path fill="red" d="M0 0h20v20H0z"/><path fill="blue" d="M20 0h20v20H20z"/>'
 	);
 	await expect(tint).not.toBeChecked();
+	await expect(page.locator('.mb-icons img')).toHaveAttribute('src', /^data:image\/png/);
 	await pick('broken.svg', '<oops');
 	await expect(page.getByText(/^The picture can't be read/)).toBeVisible();
 });

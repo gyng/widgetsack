@@ -5,8 +5,10 @@
 	gap: 4px;
 }
 .st .mb-icon {
-	display: grid;
-	place-items: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
 	box-sizing: border-box;
 	min-width: 36px;
 	height: 36px;
@@ -23,4 +25,11 @@
 .st .mb-icon[aria-checked='true'] {
 	border-color: currentColor;
 	color: var(--st-fg);
+}
+/* Your own image in the text's color, as the menu bar would draw it. */
+.st .mb-shape {
+	width: 18px;
+	height: 18px;
+	background: currentColor;
+	mask: center / contain no-repeat;
 }

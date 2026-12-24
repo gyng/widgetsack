@@ -132,7 +132,7 @@ it('takes your own image as the icon', async () => {
 		await settle();
 	};
 	// Without an image yet, there is one to choose first.
-	fireEvent.click(screen.getByRole('radio', { name: 'Your image' }));
+	fireEvent.click(screen.getByRole('radio', { name: 'Upload image…' }));
 	expect(chooser).toHaveBeenCalledOnce();
 	expect(saveMenuBarConfig).not.toHaveBeenCalled();
 	await choose([]);
@@ -144,9 +144,13 @@ it('takes your own image as the icon', async () => {
 	await choose([own]);
 	expect(screen.queryByText('not a picture')).toBeNull();
 	expect(saved().look).toMatchObject({ icon: 'custom', tint: false });
+	const mine = screen.getByRole('radio', { name: 'Your image' });
+	expect(mine.querySelector('img')).not.toBeNull();
 	fireEvent.click(screen.getByRole('checkbox', { name: /^Match/ }));
 	await settle();
 	expect(saved().look.tint).toBe(true);
+	expect(mine.querySelector('img')).toBeNull();
+	expect(mine.querySelector('.mb-shape')).not.toBeNull();
 	await click('Change image…');
 	expect(chooser).toHaveBeenCalledTimes(2);
 

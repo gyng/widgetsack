@@ -203,8 +203,7 @@ function IconChoice({ look, enabled, onChange }: LookProps & { enabled: boolean 
 						className="mb-icon"
 						role="radio"
 						aria-checked={look.icon === value}
-						title={label}
-						aria-label={label}
+						{...(value !== 'custom' && { title: label, 'aria-label': label })}
 						onClick={() => pick(value)}
 					>
 						{value === 'none' ? (
@@ -212,9 +211,16 @@ function IconChoice({ look, enabled, onChange }: LookProps & { enabled: boolean 
 						) : value !== 'custom' ? (
 							<Icon name={value} size={18} />
 						) : look.image ? (
-							<img src={look.image} alt="" width={18} height={18} />
+							<>
+								{look.tint ? (
+									<span className="mb-shape" style={{ maskImage: `url("${look.image}")` }} />
+								) : (
+									<img src={look.image} alt="" width={18} height={18} />
+								)}
+								{label}
+							</>
 						) : (
-							<Icon name="image" size={18} />
+							'Upload image…'
 						)}
 					</button>
 				))}

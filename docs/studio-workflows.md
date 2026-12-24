@@ -138,7 +138,7 @@ Changes appear on the desktop immediately. Select **Save** to keep them, or **Un
 
 Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
 
-- **Icon**: pick one, choose your own image, or **None** to show only the readings.
+- **Icon**: pick one, **Upload image…** to use your own, or **None** to show only the readings.
 - **Beside the icon** holds up to 8 readings. Clear a label to show the value alone.
   Font, weight, size and the space between readings are below them.
 - **In the panel** holds up to 12 widgets. Click the menu bar icon to open the panel.
