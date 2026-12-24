@@ -7,7 +7,7 @@ import { MAX_READINGS, READING_DISPLAYS, READING_FORMATS } from './readings';
 import { displaySensorValue } from './sensorList';
 import type { SensorValue } from './telemetry';
 import { getTemplate, listTemplateGroups, type Template } from './templates';
-import { getMeta, type ConfigField, type WidgetMeta } from './widget';
+import { getMeta, metaCategory, type ConfigField, type WidgetMeta } from './widget';
 
 export type CatalogContext = {
 	/** Widget types this computer can show. */
@@ -114,7 +114,9 @@ const readings = (context: CatalogContext, ids: string[]) =>
 function overview(context: CatalogContext) {
 	const widgets: Record<string, Record<string, string>> = {};
 	for (const meta of metasOf(context))
-		(widgets[meta.category ?? 'Other'] ??= {})[meta.type] = short(meta.description);
+		(widgets[metaCategory(meta) ?? 'Other'] ??= {})[meta.type] = meta.replacedBy
+			? `Replaced by ${meta.replacedBy}; use that for new widgets.`
+			: short(meta.description);
 	return {
 		widgets,
 		templates: Object.fromEntries(allTemplates().map((t) => [t.id, short(t.description)])),

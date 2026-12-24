@@ -15,6 +15,7 @@ test('palette setup links open the matching integration', async ({ page }) => {
 	await addWidget(page, 'Clock');
 	for (const name of ['Home Assistant', 'AI Provider']) {
 		await openCatalog(page);
+		await page.getByRole('button', { name: `${name} section`, exact: true }).click();
 		await page.getByRole('button', { name: `Configure ${name}`, exact: true }).click();
 		await expect(navItem(page, 'plugins')).toHaveAttribute('aria-current', 'page');
 		await expect(

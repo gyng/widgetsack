@@ -109,7 +109,7 @@ export default function MenuBarSettings() {
 							onChange={(next) => update({ items: nameNewItems(items, next) })}
 						/>
 					</div>
-					<div className="st-more" role="group" aria-label="In the panel">
+					<div className="st-second" role="group" aria-label="In the panel">
 						<Label>In the panel</Label>
 						{widgets.length === 0 && <Note>Empty: clicking the icon opens Studio.</Note>}
 						<ReorderList

@@ -12,9 +12,9 @@ import {
 	type MonitorLayout,
 	type WidgetDef
 } from './layoutTree';
+import { readingsHeight, type ReadingRow } from './readings';
 import type { Sack } from './sack';
 import { packLayout } from './savedLayout';
-import { systemHeight } from './systemMeta';
 import { freshIds } from './templates';
 import { createWidget, NOWPLAYING_DEFAULT_CSS } from './widget';
 
@@ -24,7 +24,14 @@ const WIDTH = 240;
 const MARGIN = 48; // from the screen's top left corner
 const GAP = 32;
 const MUSIC_H = WIDTH + 56; // a square cover as wide as the column, a title and an artist
-const SYSTEM_H = systemHeight({});
+const SYSTEM: { rows: ReadingRow[] } = {
+	rows: [
+		{ id: 'cpu', label: 'CPU', sensor: 'cpu.total', show: 'bar' },
+		{ id: 'memory', label: 'Memory', sensor: 'mem.used', show: 'bar' },
+		{ id: 'gpu', label: 'GPU', sensor: 'gpu.util', show: 'bar' }
+	]
+};
+const SYSTEM_H = readingsHeight(SYSTEM);
 
 type Look = { sensor?: string; css?: string; w?: number; h: number };
 /** One widget of a column that comes with the app, as wide as the column. */
@@ -110,12 +117,12 @@ const defs: WidgetDef[] = [
 			)
 		])
 	},
-	// Last, so turning on more readings has room to grow downwards.
+	// Last, so adding readings has room to grow downwards.
 	{
 		id: 'starter-system',
 		name: 'System',
 		size: { w: WIDTH, h: SYSTEM_H },
-		child: column('system', 0, [part('starter-system', 'system', {}, { h: SYSTEM_H })])
+		child: column('system', 0, [part('starter-system', 'readings', SYSTEM, { h: SYSTEM_H })])
 	}
 ];
 

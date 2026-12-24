@@ -10,6 +10,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - **Readings**: a widget made of your own readings. Each one shows any sensor or formula as a number, bar or
   graph, or a chart for every CPU core, with its own label, unit, color and warning limits. Existing
   widgets are unchanged; **Edit readings** on a System monitor turns that one into readings you can change.
+- The **Add** list has fewer groups. **CPU** and **System monitor**, which **Readings** replaces, are in a
+  closed **Legacy** group with the older templates. Layouts that use them don't change.
 - On macOS, **Settings**, **Menu bar** chooses the readings beside the menu bar icon and the widgets in the
   panel under it.
 - **Sensor History** picks its sensors from a list instead of typed IDs. Existing ones are unchanged.

@@ -132,6 +132,7 @@ export function StudioNav({
 					quiet
 					on={section.id === active}
 					data-section={section.id}
+					data-gap={section.gap}
 					aria-current={section.id === active ? 'page' : undefined}
 					meta={section.id === 'settings' && badge ? `Update ${badge}` : undefined}
 					onClick={() => onSelect(section.id)}

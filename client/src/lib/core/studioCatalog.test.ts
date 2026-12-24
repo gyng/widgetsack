@@ -95,3 +95,14 @@ it('teaches the rows of a Readings widget with an example that is valid', () => 
 	const { rows } = config.find((f) => f.key === 'rows') as { rows: { example: unknown } };
 	expect(readingProblems(rows.example)).toEqual([]);
 });
+
+it('files widgets that something replaces under Legacy, and says what to use', async () => {
+	registerMeta({ type: 'cat-old', category: 'Meters', replacedBy: 'cat-dial' });
+	const { widgets } = (await studioCatalog({}, context({ types: ['cat-dial', 'cat-old'] }))) as {
+		widgets: Record<string, Record<string, string>>;
+	};
+	expect(widgets).toEqual({
+		Meters: { 'cat-dial': 'Show a dial.' },
+		Legacy: { 'cat-old': 'Replaced by cat-dial; use that for new widgets.' }
+	});
+});

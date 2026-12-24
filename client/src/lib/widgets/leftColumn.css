@@ -38,6 +38,10 @@
 .st-group[data-top] > .st-group-name {
 	font: 700 16px/20px var(--ui-font-display);
 }
+/* After Templates and Widgets, which end without a gap of their own. */
+section:not(.st-group) + .st-group[data-top] {
+	margin-top: 24px;
+}
 /* Rows nested one level deeper than the kit expects keep their overhang. */
 .st-outdent {
 	margin-inline: -8px;

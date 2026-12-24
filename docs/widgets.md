@@ -192,7 +192,7 @@ Run Home Assistant service calls or media controls when you select the button.
 
 ![CPU widget](img/widgets/cpu.png)
 
-Show CPU usage as per-core charts or one combined gauge.
+Show CPU usage as per-core charts or one combined gauge. Readings replaces this widget.
 
 - **Default size:** 160×90
 
@@ -213,7 +213,7 @@ Show CPU usage as per-core charts or one combined gauge.
 
 ![System monitor widget](img/widgets/system.png)
 
-Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread.
+Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread. Readings replaces this widget.
 
 - **Default size:** 240×102
 

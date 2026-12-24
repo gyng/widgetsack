@@ -93,6 +93,8 @@ export type WidgetMeta = {
 	// Palette group header — without it the Add palette is a wall of ~20 same-weight chips.
 	// Plugin widgets default to the plugin's name at registration (widgets/plugin.ts).
 	category?: string;
+	/** The widget type to use instead. The palette files this one under Legacy; layouts keep it. */
+	replacedBy?: string;
 	description?: string; // one-line "what it is / what it's for" (palette tooltip + generated docs)
 	defaultSensor?: string;
 	defaultSize?: { w: number; h: number };
@@ -239,7 +241,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	{
 		type: 'command',
 		label: 'CLI Command',
-		category: 'Utilities',
+		category: 'Controls',
 		description:
 			'Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.',
 		binds: 'none',
@@ -685,7 +687,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Run Home Assistant service calls or media controls when you select the button.',
 		binds: 'none',
 		label: 'Button / Macro',
-		category: 'Utility',
+		category: 'Controls',
 		defaultSize: { w: 90, h: 44 },
 		defaultConfig: { label: 'Tap', actions: [] },
 		interactive: true,
@@ -704,7 +706,9 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		// Self-sourcing CPU widget: reads cpu.total + cpu.core.* from the hub (binds:none). Toggles
 		// between a combined gauge and a per-core sparkline grid (the classic System skin).
 		type: 'cpu',
-		description: 'Show CPU usage as per-core charts or one combined gauge.',
+		description:
+			'Show CPU usage as per-core charts or one combined gauge. Readings replaces this widget.',
+		replacedBy: 'readings',
 		binds: 'none',
 		label: 'CPU',
 		category: 'Meters',
@@ -1087,7 +1091,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show a web page in a frame. Enable interaction to use its controls.',
 		binds: 'none',
 		label: 'Web Frame',
-		category: 'Utility',
+		category: 'Content',
 		defaultSize: { w: 320, h: 240 },
 		interactive: true,
 		defaultConfig: {
@@ -1166,7 +1170,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Define an area for application windows. Hold Shift while dragging a window into it to snap. The zone is hidden on the overlay.',
 		binds: 'none',
 		label: 'Zone',
-		category: 'Utility',
+		category: 'Content',
 		defaultSize: { w: 600, h: 400 },
 		defaultConfig: { matchExe: '', matchClass: '', matchTitle: '' },
 		configFields: [
@@ -1194,7 +1198,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Audio Switcher',
-		category: 'Utility',
+		category: 'Controls',
 		defaultSize: { w: 200, h: 120 },
 		defaultConfig: {},
 		configFields: [
@@ -1210,7 +1214,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: () => ({ items: 'recyclebin.items', bytes: 'recyclebin.bytes' }),
 		label: 'Recycle Bin',
-		category: 'Utility',
+		category: 'Tools',
 		defaultSize: { w: 150, h: 48 },
 		defaultConfig: { warnGb: 0 },
 		configFields: [
@@ -1232,7 +1236,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Volume',
-		category: 'Utility',
+		category: 'Controls',
 		defaultSize: { w: 190, h: 36 },
 		defaultConfig: {},
 		configFields: [
@@ -1247,7 +1251,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.',
 		binds: 'none',
 		label: 'Image',
-		category: 'Utility',
+		category: 'Content',
 		defaultSize: { w: 200, h: 150 },
 		defaultConfig: { src: '', fit: 'contain', alt: '' },
 		configFields: [
@@ -1275,7 +1279,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Sticky Note',
-		category: 'Utility',
+		category: 'Tools',
 		defaultSize: { w: 200, h: 140 },
 		defaultConfig: { placeholder: 'Notes…' },
 		configFields: [
@@ -1290,7 +1294,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Reserve empty space between widgets. Studio shows an outline while editing.',
 		binds: 'none',
 		label: 'Spacer',
-		category: 'Utility',
+		category: 'Content',
 		defaultSize: { w: 60, h: 40 }
 	},
 	{
@@ -1421,7 +1425,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Monitor Switch',
-		category: 'Utility',
+		category: 'Controls',
 		defaultSize: { w: 220, h: 150 },
 		defaultConfig: { showCurrent: true, showStats: false, compact: false },
 		configFields: [
@@ -1550,6 +1554,10 @@ export function fieldsMissingHelp(metaList: WidgetMeta[]): string[] {
 const metas = new Map<string, WidgetMeta>();
 
 /** Register (or replace) a widget meta. Built-ins are registered on module load. */
+/** What a type is listed under: its own category, or Legacy once something replaces it. */
+export const metaCategory = ({ category, replacedBy }: WidgetMeta): string | undefined =>
+	replacedBy ? 'Legacy' : category;
+
 export function registerMeta(meta: WidgetMeta): void {
 	metas.set(meta.type, meta);
 }

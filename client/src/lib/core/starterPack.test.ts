@@ -30,7 +30,7 @@ it('stacks its widgets without overlap, each standing alone', () => {
 
 it('places single widgets as themselves, so one click selects them', () => {
 	const single = starterWidgets().flatMap(({ unit }) => (isGroup(unit) ? [] : unit.type));
-	expect(single).toEqual(['nowplaying', 'system']);
+	expect(single).toEqual(['nowplaying', 'readings']);
 });
 
 it('gives every copy its own ids', () => {

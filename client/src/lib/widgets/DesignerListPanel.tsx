@@ -3,7 +3,7 @@
 // grouped prop. Rename turns a row into a field. Lazy-loaded like the other studio panels.
 import { useEffect, useRef, useState } from 'react';
 import type { Library } from '../core/layoutTree';
-import { listMetas } from '../core/widget';
+import { listMetas, metaCategory } from '../core/widget';
 import { widgetReferenceMarkdown } from '../core/widgetDocs';
 import { copyToClipboard } from '../overlay';
 import { Action, Head, Note, Section } from '../studio/kit';
@@ -84,7 +84,7 @@ export default function DesignerListPanel({
 				widgetTypes={listMetas().map((m) => ({
 					type: m.type,
 					label: m.label ?? m.type,
-					category: m.category
+					category: metaCategory(m)
 				}))}
 				onNewFromWidget={onNewFromWidget}
 				replaceDefinition={(d) =>

@@ -79,7 +79,9 @@ export async function openCatalog(page: Page): Promise<Locator> {
 /** Open the designer and read-only-preview a built-in template by its exact name. */
 export async function previewTemplate(page: Page, name: string): Promise<void> {
 	await openSection(page, 'widget-designer');
-	await page.getByRole('button', { name, exact: true }).click();
+	const entry = page.getByRole('button', { name, exact: true });
+	await openLegacyFor(page, entry);
+	await entry.click();
 }
 
 /**
@@ -98,7 +100,9 @@ export async function addWidget(page: Page, type: string): Promise<Locator> {
 	// caller then measures / edits the PREVIOUS widget. So wait for the selection to move to a new id.
 	const selected = page.locator('.widget.selected');
 	const before = (await selected.count()) ? await selected.first().getAttribute('data-w') : null;
-	await catalog.getByRole('button', { name: new RegExp(`^${label}( — |$)`) }).click();
+	const entry = catalog.getByRole('button', { name: new RegExp(`^${label}( — |$)`) });
+	await openLegacyFor(page, entry);
+	await entry.click();
 	await expect(selected.first()).toBeVisible();
 	await expect(selected.first()).not.toHaveAttribute('data-w', before ?? '');
 	const id = await selected.first().getAttribute('data-w');
@@ -187,4 +191,12 @@ export async function mcpClient(page: Page) {
 			id
 		);
 	};
+}
+
+/** Replaced widgets and templates are in a group that starts closed: open it if `entry` is not listed. */
+async function openLegacyFor(page: Page, entry: Locator): Promise<void> {
+	const legacy = page.getByRole('button', { name: 'Legacy section', exact: true });
+	await expect(legacy).toBeVisible();
+	if (!(await entry.count()) && (await legacy.getAttribute('aria-expanded')) === 'false')
+		await legacy.click();
 }

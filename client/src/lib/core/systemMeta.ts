@@ -63,7 +63,8 @@ export const SYSTEM_META: WidgetMeta = {
 	label: 'System monitor',
 	category: 'Meters',
 	description:
-		'Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread.',
+		'Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread. Readings replaces this widget.',
+	replacedBy: 'readings',
 	binds: 'none',
 	sensors: (config) =>
 		Object.fromEntries(systemRows(config).map(({ key, sensor }) => [key, sensor])),

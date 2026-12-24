@@ -32,13 +32,16 @@ it('merges category aliases and puts uncategorized widgets last', () => {
 		{ type: 'a', label: 'A' },
 		{ type: 'b', label: 'B', category: 'Utility' },
 		{ type: 'c', label: 'C', category: 'Utilities' },
-		{ type: 'd', label: 'D', category: 'System' }
+		{ type: 'd', label: 'D', category: 'System' },
+		{ type: 'gauge', label: 'Gauge', category: 'Meters' },
+		{ type: 'readings', label: 'Readings', category: 'Meters' }
 	]);
 	expect(groups.map((g) => [g.category, g.items.length])).toEqual([
-		['Utilities', 2],
-		['Tools', 1],
+		['Tools', 3],
+		['Meters', 2],
 		['Other', 1]
 	]);
+	expect(groups[1].items[0].type).toBe('readings');
 });
 
 describe('built-in widgets', () => {
@@ -66,13 +69,31 @@ describe('built-in widgets', () => {
 		click('Clear add target');
 		expect(onClearAddTarget).toHaveBeenCalledOnce();
 	});
-	it('shows plugin setup under its group', () => {
+	it('keeps a plugin that needs setup closed, with its setup inside', () => {
 		show({ paletteSetup: { Meters: <button type="button">Configure Meters</button> } });
+		expect(screen.queryByRole('button', { name: /^Gauge —/ })).toBeNull();
+		click('Meters section');
 		expect(
 			within(screen.getByRole('region', { name: 'Meters' })).getByRole('button', {
 				name: 'Configure Meters'
 			})
 		).toBeVisible();
+	});
+	it('files replaced widgets and templates in one closed group, still found by search', () => {
+		const { onOp } = show({
+			widgetTypes: [...widgetTypes, { type: 'system', label: 'System monitor', category: 'Legacy' }]
+		});
+		expect(screen.getAllByRole('button', { name: /^Legacy section/ })).toHaveLength(1);
+		expect(screen.queryByRole('button', { name: /^System monitor —/ })).toBeNull();
+		search('system monitor');
+		const legacy = within(screen.getByRole('region', { name: 'Legacy' }));
+		expect(legacy.getAllByText(/^System monitor/).map((row) => row.textContent)).toEqual([
+			'System monitor',
+			'System monitor template',
+			'System monitor · Inline template'
+		]);
+		fireEvent.click(legacy.getByRole('button', { name: /^System monitor —/ }));
+		expect(onOp).toHaveBeenCalledWith({ op: 'addWidget', widgetType: 'system' });
 	});
 	it('starts a new widget from a built-in one in Build', () => {
 		const onNewFromWidget = vi.fn();
@@ -127,7 +148,7 @@ describe('templates', () => {
 		expect(onOp).toHaveBeenCalledWith({ op: 'insertTemplate', templateId: 'nowplaying' });
 		// Its group already says it is a legacy template.
 		click('Legacy section');
-		click('More actions for System monitor');
+		click('More actions for System monitor template');
 		click('Preview System monitor (legacy) in the widget builder');
 		expect(onPreviewTemplate).toHaveBeenCalledWith('system');
 	});

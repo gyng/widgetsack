@@ -30,24 +30,34 @@ import Select from './Select';
 import type { LayoutOp } from './ops';
 import './leftColumn.css';
 
-// Group palette entries by `category` in first-seen order, uncategorized last under "Other".
-// Pure (exported for tests): order within a group is registration order, same as before grouping.
+// Older names, and plugins with a single widget, share a group so the list stays short.
+const GROUP_OF: Record<string, string> = {
+	Utility: 'Tools',
+	Utilities: 'Tools',
+	System: 'Tools',
+	'Now Playing': 'News and media',
+	Stocks: 'News and media',
+	RSS: 'News and media',
+	Agenda: 'News and media'
+};
+const LEGACY = 'Legacy';
+
+// Palette entries by group in first-seen order, except that Readings leads its group and "Other" is
+// last. Pure (exported for tests).
 export type PaletteEntry = { type: string; label: string; category?: string };
 export function groupPalette(items: PaletteEntry[]): { category: string; items: PaletteEntry[] }[] {
 	const groups = new Map<string, PaletteEntry[]>();
 	for (const it of items) {
 		const category = it.category ?? 'Other';
-		const key = category === 'Utility' ? 'Utilities' : category === 'System' ? 'Tools' : category;
-		const list = groups.get(key);
-		if (list) list.push(it);
-		else groups.set(key, [it]);
+		const key = GROUP_OF[category] ?? category;
+		const list = groups.get(key) ?? [];
+		if (it.type === 'readings') list.unshift(it);
+		else list.push(it);
+		groups.set(key, list);
 	}
-	const ordered = Array.from(groups.entries()).map(([category, list]) => ({
-		category,
-		items: list
-	}));
-	// "Other" sinks to the end regardless of when the first uncategorized entry appeared.
-	return ordered.sort((a, b) => Number(a.category === 'Other') - Number(b.category === 'Other'));
+	return Array.from(groups, ([category, list]) => ({ category, items: list })).sort(
+		(a, b) => Number(a.category === 'Other') - Number(b.category === 'Other')
+	);
 }
 
 // A template with options: its row opens a short form. The draft survives Cancel, and adding uses the
@@ -246,7 +256,7 @@ export default function WidgetCatalog({
 		const star = favourite(`definition:${d.id}`, d.name);
 		return (
 			<CatalogEntryButton
-				key={d.id}
+				key={`definition:${d.id}`}
 				{...hover}
 				ariaLabel={d.name}
 				on={d.id === selectedDefId}
@@ -330,14 +340,14 @@ export default function WidgetCatalog({
 		};
 		return setup ? (
 			<TemplateSetupEntry
-				key={t.id}
+				key={`template:${t.id}`}
 				{...entry}
 				t={t}
 				onInsert={(options) => op({ op: 'insertTemplate', templateId: t.id, options })}
 			/>
 		) : (
 			<CatalogEntryButton
-				key={t.id}
+				key={`template:${t.id}`}
 				{...entry}
 				ariaLabel={build ? t.name : [t.name, t.description].filter(Boolean).join(' — ')}
 				onActivate={() =>
@@ -350,7 +360,7 @@ export default function WidgetCatalog({
 		const desc = getMeta(w.type)?.description;
 		return (
 			<CatalogEntryButton
-				key={w.type}
+				key={`widget:${w.type}`}
 				{...hover}
 				ariaLabel={[w.label, desc].filter(Boolean).join(' — ')}
 				spec={{
@@ -372,6 +382,19 @@ export default function WidgetCatalog({
 			/>
 		);
 	};
+	// What something newer replaces: one closed group at the end, whatever kind it is.
+	const isLegacy = (name: string) => name === LEGACY;
+	const templates = shownTemplates.filter((g) => !isLegacy(g.name));
+	const groups = groupPalette(shownTypes);
+	const widgets = groups.filter((g) => !isLegacy(g.category));
+	const legacy = [
+		...groups.filter((g) => isLegacy(g.category)).flatMap((g) => g.items.map(typeEntry)),
+		...shownTemplates
+			.filter((g) => isLegacy(g.name))
+			.flatMap((g) =>
+				g.templates.map((t) => templateEntry(t, false, `${nameInSection(t.name, LEGACY)} template`))
+			)
+	];
 	const starred = searching
 		? []
 		: [
@@ -447,10 +470,10 @@ export default function WidgetCatalog({
 					</PaletteSection>
 				)}
 				{/* In Layout each template group starts as one line, so the widgets stay near. */}
-				{shownTemplates.length > 0 && (
+				{templates.length > 0 && (
 					<section aria-label="Templates">
 						<Label>Templates</Label>
-						{shownTemplates.map((g, index) => (
+						{templates.map((g, index) => (
 							<PaletteSection
 								key={g.id}
 								id={build ? `templates:${g.id}` : `add-templates:${g.id}`}
@@ -465,13 +488,15 @@ export default function WidgetCatalog({
 						))}
 					</section>
 				)}
-				{shownTypes.length > 0 && (
+				{widgets.length > 0 && (
 					<section aria-label="Widgets">
 						<Label>Widgets</Label>
-						{groupPalette(shownTypes).map((g, index) => (
+						{widgets.map((g, index) => (
 							<PaletteSection
 								key={g.category}
-								id={`widgets:${g.category}`}
+								// A plugin that needs an account starts closed. Its own id: older choices meant the reverse.
+								folded={g.category in paletteSetup}
+								id={`${g.category in paletteSetup ? 'setup' : 'widgets'}:${g.category}`}
 								label={g.category}
 								tiles={tiles}
 								searching={searching}
@@ -482,6 +507,11 @@ export default function WidgetCatalog({
 							</PaletteSection>
 						))}
 					</section>
+				)}
+				{legacy.length > 0 && (
+					<PaletteSection top folded id="legacy" label={LEGACY} tiles={tiles} searching={searching}>
+						{legacy}
+					</PaletteSection>
 				)}
 				{searching && !shownTypes.length && !shownDefs.length && !shownTemplates.length && (
 					<p className="st-note" role="status">

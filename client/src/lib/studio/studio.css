@@ -133,6 +133,9 @@
 	flex: none;
 	margin: 0 -8px 24px;
 }
+.st-nav > .st-item:has(> [data-gap]) {
+	margin-top: 8px;
+}
 /* The list runs off the bottom edge as a fade, not a row cut through its text. */
 /* A list that goes on fades out, and what is scrolled to stops above the fade. */
 .st-left .st-item {
