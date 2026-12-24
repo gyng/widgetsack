@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { themingReferenceMarkdown } from './themingDocs';
 import { DEFAULT_TOKENS, TOKEN_NAMES } from './tokens';
@@ -19,6 +20,12 @@ describe('themingReferenceMarkdown', () => {
 		// The chrome is now themeable (light studio) — the old "fixed identity" wording is gone.
 		expect(md).toContain('## Studio tokens');
 		expect(md).not.toMatch(/can't accidentally repaint/i);
+	});
+
+	it('lists only shared scale tokens the stylesheet has', () => {
+		const css = readFileSync('src/styles.css', 'utf8');
+		const names = md.match(/--(?:space|text|line|radius|control)-[a-z0-9]+/g)!;
+		expect(names.filter((name) => !css.includes(`${name}:`))).toEqual([]);
 	});
 
 	it('separates theme selection from CSS editing and identifies the editor controls', () => {

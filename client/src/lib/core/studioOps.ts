@@ -2,6 +2,7 @@
 // and says exactly what is wrong; `applyStudioOps` applies it to a copy of the layout. Both are pure.
 // The table must match the schema agents see (widgetsack/src/mcp/tools.json; tested).
 import { didYouMean } from './closest';
+import { definitionReaches } from './groupReferences';
 import { parseCondition } from './condition';
 import { scanCssThreats } from './cssThreats';
 import {
@@ -26,6 +27,7 @@ import {
 	type Leaf,
 	type Library,
 	type MonitorLayout,
+	withUnit,
 	type Rect,
 	type WidgetInstance
 } from './layoutTree';
@@ -326,17 +328,46 @@ export function decodeStudioOps(value: unknown): StudioOp[] {
 const pick = (source: Data, fields: Fields): Data =>
 	Object.fromEntries(Object.keys(fields).flatMap((k) => (k in source ? [[k, source[k]]] : [])));
 
+/** Every widget in a tree by its full id, with saved widgets and their options filled in. */
+function widgetsIn(node: LayoutNode, library?: Library, prefix = ''): Map<string, WidgetInstance> {
+	if (isContainer(node))
+		return new Map(node.children.flatMap((child) => [...widgetsIn(child, library, prefix)]));
+	const { unit } = node;
+	return isGroup(unit)
+		? widgetsIn(resolveGroup(unit, library).child, library, `${prefix}${node.id}/`)
+		: new Map([[prefix + node.id, unit]]);
+}
+
+/** The ids in a tree that share its prefix: not those inside its groups. */
+const ownIds = (node: LayoutNode): string[] => [
+	node.id,
+	...(isContainer(node) ? node.children.flatMap(ownIds) : [])
+];
+
+const renamed = (node: LayoutNode, names: Map<string, string>): LayoutNode => {
+	const id = names.get(node.id)!;
+	return isContainer(node)
+		? { ...node, id, children: node.children.map((child) => renamed(child, names)) }
+		: { ...node, id, unit: { ...node.unit, id } };
+};
+
+/** Set variables; an empty value goes back to the theme's. */
+const mergeTokens = (tokens: Tokens | undefined, changes: Tokens): Tokens =>
+	Object.fromEntries(Object.entries({ ...tokens, ...changes }).filter(([, value]) => value !== ''));
+
 /** Whether widgets of this type show a sensor; the rest find their own data. */
 const showsSensor = (type: string) => (getMeta(type)?.binds ?? 'scalar') !== 'none';
 
 /** Apply a checked batch to a copy of `monitor`. Every edit is tried so that all problems are reported
- * at once; the caller keeps the result only when `errors` is empty. */
+ * at once; the caller keeps the result only when `errors` is empty. `editing` is the saved widget being
+ * edited, if any: it has no free placement and must not contain itself. */
 export function applyStudioOps(
 	monitor: MonitorLayout,
 	ops: StudioOp[],
 	makeId: (type: string) => string,
 	library?: Library,
-	read?: ReadSensor
+	read?: ReadSensor,
+	editing?: string
 ): StudioOpsResult {
 	let current = monitor;
 	const result: StudioOpsResult = { monitor, applied: 0, addedIds: [], refs: {}, errors: [] };
@@ -375,7 +406,7 @@ export function applyStudioOps(
 		}
 		const look = {
 			...(spec.css === undefined ? {} : { css: spec.css }),
-			...(spec.tokens ? { tokens: spec.tokens } : {})
+			...(spec.tokens ? { tokens: mergeTokens(undefined, spec.tokens) } : {})
 		};
 		if (spec.type) {
 			if (!getMeta(spec.type)) {
@@ -417,11 +448,21 @@ export function applyStudioOps(
 				fail(`My widgets has no "${spec.widget}".${didYouMean(String(spec.widget), names)}`);
 				return null;
 			}
+			if (editing && definitionReaches(library, def.id, editing)) {
+				fail(`"${def.name}" is or contains the widget being edited`);
+				return null;
+			}
 			made = group(name(makeId('grp')), def.size, def.child, {
 				name: def.name,
 				def: def.id,
 				...(spec.params ? { params: spec.params } : {})
 			});
+		}
+		// What the user saved stays; options must not add to it.
+		const before = made.def ? widgetsIn(leaf({ ...made, params: undefined }), library) : new Map();
+		for (const [id, unit] of widgetsIn(leaf(made), library)) {
+			const refusal = agentUnitRefusal(unit, before.get(id));
+			if (refusal) fail(refusal);
 		}
 		const size = { w: spec.w ?? made.size.w, h: spec.h ?? made.size.h };
 		return place(leaf({ ...made, ...look, size }));
@@ -471,7 +512,10 @@ export function applyStudioOps(
 				...node,
 				unit: { ...unit, rect: { ...unit.rect, w: w ?? unit.rect.w, h: h ?? unit.rect.h } }
 			};
-		return { ...node, unit: { ...unit, size: { w: w ?? unit.size.w, h: h ?? unit.size.h } } };
+		const size = { w: w ?? unit.size.w, h: h ?? unit.size.h };
+		// Where it is placed includes its size.
+		const box = typeof unit.config?.w === 'number' ? { config: { ...unit.config, ...size } } : {};
+		return { ...node, unit: { ...unit, size, ...box } };
 	};
 	const placed = (node: Leaf, box: Rect): Leaf => ({
 		...node,
@@ -500,11 +544,14 @@ export function applyStudioOps(
 					`${wrong.join(', ')} does not apply to a ${isContainer(node) ? 'container' : 'widget'}; use ${Object.keys(allowed).join(', ')}`
 				);
 			if (isContainer(node)) return { ...node, ...pick(op.layout, BOX_LAYOUT) };
-			const { w, h, ...layout } = pick(op.layout, LEAF_LAYOUT) as LayoutPatch;
+			// Nothing pads a placed container from outside, so that goes to its content.
+			const free = holds && current.floating.includes(node);
+			const { pad: _outer, ...unpadded } = LEAF_LAYOUT;
+			const { w, h, ...layout } = pick(op.layout, free ? unpadded : LEAF_LAYOUT) as LayoutPatch;
 			const next = sized({ ...node, ...layout }, w, h);
 			if (!holds) return next;
-			const { basis: _basis, margin: _margin, pad: _pad, ...boxFields } = BOX_LAYOUT;
-			const child = { ...inner, ...pick(op.layout, boxFields) };
+			const { basis: _basis, margin: _margin, pad, ...boxFields } = BOX_LAYOUT;
+			const child = { ...inner, ...pick(op.layout, free ? { ...boxFields, pad } : boxFields) };
 			return { ...next, unit: { ...(next.unit as Group), child } };
 		}
 		if (op.op === 'setCondition') {
@@ -521,7 +568,7 @@ export function applyStudioOps(
 			case 'setStyle':
 				return { ...node, unit: { ...unit, css: op.css } };
 			case 'setTokens':
-				return { ...node, unit: { ...unit, tokens: { ...unit.tokens, ...op.tokens } } };
+				return { ...node, unit: { ...unit, tokens: mergeTokens(unit.tokens, op.tokens) } };
 			case 'applyDesignPreset': {
 				const next = applyDesignPreset(unit.tokens ?? {}, op.style, op.density, op.replace);
 				return { ...node, unit: { ...unit, tokens: next } };
@@ -543,7 +590,7 @@ export function applyStudioOps(
 			fail(refusal);
 			return node;
 		}
-		return { ...node, unit: next };
+		return withUnit(node, next);
 	};
 
 	/** Change one node wherever it is; false when there is no such node. */
@@ -617,6 +664,9 @@ export function applyStudioOps(
 			return null;
 		};
 
+		if (editing && (op.op === 'place' || (op.op === 'insert' && op.rect)))
+			return fail('a saved widget has no free placement; put this in one of its containers');
+
 		switch (op.op) {
 			case 'clear':
 				current = { ...current, root: emptyRoot(), floating: [] };
@@ -659,23 +709,26 @@ export function applyStudioOps(
 					fail('a container cannot go inside itself');
 				else if (parent) {
 					update(op.id, () => null);
-					addTo(parent, node, op.index);
-					const now = prefixOf(parent) + node.id;
-					// Moving between groups changes the id: later edits and the caller need the new one.
-					if (now !== op.id) {
-						result.addedIds.push(now);
-						for (const [ref, id] of Object.entries(result.refs)) {
-							const [from, to] = [prefixOf(op.id), prefixOf(parent)];
-							if (id === op.id || id.startsWith(`${op.id}/`))
-								result.refs[ref] = now + id.slice(op.id.length);
-							// A container's children carry the group's prefix, not the container's own id.
-							else if (
-								isContainer(node) &&
-								id.startsWith(from) &&
-								findNode(node, id.slice(from.length))
-							)
-								result.refs[ref] = to + id.slice(from.length);
-						}
+					const [from, to] = [prefixOf(op.id), prefixOf(parent)];
+					// Copies of one widget use the same ids inside, so a move between them can clash.
+					const holder = to && locate(to.slice(0, -1));
+					const there = holder
+						? [resolveGroup((holder as Leaf).unit as Group, library).child]
+						: [current.root, ...current.floating];
+					const taken = new Set(there.flatMap(ownIds));
+					const own = ownIds(node);
+					const names = new Map(
+						own.map((id) => [id, taken.has(id) ? makeId(id.replace(/-[^-]*$/, '')) : id])
+					);
+					addTo(parent, renamed(node, names), op.index);
+					const now = to + names.get(node.id);
+					// Later edits and the caller need the new ids.
+					if (now !== op.id) result.addedIds.push(now);
+					for (const [ref, id] of Object.entries(result.refs)) {
+						const inside = id.startsWith(from) ? id.slice(from.length) : '';
+						const [head] = inside.split('/');
+						const name = names.get(head);
+						if (name) result.refs[ref] = to + name + inside.slice(head.length);
 					}
 				}
 				break;

@@ -698,10 +698,14 @@ fn stdio_http_client() -> Result<reqwest::Client, String> {
 /// The installed executable is also the stdio MCP bridge. It forwards to the running app's authenticated endpoint.
 pub async fn stdio_bridge(path: Option<PathBuf>) -> Result<(), String> {
     let path = path.unwrap_or_else(|| {
-        let base = std::env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_default()
-            .join("io.github.gyng");
+        // Where Tauri keeps the app's config; this process has no app to ask.
+        let base = if cfg!(target_os = "macos") {
+            std::env::var_os("HOME")
+                .map(|home| PathBuf::from(home).join("Library/Application Support"))
+        } else {
+            std::env::var_os("APPDATA").map(PathBuf::from)
+        };
+        let base = base.unwrap_or_default().join("io.github.gyng");
         if crate::multi_instance() {
             base.join("multi/mcp/server.json")
         } else {

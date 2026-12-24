@@ -140,7 +140,10 @@ export function readingText(row: ReadingRow, value: Reading): string {
 	const number = readingNumber(value);
 	if (number !== null) {
 		const format = formatOf(row);
-		const unit = row.unit ?? (row.sensor && !row.formula ? guessSensorUnit(row.sensor) : '');
+		// A chosen format such as Percent or Bytes prints its own unit.
+		const plainFormat = !row.format || row.format === 'integer';
+		const unit =
+			row.unit ?? (row.sensor && !row.formula && plainFormat ? guessSensorUnit(row.sensor) : '');
 		return (
 			(format ? formatScalar(number, format) : plain(number)) +
 			(unit && (/^[°%]/.test(unit) ? unit : ` ${unit}`))

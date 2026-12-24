@@ -5,6 +5,8 @@ import type { StudioVerification } from '../core/studioVerification';
 export type StudioSnapshot = {
 	/** What is being edited: `monitor:<key>`, `widget:<name>` or `preview:<name>`. */
 	target: string;
+	/** The saved widget being edited, by id. */
+	editing?: string;
 	editable: boolean;
 	unsaved: boolean;
 	/** The space widgets are laid out in. */

@@ -1496,6 +1496,7 @@ export default function Canvas({ studio = false }: Props) {
 				: designing
 					? `widget:${library?.defs.find((d) => d.id === editingDefId)?.name}`
 					: `monitor:${myMonitorRef.current}`,
+			editing: designing && !previewing ? (editingDefId ?? undefined) : undefined,
 			editable: !previewing,
 			unsaved: dirty,
 			area: workArea,
@@ -1564,6 +1565,8 @@ export default function Canvas({ studio = false }: Props) {
 			openMonitor: switchMonitor,
 			openWidget: openExistingDef,
 			async newWidget(name, size) {
+				if (stateRef.current.library?.defs.some((d) => d.name === name))
+					throw new Error(`My widgets already has "${name}". Open it, or choose another name.`);
 				startNewWidget();
 				await waitForStudioRender();
 				const defId =

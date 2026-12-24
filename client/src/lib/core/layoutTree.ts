@@ -213,6 +213,14 @@ export function container(
 }
 
 /** Wrap a primitive instance or a group as a leaf (id taken from the unit). */
+/** The leaf with a changed widget. A fixed size along its column follows the widget's height, or the
+ * added part would be cut off. A square widget is left alone: its size may be a row's width. */
+export function withUnit(node: Leaf, unit: WidgetInstance): Leaf {
+	const { rect } = node.unit as WidgetInstance;
+	const follows = node.basis === rect.h && rect.w !== rect.h && unit.rect.h !== rect.h;
+	return { ...node, unit, ...(follows ? { basis: unit.rect.h } : {}) };
+}
+
 export function leaf(unit: WidgetInstance | Group, basis?: Length): Leaf {
 	return basis === undefined ? { id: unit.id, unit } : { id: unit.id, unit, basis };
 }

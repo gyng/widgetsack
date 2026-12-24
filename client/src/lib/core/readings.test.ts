@@ -80,6 +80,8 @@ describe('what a row says', () => {
 		[{ sensor: 'cpu.total' }, scalar(41.6), '42%'],
 		[{ sensor: 'gpu.temp' }, scalar(61), '61°'],
 		[{ sensor: 'gpu.power' }, scalar(181.6), '182 W'],
+		[{ sensor: 'net.wifi.signal', format: 'percent' }, scalar(62), '62%'],
+		[{ sensor: 'gpu.power', format: 'integer' }, scalar(181.6), '182 W'],
 		[{ sensor: 'cpu.core.3.freq' }, scalar(3200), '3200 MHz'],
 		[{ sensor: 'gpu.temp', unit: '°C' }, scalar(61), '61°C'],
 		[{ sensor: 'net.down', format: 'rate-short' }, scalar(2048), '2K/s'],

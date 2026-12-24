@@ -15,6 +15,7 @@ import {
 	isContainer,
 	isGroup,
 	isLeaf,
+	withUnit,
 	leaf,
 	NEW_CONTAINER_GAP,
 	type AlignH,
@@ -1110,7 +1111,7 @@ export function bulkPatchConfig(
 	let root = s.monitor.root;
 	for (const id of ids) {
 		root = updateNode(root, id, (n) =>
-			isLeaf(n) && !isGroup(n.unit) ? { ...n, unit: apply(n.unit as WidgetInstance) } : n
+			isLeaf(n) && !isGroup(n.unit) ? withUnit(n, apply(n.unit as WidgetInstance)) : n
 		);
 	}
 	return { monitor: { ...s.monitor, root, floating } };

@@ -441,6 +441,8 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			return typeof value === 'boolean' ? null : 'a toggle (true or false)';
 		case 'macro':
 			return Array.isArray(value) ? null : 'a macro (a list of actions)';
+		case 'usageProviders':
+			return Array.isArray(value) ? null : 'a list of providers';
 		case 'readings': {
 			const problems = readingProblems(value);
 			return problems.length ? `a list of readings: ${problems.join('; ')}` : null;
@@ -532,6 +534,8 @@ const AGENT_REFUSED = new Set<TreeThreatKind>([
 	'shell-command'
 ]);
 // The config value each refused threat is derived from (treeThreats scanUnit).
+const riskKey = (kind: TreeThreatKind, type: string): string | undefined =>
+	kind === 'shell-command' && type === 'aiusage' ? 'providers' : RISK_KEY[kind];
 const RISK_KEY: Partial<Record<TreeThreatKind, string>> = {
 	iframe: 'url',
 	'iframe-unsandboxed': 'sandbox',
@@ -553,7 +557,7 @@ export function agentUnitRefusal(unit: WidgetInstance, previous?: WidgetInstance
 	const allowed = new Set(
 		previous && previous.type === unit.type
 			? scanTreeThreats(leaf(previous))
-					.filter((t) => same(RISK_KEY[t.kind]))
+					.filter((t) => same(riskKey(t.kind, unit.type)))
 					.map((t) => `${t.kind}|${t.detail}`)
 			: []
 	);

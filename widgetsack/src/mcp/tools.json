@@ -533,6 +533,14 @@
 							"size": {
 								"type": "string",
 								"description": "Text size"
+							},
+							"weight": {
+								"type": "string",
+								"description": "Font weight, for a font that has several"
+							},
+							"width": {
+								"type": "string",
+								"description": "Font width, for a font that has several"
 							}
 						},
 						"additionalProperties": false

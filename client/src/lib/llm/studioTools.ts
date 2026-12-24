@@ -123,7 +123,8 @@ export function createStudioTools(
 			ops,
 			studio.makeId,
 			expected.library,
-			studio.catalog().readSensor
+			studio.catalog().readSensor,
+			expected.editing
 		);
 		if (result.errors.length)
 			throw new Error(
