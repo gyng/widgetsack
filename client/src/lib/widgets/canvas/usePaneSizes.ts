@@ -69,10 +69,12 @@ export function usePaneSizes(): PaneSizing {
 		const onUp = () => {
 			window.removeEventListener('pointermove', onMove);
 			window.removeEventListener('pointerup', onUp);
+			window.removeEventListener('pointercancel', onUp);
 			writeJson(KEY, sizesRef.current);
 		};
 		window.addEventListener('pointermove', onMove);
 		window.addEventListener('pointerup', onUp);
+		window.addEventListener('pointercancel', onUp); // interrupted: keep the width it has
 	}, []);
 
 	const vars = {

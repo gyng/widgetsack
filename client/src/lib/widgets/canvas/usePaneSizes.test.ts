@@ -110,6 +110,8 @@ describe('usePaneSizes', () => {
 		act(() => result.current.startResize('right', reactDown(200)));
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 150 })); // dx -50
+			window.dispatchEvent(new MouseEvent('pointercancel')); // interrupted: it lets go
+			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 20 }));
 		});
 		// Right grows by -dx: 336 + 50 = 386.
 		expect(result.current.vars['--rail-r' as keyof typeof result.current.vars]).toBe(
