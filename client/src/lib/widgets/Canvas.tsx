@@ -3445,8 +3445,26 @@ export default function Canvas({ studio = false }: Props) {
 													Edit custom widget…
 												</button>
 											)}
+											{menuGroup.def ? (
+												<button
+													type="button"
+													title="Keep this copy as it is, apart from the shared widget"
+													onClick={() => menu && menuAct({ op: 'unlink', id: menu.id })}
+												>
+													Unlink
+												</button>
+											) : (
+												<button
+													type="button"
+													title="Keep this group as a reusable custom widget in My widgets"
+													onClick={() => menu && menuAct({ op: 'makeWidget', id: menu.id })}
+												>
+													Save to My widgets
+												</button>
+											)}
 											<button
 												type="button"
+												title="Split into separate widgets"
 												onClick={() => menu && menuAct({ op: 'ungroup', id: menu.id })}
 											>
 												Ungroup

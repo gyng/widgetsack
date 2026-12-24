@@ -633,6 +633,9 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		const grpNode = s1.monitor.root.children.find((c) => c.id === grpId)!;
 		expect(isLeaf(grpNode) && isGroup(grpNode.unit)).toBe(true);
 
+		act(() => result.current.handleOp({ op: 'unlink', id: grpId }));
+		const placed = result.current.state.monitor.root.children.find(({ id }) => id === grpId);
+		expect(isLeaf(placed!) && placed.unit).not.toHaveProperty('def');
 		act(() => result.current.handleOp({ op: 'ungroup', id: grpId }));
 		// ungroup leaves the underlying widget in the tree (inlined) — the group leaf is gone.
 		const after = result.current.state.monitor.root.children;

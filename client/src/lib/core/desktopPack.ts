@@ -1,7 +1,15 @@
 // The groups of the original desktop (large date, readings with core charts, network, AI usage, monitor
 // inputs) in the current look. Each is a widget of its own, and all follow the theme.
 import { aiUsageTemplates } from './aiUsageTemplates';
-import { container, emptyRoot, type LayoutNode, type Leaf, type WidgetDef } from './layoutTree';
+import {
+	container,
+	emptyRoot,
+	group,
+	leaf,
+	type LayoutNode,
+	type Leaf,
+	type WidgetDef
+} from './layoutTree';
 import { readingsHeight, type ReadingRow } from './readings';
 import type { Sack } from './sack';
 import { packLayout } from './savedLayout';
@@ -58,7 +66,7 @@ const usageUnit = (usage.tree() as Leaf).unit as { config: Record<string, unknow
 
 const column = (id: string, children: LayoutNode[]) =>
 	container(`desktop-${id}-root`, 'col', children, { gap: 0, align: 'stretch' });
-const group = (id: string, name: string, h: number, child: WidgetDef['child']): WidgetDef => ({
+const widget = (id: string, name: string, h: number, child: WidgetDef['child']): WidgetDef => ({
 	id: `desktop-${id}`,
 	name,
 	size: { w: WIDTH, h },
@@ -71,10 +79,10 @@ const single = (
 	h: number,
 	config: Record<string, unknown>,
 	css?: string
-) => group(id, name, h, column(id, [part(`desktop-${id}`, type, config, { w: WIDTH, h, css })]));
+) => widget(id, name, h, column(id, [part(`desktop-${id}`, type, config, { w: WIDTH, h, css })]));
 
 const defs: WidgetDef[] = [
-	group(
+	widget(
 		'date',
 		'Large date',
 		3 * LINE,
@@ -104,7 +112,7 @@ const defs: WidgetDef[] = [
 		])
 	),
 	single('readings', 'System readings', 'readings', READINGS_H, READINGS),
-	group(
+	widget(
 		'network',
 		'Network speed',
 		20,
@@ -153,7 +161,11 @@ export function desktopTemplates(mac: boolean): Template[] {
 			container(
 				'desktop-all-root',
 				'col',
-				shown.map(({ child, size }) => ({ ...structuredClone(child), basis: size.h })),
+				// Groups inside the group, so ungrouping it gives the same widgets as adding them one by one.
+				shown.map(({ id, name, child, size }) => ({
+					...leaf(group(`${id}-part`, size, structuredClone(child), { name })),
+					basis: size.h
+				})),
 				{ gap: GAP, align: 'stretch' }
 			)
 	};

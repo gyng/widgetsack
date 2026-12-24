@@ -5,7 +5,7 @@
 // clearWidgetTokens and patchFloating. Each op is pure and returns a Patch (Partial<EditorState>);
 // we apply it via spread and assert the resulting tree / library / token map / background — never
 // internals — and cover each op's no-op branch alongside its main path.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	addDefParam,
 	alignFloating,
@@ -146,27 +146,65 @@ describe('splitNode (grid-cell path)', () => {
 });
 
 // =============================================================================================
-// ungroupSelected — the floating-COMPOSITE guard (a group whose base is not a plain leaf)
+// ungroupSelected — a free group with several parts
 // =============================================================================================
 
-describe('ungroupSelected (floating composite guard)', () => {
-	it('refuses to ungroup a floating group whose child is a CONTAINER (warns, empty patch)', () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-		try {
-			// child is a container (composite), not a plain widget leaf → can't unwrap to a single unit.
-			const g = group('grpC', { w: 120, h: 80 }, container('inner', 'col', [leaf(gauge('w1'))]), {
-				config: { x: 10, y: 20 }
-			});
-			const s = minimalState();
-			s.monitor.floating = [leaf(g)];
+describe('ungroupSelected (free group with several parts)', () => {
+	const row = container('row', 'row', [leaf(gauge('a')), leaf(gauge('b'))], {
+		margin: { t: 4, r: 4, b: 4, l: 4 }
+	});
+	const inner = leaf(group('in', { w: 60, h: 20 }, leaf(gauge('c')), { name: 'Inner' }));
+	const composite = () => {
+		const s = minimalState();
+		const child = container('outer', 'col', [
+			container('inner', 'col', [leaf(gauge('w1')), row, inner])
+		]);
+		s.monitor.floating = [
+			leaf(gauge('before')),
+			leaf(group('g', { w: 120, h: 80 }, child, { config: { x: 10, y: 20 } }))
+		];
+		return s;
+	};
 
-			expect(ungroupSelected(s, 'grpC')).toEqual({});
-			expect(warn).toHaveBeenCalled();
-			// the floating group is left in place
-			expect(s.monitor.floating).toHaveLength(1);
-		} finally {
-			warn.mockRestore();
-		}
+	it('frees each part where it was on screen, and selects them all', () => {
+		const solved = new Map([
+			['g/w1', { x: 10.4, y: 20, w: 120, h: 30 }],
+			['g/row', { x: 14, y: 54, w: 112, h: 12 }],
+			['g/in', { x: 10, y: 70, w: 120, h: 20 }]
+		]);
+		const patch = ungroupSelected(composite(), 'g', solved);
+		const [before, widget, rowGroup, named] = patch.monitor!.floating.map((l) => l.unit);
+		expect(before.id).toBe('before');
+		expect(widget).toMatchObject({ type: 'gauge', rect: { x: 10, y: 20, w: 120, h: 30 } });
+		expect(rowGroup).toMatchObject({
+			kind: 'group',
+			name: 'Row',
+			size: { w: 112, h: 12 },
+			config: { x: 14, y: 54 }
+		});
+		// Its place already includes the margin.
+		expect((rowGroup as Group).child).not.toHaveProperty('margin');
+		// A group the old one had stretched keeps that size.
+		expect(named).toMatchObject({ name: 'Inner', config: { x: 10, y: 70, w: 120, h: 20 } });
+		expect(patch.selectedIds).toEqual([widget.id, rowGroup.id, named.id]);
+	});
+
+	it('leaves a nested group its own size, and works before anything was measured', () => {
+		const same = new Map([['g/in', { x: 10, y: 70, w: 60, h: 20 }]]);
+		const at = (solved?: Map<string, { x: number; y: number; w: number; h: number }>) =>
+			(ungroupSelected(composite(), 'g', solved).monitor!.floating[3].unit as Group).config;
+		expect(at(same)).toEqual({ x: 10, y: 70 });
+		expect(at()).toEqual({ x: 10, y: 20 });
+	});
+
+	it('does nothing to a group that is empty', () => {
+		const s = minimalState();
+		s.monitor.floating = [
+			leaf({ id: 'g', kind: 'group', size: { w: 1, h: 1 } } as Group),
+			leaf(group('e', { w: 1, h: 1 }, container('none', 'col', [])))
+		];
+		expect(ungroupSelected(s, 'g')).toEqual({});
+		expect(ungroupSelected(s, 'e')).toMatchObject({ selectedId: null, selectedIds: [] });
 	});
 });
 

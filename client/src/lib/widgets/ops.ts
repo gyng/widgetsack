@@ -58,6 +58,7 @@ export type LayoutOp =
 	| { op: 'saveSelectionWidget'; ids: string[] }
 	| { op: 'makeWidget'; id: string } // wrap a node into a reusable group + def (6a)
 	| { op: 'makeIndependentCopy'; id: string }
+	| { op: 'unlink'; id: string } // keep a linked copy as it is, apart from its shared widget
 	| { op: 'ungroup'; id: string } // inline a group back to its subtree (6a)
 	| { op: 'insertWidget'; defId: string } // instantiate a library def as a new group (6d)
 	// Instantiate a built-in template (core/templates.ts) directly onto the canvas as a self-contained

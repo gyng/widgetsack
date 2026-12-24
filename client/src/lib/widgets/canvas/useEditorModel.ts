@@ -1,7 +1,7 @@
 import { saveSelectionWidget } from './selectionWidget';
 import type { ReadSensor } from '../../core/widget';
 import { applyWidgetDesign } from './widgetDesign';
-import { makeIndependentCopy } from './widgetReuse';
+import { makeIndependentCopy, unlinkGroup } from './widgetReuse';
 import { editorReducer, initialEditorState } from '../../core/editorReducer';
 export { COALESCE_MS } from '../../core/editorReducer';
 import { prepareEditorAction, type EditorAction } from './editorActions';
@@ -214,8 +214,11 @@ export function useEditorModel(
 				case 'makeIndependentCopy':
 					commitOp((s) => makeIndependentCopy(s, op.id, `def-${rand()}`));
 					return;
+				case 'unlink':
+					commitOp((s) => unlinkGroup(s, op.id));
+					return;
 				case 'ungroup':
-					commitOp((s) => ungroupSelected(s, op.id));
+					commitOp((s) => ungroupSelected(s, op.id, geometry?.solved));
 					return;
 				case 'insertWidget':
 					commitOp((s) => insertWidget(s, op.defId));

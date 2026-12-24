@@ -15,6 +15,8 @@ Notable changes per release. Older releases are described by their auto-generate
   one at a time. **Numbers per line** in Readings puts numbers side by side.
 - Ten **Minimal** widget styles in Themes: Hairline and Type Only (each in dark and light), Pixel
   Square, Grid, Circle, Triangle and Line, and Teal Hairline, which keeps the original colors.
+- **Ungroup** works on floating groups with several parts, and leaves each part where it was. A copy's own
+  settings and color overrides are kept. **Unlink** frees a linked copy from its shared widget.
 - The Add list has two parts, **Templates** and **Widgets**, with bold group names and a count on closed
   groups. Built-in templates are grouped by subject. **Plugins** separates built-in plugins from packages.
 - **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget

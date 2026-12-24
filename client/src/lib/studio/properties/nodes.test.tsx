@@ -518,6 +518,8 @@ describe('group', () => {
 		view.rerender(<Column groupUnit={linked} def={def} />);
 		choose('Edit shared widget');
 		expect(last()).toEqual({ op: 'editDef', defId: 'd1' });
+		choose('Unlink');
+		expect(last()).toEqual({ op: 'unlink', id: 'g1' });
 		view.rerender(<Column groupUnit={unit} />);
 		for (const [name, op] of [
 			['Save to My widgets', 'makeWidget'],

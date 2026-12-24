@@ -338,6 +338,36 @@ describe('ungroupNode', () => {
 		expect(only.id).not.toBe('only');
 	});
 
+	it('keeps what this copy had set for itself', () => {
+		const params = [{ key: 'label', target: 'children.0.unit.config.label', default: 'Shared' }];
+		const own = leaf({ ...prim('Y'), tokens: { '--np-fg': 'white' } });
+		const child = container('inner', 'row', [leaf(prim('X')), own]);
+		const placed = group('g', { w: 1, h: 1 }, child, {
+			def: 'd',
+			params: { label: 'Mine' },
+			tokens: { '--np-fg': 'red', '--np-accent': 'gold' }
+		});
+		const r = ungroupNode(container('root', 'col', [leaf(placed)]), 'g', {
+			version: 1,
+			defs: [{ ...def, child, params }]
+		});
+		const [x, y] = (r.children[0] as Container).children.map((n) => isLeaf(n) && n.unit);
+		expect(x).toMatchObject({
+			config: { label: 'Mine' },
+			tokens: { '--np-fg': 'red', '--np-accent': 'gold' }
+		});
+		expect(y).toMatchObject({ tokens: { '--np-fg': 'white', '--np-accent': 'gold' } });
+	});
+
+	it('removes a copy whose shared widget contains itself', () => {
+		const loop = leaf(group('in', { w: 1, h: 1 }, leaf(prim('X')), { def: 'd' }));
+		const root = container('root', 'col', [
+			leaf(group('g', { w: 1, h: 1 }, leaf(prim('X')), { def: 'd' }))
+		]);
+		const r = ungroupNode(root, 'g', { version: 1, defs: [{ ...def, child: loop }] });
+		expect(r.children).toEqual([]);
+	});
+
 	it('is a no-op for a non-group id', () => {
 		const t = tree();
 		expect(ungroupNode(t, 'A').children.map((c) => c.id)).toEqual(['rowA', 'C']);

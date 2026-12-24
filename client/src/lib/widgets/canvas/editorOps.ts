@@ -33,6 +33,7 @@ import {
 import {
 	findNode,
 	findParent,
+	groupContents,
 	insertChild,
 	moveNode,
 	removeNode,
@@ -42,6 +43,7 @@ import {
 	updateNode,
 	type Drop
 } from '../../core/layoutEdit';
+import { nodeName } from '../../core/nodeName';
 import { intrinsicSize } from '../../core/solve';
 import { freshIds, getTemplate, instantiateTemplate } from '../../core/templates';
 import { firstFreeSpot } from '../../core/placement';
@@ -773,33 +775,61 @@ export function makeWidget(s: EditorState, id: string): Patch {
 	};
 }
 
-export function ungroupSelected(s: EditorState, id: string): Patch {
-	const fl = s.monitor.floating.find((l) => l.id === id);
-	if (fl) {
-		if (!isGroup(fl.unit)) return {};
-		const g = fl.unit;
-		const def = g.def && s.library ? s.library.defs.find((d) => d.id === g.def) : undefined;
-		const base = def ? def.child : g.child;
-		if (base && isLeaf(base) && !isGroup(base.unit)) {
-			const u = clone(base.unit) as WidgetInstance;
-			// A def's child is shared by every instance (an inline child is a copy of one): its id would
-			// repeat across ungrouped instances.
-			u.id = `${u.type}-${rand()}`;
-			u.rect = { ...u.rect, x: cfgNum(g.config, 'x'), y: cfgNum(g.config, 'y') };
-			return {
-				monitor: {
-					...s.monitor,
-					floating: s.monitor.floating.map((l) => (l.id === id ? leaf(u) : l))
-				},
-				selectedId: u.id
-			};
+/** Split a group into its parts, one level at a time. In the layout they take its place; a free group's
+ * parts become free, each where it was on screen. All of them end up selected. */
+export function ungroupSelected(
+	s: EditorState,
+	id: string,
+	solved: ReadonlyMap<string, Rect> = new Map()
+): Patch {
+	const at = s.monitor.floating.findIndex((l) => l.id === id);
+	if (at < 0)
+		return {
+			monitor: { ...s.monitor, root: ungroupNode(s.monitor.root, id, s.library) },
+			selectedId: null
+		};
+	const g = s.monitor.floating[at].unit;
+	if (!isGroup(g)) return {};
+	let node = groupContents(g, s.library);
+	if (!node) return {};
+	// A column around one thing is no part of its own.
+	while (isContainer(node) && node.children.length === 1 && !node.condition)
+		node = node.children[0];
+	const split = isContainer(node) && !node.condition ? node.children : [node];
+	const origin = { x: cfgNum(g.config, 'x'), y: cfgNum(g.config, 'y') };
+	const parts = split.map((part) => {
+		const box = solved.get(`${id}/${part.id}`);
+		const size = box ?? { ...intrinsicSize(part, s.library) };
+		const rect = {
+			x: Math.round(box?.x ?? origin.x),
+			y: Math.round(box?.y ?? origin.y),
+			w: Math.round(size.w),
+			h: Math.round(size.h)
+		};
+		const own = freshIds(part);
+		if (isContainer(own)) {
+			// Only a widget or a group can be free. What placed it in the old group no longer applies.
+			const { margin: _margin, basis: _basis, bounds: _bounds, ...child } = own;
+			return leaf(
+				group(`grp-${rand()}`, { w: rect.w, h: rect.h }, child, {
+					name: nodeName(own),
+					config: { x: rect.x, y: rect.y }
+				})
+			);
 		}
-		console.warn('ungroup: dock this composite group into the flow first');
-		return {};
-	}
+		const free = floatingLeafFrom(own, rect.x, rect.y, box && rect);
+		// Its own size is only recorded where the old group had stretched it.
+		return box && isGroup(free.unit) && (free.unit.size.w !== rect.w || free.unit.size.h !== rect.h)
+			? leaf({ ...free.unit, config: { ...free.unit.config, w: rect.w, h: rect.h } })
+			: free;
+	});
 	return {
-		monitor: { ...s.monitor, root: ungroupNode(s.monitor.root, id, s.library) },
-		selectedId: null
+		monitor: {
+			...s.monitor,
+			floating: s.monitor.floating.flatMap((l, i) => (i === at ? parts : [l]))
+		},
+		selectedId: parts[0]?.id ?? null,
+		selectedIds: parts.map((part) => part.id)
 	};
 }
 

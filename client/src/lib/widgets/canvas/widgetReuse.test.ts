@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { initialEditorState } from '../../core/editorReducer';
 import { container, group, leaf, emptyMonitorLayout } from '../../core/layoutTree';
 import { createWidget } from '../../core/widget';
-import { makeIndependentCopy } from './widgetReuse';
+import { makeIndependentCopy, unlinkGroup } from './widgetReuse';
 
 it('gives only the selected placement an independent definition while preserving its parameters, style and anchor', () => {
 	const source = {
@@ -122,4 +122,54 @@ it('retargets one of several floating panels and promotes one inline panel witho
 	);
 	expect(copied.monitor?.floating[1]).toEqual(other);
 	expect(copied.monitor?.floating[0].unit).toMatchObject({ def: 'private' });
+});
+
+it('unlinks one copy: same content and look, no tie to the shared widget', () => {
+	const source = {
+		id: 'shared',
+		name: 'Desk clock',
+		size: { w: 140, h: 40 },
+		child: leaf(createWidget('clock', 'clock')),
+		css: '.a {}',
+		params: [{ key: 'format', target: 'unit.config.format', default: 'HH:mm' }]
+	};
+	const placement = group('one', { w: 1, h: 1 }, source.child, {
+		def: source.id,
+		params: { format: 'HH' },
+		config: { x: 12, y: 28, presentation: 'minimal' },
+		tokens: { '--np-fg': 'blue' },
+		css: '.b {}'
+	});
+	const state = {
+		...initialEditorState(true, emptyMonitorLayout()),
+		library: { version: 1, defs: [source] },
+		monitor: { root: container('root', 'col', []), floating: [leaf(placement)] }
+	};
+	const patch = unlinkGroup(state, 'one');
+	expect(patch.library).toBeUndefined();
+	const [{ unit }] = patch.monitor!.floating;
+	expect(unit).toMatchObject({
+		id: 'one',
+		name: 'Desk clock',
+		size: source.size,
+		config: { x: 12, y: 28 },
+		tokens: { '--np-fg': 'blue' },
+		css: '.a {}\n.b {}',
+		child: { unit: { config: { format: 'HH' } } }
+	});
+	for (const key of ['def', 'params']) expect(unit).not.toHaveProperty(key);
+	expect(unit.config).not.toHaveProperty('presentation');
+
+	const plain = group('two', source.size, source.child, { def: source.id, name: 'Mine' });
+	const flow = {
+		...state,
+		library: { version: 1, defs: [{ ...source, css: undefined }] },
+		monitor: { root: container('root', 'col', [leaf(plain)]), floating: [leaf(placement)] }
+	};
+	const [next] = unlinkGroup(flow, 'two').monitor!.root.children;
+	expect(next).toMatchObject({ unit: { name: 'Mine' } });
+	expect((next as ReturnType<typeof leaf>).unit).not.toHaveProperty('css');
+	// Nothing to unlink: no such node, and a group that is not linked.
+	expect(unlinkGroup(state, 'nope')).toEqual({});
+	expect(unlinkGroup({ ...state, library: undefined }, 'one')).toEqual({});
 });

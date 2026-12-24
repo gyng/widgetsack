@@ -92,6 +92,12 @@ To edit the widget itself:
    - **Edit only this placement** makes this copy a separate widget first.
 5. Select **Done** to return to where you started, or **Back to layout** to return to the monitor.
 
+To take a group apart, or free a copy, use **More** in the right column, or right-click it:
+
+- **Ungroup** splits a group into its parts, one level at a time. Parts of a floating group stay where they are.
+  The settings and color overrides of the copy are kept. The CSS of the group itself is not.
+- **Unlink** keeps a linked copy as one group that looks the same. Later changes to the shared widget do not reach it.
+
 When you open a saved widget from **My widgets**, the second choice is **Make a copy**. It creates another saved widget.
 
 If Studio cannot read a layout, it shows **Usage partly unavailable**. The count then includes only the places it could read.

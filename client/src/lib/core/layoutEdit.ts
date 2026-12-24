@@ -6,6 +6,7 @@
 // Co-located vitest tests in layoutEdit.test.ts.
 
 import {
+	type Group,
 	type Container,
 	type LayoutNode,
 	type Leaf,
@@ -15,12 +16,8 @@ import {
 	isGroup,
 	isLeaf
 } from './layoutTree';
-import { gridCellRects } from './solve';
+import { gridCellRects, resolveGroup } from './solve';
 import { freshIds } from './templates';
-
-function clone<T>(node: T): T {
-	return JSON.parse(JSON.stringify(node)) as T;
-}
 
 /** Find a node (container or leaf) by id anywhere in the tree, including `node` itself. */
 export function findNode(node: LayoutNode, id: string): LayoutNode | null {
@@ -208,6 +205,23 @@ export function outlineRows(root: Container): OutlineRow[] {
 	return rows;
 }
 
+/** What a group shows, as nodes that can stand without it: its own settings (parameters, look) are
+ * written into them, and its color and font overrides carried onto each part. Null when it has
+ * nothing to show. The ids are the originals. Its own CSS is not carried: it styles the group. */
+export function groupContents(g: Group, library?: Library): LayoutNode | null {
+	const def = g.def ? library?.defs.find((d) => d.id === g.def) : undefined;
+	if (!(def ? def.child : g.child)) return null;
+	const { child, unsafe } = resolveGroup(g, library);
+	if (unsafe) return null;
+	const own = g.tokens;
+	if (!own) return child;
+	const carry = (node: LayoutNode): LayoutNode =>
+		isContainer(node)
+			? { ...node, children: node.children.map(carry) }
+			: { ...node, unit: { ...node.unit, tokens: { ...own, ...node.unit.tokens } } };
+	return carry(child);
+}
+
 /**
  * Ungroup the flow group leaf `groupId`: replace it with a fresh-id clone of its concrete child
  * (the def's child when `groupId` references one, else the inline child). A no-op clone
@@ -217,13 +231,11 @@ export function outlineRows(root: Container): OutlineRow[] {
 export function ungroupNode(root: Container, groupId: string, library?: Library): Container {
 	const node = findNode(root, groupId);
 	if (!node || !isLeaf(node) || !isGroup(node.unit)) return root;
-	const g = node.unit;
-	const def = g.def && library ? library.defs.find((d) => d.id === g.def) : undefined;
-	const baseChild = def ? def.child : g.child;
-	if (!baseChild) return removeNode(root, groupId);
+	const contents = groupContents(node.unit, library);
+	if (!contents) return removeNode(root, groupId);
 	// A def's child is shared by every instance, and an inline child is a copy of one: its ids would
 	// repeat across ungrouped instances, so every ungroup gets fresh ids.
-	return updateNode(root, groupId, () => freshIds(clone(baseChild)));
+	return updateNode(root, groupId, () => freshIds(contents));
 }
 
 /** Whether a node holds a widget (a leaf) anywhere in its subtree. */

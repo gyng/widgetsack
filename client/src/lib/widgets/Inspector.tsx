@@ -220,6 +220,12 @@ export default function Inspector({
 					{ op: 'distributeEvenly', containerId: id },
 					'Undo dragged column and row sizes'
 				),
+			!!def &&
+				does(
+					'Unlink',
+					{ op: 'unlink', id },
+					'Keep this copy as it is, apart from the shared widget'
+				),
 			!!groupUnit && does('Ungroup', { op: 'ungroup', id }, 'Split into separate widgets'),
 			!def && does('Save to My widgets', { op: 'makeWidget', id }),
 			!!widget &&
