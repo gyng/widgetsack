@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from '../core/menuBar';
 import { registerSource, unregisterSource } from '../core/plugin';
@@ -9,6 +9,8 @@ const { loadMenuBarConfig, saveMenuBarConfig } = vi.hoisted(() => ({
 	saveMenuBarConfig: vi.fn()
 }));
 const menuBarImage = vi.hoisted(() => vi.fn());
+const { getAppPrefs } = vi.hoisted(() => ({ getAppPrefs: vi.fn() }));
+vi.mock('../appUpdate', () => ({ getAppPrefs }));
 vi.mock('./menuBarImage', () => ({ menuBarImage }));
 vi.mock('../bridge/themes', () => ({ listThemes: async () => ['Mine'] }));
 vi.mock('../bridge/menubar', () => ({ loadMenuBarConfig, saveMenuBarConfig }));
@@ -47,6 +49,7 @@ const pick = async (name: string, option: string) => {
 const panel = () => within(screen.getByRole('list', { name: 'Panel widgets' }));
 
 beforeEach(() => {
+	getAppPrefs.mockReset().mockResolvedValue({ claude_keychain: false });
 	loadMenuBarConfig.mockReset().mockResolvedValue(START);
 	saveMenuBarConfig.mockReset().mockImplementation(async (config) => config ?? START);
 });
@@ -267,4 +270,18 @@ it.each([true, false])('makes room for core charts (sensors known: %s)', async (
 	await settle();
 	expect(saved().widgets[0].height).not.toBe(20);
 	expect(saved().widgets[0].config).toEqual({ rows, smooth: true });
+});
+
+it('offers Claude usage only once Settings allows it', async () => {
+	const offered = async (allowed: boolean) => {
+		getAppPrefs.mockResolvedValue({ claude_keychain: allowed });
+		await open();
+		fireEvent.click(screen.getByRole('combobox', { name: 'Add a reading' }));
+		expect(screen.getByText('Codex week', { selector: '.np-select-opt-label' })).toBeVisible();
+		const claude = screen.queryByText('Claude week', { selector: '.np-select-opt-label' });
+		return claude !== null;
+	};
+	expect(await offered(false)).toBe(false);
+	cleanup();
+	expect(await offered(true)).toBe(true);
 });

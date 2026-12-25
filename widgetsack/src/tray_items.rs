@@ -21,6 +21,7 @@ const POSITION: usize = 1;
 const MAX_ITEMS: usize = 20;
 const MAX_LABEL: usize = 60;
 const MAX_ICONS: usize = 4;
+const MAX_SAVED: usize = 1_000_000;
 /// What every widget of a type shares, such as Keep awake, is listed once however many there are.
 const SHARED: &str = "app:";
 /// Between the parts of a menu id. No window label or widget id contains it.
@@ -126,6 +127,50 @@ fn active(state: &State) -> Vec<Active> {
 #[tauri::command]
 pub fn list_tray_items(items: tauri::State<TrayItems>) -> Vec<Active> {
     active(&items.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// A widget that is only in the tray, added in Settings. The main overlay runs it (client:
+/// TrayWidgets.tsx), so it does all that one on the desktop does. Mirrors `TrayWidget` in
+/// client/src/lib/core/trayItems.ts.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct TrayWidget {
+    id: String,
+    r#type: String,
+    #[serde(default)]
+    config: serde_json::Map<String, serde_json::Value>,
+}
+
+/// PURE SEAM: what Studio may save.
+fn check(widgets: &[TrayWidget]) -> Result<(), String> {
+    if widgets.len() > MAX_ITEMS {
+        return Err(format!("at most {MAX_ITEMS} in the tray"));
+    }
+    if let Some(other) = widgets
+        .iter()
+        .find(|w| !["keepawake", "button"].contains(&w.r#type.as_str()))
+    {
+        return Err(format!("{} can't be in the tray", other.r#type));
+    }
+    let size = serde_json::to_string(widgets).map_or(usize::MAX, |json| json.len());
+    if size > MAX_SAVED {
+        return Err("the icons are too large".into());
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn set_tray_widgets(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    widgets: Vec<TrayWidget>,
+) -> Result<(), String> {
+    if window.label() != "studio" {
+        return Err("set_tray_widgets is only allowed from the studio window".into());
+    }
+    check(&widgets)?;
+    update::with_prefs_lock(|| update::modify_prefs(&app, |prefs| prefs.tray_widgets = widgets))?;
+    app.emit_to("main", bridge::TRAY_WIDGETS_EVENT, ())
+        .map_err(|e| e.to_string())
 }
 
 /// Studio: show or hide one icon or menu item, whatever its widget asks for. Returns the new list.
@@ -491,6 +536,21 @@ mod tests {
                 ("tea".into(), false, true)
             ]
         );
+    }
+
+    #[test]
+    fn only_widgets_that_fit_the_tray_are_saved() {
+        let widget = |kind: &str, icon: String| -> TrayWidget {
+            serde_json::from_value(
+                serde_json::json!({ "id": "1", "type": kind, "config": { "iconOn": icon } }),
+            )
+            .unwrap()
+        };
+        let awake = widget("keepawake", String::new());
+        assert!(check(&[awake.clone(), widget("button", String::new())]).is_ok());
+        assert!(check(&[widget("command", String::new())]).is_err());
+        assert!(check(&[widget("keepawake", "x".repeat(MAX_SAVED))]).is_err());
+        assert!(check(&vec![awake; MAX_ITEMS + 1]).is_err());
     }
 
     #[test]

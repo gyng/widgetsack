@@ -79,7 +79,20 @@ const NAMES: Record<string, string> = {
 	'battery.time': 'Battery time left',
 	'battery.rate': 'Battery power',
 	'battery.capacity.full': 'Battery size, full',
-	'battery.capacity.remaining': 'Battery charge left'
+	'battery.capacity.remaining': 'Battery charge left',
+	'ai.claude.session': 'Claude session',
+	'ai.claude.week': 'Claude week',
+	'ai.codex.session': 'Codex session',
+	'ai.codex.week': 'Codex week',
+	'ai.claude.session.left': 'Claude session resets in',
+	'ai.claude.week.left': 'Claude week resets in',
+	'ai.codex.session.left': 'Codex session resets in',
+	'ai.codex.week.left': 'Codex week resets in',
+	'audio.volume': 'Volume',
+	'audio.muted': 'Muted (1 or 0)',
+	'audio.output': 'Sound output',
+	'awake.on': 'Keep awake (1 or 0)',
+	'awake.left': 'Keep awake time left'
 };
 const DISK: Record<string, string> = {
 	free: 'free space',
@@ -101,6 +114,9 @@ const SUBJECTS: Record<string, string> = {
 	host: 'Computer',
 	proc: 'Apps',
 	recyclebin: 'Computer',
+	ai: 'AI usage',
+	audio: 'Sound',
+	awake: 'Computer',
 	weather: 'Weather',
 	agenda: 'Calendar',
 	rss: 'News',
@@ -152,7 +168,10 @@ const WORDS: Record<string, string> = {
 	net: 'internet network speed bandwidth traffic',
 	disk: 'drive storage space',
 	battery: 'power charge',
-	host: 'computer'
+	host: 'computer',
+	ai: 'ai usage quota limit plan tokens anthropic openai',
+	audio: 'speaker headphones mute loudness device',
+	awake: 'caffeine sleep'
 };
 export const sensorWords = (id: string): string => WORDS[id.split('.')[0]] ?? '';
 

@@ -190,6 +190,14 @@ impl MenuBar {
 fn format_value(sensor: &str, value: f64) -> String {
     let (source, name) = sensor.split_once('.').unwrap_or((sensor, ""));
     let ends = |suffixes: &[&str]| suffixes.iter().any(|suffix| sensor.ends_with(suffix));
+    match sensor {
+        "np.position" | "np.duration" => return clock(value),
+        "np.progress" | "audio.volume" => return format!("{value:.0}%"),
+        "awake.left" => return duration(value),
+        _ if source == "ai" && ends(&[".left"]) => return duration(value),
+        _ if source == "ai" => return format!("{value:.0}%"),
+        _ => {}
+    }
     let hardware = [
         "cpu", "mem", "swap", "gpu", "disk", "net", "host", "battery", "proc",
     ]
@@ -237,6 +245,16 @@ fn format_value(sensor: &str, value: f64) -> String {
         format!("{value:.0}")
     } else {
         format!("{value:.1}")
+    }
+}
+
+/// A track's time: "3:07", "1:02:03".
+fn clock(seconds: f64) -> String {
+    let seconds = seconds.max(0.0) as u64;
+    let (hours, minutes, seconds) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
+    match hours {
+        0 => format!("{minutes}:{seconds:02}"),
+        _ => format!("{hours}:{minutes:02}:{seconds:02}"),
     }
 }
 
@@ -391,6 +409,7 @@ fn apply(app: &AppHandle, config: Config) {
     }
     redraw(app);
     awake_changed(app);
+    let _ = app.emit_to("main", bridge::MENUBAR_SENSORS_EVENT, ());
 }
 
 /// Keep awake, or what the menu bar shows of it, changed.
@@ -554,6 +573,52 @@ pub fn observe(app: &AppHandle, batch: &[SensorSample]) {
         absorb(&config.items, values, batch);
     }
     redraw(app);
+}
+
+/// Sensors a window makes, not the backend: what plays, and those of packages.
+fn made_in_a_window(sensor: &str) -> bool {
+    sensor.starts_with("np.") || sensor.starts_with("pkg.")
+}
+
+fn local_sensors(config: &Config) -> Vec<String> {
+    let shown = config.items.iter().filter(|_| config.enabled);
+    let ids = shown.map(|item| item.sensor.clone());
+    ids.filter(|id| made_in_a_window(id)).collect()
+}
+
+/// The ones the text needs from the main overlay. `MENUBAR_SENSORS_EVENT` says when to ask again.
+#[tauri::command]
+pub fn menubar_local_sensors(menubar: tauri::State<MenuBar>) -> Vec<String> {
+    local_sensors(&menubar.lock().config)
+}
+
+/// The main overlay's values for them (client: overlay/useMenuBarReadings.ts).
+#[tauri::command]
+pub fn menubar_readings(
+    app: AppHandle,
+    window: tauri::Window,
+    values: BTreeMap<String, Reading>,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("only the main overlay sends readings".into());
+    }
+    let samples: Vec<SensorSample> = values
+        .into_iter()
+        .filter(|(id, _)| made_in_a_window(id))
+        .map(|(id, value)| match value {
+            Reading::Number(value) => SensorSample::scalar(id, 0, value),
+            Reading::Text(value) => SensorSample::text(id, 0, value),
+        })
+        .collect();
+    observe(&app, &samples);
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Reading {
+    Number(f64),
+    Text(String),
 }
 
 /// The icon was pressed. Returns false when the menu bar is switched off, so the caller can fall back
@@ -787,6 +852,21 @@ pub async fn menubar_open_studio(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_is_asked_only_for_what_it_makes_and_only_while_shown() {
+        let config = serde_json::json!({ "enabled": true, "items": [
+            { "sensor": "np.title", "label": "" }, { "sensor": "cpu.total", "label": "CPU" }
+        ]});
+        let mut config: Config = serde_json::from_value(config).unwrap();
+        assert_eq!(local_sensors(&config), ["np.title"]);
+        config.enabled = false;
+        assert!(local_sensors(&config).is_empty());
+        assert_eq!(format_value("np.position", 187.4), "3:07");
+        assert_eq!(format_value("np.duration", 3723.0), "1:02:03");
+        assert_eq!(format_value("ai.codex.week", 41.6), "42%");
+        assert_eq!(format_value("ai.codex.week.left", 90_000.0), "1d 1h");
+    }
 
     #[test]
     fn an_icon_is_shown_whenever_there_is_nothing_else_to_click() {

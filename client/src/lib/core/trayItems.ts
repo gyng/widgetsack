@@ -22,6 +22,22 @@ export type ActiveTrayItem = {
 	shown: boolean;
 };
 
+/** A widget that is only in the tray, added in Settings. Mirrors `TrayWidget` in
+ * widgetsack/src/tray_items.rs. */
+export type TrayWidget = { id: string; type: TrayWidgetType; config: Record<string, unknown> };
+/** What can be there, with the settings it starts with. */
+export const TRAY_WIDGETS = {
+	keepawake: { tray: false, trayIcon: true },
+	button: { label: 'Button', tray: true }
+};
+export type TrayWidgetType = keyof typeof TRAY_WIDGETS;
+
+export function addTrayWidget(widgets: TrayWidget[], type: TrayWidgetType): TrayWidget[] {
+	let n = widgets.length + 1;
+	while (widgets.some(({ id }) => id === `tray${n}`)) n++;
+	return [...widgets, { id: `tray${n}`, type, config: { ...TRAY_WIDGETS[type] } }];
+}
+
 export type TrayRegistry = {
 	/** Add or change the item that `owner` has. Returns its removal. */
 	add(owner: string, item: TrayItem, onSelect: () => void): () => void;

@@ -8,6 +8,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 pub mod agenda;
+pub mod ai_usage;
 pub mod demand;
 mod feed;
 pub mod ha;
@@ -16,6 +17,7 @@ mod macos_sensors;
 pub mod mqtt;
 mod netconn;
 pub mod ping;
+pub mod poll;
 mod recyclebin;
 pub mod rss;
 pub mod samples;
@@ -35,7 +37,7 @@ pub use netconn::process_names;
 
 use demand::Demand;
 use feed::Feed;
-use samples::SensorSample;
+use samples::{SampleCache, SensorSample};
 
 /// Delivers one batch to the windows as a `telemetry` event.
 pub type Emit = Box<dyn Fn(&[SensorSample], Audience) -> Result<(), String> + Send + Sync>;
@@ -60,6 +62,9 @@ pub struct Sources {
     pub weather: Feed,
     pub rss: Feed,
     pub agenda: Feed,
+    ai_usage: SampleCache,
+    /// A usage source may be readable now that was not: try again.
+    pub ai_usage_changed: tokio::sync::Notify,
     config_root: Result<PathBuf, String>,
     emit: Emit,
 }
@@ -83,6 +88,8 @@ impl Telemetry {
             weather: Feed::new("weather"),
             rss: Feed::new("rss"),
             agenda: Feed::new("agenda"),
+            ai_usage: Default::default(),
+            ai_usage_changed: Default::default(),
             config_root,
             emit,
         }))
@@ -108,6 +115,7 @@ impl Telemetry {
             batch.extend(feed.latest.primed(&added));
         }
         batch.extend(self.stocks.primed(&added));
+        batch.extend(self.ai_usage.primed(&added));
         batch
     }
 

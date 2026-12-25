@@ -26,6 +26,7 @@ const {
 	isAutostartEnabled: vi.fn(async () => ({ enabled: false, error: null as string | null })),
 	setAutostart: vi.fn(async (enabled: boolean) => ({ enabled, error: null as string | null }))
 }));
+vi.mock('./TrayAdder', () => ({ default: () => null }));
 vi.mock('../bridge/trayItems', () => ({
 	listTrayItems: async () => [],
 	onTrayChanged: async () => () => undefined

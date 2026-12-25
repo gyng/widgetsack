@@ -133,8 +133,22 @@ const RATE_SENSOR_IDS = new Set([
 	'gpu.pcie.tx',
 	'proc.disk.top.bytes'
 ]);
-const DURATION_SENSOR_IDS = new Set(['host.uptime', 'battery.time', 'host.idle']);
+const DURATION_SENSOR_IDS = new Set([
+	'host.uptime',
+	'battery.time',
+	'host.idle',
+	'awake.left',
+	'ai.claude.session.left',
+	'ai.claude.week.left',
+	'ai.codex.session.left',
+	'ai.codex.week.left'
+]);
 const PERCENT_SENSOR_IDS = new Set([
+	'audio.volume',
+	'ai.claude.session',
+	'ai.claude.week',
+	'ai.codex.session',
+	'ai.codex.week',
 	'cpu.total',
 	'mem.used',
 	'swap.used',

@@ -206,11 +206,21 @@ pub fn authorize(
     }
 }
 
-/// Read the saved `widgets.json` (`None` when it does not exist). Small; read per call.
-pub async fn read_saved_layout<R: tauri::Runtime>(
+/// The file a window's widgets come from. The Mac menu bar's panel has its own (menubar.rs), which only
+/// Studio writes, too.
+fn saved_file(window_label: &str) -> &'static str {
+    match window_label {
+        "menubar" => "menubar.json",
+        _ => "widgets.json",
+    }
+}
+
+/// Read that file (`None` when it does not exist). Small; read per call.
+async fn read_saved<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
+    window_label: &str,
 ) -> Result<Option<String>, String> {
-    let path = crate::config_root(app)?.join("widgets.json");
+    let path = crate::config_root(app)?.join(saved_file(window_label));
     match tokio::fs::read_to_string(&path).await {
         Ok(text) => Ok(Some(text)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -228,7 +238,7 @@ pub async fn authorize_saved<R: tauri::Runtime>(
     if window_label == "studio" {
         return Ok(());
     }
-    let contents = read_saved_layout(app).await?;
+    let contents = read_saved(app, window_label).await?;
     authorize(window_label, contents.as_deref(), what, allowed)
 }
 
@@ -245,6 +255,9 @@ mod tests {
         assert!(!g.allows_command("Get-Usage; Write-Output hacked"));
         assert!(g.allows_usage_source("codex", "OPENROUTER_API_KEY", ""));
         assert!(!g.allows_usage_source("openrouter", "OTHER_SECRET", ""));
+        assert_eq!(saved_file("menubar"), "menubar.json");
+        assert_eq!(saved_file("overlay-2"), "widgets.json");
+        // The menu bar panel saves its widgets in the same form.
         let defaults = grants(json!({"widgets":[{"type":"aiusage","config":{}}]}));
         assert!(defaults.allows_usage_source("claude", "OPENROUTER_API_KEY", ""));
     }

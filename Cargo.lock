@@ -4840,6 +4840,7 @@ dependencies = [
  "png",
  "realfft",
  "reqwest",
+ "security-framework",
  "serde",
  "serde_json",
  "sysinfo",

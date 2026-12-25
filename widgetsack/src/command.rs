@@ -3,6 +3,9 @@
 pub mod ai_usage;
 mod ai_usage_tokens;
 pub mod application;
+#[cfg(target_os = "macos")]
+#[path = "command/claude_keychain_macos.rs"]
+pub(crate) mod claude_keychain;
 mod claude_oauth;
 pub mod controls;
 pub mod fonts;

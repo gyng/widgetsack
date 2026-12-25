@@ -46,6 +46,9 @@ import { useStageLayout } from '../stage/useStageLayout';
 import { useStageLook } from '../stage/useStageLook';
 import { TelemetryHubContext } from '../telemetryContext';
 import { useWindowDiagnostics } from '../useWindowDiagnostics';
+import { startMenuBarReadings } from './menuBarReadings';
+import TrayWidgets from './TrayWidgets';
+import { onMac } from '../../keyNames';
 import { useOverlayInit } from './useOverlayInit';
 import { insetVars } from './overlayPresentation';
 import { useNativeGlass } from './useNativeGlass';
@@ -89,6 +92,9 @@ export default function Overlay() {
 	useWindowDiagnostics(hub, prefs.debugWindowed);
 	// Enabled packages too: a widget here may use one's theme.
 	useEffect(() => void initPackages(hub), [hub]);
+	useEffect(() => {
+		if (onMac && currentWindowLabel() === 'main') return startMenuBarReadings(hub);
+	}, [hub]);
 
 	// --- edit mode ---------------------------------------------------------------------------------
 	const [editMode, setEditMode] = useState(false);
@@ -252,6 +258,7 @@ export default function Overlay() {
 					</ErrorBoundary>
 				)}
 			</div>
+			{currentWindowLabel() === 'main' && <TrayWidgets />}
 			{/* Landing zones for the windows of other apps. */}
 			<DragSnapLayer />
 		</TelemetryHubContext.Provider>

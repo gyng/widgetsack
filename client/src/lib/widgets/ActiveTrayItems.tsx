@@ -67,8 +67,8 @@ export default function ActiveTrayItems() {
 			</Lines>
 			{error && <Note tone="error">Not changed: {error}</Note>}
 			<Note>
-				Keep awake and Button can add to the {place}. Turn it on in the widget’s settings, in
-				Layout.
+				Keep awake and Button widgets on your desktop can be here too. Turn that on in their
+				settings.
 			</Note>
 		</>
 	);

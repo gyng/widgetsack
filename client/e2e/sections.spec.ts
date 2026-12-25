@@ -234,12 +234,18 @@ test('Settings opens one page at a time, each from its top', async ({ page }) =>
 	await expect(title).toHaveText('General');
 	// Where a Mac has its menu bar, Windows has the tray.
 	await settingsPage(page, 'Tray');
-	await expect(pane.getByRole('list')).toContainText('Movie nightButton, right-click menu');
+	await expect(pane.getByRole('list', { name: 'Show in the tray' })).toContainText(
+		'Movie nightButton, right-click menu'
+	);
+	await pane.getByRole('combobox', { name: 'Add to the tray' }).click();
+	await page.getByText('Keep awake', { exact: true }).last().click();
+	await expect(pane.getByRole('checkbox', { name: 'Its own tray icon' })).toBeChecked();
 	const cup = pane.getByLabel('Show Keep awake, own icon');
 	await cup.uncheck();
 	await settingsPage(page, 'General');
 	await settingsPage(page, 'Tray');
 	await expect(cup).not.toBeChecked();
+	await expect(pane.getByRole('list', { name: 'Only in the tray' })).toContainText('Keep awake');
 	await settingsPage(page, 'General');
 	await settingsPage(page, 'Shortcuts');
 	await pane.getByText('Reset all shortcuts').scrollIntoViewIfNeeded();

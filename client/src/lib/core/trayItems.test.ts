@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTrayRegistry, type TrayItem } from './trayItems';
+import { createTrayRegistry, type TrayItem, addTrayWidget } from './trayItems';
 
 const settled = () => Promise.resolve();
 const none = () => undefined;
@@ -61,4 +61,9 @@ describe('tray registry', () => {
 		expect(send).toHaveBeenCalledOnce();
 		expect(newer).toHaveBeenCalledTimes(2);
 	});
+});
+
+it('gives an added widget an id of its own, also after one was removed', () => {
+	const two = addTrayWidget(addTrayWidget([], 'button'), 'button');
+	expect(addTrayWidget(two.slice(1), 'keepawake').map(({ id }) => id)).toEqual(['tray2', 'tray3']);
 });

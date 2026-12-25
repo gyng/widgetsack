@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use widgetsack_core::{bridge, log};
+use widgetsack_telemetry::samples::SensorSample;
 
 /// The clock is read this often at least: a timer alone would stand still while the computer sleeps.
 const CHECK: Duration = Duration::from_secs(30);
@@ -36,6 +37,10 @@ struct State {
 pub struct Awake(Mutex<State>);
 
 impl Awake {
+    pub fn status(&self) -> Status {
+        self.lock().status
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -45,6 +50,17 @@ fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
+}
+
+impl Status {
+    /// As sensors. Without an end there is no time left to tell.
+    pub fn samples(&self, now: u64) -> Vec<SensorSample> {
+        let left = self.until_ms.map_or(0, |until| until.saturating_sub(now)) / 1000;
+        vec![
+            SensorSample::scalar("awake.on", now, f64::from(u8::from(self.active))),
+            SensorSample::scalar("awake.left", now, left as f64),
+        ]
+    }
 }
 
 /// PURE SEAM: when a request made at `now` ends. Zero minutes never do.
@@ -60,7 +76,7 @@ fn wait(now: u64, until: u64) -> Option<Duration> {
 
 #[tauri::command]
 pub fn keep_awake_status(awake: tauri::State<Awake>) -> Status {
-    awake.lock().status
+    awake.status()
 }
 
 #[tauri::command]
@@ -247,6 +263,26 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn its_sensors_count_down_only_when_it_ends() {
+        let status = Status {
+            active: true,
+            screen: false,
+            until_ms: Some(61_000),
+        };
+        let left = |status: Status| {
+            serde_json::to_value(status.samples(1_000)).unwrap()[1]["value"]["value"].clone()
+        };
+        assert_eq!(left(status), 60.0);
+        assert_eq!(
+            left(Status {
+                until_ms: None,
+                ..status
+            }),
+            0.0
+        );
+    }
 
     #[test]
     fn a_request_ends_after_its_minutes_or_never() {

@@ -162,8 +162,7 @@ async fn read_credentials(path: &Path) -> Result<Value, String> {
 }
 
 const NO_CREDENTIALS: &str = if cfg!(target_os = "macos") {
-    // Not read from there: macOS would ask for permission to open another app's item.
-    "Claude Code keeps its login in the macOS Keychain, which widgetsack doesn't read."
+    "Claude Code keeps this profile's login in the macOS Keychain. widgetsack reads only the default one."
 } else {
     "Claude CLI credentials unavailable. Sign in to Claude Code."
 };
@@ -258,6 +257,11 @@ async fn post_refresh(
 /// expired. `force` refreshes even if the stored expiry looks fine (after a 401).
 pub(super) async fn access_token(dir: &Path, force: bool) -> Result<String, String> {
     let path = dir.join(".credentials.json");
+    // A profile of its own has an item under another name; only the usual login is looked for.
+    #[cfg(target_os = "macos")]
+    if dir.ends_with(".claude") && !path.exists() {
+        return super::claude_keychain::access_token(force).await;
+    }
     let credentials = read_credentials(&path).await?;
     let oauth = &credentials["claudeAiOauth"];
     if !oauth.is_object() {

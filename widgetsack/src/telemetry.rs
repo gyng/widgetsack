@@ -2,6 +2,7 @@
 //! manages, how its batches reach the windows, and a command per thing the webview may ask of it.
 //! A command's wire name is its function name.
 
+use crate::command::ai_usage::UsageRequest;
 use serde_json::Value;
 use tauri::{
     AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow, Wry, plugin::TauriPlugin,
@@ -10,7 +11,7 @@ use widgetsack_core::bridge::TELEMETRY_EVENT;
 use widgetsack_telemetry::samples::SensorSample;
 use widgetsack_telemetry::timings::SubsystemTiming;
 use widgetsack_telemetry::{
-    Audience, Telemetry, agenda, ha, mqtt, ping, rss, sensors, stocks, weather,
+    Audience, Telemetry, agenda, ai_usage, ha, mqtt, ping, rss, sensors, stocks, weather,
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -40,7 +41,14 @@ pub fn init() -> TauriPlugin<Wry> {
             );
             app.manage(telemetry.clone());
             tauri::async_runtime::spawn(sensors::run(telemetry.clone()));
-            tauri::async_runtime::spawn(ping::run(telemetry));
+            tauri::async_runtime::spawn(ping::run(telemetry.clone()));
+            crate::app_sensors::start(app, &telemetry);
+            #[cfg(target_os = "macos")]
+            crate::command::claude_keychain::allow(crate::update::load_prefs(app).claude_keychain);
+            for source in ai_usage::SOURCES {
+                let read = |source| crate::command::ai_usage::read(UsageRequest::account(source));
+                tauri::async_runtime::spawn(ai_usage::run(telemetry.clone(), source, read));
+            }
             Ok(())
         })
         .build()

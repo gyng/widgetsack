@@ -2,6 +2,7 @@
 // background checker (widgetsack/src/update.rs) publishes an `AppUpdate` — this module owns the
 // wire → domain mapping and the little bits of presentation logic the About tab + nav badge share,
 // so they can't drift from each other and are unit-tested without a window.
+import type { TrayWidget } from './trayItems';
 import { DEFAULT_EDIT_HOTKEY } from './editHotkey';
 
 /** Result of a release check. Mirrors `AppUpdate` in widgetsack/src/command/application.rs (camelCased). */
@@ -14,13 +15,22 @@ export type AppUpdate = {
 
 /** The serde shape on the wire (`check_app_update` / `get_app_update` / the `app_update` event). */
 /** App-level preferences. Mirrors `AppPrefs` in widgetsack/src/update.rs (prefs.json). */
-export type AppPrefs = { update_check: boolean; edit_hotkey: string; tray_hidden: string[] };
+export type AppPrefs = {
+	update_check: boolean;
+	edit_hotkey: string;
+	tray_hidden: string[];
+	tray_widgets: TrayWidget[];
+	/** macOS: Claude Code's login may be read from the Keychain. */
+	claude_keychain: boolean;
+};
 
 /** Defaults when the backend can't be reached. The same as in update.rs. */
 export const DEFAULT_APP_PREFS: AppPrefs = {
 	update_check: true,
 	edit_hotkey: DEFAULT_EDIT_HOTKEY,
-	tray_hidden: []
+	tray_hidden: [],
+	tray_widgets: [],
+	claude_keychain: false
 };
 
 export type AppUpdateWire = {

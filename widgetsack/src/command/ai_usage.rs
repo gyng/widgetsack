@@ -27,6 +27,18 @@ pub struct UsageRequest {
     #[serde(default = "default_timeout")]
     timeout: u64,
 }
+impl UsageRequest {
+    /// The signed-in account of a built-in source.
+    pub fn account(source: &str) -> Self {
+        Self {
+            source: source.into(),
+            command: String::new(),
+            env: default_env(),
+            account: String::new(),
+            timeout: 30,
+        }
+    }
+}
 fn default_env() -> String {
     "OPENROUTER_API_KEY".into()
 }
@@ -555,7 +567,18 @@ pub async fn read_ai_usage(
         })
         .await?;
     }
-    static CACHE: OnceLock<UsageCache> = OnceLock::new();
+    read(request).await
+}
+static CACHE: OnceLock<UsageCache> = OnceLock::new();
+/// Ask every source again: what one may read has changed.
+#[cfg(target_os = "macos")]
+pub async fn forget() {
+    if let Some(cache) = CACHE.get() {
+        cache.lock().await.clear();
+    }
+}
+/// Widgets and sensors that ask for the same source within a minute share one answer.
+pub async fn read(request: UsageRequest) -> Result<Value, String> {
     let key = format!(
         "{}\0{}\0{}\0{}",
         request.source, request.command, request.env, request.account
@@ -632,13 +655,7 @@ mod tests {
     #[ignore = "queries signed-in local CLI accounts and provider usage endpoints; run explicitly"]
     async fn live_usage_read_smoke() {
         for source in ["codex", "claude"] {
-            let request = UsageRequest {
-                source: source.into(),
-                command: String::new(),
-                env: default_env(),
-                account: String::new(),
-                timeout: 30,
-            };
+            let request = UsageRequest::account(source);
             let value = tokio::time::timeout(Duration::from_secs(30), fetch(&request))
                 .await
                 .unwrap()

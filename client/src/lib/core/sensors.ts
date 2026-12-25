@@ -76,6 +76,21 @@ export const KNOWN_SENSORS = [
 	'proc.disk.top.bytes',
 	'proc.gpu.top.name',
 	'proc.gpu.top.bytes',
+	// AI plans: percent used, read only while shown (crates/telemetry/src/ai_usage.rs)
+	'ai.claude.session',
+	'ai.claude.week',
+	'ai.codex.session',
+	'ai.codex.week',
+	'ai.claude.session.left',
+	'ai.claude.week.left',
+	'ai.codex.session.left',
+	'ai.codex.week.left',
+	// Sound and Keep awake (widgetsack/src/app_sensors.rs)
+	'audio.volume',
+	'audio.muted',
+	'audio.output',
+	'awake.on',
+	'awake.left',
 	// GPU (NVIDIA / NVML)
 	'gpu.util',
 	'gpu.mem.util',

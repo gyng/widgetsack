@@ -180,7 +180,8 @@ Changes appear on the desktop immediately. Select **Save** to keep them, or **Un
 Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
 
 - **Icon**: pick one, **Upload image…** to use your own, or **None** to show only the readings.
-- **Beside the icon** holds up to 8 readings. Clear a label to show the value alone.
+- **Beside the icon** holds up to 8 readings, such as CPU, the volume, what plays, or how much of your AI plan is used.
+  Clear a label to show the value alone.
   Font, weight, size and the space between readings are below them.
 - **In the panel** holds up to 12 widgets. Click the menu bar icon to open the panel.
   It matches macOS, or uses any theme.
@@ -193,3 +194,6 @@ Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
 - **Reset menu bar** goes back to the defaults.
 
 On Windows, **Settings**, **Tray** has the same list for the tray.
+
+**Add to the tray** (on a Mac, **Add to the menu bar**) puts **Keep awake** or a **Button** there without a widget on
+your desktop. Select one in the list to set it up. A button shows once it has an action.

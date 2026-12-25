@@ -36,6 +36,8 @@ export const EVENTS = {
 	// a widget's own item in the tray menu was clicked (tray_items.rs); payload = its id
 	trayItem: 'tray_item',
 	trayChanged: 'tray_changed',
+	trayWidgets: 'tray_widgets',
+	menubarSensors: 'menubar_sensors',
 	// foreign-window drag watcher (windowmgr.rs)
 	winDragStart: 'win_drag_start',
 	winDragEnd: 'win_drag_end',
@@ -53,6 +55,9 @@ export const COMMANDS = {
 	menubarConfig: 'menubar_config',
 	menubarSave: 'menubar_save',
 	menubarOpenStudio: 'menubar_open_studio',
+	menubarLocalSensors: 'menubar_local_sensors',
+	menubarReadings: 'menubar_readings',
+	setClaudeKeychain: 'set_claude_keychain',
 	mcpStatus: 'mcp_status',
 	mcpSetPreferences: 'mcp_set_preferences',
 	mcpStudioClaim: 'mcp_studio_claim',
@@ -123,6 +128,7 @@ export const COMMANDS = {
 	setTrayItems: 'set_tray_items',
 	listTrayItems: 'list_tray_items',
 	showTrayItem: 'show_tray_item',
+	setTrayWidgets: 'set_tray_widgets',
 	// macOS's own glass behind widgets (macos.rs; bridge/glass.ts)
 	setGlass: 'set_glass',
 	// the desktop picture as a texture (desktop_picture.rs; bridge/desktopPicture.ts)

@@ -53,6 +53,8 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Claude Code's login, once the user allows it (claude_keychain_macos.rs).
+security-framework = "3"
 # Window levels, Spaces behaviour, cursor and display identity (macos.rs). Same versions as Tauri's.
 block2 = "0.6"
 objc2 = "0.6"

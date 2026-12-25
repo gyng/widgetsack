@@ -18,7 +18,6 @@ import {
 	menuBarConfig,
 	menuBarDraft,
 	nameNewItems,
-	panelConfig,
 	panelFit,
 	updatePanelWidget,
 	type MenuBarConfig,
@@ -29,9 +28,10 @@ import {
 import { sourceCatalogEntries } from '../core/plugin';
 import { moveItem } from '../core/reorder';
 import { sensorCatalog } from '../core/sensors';
-import { fieldGroups, getMeta } from '../core/widget';
+import { getAppPrefs } from '../appUpdate';
+import { getMeta } from '../core/widget';
 import { Action, Actions, Field, Input, Label, Note, Range, Switch } from '../studio/kit';
-import ConfigFieldRow from '../studio/properties/ConfigFieldRow';
+import WidgetConfig from './WidgetConfig';
 import ReadingsEditor from '../studio/properties/ReadingsEditor';
 import ReorderList from '../studio/properties/ReorderList';
 import { sensorOptions } from '../studio/properties/WidgetProperties';
@@ -42,7 +42,6 @@ import { paletteItems } from './registry';
 import Select, { type SelectOption } from './Select';
 import { TelemetryHubContext } from './telemetryContext';
 
-const NOTHING = new Set<string>();
 const nameOf = (type: string) => getMeta(type)?.label ?? type;
 
 export default function MenuBarSettings() {
@@ -50,7 +49,7 @@ export default function MenuBarSettings() {
 	const [draft, setDraft] = useState<MenuBarDraft | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [open, setOpen] = useState<string | null>(null);
-	const [sensors] = useState<SelectOption[]>(() => {
+	const [allSensors] = useState<SelectOption[]>(() => {
 		const entries = sourceCatalogEntries();
 		return sensorOptions(
 			sensorCatalog([...(hub?.sensorIds() ?? []), ...entries.map((entry) => entry.id)]),
@@ -58,6 +57,11 @@ export default function MenuBarSettings() {
 			hub
 		);
 	});
+	// On a Mac, Claude's usage can be read only once Settings, General allows it.
+	const [claude, setClaude] = useState(false);
+	const sensors = claude
+		? allSensors
+		: allSensors.filter(({ value }) => !value.startsWith('ai.claude.'));
 	const failed = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
 
 	useEffect(() => {
@@ -66,6 +70,7 @@ export default function MenuBarSettings() {
 			(config) => current && setDraft(menuBarDraft(config)),
 			(err) => current && failed(err)
 		);
+		void getAppPrefs().then((prefs) => current && setClaude(prefs.claude_keychain));
 		return () => {
 			current = false;
 		};
@@ -367,16 +372,6 @@ function PanelWidgetFields({
 	onPatch: (patch: Partial<MenuBarWidget>) => void;
 }) {
 	const meta = getMeta(widget.type);
-	const config = panelConfig(widget);
-	const instance = {
-		id: widget.id,
-		type: widget.type,
-		rect: { x: 0, y: 0, w: 0, h: widget.height },
-		config
-	};
-	const fields = fieldGroups(meta?.configFields ?? [], config)
-		.flatMap((group) => group.fields)
-		.filter((field) => field.kind !== 'expr');
 	return (
 		<>
 			{(meta?.binds ?? 'scalar') !== 'none' && (
@@ -391,23 +386,13 @@ function PanelWidgetFields({
 					/>
 				</Field>
 			)}
-			{fields.map((field) => (
-				<ConfigFieldRow
-					key={field.key}
-					widget={instance}
-					field={field}
-					context={{
-						dirty: NOTHING,
-						showHelp: false,
-						sensors: sensors.map(({ value }) => value),
-						sensorChoices: sensors,
-						entities: [],
-						catalogs: {},
-						defaultOf: ({ key, default: fallback }) => fallback ?? meta!.defaultConfig?.[key],
-						setConfig: (key, value) => onPatch({ config: { ...widget.config, [key]: value } })
-					}}
-				/>
-			))}
+			<WidgetConfig
+				id={widget.id}
+				type={widget.type}
+				config={widget.config}
+				sensors={sensors}
+				onChange={(next) => onPatch({ config: next })}
+			/>
 			{panelFit(widget) === null && (
 				<Field label="Height">
 					<Input

@@ -24,6 +24,8 @@ import {
 import { updateStatusLine } from '../core/updateNotice';
 import { DEFAULT_EDIT_HOTKEY, editHotkeyOptions, type EditHotkeyStatus } from '../core/editHotkey';
 import ActiveTrayItems from './ActiveTrayItems';
+import ClaudeLogin from './ClaudeLogin';
+import TrayAdder from './TrayAdder';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import LaunchAtLogin from './LaunchAtLogin';
@@ -224,6 +226,7 @@ export default function StudioSettingsPanel({ tab, overlay, controls, appVersion
 		menubar: () => (
 			<>
 				{onMac && <MenuBarSettings />}
+				<TrayAdder />
 				<ActiveTrayItems />
 			</>
 		),
@@ -265,6 +268,7 @@ function General({ prefs, setPrefs, layerStatus }: Props['overlay']) {
 			<EditHotkeySetting />
 			<Label>Startup</Label>
 			<LaunchAtLogin />
+			{onMac && <ClaudeLogin />}
 			<Label>Updates</Label>
 			<AppUpdateCheck />
 		</>

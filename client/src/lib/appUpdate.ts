@@ -77,6 +77,12 @@ export async function setUpdateCheck(enabled: boolean): Promise<AppPrefs> {
 	return (await invoke<AppPrefs>(COMMANDS.setUpdateCheck, { enabled })) ?? DEFAULT_APP_PREFS;
 }
 
+/** macOS: let AI usage read Claude Code's login from the Keychain, or stop. Waits while macOS asks the
+ * user, and rejects with the reason when they refuse. */
+export async function setClaudeKeychain(enabled: boolean): Promise<boolean> {
+	return (await invoke<AppPrefs>(COMMANDS.setClaudeKeychain, { enabled })).claude_keychain;
+}
+
 /** The global edit hotkey's status (hotkey.rs), or `null` outside Tauri / on failure. */
 export async function getEditHotkey(): Promise<EditHotkeyStatus | null> {
 	try {

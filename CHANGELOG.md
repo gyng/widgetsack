@@ -3,6 +3,25 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## Unreleased
+
+### Added
+
+- **More sensors** for **Readings**, gauges, formulas and the Mac menu bar:
+  - **AI usage:** how much of your Claude or Codex plan you have used, for the session and the week, and when each
+    starts again. It is read every 15 minutes, and only while something shows it.
+  - **Sound:** volume, muted and the current output.
+  - **Keep awake:** whether it is on, and the time left.
+- **Claude usage on a Mac:** turn on **Settings**, **General**, **Claude usage** to let widgetsack read Claude Code's
+  login from the Keychain. It is off to start with, macOS asks you first, and the login is never changed.
+- **Add to the tray** in **Settings**, **Tray** (on a Mac, **Menu bar**) puts **Keep awake** or a **Button** there without
+  a widget on your desktop.
+
+### Fixed
+
+- **AI Usage** in the Mac menu bar panel works without the same widget on your desktop.
+- Now playing and package readings beside the Mac menu bar icon show their value instead of a dash.
+
 ## 0.0.76
 
 Choose how your widgets are arranged: **Free**, **Grid** or **Flow**, with one switch at the bottom of Studio. Studio is

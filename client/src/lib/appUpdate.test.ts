@@ -200,4 +200,13 @@ describe('edit hotkey', () => {
 		await act(async () => resolve(status('Win+Alt+E')));
 		expect(view.result.current).toBe('Ctrl+Alt+E');
 	});
+
+	it('lets AI usage read the Claude login, and passes a refusal on', async () => {
+		const { setClaudeKeychain } = await import('./appUpdate');
+		invoke.mockResolvedValueOnce({ claude_keychain: true });
+		expect(await setClaudeKeychain(true)).toBe(true);
+		expect(invoke).toHaveBeenLastCalledWith('set_claude_keychain', { enabled: true });
+		invoke.mockRejectedValueOnce('refused');
+		await expect(setClaudeKeychain(true)).rejects.toBe('refused');
+	});
 });

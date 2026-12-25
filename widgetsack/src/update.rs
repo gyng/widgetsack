@@ -61,6 +61,10 @@ pub struct AppPrefs {
     pub edit_hotkey: String,
     /// Widgets' icons and menu items that Settings keeps out of the tray (tray_items.rs `hide_key`).
     pub tray_hidden: BTreeSet<String>,
+    /// Widgets that are only in the tray.
+    pub tray_widgets: Vec<crate::tray_items::TrayWidget>,
+    /// macOS: Claude Code's login may be read from the Keychain (claude_keychain_macos.rs).
+    pub claude_keychain: bool,
 }
 
 impl Default for AppPrefs {
@@ -69,6 +73,8 @@ impl Default for AppPrefs {
             update_check: true,
             edit_hotkey: crate::hotkey::DEFAULT_EDIT_HOTKEY.to_string(),
             tray_hidden: BTreeSet::new(),
+            tray_widgets: Vec::new(),
+            claude_keychain: false,
         }
     }
 }
@@ -153,6 +159,31 @@ pub async fn set_update_check(
     } else {
         set_tray(&app, &tray_label_off());
     }
+    Ok(prefs)
+}
+
+/// Studio, macOS: let AI usage read Claude Code's login from the Keychain, or stop. macOS asks the user
+/// before this returns, and the setting is saved only if they agree.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn set_claude_keychain(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    enabled: bool,
+) -> Result<AppPrefs, String> {
+    use crate::command::{ai_usage, claude_keychain};
+    if window.label() != "studio" {
+        return Err("set_claude_keychain is only allowed from the studio window".into());
+    }
+    if enabled {
+        claude_keychain::ask().await?;
+    }
+    let prefs = with_prefs_lock(|| modify_prefs(&app, |p| p.claude_keychain = enabled))?;
+    claude_keychain::allow(enabled);
+    ai_usage::forget().await;
+    app.state::<widgetsack_telemetry::Telemetry>()
+        .ai_usage_changed
+        .notify_waiters();
     Ok(prefs)
 }
 

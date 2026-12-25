@@ -21,6 +21,7 @@ use crate::command::sessions::get_initial_sessions;
 use crate::event::emit_to_bridge;
 use crate::state::updater;
 
+mod app_sensors;
 pub mod art;
 pub mod audio;
 pub mod audio_mixer;
@@ -427,6 +428,12 @@ async fn main() -> Result<(), ()> {
             menubar::menubar_save,
             #[cfg(target_os = "macos")]
             menubar::menubar_open_studio,
+            #[cfg(target_os = "macos")]
+            menubar::menubar_local_sensors,
+            #[cfg(target_os = "macos")]
+            menubar::menubar_readings,
+            #[cfg(target_os = "macos")]
+            update::set_claude_keychain,
             command::layouts::load_layout,
             command::layouts::save_layout,
             command::layouts::backup_layout,
@@ -437,6 +444,7 @@ async fn main() -> Result<(), ()> {
             tray_items::set_tray_items,
             tray_items::list_tray_items,
             tray_items::show_tray_item,
+            tray_items::set_tray_widgets,
             command::controls::load_controls,
             command::controls::save_controls,
             windowmgr::list_windows,

@@ -6,6 +6,7 @@
 // goal is a clean-booting editor to exercise, not real telemetry.
 import { markWelcomed } from './widgets/canvas/firstRun';
 import { ASLEEP, KEEP_AWAKE_ITEM } from './core/awake';
+import type { TrayWidget } from './core/trayItems';
 import { DEFAULT_APP_PREFS } from './core/updateNotice';
 import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
@@ -38,6 +39,7 @@ const MENU_BAR: MenuBarConfig = {
 };
 let menuBar = MENU_BAR;
 let awake = ASLEEP;
+let trayWidgets: TrayWidget[] = [];
 let trayItems = [
 	{ id: KEEP_AWAKE_ITEM, label: 'Keep awake', icon: true, shown: true },
 	{ id: 'button:1', label: 'Movie night', icon: false, shown: true }
@@ -280,7 +282,10 @@ export function installDevMock(opts: MockOptions = {}): void {
 			}
 			case COMMANDS.getAppPrefs:
 			case COMMANDS.setUpdateCheck:
-				return DEFAULT_APP_PREFS;
+				return { ...DEFAULT_APP_PREFS, tray_widgets: trayWidgets };
+			case COMMANDS.setTrayWidgets:
+				trayWidgets = (args as { widgets: TrayWidget[] }).widgets;
+				return null;
 			case COMMANDS.getEditHotkey:
 				return { hotkey: 'Ctrl+Alt+E', active: true, error: null };
 			case COMMANDS.setEditHotkey: {
