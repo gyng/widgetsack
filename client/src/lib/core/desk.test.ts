@@ -79,6 +79,19 @@ describe('arrangeScreens', () => {
 		expect(clear(box(left.wide, 1200, 800), box(left.tall, 400, 800))).toBe(true);
 		expect(clear(box(up.wide, 1600, 1200), box(up.tall, 1200, 1600))).toBe(true);
 	});
+	it.each([
+		['right', 3, 2],
+		['left', -3, 2],
+		['down', 2, 3],
+		['up', 2, -3]
+	])('goes on %s past one that already stands there', (side, x, y) => {
+		// Two that mirror most of the first one, so both belong on the same side of it.
+		const flat = side === 'left' || side === 'right';
+		const twin = flat ? screen('c', x, -y, 100, 100) : screen('c', -x, y, 100, 100);
+		const at = place(screen('a', 0, 0, 100, 100), screen('b', x, y, 100, 100), twin);
+		const along = (key: string) => Math.abs(flat ? at[key].x : at[key].y);
+		expect(along('c') - along('b')).toBeGreaterThanOrEqual(100);
+	});
 	it('pushes on past one that is in the way, to every side', () => {
 		// Mirrored in all four directions, with a dense screen in the middle.
 		for (const [sx, sy] of [
