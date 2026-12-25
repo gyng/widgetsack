@@ -11,6 +11,7 @@ import {
 	type Library
 } from './layoutTree';
 import {
+	stepNode,
 	allContainers,
 	collapseContainer,
 	dropTarget,
@@ -482,5 +483,67 @@ describe('moveFloating', () => {
 	it('returns the same layout when nothing moves', () => {
 		expect(moveFloating(monitor, ['flow'], 3, 4)).toBe(monitor);
 		expect(moveFloating(monitor, ['a'], 0, 0)).toBe(monitor);
+	});
+});
+
+describe('beside a widget', () => {
+	const A = leaf(prim('A'), 40);
+	const B = leaf(prim('B'));
+	const col = container('root', 'col', [A, B]);
+	const row = container('root', 'row', [A, B]);
+	const solved = new Map<string, Rect>([
+		['A', { x: 0, y: 0, w: 100, h: 100 }],
+		['B', { x: 0, y: 120, w: 100, h: 100 }]
+	]);
+	const at = (root: Container, x: number, y: number, moved?: { dx: number; dy: number }) =>
+		dropTarget(root, solved, { x, y }, 'new', true, moved)?.beside;
+
+	it('is near its sides across the direction it is in, but not in a grid', () => {
+		expect(at(col, 10, 50)).toEqual({ id: 'A', side: 'left' });
+		expect(at(col, 90, 50)).toEqual({ id: 'A', side: 'right' });
+		expect(at(col, 50, 5)).toBeUndefined();
+		expect(at(row, 50, 10)).toEqual({ id: 'A', side: 'above' });
+		expect(at(row, 50, 90)).toEqual({ id: 'A', side: 'below' });
+		expect(at({ ...row, kind: 'grid', cols: 2 }, 95, 50)).toBeUndefined();
+	});
+
+	it('is not meant when a widget is dragged straight along its column or row', () => {
+		expect(at(col, 10, 50, { dx: 5, dy: 200 })).toBeUndefined();
+		expect(at(col, 10, 50, { dx: -80, dy: 20 })).toMatchObject({ side: 'left' });
+		expect(at(row, 50, 10, { dx: 200, dy: 3 })).toBeUndefined();
+	});
+});
+
+describe('stepNode', () => {
+	const make = (kind: Container['kind'], extra = {}): Container => ({
+		...container(
+			'root',
+			kind,
+			['A', 'B', 'C', 'D'].map((id) => leaf(prim(id)))
+		),
+		...extra
+	});
+	const step = (root: Container, id: string, dx: number, dy: number) => {
+		const next = stepNode(root, id, dx, dy);
+		return next === root ? null : next.children.map((c) => c.id).join('');
+	};
+
+	it('moves one place along its row or column, and never past the end', () => {
+		expect(step(make('col'), 'B', 0, -8)).toBe('BACD');
+		expect(step(make('col'), 'B', 0, 1)).toBe('ACBD');
+		expect(step(make('col'), 'B', 8, 0)).toBeNull();
+		expect(step(make('row'), 'A', 1, 0)).toBe('BACD');
+		expect(step(make('row'), 'A', -1, 0)).toBeNull();
+		expect(step(make('col'), 'D', 0, 1)).toBeNull();
+		expect(step(make('col'), 'root', 0, 1)).toBeNull();
+	});
+
+	it('moves a cell of a grid any way, inside its row', () => {
+		const grid = make('grid', { cols: 2 });
+		expect(step(grid, 'A', 1, 0)).toBe('BACD');
+		expect(step(grid, 'A', 0, 1)).toBe('CBAD');
+		expect(step(grid, 'B', 1, 0)).toBeNull();
+		expect(step(grid, 'C', -1, 0)).toBeNull();
+		expect(step(make('grid'), 'A', 0, 1)).toBe('BACD');
 	});
 });

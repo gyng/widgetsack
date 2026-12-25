@@ -630,6 +630,16 @@ describe('limits on agent edits', () => {
 		]);
 	});
 
+	it('refuses free placement in an open group, and everything sent with it', () => {
+		const batch = decodeStudioOps([
+			{ op: 'insert', node: { type: 'text' }, rect: { x: 0, y: 0, w: 50, h: 50 } }
+		]);
+		const apply = (docksOnly?: boolean) =>
+			applyStudioOps(emptyMonitor(), batch, makeId, undefined, undefined, undefined, docksOnly);
+		expect(apply().errors).toEqual([]);
+		expect(apply(true).errors).toEqual([expect.stringContaining('no free placement')]);
+	});
+
 	it('resizes and pads a placed group', () => {
 		const { monitor, errors } = applyStudioOps(
 			emptyMonitor(),

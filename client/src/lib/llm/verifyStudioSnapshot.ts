@@ -7,6 +7,8 @@ export type StudioSnapshot = {
 	target: string;
 	/** The saved widget being edited, by id. */
 	editing?: string;
+	/** A widget or a group is open: nothing in it floats. */
+	docksOnly?: boolean;
 	editable: boolean;
 	unsaved: boolean;
 	/** The space widgets are laid out in. */

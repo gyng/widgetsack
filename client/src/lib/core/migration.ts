@@ -218,6 +218,10 @@ function parseContainer(raw: unknown, depth = 0): Container | null {
 	if (isNumberArray(o.rowFr)) c.rowFr = o.rowFr;
 	const condition = parseCondition(o.condition);
 	if (condition) c.condition = condition;
+	if (typeof o.pair === 'object' && o.pair !== null)
+		c.pair = Object.fromEntries(
+			Object.entries(o.pair).map(([id, basis]) => [id, isLength(basis) ? (basis as Length) : null])
+		);
 	return c;
 }
 

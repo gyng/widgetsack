@@ -33,7 +33,14 @@ const NUDGE: Record<string, [number, number]> = {
 // panning (irrelevant to keyboard matching).
 export type KeyboardCtx = Pick<
 	ControlContext,
-	'studio' | 'editMode' | 'menuOpen' | 'dirty' | 'hasSelection' | 'previewing' | 'offStage'
+	| 'studio'
+	| 'editMode'
+	| 'menuOpen'
+	| 'dirty'
+	| 'hasSelection'
+	| 'inPanel'
+	| 'previewing'
+	| 'offStage'
 >;
 
 export type KeyboardDeps = {

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { alignRects, distributeRects, snapRectToPeers, boundsOf, snapResizeToPeers } from './align';
+import {
+	alignRects,
+	distributeRects,
+	snapPlacement,
+	snapRectToPeers,
+	boundsOf,
+	snapResizeToPeers,
+	usualGap
+} from './align';
 
 const peer = { x: 100, y: 100, w: 50, h: 50 }; // edges x:100,125,150 / y:100,125,150
 
@@ -158,4 +166,80 @@ it('bounds a set of rects', () => {
 			{ x: 0, y: 25, w: 5, h: 50 }
 		])
 	).toEqual({ x: 0, y: 20, w: 20, h: 55 });
+});
+
+describe('usualGap', () => {
+	const at = (x: number, y: number, w = 100, h = 40) => ({ x, y, w, h });
+	it('is the one most neighbours have, the smaller of two as common, or a default', () => {
+		expect(usualGap([at(0, 0), at(0, 72), at(0, 144), at(0, 194)])).toBe(32);
+		expect(usualGap([at(0, 0), at(0, 60), at(120, 0), at(130, 60)])).toBe(20);
+		expect(usualGap([at(0, 0), at(0, 50), at(0, 110)])).toBe(10);
+		expect(usualGap([])).toBe(24);
+		// Too far apart, overlapping, or not beside each other at all.
+		expect(usualGap([at(0, 0), at(0, 500)])).toBe(24);
+		expect(usualGap([at(0, 0), at(20, 20)])).toBe(24);
+	});
+});
+
+describe('snapPlacement', () => {
+	const frame = { x: 0, y: 0, w: 1000, h: 1000 };
+	const cpu = { rect: { x: 100, y: 100, w: 200, h: 100 }, name: 'CPU' };
+	const place = (x: number, y: number, near = [cpu]) =>
+		snapPlacement({ x, y, w: 200, h: 100 }, near, frame, 32, 6);
+
+	it.each([
+		['below', [103, 240], [100, 232]],
+		['above', [98, -40], [100, -32]],
+		['right of', [330, 104], [332, 100]],
+		['left of', [-125, 97], [-132, 100]]
+	] as const)('leaves the gap %s a neighbour, and lines up the other way', (side, [x, y], to) => {
+		const placed = place(x, y);
+		expect([placed.rect.x, placed.rect.y]).toEqual(to);
+		expect(placed.beside).toEqual({ side, name: 'CPU', gap: 32 });
+	});
+
+	it('comes out from under a neighbour it overlaps a little, the shorter way', () => {
+		expect(place(100, 190).rect).toMatchObject({ x: 100, y: 232 });
+		expect(place(295, 185)).toMatchObject({ rect: { x: 332 }, beside: { side: 'right of' } });
+		expect(place(285, 195)).toMatchObject({ rect: { y: 232 }, beside: { side: 'below' } });
+		// Well inside it, which is where it is meant to be.
+		expect(place(150, 130)).toMatchObject({ rect: { x: 150, y: 130 }, beside: null });
+	});
+
+	it('takes the nearest neighbour, and a gap both ways in a corner between two', () => {
+		const gpu = { rect: { x: 340, y: 240, w: 200, h: 100 }, name: 'GPU' };
+		expect(place(105, 238, [cpu, gpu])).toMatchObject({
+			rect: { x: 108, y: 232 },
+			beside: { side: 'below', name: 'CPU' }
+		});
+		const far = { rect: { x: 100, y: 90, w: 200, h: 100 }, name: 'Far' };
+		expect(place(100, 230, [cpu, far]).beside!.name).toBe('CPU');
+	});
+
+	it('leaves a small widget where it is put on a panel, also near its edge', () => {
+		const label = (y: number, h = 20) =>
+			snapPlacement({ x: 150, y, w: 60, h }, [cpu], frame, 24, 20).rect.y;
+		expect(label(176)).toBe(180); // lines up with the panel's own edge
+		expect(label(130, 40)).toBe(130);
+		expect(label(175, 40)).toBe(180); // more than a miss over the edge: not pushed out
+	});
+
+	it('goes between two that are too close for a gap on both sides', () => {
+		const low = { rect: { x: 100, y: 340, w: 200, h: 100 }, name: 'Low' };
+		expect(place(100, 236, [cpu, low])).toMatchObject({ rect: { y: 232 } });
+		const close = { rect: { x: 100, y: 325, w: 200, h: 100 }, name: 'Close' };
+		const between = snapPlacement({ x: 100, y: 222, w: 200, h: 100 }, [cpu, close], frame, 32, 6);
+		expect(between).toMatchObject({ beside: null, rect: { x: 100 } });
+		expect(between.rect.y).toBeLessThan(230);
+	});
+
+	it('lines up with the frame where nothing is near', () => {
+		const placed = place(796, 700);
+		expect(placed).toEqual({
+			rect: { x: 800, y: 700, w: 200, h: 100 },
+			guideXs: [1000],
+			guideYs: [],
+			beside: null
+		});
+	});
 });

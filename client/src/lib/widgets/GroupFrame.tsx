@@ -27,11 +27,21 @@ type Props = {
 	children?: ReactNode; // the group's composed FlowNode
 	onContextMenu?: (e: { id: string; x: number; y: number }) => void;
 	onHover?: (id: string | null) => void;
+	onOpen?: (id: string, part?: string) => void;
 	suppressContextMenu?: () => boolean;
 } & Pick<
 	DragCallbacks,
 	'onChange' | 'onCommit' | 'onCancel' | 'onSelect' | 'onSuppressContextMenu'
 >;
+
+/** The part of group `id` that is among `elements`, topmost first: its own id, without the group's. */
+export function partAt(elements: readonly Element[], id: string): string | undefined {
+	for (const el of elements) {
+		const at = el.closest<HTMLElement>('[data-id]')?.dataset.id;
+		if (at?.startsWith(`${id}/`)) return at.slice(id.length + 1).split('/')[0];
+	}
+	return undefined;
+}
 
 export default function GroupFrame({
 	id,
@@ -51,6 +61,7 @@ export default function GroupFrame({
 	onSelect,
 	onContextMenu,
 	onHover,
+	onOpen,
 	onSuppressContextMenu,
 	suppressContextMenu
 }: Props) {
@@ -77,12 +88,15 @@ export default function GroupFrame({
 		const at = contextMenuAnchor(e, e.currentTarget.getBoundingClientRect());
 		onContextMenu?.({ id, x: at.x, y: at.y });
 	};
-	// One tab stop per group, as for a widget: Enter or Space selects it.
+	// One tab stop per group, as for a widget: Enter or Space selects it, and Enter then opens it.
 	const handleOverlayKey = (e: ReactKeyboardEvent) => {
 		if (e.key !== 'Enter' && e.key !== ' ') return;
 		e.preventDefault();
-		onSelect?.(selectionRequest(id, e));
+		if (e.key === 'Enter' && selected && !multi && onOpen) onOpen(id);
+		else onSelect?.(selectionRequest(id, e));
 	};
+	const open = (e: ReactMouseEvent) =>
+		onOpen?.(id, partAt(document.elementsFromPoint(e.clientX, e.clientY), id));
 
 	const cls = ['widget', 'floating-group'];
 	if (editMode) cls.push('editable');
@@ -116,7 +130,9 @@ export default function GroupFrame({
 						type="button"
 						className="drag-overlay"
 						aria-label={`Move ${name ?? 'group'} widget`}
+						title={onOpen && 'Double-click to edit its parts'}
 						{...bind('move')}
+						onDoubleClick={open}
 						onKeyDown={handleOverlayKey}
 					/>
 					{HANDLES.map((handle) => (

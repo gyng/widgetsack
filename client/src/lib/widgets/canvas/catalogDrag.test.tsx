@@ -5,7 +5,7 @@ import { getTemplate } from '../../core/templates';
 import { getMeta } from '../../core/widget';
 import { container, type WidgetDef } from '../../core/layoutTree';
 import { catalogDrag, startCatalogDrag } from './catalogDrag';
-import DragHint from './DragHint';
+import DragHint, { hintAt } from './DragHint';
 import type { CatalogItem } from './editorOps';
 
 const event = () => {
@@ -40,13 +40,36 @@ it('needs no saved widgets for a built-in one', () => {
 });
 
 it('says where a drag lands, and only the keys that would change it', () => {
-	const view = render(<DragHint x={4} y={8} text="Row, before CPU" keys={['free', 'share']} />);
-	expect(screen.getByText('Row, before CPU')).toHaveStyle({ left: '4px', top: '8px' });
+	const view = render(<DragHint x={4} y={8} text="In row, left of CPU" keys={['free', 'share']} />);
+	expect(screen.getByText('In row, left of CPU')).toBeVisible();
 	expect(screen.getByText('Alt to float · Shift to share the cell')).toBeVisible();
 	vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh AppleWebKit/605.1.15');
-	view.rerender(<DragHint x={4} y={8} text="Row, before CPU" keys={['free']} />);
+	view.rerender(<DragHint x={4} y={8} text="In row, left of CPU" keys={['free']} />);
 	expect(screen.getByText('⌥ to float')).toBeVisible();
 	vi.restoreAllMocks();
 	view.rerender(<DragHint x={4} y={8} text="Stays here" keys={[]} />);
 	expect(view.container.querySelector('span')).toBeNull();
+});
+
+it('keeps the words in view, clear of the column beside the stage', () => {
+	const size = { w: 100, h: 30 };
+	const room = { right: 500, bottom: 300 };
+	expect(hintAt({ x: 384, y: 250 }, size, room)).toEqual({ x: 400, y: 270 });
+	expect(hintAt({ x: 385, y: 251 }, size, room)).toEqual({ x: 269, y: 201 });
+	expect(hintAt({ x: 20, y: 5 }, { w: 600, h: 400 }, room)).toEqual({ x: 0, y: 0 });
+
+	const rect = (el: Element, r: object) => {
+		el.getBoundingClientRect = () => ({ ...r }) as DOMRect;
+	};
+	const Surface = () => (
+		<div ref={(el) => void (el && rect(el, { left: 0, right: 800, height: 600 }))}>
+			<aside className="st" ref={(el) => void (el && rect(el, { left: 500, height: 600 }))} />
+			<div className="st" ref={(el) => void (el && rect(el, { left: 300, height: 20 }))} />
+			<DragHint x={490} y={100} text="Floating" keys={[]} />
+		</div>
+	);
+	const view = render(<Surface />);
+	// The measurements above are in place from the second render on.
+	view.rerender(<Surface />);
+	expect(screen.getByText('Floating')).toHaveStyle({ left: '474px', top: '120px' });
 });

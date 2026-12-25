@@ -62,6 +62,9 @@ export type Container = {
 	// overlay keeps the container's space but hides its contents (the studio always shows it so it
 	// stays editable). Absent ⇒ always shown. Any container can be made "conditional" this way.
 	condition?: Condition;
+	// Made by dropping one widget beside another: the size each had before, by id. The container goes
+	// once a single child is left, and whatever leaves it gets its own size back (core/pairs.ts).
+	pair?: Record<string, Length | null>;
 	children: LayoutNode[];
 };
 

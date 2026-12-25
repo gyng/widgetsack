@@ -32,6 +32,8 @@ import '../studio/properties/properties.css';
 type Props = {
 	onEditDefinition?: (id: string) => void;
 	onArrange?: () => void;
+	/** A group is open already: those in it can't be. */
+	nested?: boolean;
 	definitionUsageLabel?: string;
 	definitionLocations?: { key: string; count: number }[];
 	onRefreshUsage?: () => void;
@@ -110,6 +112,7 @@ const haEntities = (sensors: string[]): string[] =>
 export default function Inspector({
 	onEditDefinition,
 	onArrange,
+	nested = false,
 	definitionUsageLabel = 'Linked copies share this widget.',
 	definitionLocations = [],
 	onRefreshUsage,
@@ -208,6 +211,7 @@ export default function Inspector({
 				onSelect: () =>
 					onEditDefinition ? onEditDefinition(def.id) : op({ op: 'editDef', defId: def.id })
 			},
+			!!groupUnit && !def && !nested && does('Edit parts', { op: 'openPanel', id }),
 			does('Duplicate', { op: 'duplicate', ids: [id] }),
 			!container && placement === 'floating' && does('Snap into layout', { op: 'dock', id }),
 			!container && placement === 'flow' && does('Float', { op: 'float', id }),

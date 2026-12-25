@@ -229,6 +229,14 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 				case 'editDef':
 					dispatch({ type: 'enterDefEdit', defId: op.defId });
 					return; // no save (just a mode switch)
+				case 'openPanel': {
+					const { id, part } = op;
+					const at = geometry?.solved.get(id) ?? { x: 0, y: 0, w: 320, h: 200 };
+					const [x, y, w, h] = [at.x, at.y, at.w, at.h].map(Math.round);
+					const rect = { x, y, w, h };
+					dispatch({ type: 'openPanel', id, part, rect });
+					return;
+				}
 				case 'endDefEdit':
 					dispatch({ type: 'endDefEdit' });
 					return;

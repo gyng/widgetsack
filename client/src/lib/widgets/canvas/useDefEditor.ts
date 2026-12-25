@@ -4,6 +4,7 @@
 // (enterDefEdit / endDefEdit / preview) lives in the editor model's reducer — this hook is just
 // the studio-bar/list-side wrappers plus the rename op + the delete confirm around handleOp.
 import { useCallback, useEffect, useRef } from 'react';
+import { openPanel } from '../../core/editorMode';
 import type { LayoutOp } from '../ops';
 import { defInUse, type EditorModel } from './useEditorModel';
 import type { EditorState } from './types';
@@ -72,8 +73,9 @@ export function useDefEditor({
 	const foldOpenDef = useCallback(() => {
 		// A read-only preview is discarded (endPreview); a real def edit is folded back (endDefEdit).
 		if (previewingRef.current) dispatch({ type: 'endPreview' });
-		else if (editingDefIdRef.current != null) dispatch({ type: 'endDefEdit' });
-	}, [dispatch]);
+		else if (editingDefIdRef.current != null || openPanel(stateRef.current.mode))
+			dispatch({ type: 'endDefEdit' });
+	}, [dispatch, stateRef]);
 	// Create a brand-new empty def + a floating instance, then enter the def editor (one dispatch).
 	const startNewWidget = useCallback(() => {
 		foldOpenDef();

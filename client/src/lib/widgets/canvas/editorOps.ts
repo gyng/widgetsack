@@ -44,6 +44,7 @@ import {
 	updateNode,
 	type Drop
 } from '../../core/layoutEdit';
+import { insertInto, unpaired, wrapBeside } from '../../core/pairs';
 import { nodeName } from '../../core/nodeName';
 import { intrinsicSize } from '../../core/solve';
 import { freshIds, getTemplate, instantiateTemplate } from '../../core/templates';
@@ -140,6 +141,19 @@ export function wrapLeafWith(
 	);
 }
 
+/** Put `made` where a drop landed. It may already be in the tree: then it moves. */
+export function placeAt(root: Container, drop: Drop, made: LayoutNode): Container {
+	const parent = findParent(root, made.id);
+	const stays = !drop.merge && !drop.beside && parent?.id === drop.parentId;
+	const node = stays ? made : unpaired(root, made);
+	if (drop.merge) return wrapLeafWith(root, drop.merge, node.id, node);
+	const without = findNode(root, node.id) ? removeNode(root, node.id) : root;
+	if (drop.beside) return wrapBeside(without, drop.beside, node, rand());
+	return stays
+		? insertChild(without, drop.parentId, node, drop.index)
+		: insertInto(without, drop.parentId, node, drop.index);
+}
+
 const COPY_STEP = 16;
 
 // A copy keeps every setting and the link to its saved widget. Only the ids are new.
@@ -162,6 +176,9 @@ export function duplicate(s: EditorState, ids: string[]): Patch {
 		if (!node || !parent) continue;
 		const copy = freshIds(node);
 		root = insertChild(root, parent.id, copy, parent.children.indexOf(node) + 1);
+		const { pair } = parent;
+		if (pair && id in pair)
+			root = updateContainer(root, parent.id, { pair: { ...pair, [copy.id]: pair[id] } });
 		made.push(copy.id);
 	}
 	if (!made.length) return {};
@@ -171,6 +188,12 @@ export function duplicate(s: EditorState, ids: string[]): Patch {
 		selectedIds: made,
 		justAdded: { id: made[0], pan: false }
 	};
+}
+
+/** Move a node to another place in the tree. A share that a pair gave it stays behind. */
+function moveTo(root: Container, id: string, parentId: string, index = Infinity): Container {
+	const moved = moveNode(root, id, parentId, index);
+	return moved === root ? root : placeAt(root, { parentId, index }, findNode(root, id)!);
 }
 
 export function reparentNode(
@@ -188,13 +211,13 @@ export function reparentNode(
 			monitor: {
 				...s.monitor,
 				floating: s.monitor.floating.filter((l) => l.id !== id),
-				root: insertChild(s.monitor.root, containerId, fl, index)
+				root: insertInto(s.monitor.root, containerId, fl, index)
 			},
 			selectedId: id
 		};
 	}
 	return {
-		monitor: { ...s.monitor, root: moveNode(s.monitor.root, id, containerId, index) },
+		monitor: { ...s.monitor, root: moveTo(s.monitor.root, id, containerId, index) },
 		selectedId: id
 	};
 }
@@ -267,9 +290,7 @@ export function placeNew(s: EditorState, item: CatalogItem, to: NewAt): Patch {
 		'parentId' in to
 			? {
 					...s.monitor,
-					root: to.merge
-						? wrapLeafWith(s.monitor.root, to.merge, id, made)
-						: insertChild(s.monitor.root, to.parentId, made, to.index)
+					root: placeAt(s.monitor.root, to, made)
 				}
 			: {
 					...s.monitor,
@@ -412,10 +433,12 @@ export function splitNode(
 				rows: node.rows,
 				gap: node.gap,
 				pad: node.pad,
-				justify: node.justify
+				justify: node.justify,
+				pair: node.pair
 			})
 		: null;
 	let patch: Partial<Container>;
+	// The parts went into `keep`, and with them what a pair remembers of their sizes.
 	if (dir === 'grid') {
 		const cells = Array.from({ length: 4 }, () => cell('col'));
 		if (keep) cells[0] = keep;
@@ -436,7 +459,8 @@ export function splitNode(
 		...node,
 		...patch,
 		align: 'stretch',
-		basis: node.basis ?? { fr: 1 }
+		basis: node.basis ?? { fr: 1 },
+		pair: undefined
 	};
 	const monitor = { ...s.monitor, root: updateNode(s.monitor.root, id, () => patched) };
 	const kids = patched.children;
@@ -475,7 +499,7 @@ export function outdent(s: EditorState, id: string): Patch {
 	// A non-root parent is necessarily a descendant of root and therefore has a grandparent.
 	const grand = findParent(s.monitor.root, parent.id)!;
 	const pidx = grand.children.findIndex((c) => c.id === parent.id);
-	return { monitor: { ...s.monitor, root: moveNode(s.monitor.root, id, grand.id, pidx + 1) } };
+	return { monitor: { ...s.monitor, root: moveTo(s.monitor.root, id, grand.id, pidx + 1) } };
 }
 
 export function indent(s: EditorState, id: string): Patch {
@@ -484,7 +508,7 @@ export function indent(s: EditorState, id: string): Patch {
 	const idx = parent.children.findIndex((c) => c.id === id);
 	const prev = parent.children[idx - 1];
 	if (!prev || !isContainer(prev)) return {};
-	return { monitor: { ...s.monitor, root: moveNode(s.monitor.root, id, prev.id) } };
+	return { monitor: { ...s.monitor, root: moveTo(s.monitor.root, id, prev.id) } };
 }
 
 export function patchContainerOp(s: EditorState, id: string, patch: Partial<Container>): Patch {

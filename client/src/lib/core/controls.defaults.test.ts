@@ -85,6 +85,7 @@ describe('per-control gating predicates (when / hintWhen / hint)', () => {
 		expect(w({ ...baseCtx, menuOpen: true })).toBe(true);
 		expect(w({ ...studioCtx, hasSelection: true })).toBe(true);
 		expect(w({ ...baseCtx, hasSelection: true })).toBe(false); // selection alone, outside the studio
+		expect(w({ ...studioCtx, inPanel: true })).toBe(true);
 		expect(w(baseCtx)).toBe(false);
 	});
 

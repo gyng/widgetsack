@@ -88,7 +88,7 @@ const VALIGN_PLACE: Record<AlignV, string> = {
 	fill: 'stretch'
 };
 
-function isFr(b: Length | undefined): b is { fr: number } {
+export function isFr(b: Length | undefined): b is { fr: number } {
 	return typeof b === 'object' && b !== null && 'fr' in b;
 }
 
@@ -148,6 +148,11 @@ export function itemStyle(node: LayoutNode, parentKind: Container['kind']): Styl
 		s.flexGrow = 0;
 		s.flexShrink = 0;
 		s.flexBasis = `${Math.max(0, basis)}px`;
+		// A pair made by dropping holds that size, also with a meter in it that would take any.
+		if (isContainer(node) && node.pair) {
+			s.minWidth = 0;
+			s.minHeight = 0;
+		}
 	} else if (
 		basis === 'content' &&
 		isLeaf(node) &&

@@ -11,7 +11,8 @@ import {
 	leaf,
 	type Library,
 	type MonitorLayout,
-	type WidgetInstance
+	type WidgetInstance,
+	group
 } from '../../core/layoutTree';
 import { createWidget } from '../../core/widget';
 
@@ -874,4 +875,24 @@ describe('saved definition snapshots', () => {
 		expect(result.current.state.monitor).toBe(desktop);
 		expect(result.current.state.savedBaseline?.monitor).toBe(desktop);
 	});
+});
+
+it('opens a group at the size it is shown, in whole pixels, without saving', () => {
+	const { result } = renderHook(() => useEditorModel(true, []));
+	const text = leaf(createWidget('text', 't'));
+	const box = leaf(group('g', { w: 100, h: 50 }, text));
+	const monitor = { root: container('root', 'col', []), floating: [box] };
+	act(() => result.current.dispatch({ type: 'load', patch: { monitor } }));
+	const { saveSeq } = result.current.state;
+	const solved = new Map([['g', { x: 10.4, y: 20.6, w: 120.5, h: 60.2 }]]);
+	const bounds = { x: 0, y: 0, w: 1000, h: 800 };
+	act(() => result.current.handleOp({ op: 'openPanel', id: 'g', part: 't' }, { solved, bounds }));
+	expect(result.current.state).toMatchObject({
+		mode: { kind: 'panel', rect: { x: 10, y: 21, w: 121, h: 60 } },
+		selectedId: 't',
+		saveSeq
+	});
+	act(() => result.current.dispatch({ type: 'endDefEdit' }));
+	act(() => result.current.handleOp({ op: 'openPanel', id: 'g' }));
+	expect(result.current.state.mode).toMatchObject({ rect: { x: 0, y: 0, w: 320, h: 200 } });
 });

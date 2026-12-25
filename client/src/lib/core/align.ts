@@ -61,6 +61,115 @@ export function snapRectToPeers(rect: Rect, peers: Rect[], threshold: number): S
 	return { rect: { x, y, w, h }, guideXs, guideYs };
 }
 
+/** Something to place a floating widget beside. */
+export type Neighbour = { rect: Rect; name: string };
+export type Beside = {
+	side: 'below' | 'above' | 'right of' | 'left of';
+	name: string;
+	gap: number;
+};
+export type Placement = SnapResult & { beside: Beside | null };
+
+const DEFAULT_GAP = 24;
+/** Further apart than this, two widgets are not a pair with a gap. */
+const WIDEST_GAP = 64;
+const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 && b0 < a1;
+
+/** The gap most often left between neighbours, or a default where there are none. */
+export function usualGap(rects: readonly Rect[]): number {
+	const seen = new Map<number, number>();
+	const note = (gaps: number[]) => {
+		const near = Math.round(Math.min(...gaps.filter((gap) => gap >= 0)));
+		if (near <= WIDEST_GAP) seen.set(near, (seen.get(near) ?? 0) + 1);
+	};
+	for (const a of rects) {
+		const others = rects.filter((b) => b !== a);
+		note(others.filter((b) => overlap(a.x, a.x + a.w, b.x, b.x + b.w)).map((b) => b.y - a.y - a.h));
+		note(others.filter((b) => overlap(a.y, a.y + a.h, b.y, b.y + b.h)).map((b) => b.x - a.x - a.w));
+	}
+	const [most] = [...seen].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+	return most ? most[0] : DEFAULT_GAP;
+}
+
+/**
+ * Place `rect` near its neighbours: `gap` away from the one it is dragged up against, even when it
+ * overlaps that one a little, and otherwise lined up with the edges and centres of `frame` and all of
+ * them.
+ */
+export function snapPlacement(
+	rect: Rect,
+	neighbours: readonly Neighbour[],
+	frame: Rect,
+	gap: number,
+	threshold: number
+): Placement {
+	const to = gap + 2 * threshold;
+	type Hit = Beside & { at: number; guide: number; off: number };
+	let down: Hit | null = null;
+	let across: Hit | null = null;
+	// A little over a neighbour is a miss; half over it, or inside it, is meant.
+	const nearer = (
+		best: Hit | null,
+		distance: number,
+		size: number,
+		hit: Omit<Hit, 'off' | 'gap'>
+	) => {
+		const from = -Math.min(4 * threshold, size / 2);
+		const off = Math.abs(distance - gap);
+		if (distance < from || distance > to || (best && best.off <= off)) return best;
+		return { ...hit, gap, off };
+	};
+	const { x, y, w, h } = rect;
+	for (const { rect: p, name } of neighbours) {
+		if (x >= p.x && y >= p.y && x + w <= p.x + p.w && y + h <= p.y + p.h) continue;
+		if (overlap(x, x + w, p.x, p.x + p.w)) {
+			const bottom = p.y + p.h;
+			down = nearer(down, y - bottom, h, { side: 'below', name, at: bottom + gap, guide: bottom });
+			down = nearer(down, p.y - y - h, h, { side: 'above', name, at: p.y - gap - h, guide: p.y });
+		}
+		if (overlap(y, y + h, p.y, p.y + p.h)) {
+			const right = p.x + p.w;
+			across = nearer(across, x - right, w, {
+				side: 'right of',
+				name,
+				at: right + gap,
+				guide: right
+			});
+			across = nearer(across, p.x - x - w, w, {
+				side: 'left of',
+				name,
+				at: p.x - gap - w,
+				guide: p.x
+			});
+		}
+	}
+	// Overlapping a corner is close both ways: only the shorter way out is meant.
+	if (down && across && overlapsAny(rect, neighbours)) {
+		if (down.off <= across.off) across = null;
+		else down = null;
+	}
+	const lands = { x: across?.at ?? x, y: down?.at ?? y, w, h };
+	// Between two that are too close for a gap on both sides, it goes where it is put.
+	if (neighbours.some((n) => overlapsAny(lands, [n]) && !overlapsAny(rect, [n]))) {
+		down = null;
+		across = null;
+	}
+	const lined = snapRectToPeers(rect, [frame, ...neighbours.map((n) => n.rect)], threshold);
+	const hit = down ?? across;
+	return {
+		rect: { x: across?.at ?? lined.rect.x, y: down?.at ?? lined.rect.y, w, h },
+		guideXs: across ? [across.guide] : lined.guideXs,
+		guideYs: down ? [down.guide] : lined.guideYs,
+		beside: hit && { side: hit.side, name: hit.name, gap }
+	};
+}
+
+function overlapsAny({ x, y, w, h }: Rect, neighbours: readonly Neighbour[]): boolean {
+	return neighbours.some(
+		({ rect: p }) => overlap(x, x + w, p.x, p.x + p.w) && overlap(y, y + h, p.y, p.y + p.h)
+	);
+}
+
 /**
  * Snap only the edges a resize handle moves, so the opposite edges stay where they are. An edge never
  * snaps to within `min` px of the edge across from it.

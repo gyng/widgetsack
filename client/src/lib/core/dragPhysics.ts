@@ -47,7 +47,8 @@ export function makeRoom(
 	room: number
 ): Map<string, { x: number; y: number }> {
 	const moves = new Map<string, { x: number; y: number }>();
-	const parent = drop && !drop.merge && !drop.into ? findNode(root, drop.parentId) : null;
+	const parent =
+		drop && !drop.merge && !drop.into && !drop.beside ? findNode(root, drop.parentId) : null;
 	// A grid's cells are fixed: there is no gap to open.
 	if (!drop || !parent || !isContainer(parent) || parent.kind === 'grid') return moves;
 	parent.children

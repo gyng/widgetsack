@@ -46,6 +46,8 @@ type Props = {
 	/** The selected floating widgets, which two or more can be lined up. */
 	floatingIds: string[];
 	developer: boolean;
+	/** A group is open already: those in it can't be. */
+	nested?: boolean;
 	onOp: (op: LayoutOp) => void;
 	onAdd: () => void;
 	/** Everything under the pointer. One entry or none shows no list. */
@@ -109,7 +111,9 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 
 	const forGroup = (group: Group) => (
 		<>
-			{group.def && opItem('Edit custom widget…', { op: 'editDef', defId: group.def })}
+			{group.def
+				? opItem('Edit custom widget…', { op: 'editDef', defId: group.def })
+				: !props.nested && opItem('Edit parts', { op: 'openPanel', id })}
 			{group.def
 				? opItem(
 						'Unlink',

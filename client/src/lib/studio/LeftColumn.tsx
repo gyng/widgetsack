@@ -96,7 +96,7 @@ function list(props: Props): ReactNode {
 			showIds={props.developer}
 			header={
 				<>
-					<Head title={widget ? 'Edit widget' : 'Widgets'}>
+					<Head title={editingDefId ? 'Edit widget' : widget ? 'Parts' : 'Widgets'}>
 						<Action aria-label="Add widget" onClick={props.onAdd}>
 							Add
 						</Action>

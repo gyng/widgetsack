@@ -61,6 +61,7 @@ type Props = {
 	}) => void;
 	// Report hover enter/leave (selectId) so an editor can cross-highlight the Outline row.
 	onHover?: (id: string | null) => void;
+	onOpen?: (id: string, part?: string) => void;
 	// Whether to swallow this context menu: it follows a right-button drag. Armed by the editor, as
 	// Chromium fires it on whatever is under the pointer, which may not be this widget.
 	suppressContextMenu?: () => boolean;
@@ -92,6 +93,7 @@ function WidgetHost({
 	onContextMenu,
 	onControl,
 	onHover,
+	onOpen,
 	onSuppressContextMenu,
 	suppressContextMenu
 }: Props) {
@@ -213,7 +215,8 @@ function WidgetHost({
 	const handleOverlayKey = (e: ReactKeyboardEvent) => {
 		if (e.key !== 'Enter' && e.key !== ' ') return;
 		e.preventDefault();
-		onSelect?.(selectionRequest(selectId, e));
+		if (e.key === 'Enter' && groupId && selected && !multi && onOpen) onOpen(groupId);
+		else onSelect?.(selectionRequest(selectId, e));
 	};
 
 	const cls = ['widget'];
@@ -308,6 +311,12 @@ function WidgetHost({
 						className="drag-overlay"
 						aria-label={`Move ${instance.type} widget`}
 						{...bind('move')}
+						// Docked: the group this is part of, which has no frame of its own there.
+						onDoubleClick={
+							groupId
+								? () => onOpen?.(groupId, domId?.slice(groupId.length + 1).split('/')[0])
+								: undefined
+						}
 						onKeyDown={handleOverlayKey}
 					/>
 					{movable &&

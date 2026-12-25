@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import GroupFrame from './GroupFrame';
+import GroupFrame, { partAt } from './GroupFrame';
 
 // happy-dom doesn't implement pointer capture; stub it so begin()'s setPointerCapture won't throw.
 beforeAll(() => {
@@ -185,4 +185,42 @@ it('finishes an interrupted group drag once and clears its active state', () => 
 	fireEvent.lostPointerCapture(target, { pointerId: 1 });
 	expect(onCancel).toHaveBeenCalledExactlyOnceWith({ commit: true });
 	expect(box(container).classList.contains('active')).toBe(false);
+});
+
+describe('opening a group', () => {
+	it('is a double-click, with the part under the pointer, or Enter once it is selected', () => {
+		const onOpen = vi.fn();
+		const onSelect = vi.fn();
+		const frame = (selected: boolean) => (
+			<GroupFrame
+				id="grp-1"
+				rect={rect}
+				editMode
+				selected={selected}
+				onOpen={onOpen}
+				onSelect={onSelect}
+			>
+				<div data-id="grp-1/box/clock">
+					<b>08:00</b>
+				</div>
+			</GroupFrame>
+		);
+		const { container, getByText, rerender } = render(frame(false));
+		document.elementsFromPoint = () => [overlay(container), getByText('08:00')];
+		fireEvent.doubleClick(overlay(container));
+		expect(onOpen).toHaveBeenLastCalledWith('grp-1', 'box');
+		fireEvent.keyDown(overlay(container), { key: 'Enter' });
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(onSelect).toHaveBeenCalledTimes(1);
+		rerender(frame(true));
+		fireEvent.keyDown(overlay(container), { key: 'Enter' });
+		expect(onOpen).toHaveBeenLastCalledWith('grp-1');
+		fireEvent.keyDown(overlay(container), { key: ' ' });
+		expect(onSelect).toHaveBeenCalledTimes(2);
+	});
+
+	it('knows no part where there is none', () => {
+		const loose = document.createElement('i');
+		expect(partAt([loose], 'grp-1')).toBeUndefined();
+	});
 });

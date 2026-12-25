@@ -90,6 +90,20 @@ describe('foldOpenDef', () => {
 		expect(dispatch).toHaveBeenCalledWith({ type: 'endDefEdit' });
 	});
 
+	it('closes an open group the same way', () => {
+		const desktop = emptyMonitor();
+		const history = { undoStack: [], redoStack: [], lastSnap: null };
+		const rect = { x: 0, y: 0, w: 1, h: 1 };
+		const stateRef = {
+			current: makeState(desktop, {
+				mode: { kind: 'panel', id: 'g', name: 'G', rect, desktop, baseline: desktop, history }
+			})
+		};
+		const { result, dispatch } = setup({ stateRef });
+		act(() => result.current.foldOpenDef());
+		expect(dispatch).toHaveBeenCalledWith({ type: 'endDefEdit' });
+	});
+
 	it('preview wins over an open def edit (only endPreview fires)', () => {
 		const { result, dispatch } = setup({ previewing: true, editingDefId: 'd1' });
 		act(() => result.current.foldOpenDef());

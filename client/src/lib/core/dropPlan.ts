@@ -11,6 +11,9 @@ export type DragKeys = {
 	free?: boolean;
 	/** Shift: share an occupied grid cell and not push its widget along. */
 	share?: boolean;
+	/** How far something already in the layout has been dragged. */
+	dx?: number;
+	dy?: number;
 };
 
 export type DropPlan = {
@@ -21,7 +24,7 @@ export type DropPlan = {
 	/** A line between two neighbours, or the area it fills. At most one is set. */
 	line: Rect | null;
 	area: Rect | null;
-	/** "Row, before GPU". Null while it floats. */
+	/** "In row, left of GPU". Null while it floats. */
 	label: string | null;
 	/** The keys that would change this drop. */
 	keys: ('free' | 'share')[];
@@ -36,6 +39,11 @@ const FLOATS: DropPlan = {
 	keys: []
 };
 const LINE = 2;
+const SIDES = {
+	col: ['above', 'below'],
+	row: ['left of', 'right of'],
+	grid: ['before', 'after']
+} as const;
 
 function mark(
 	parent: Container,
@@ -69,10 +77,11 @@ export function planDrop(
 	solved: Map<string, Rect>,
 	point: { x: number; y: number },
 	dragging: string,
-	{ free = false, share = false }: DragKeys = {}
+	{ free = false, share = false, dx, dy }: DragKeys = {}
 ): DropPlan {
 	if (free) return FLOATS;
-	const drop = dropTarget(mon.root, solved, point, dragging, share);
+	const moved = dx === undefined || dy === undefined ? undefined : { dx, dy };
+	const drop = dropTarget(mon.root, solved, point, dragging, share, moved);
 	const own = solved.get(dragging);
 	const from = findParent(mon.root, dragging);
 	const stays: DropPlan = {
@@ -109,24 +118,37 @@ export function planDrop(
 		};
 	}
 
+	// Shift helps only over a cell that holds one bare widget.
+	const canShare = !share && !!dropTarget(mon.root, solved, point, dragging, true)?.merge;
+	const keys: DropPlan['keys'] = canShare ? ['free', 'share'] : ['free'];
+	if (drop.beside) {
+		const { id, side } = drop.beside;
+		const r = solved.get(id)!;
+		const across = side === 'left' || side === 'right';
+		const line = across
+			? { x: (side === 'left' ? r.x : r.x + r.w) - LINE / 2, y: r.y, w: LINE, h: r.h }
+			: { x: r.x, y: (side === 'above' ? r.y : r.y + r.h) - LINE / 2, w: r.w, h: LINE };
+		const words = across ? `Side by side, ${side} of` : `Stacked, ${side}`;
+		const label = `${words} ${nodeName(findNode(mon.root, id)!)}`;
+		return { drop, stays: false, line, area: null, label, keys };
+	}
+
 	if (from?.id === parent.id && from.children.findIndex((c) => c.id === dragging) === drop.index)
 		return stays;
 	const siblings = parent.children.filter((child) => child.id !== dragging);
 	const next = siblings[drop.index];
 	const last = siblings[drop.index - 1];
+	const [before, after] = SIDES[parent.kind];
 	const label = next
-		? `${kind}, before ${nodeName(next)}`
+		? `In ${kind.toLowerCase()}, ${before} ${nodeName(next)}`
 		: last
-			? `${kind}, after ${nodeName(last)}`
+			? `In ${kind.toLowerCase()}, ${after} ${nodeName(last)}`
 			: `Into this ${kind.toLowerCase()}`;
-	// Shift helps only over a cell that holds one bare widget.
-	const shared = dropTarget(mon.root, solved, point, dragging, true);
-	const canShare = !share && !!shared?.merge;
 	return {
 		drop,
 		stays: false,
 		...mark(parent, drop.index, solved, dragging),
 		label,
-		keys: canShare ? ['free', 'share'] : ['free']
+		keys
 	};
 }

@@ -72,6 +72,7 @@ export type LayoutOp =
 	| { op: 'deleteDef'; defId: string } // remove a library def if unused (6d)
 	| { op: 'addDefParam'; defId: string; key: string; target?: string } // declare a param (6c)
 	| { op: 'editDef'; defId: string } // enter the scoped def editor (6b)
+	| { op: 'openPanel'; id: string; part?: string } // edit the parts of a group that is no linked copy
 	| { op: 'endDefEdit' } // leave the def editor, saving back (6b)
 	| { op: 'setDefSize'; defId: string; w: number; h: number } // resize a def's box (6b)
 	| { op: 'patchGroup'; id: string; patch: Partial<Group> } // group name / params / css

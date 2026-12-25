@@ -270,7 +270,6 @@
 
 .canvas .drag-hint {
 	position: absolute;
-	transform: translate(16px, 20px);
 	padding: 4px 8px;
 	font: 14px/20px var(--ui-font);
 	font-variant-numeric: tabular-nums;

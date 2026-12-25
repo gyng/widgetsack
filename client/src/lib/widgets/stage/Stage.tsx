@@ -40,6 +40,8 @@ export type StageEditing = {
 	callbacks: Required<DragCallbacks> & {
 		onContextMenu: (e: { id: string; x: number; y: number }) => void;
 		onHover: (id: string | null) => void;
+		/** Double-clicked, with the part of it that is under the pointer. */
+		onOpen?: (id: string, part?: string) => void;
 		suppressContextMenu: () => boolean;
 	};
 	/** Alignment guides and where a drag would land. */
@@ -59,6 +61,8 @@ type Props = {
 	view?: CSSProperties;
 	/** The box the flow tree fills. Absent for the whole world. */
 	frame?: Rect;
+	/** The group whose parts these are, for its own CSS and colors. */
+	frameId?: string;
 	editing?: StageEditing | null;
 	/** Show the widgets without letting them act: a template preview. */
 	inert?: boolean;
@@ -71,6 +75,12 @@ type Props = {
 };
 
 const place = (r: Rect): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
+/** A line keeps its middle and is as thin at every zoom. */
+const thin = ({ x, y, w, h }: Rect, scale: number): Rect => {
+	const d = Math.min(w, h);
+	const by = d / scale;
+	return w < h ? { x: x + (d - by) / 2, y, w: by, h } : { x, y: y + (d - by) / 2, w, h: by };
+};
 const control = (action: Parameters<typeof controlWidget>[0]) => void controlWidget(action);
 
 function Stage({
@@ -83,6 +93,7 @@ function Stage({
 	worldRef,
 	view,
 	frame,
+	frameId,
 	editing,
 	inert = false,
 	solid = false,
@@ -215,6 +226,8 @@ function Stage({
 				    rects have a stable origin (monitor-local, for click-through). */}
 				<div
 					className="flow-frame"
+					data-id={frameId}
+					data-group={frameId && ''}
 					style={{ position: 'absolute', ...(frame ? place(frame) : { inset: 0 }) }}
 				>
 					<FlowNode
@@ -233,7 +246,7 @@ function Stage({
 				{guideYs.map((y) => (
 					<div key={`h${y}`} className="guide h" style={{ top: y }} />
 				))}
-				{line && <div className="dropbar" style={place(line)} />}
+				{line && <div className="dropbar" style={place(thin(line, editing!.scale))} />}
 				{area && <div className="dropzone" style={place(area)} />}
 			</div>
 		</ErrorBoundary>

@@ -259,6 +259,23 @@ describe('mergeOverrides', () => {
 	const save = ctrl({ id: 'save', triggers: [{ type: 'key', key: 's', ctrl: true }] });
 	const del = ctrl({ id: 'del', triggers: [{ type: 'key', key: 'delete' }] });
 
+	it('lets a shortcut the user set win from a default on the same keys', () => {
+		const key: Trigger = { type: 'key', key: 'd', ctrl: true };
+		const control = (id: string, triggers: Trigger[]): Control => ({
+			id,
+			scope: 'studio',
+			group: 'selection',
+			label: id,
+			triggers
+		});
+		const all = [control('duplicate', [key]), control('delete', [])];
+		const chord = { key: 'd', code: 'KeyD', ctrl: true, shift: false, alt: false, meta: false };
+		const pressed = (overrides: Parameters<typeof mergeOverrides>[1]) =>
+			matchKeyChord(chord, mergeOverrides(all, overrides), {} as ControlContext)?.id;
+		expect(pressed({})).toBe('duplicate');
+		expect(pressed({ delete: { triggers: [key] } })).toBe('delete');
+	});
+
 	it('replaces triggers, drops disabled, ignores unknown ids', () => {
 		const merged = mergeOverrides([save, del], {
 			save: { triggers: [{ type: 'key', key: 's', ctrl: true, shift: true }] },

@@ -721,7 +721,21 @@ export function instantiateTemplate(t: Template, options?: Record<string, string
  * invariant). Pure (modulo Math.random for the ids). */
 export function freshIds(node: LayoutNode): LayoutNode {
 	if (isContainer(node)) {
-		return { ...node, id: `${node.kind}-${rand()}`, children: node.children.map(freshIds) };
+		const children = node.children.map(freshIds);
+		const { pair } = node;
+		return {
+			...node,
+			id: `${node.kind}-${rand()}`,
+			children,
+			...(pair && {
+				pair: Object.fromEntries(
+					children.flatMap(({ id }, i) => {
+						const was = node.children[i].id;
+						return was in pair ? [[id, pair[was]] as const] : [];
+					})
+				)
+			})
+		};
 	}
 	// A group's inline child is remapped too: instances share it, so ungrouping must not repeat ids.
 	const unit = isGroup(node.unit)

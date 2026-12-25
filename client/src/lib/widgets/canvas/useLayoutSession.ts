@@ -1,7 +1,7 @@
 // Studio's session on a layout: explicit Save, Cancel, switching monitors, changes from elsewhere, and
 // closing. Reading the file is useLayoutDocument; live previews of the draft are useLayoutDraft.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { definitionBaseline, editingDefinitionId } from '../../core/editorMode';
+import { monitorChanged } from '../../core/editorMode';
 import { disposalScope } from '../../core/disposalScope';
 import { emptyRoot } from '../../core/layoutTree';
 import {
@@ -38,17 +38,7 @@ export function useLayoutSession({
 	applyTheme,
 	onMonitorSwitch
 }: LayoutSessionOptions) {
-	const {
-		monitor,
-		library,
-		selectedTheme,
-		themeLock,
-		tokenOverrides,
-		savedBaseline,
-		pendingExtras
-	} = state;
-	const editingDefId = editingDefinitionId(state.mode);
-	const defEditBaseline = definitionBaseline(state.mode);
+	const { library, selectedTheme, themeLock, tokenOverrides, savedBaseline, pendingExtras } = state;
 	const file = useLayoutDocument({ state, myMonitor, dispatch, stateThemeRef, adoptTheme });
 	const { reloadLayout, loadRevision, stateRef, myMonitorRef } = file;
 	const {
@@ -64,10 +54,7 @@ export function useLayoutSession({
 	// dirty (item 2): immutable edits reassign these to new objects, so reference inequality = unsaved.
 	const dirty =
 		savedBaseline != null &&
-		((!editingDefId && monitor !== savedBaseline.monitor) ||
-			// While editing a def, `monitor` is the scoped tree; it's dirty once it diverges from the
-			// def-edit baseline (so Save / Ctrl+S work mid-def-edit, as in Svelte).
-			(editingDefId != null && defEditBaseline != null && monitor !== defEditBaseline) ||
+		(monitorChanged(state, savedBaseline.monitor) ||
 			library !== savedBaseline.library ||
 			selectedTheme !== savedBaseline.theme ||
 			themeLock !== savedBaseline.themeLock ||

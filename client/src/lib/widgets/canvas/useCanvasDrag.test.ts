@@ -42,7 +42,7 @@ const start = (): MonitorLayout => ({
 	]
 });
 
-function useDrag(selected: string[]) {
+function useDrag(selected: string[], docksOnly = false) {
 	const model = useEditorModel(true, []);
 	const { monitor } = model.state;
 	const live = useRef(monitor);
@@ -54,6 +54,7 @@ function useDrag(selected: string[]) {
 		solvedRef: useRef(solved),
 		selectedIdsRef: useRef(selected),
 		stage: { w: 1000, h: 800 },
+		docksOnly,
 		worldRef: useRef(null),
 		zoom: 1,
 		toWorld: (x, y) => ({ x, y }),
@@ -83,8 +84,8 @@ function useDrag(selected: string[]) {
 }
 
 let hook: { current: ReturnType<typeof useDrag> };
-const setup = (selected: string[] = []) => {
-	hook = renderHook(() => useDrag(selected)).result;
+const setup = (selected: string[] = [], docksOnly = false) => {
+	hook = renderHook(() => useDrag(selected, docksOnly)).result;
 	act(() => hook.current.model.dispatch({ type: 'load', patch: { monitor: start() } }));
 	act(() => hook.current.model.dispatch({ type: 'resetHistory' }));
 };
@@ -111,7 +112,7 @@ const flow = (id: string, x: number, y: number, keys = {}) => ({
 describe('something floating', () => {
 	it('moves live, lines up with others, and is one undo step', () => {
 		change('f', { x: 200, y: 600, w: 100, h: 40 });
-		expect(hook.current.hint).toMatchObject({ text: '200, 600', x: 700, y: 700 });
+		expect(hook.current.hint).toMatchObject({ text: 'Floating at 200, 600', x: 700, y: 700 });
 		change('f', { x: 27, y: 600, w: 100, h: 40 });
 		expect(rectOf('f')).toMatchObject({ x: 24, y: 600 });
 		expect(hook.current.guideXs).toEqual([24]);
@@ -134,11 +135,28 @@ describe('something floating', () => {
 
 	it('docks where the line shows', () => {
 		change('f', { x: 10, y: 30, w: 100, h: 40 }, at(50, 65));
-		expect(hook.current).toMatchObject({ hint: { text: 'Column, before B' } });
+		expect(hook.current).toMatchObject({ hint: { text: 'In column, above B' } });
 		expect(hook.current.line).not.toBeNull();
 		commit();
 		expect(ids('col')).toEqual(['A', 'f', 'B']);
 		expect(layout().floating.map((l) => l.id)).toEqual(['g', 'grp']);
+	});
+
+	it('leaves the usual gap to a neighbour, and says so', () => {
+		change('g', { x: 30, y: 375, w: 100, h: 40 });
+		expect(rectOf('g')).toMatchObject({ x: 24, y: 368 });
+		expect(hook.current.hint!.text).toBe('Floating, 24 px below f');
+		setup(['f', 'g']);
+		change('f', { x: 24, y: 128, w: 100, h: 40 });
+		expect(hook.current.hint!.text).toBe('2 widgets, 24 px below B');
+	});
+
+	it('docks beside a widget', () => {
+		change('f', { x: 150, y: 0, w: 100, h: 40 }, at(190, 20));
+		expect(hook.current.hint!.text).toBe('Side by side, right of A');
+		commit();
+		const pair = (layout().root.children[0] as Container).children[0] as Container;
+		expect(pair).toMatchObject({ kind: 'row', children: [{ id: 'A' }, { id: 'f' }] });
 	});
 
 	it('shares a cell with Shift', () => {
@@ -200,7 +218,7 @@ describe('something in the layout', () => {
 	};
 
 	it('reorders, stays, and shares a cell', () => {
-		expect(drop(flow('B', 50, 5))).toBe('Column, before A');
+		expect(drop(flow('B', 50, 5))).toBe('In column, above A');
 		expect(ids('col')).toEqual(['B', 'A']);
 		expect(undos()).toBe(1);
 		setup();
@@ -211,7 +229,7 @@ describe('something in the layout', () => {
 	});
 
 	it('floats where its ghost is, on the grid unless it is placed freely', () => {
-		expect(drop(flow('B', 700, 700))).toBe('Float at 304, 264');
+		expect(drop(flow('B', 700, 700))).toBe('Floating at 304, 264');
 		expect(rectOf('B')).toMatchObject({ x: 304, y: 264 });
 		drop(flow('A', 50, 5, { free: true }));
 		expect(rectOf('A')).toMatchObject({ x: 304, y: 203 });
@@ -240,7 +258,7 @@ describe('something new', () => {
 
 	it('shows the slot it takes, or the box it fills', () => {
 		expect(over(50, 65)).toMatchObject({
-			text: 'Column, before B',
+			text: 'In column, above B',
 			to: { parentId: 'col', index: 1 }
 		});
 		const free = over(800, 600);
@@ -248,4 +266,12 @@ describe('something new', () => {
 		expect(free.area).toMatchObject(size);
 		expect(over(801, 601, { free: true, share: false }).to).toEqual({ x: 751, y: 581, ...size });
 	});
+});
+
+it('floats nothing inside an open widget, and says what happens instead', () => {
+	setup([], true);
+	act(() => hook.current.onDragOver(flow('A', 700, 700)));
+	expect(hook.current.hint).toMatchObject({ text: 'Stays here', keys: [] });
+	act(() => hook.current.onNewOver({ w: 10, h: 10 }, 700, 700, NO_KEYS));
+	expect(hook.current).toMatchObject({ hint: { text: 'Added last' }, area: null, guideXs: [] });
 });

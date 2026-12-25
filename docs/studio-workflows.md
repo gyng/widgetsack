@@ -50,6 +50,21 @@ Rows marked *template* are working starting points. Select a template to add a s
 To look at a template without adding it, select **More**, then **Preview**.
 Items under **My widgets** add a copy that stays linked to the saved widget.
 
+## Arrange by dragging
+
+A widget is either **floating**, anywhere you like, or in a **column, row or grid**, which places it for you.
+The words beside the pointer say which it will be, and next to what.
+
+- **Floating:** drag a widget near another and it keeps the gap your other widgets have, or 24 px. It also lines up with their edges.
+- **In a column or row:** drop above or below a widget to change the order. Drop on its left or right side to put the two side by side.
+  Studio makes the row for you, and removes it when one widget is left.
+- Hold Alt (Option on a Mac) to place a widget freely, or Shift to share a grid cell. Press Escape to put it back.
+- **Arrow keys** move a floating widget a little, and one in a column, row or grid by one place.
+
+To change one part of a group, such as the clock in **Time and date**, double-click it. The group opens with that part selected.
+Select **Done**, or press Escape with nothing selected, to go back. **Undo** then reverses all of it in one step.
+Double-clicking a linked copy asks what to edit first, as in [Choose what an edit affects](#choose-what-an-edit-affects).
+
 ## Make your own widget
 
 1. Open **My widgets**.
@@ -108,7 +123,7 @@ To check again, open **Linked copies** and select **Refresh usage**.
 ## Arrange with a preview
 
 1. Select several items with Ctrl-click or Shift-click, or hold Shift and drag across them. You can also select one container.
-2. Select **Arrange** in the right column.
+2. Select **More** in the right column, then **Arrange…**.
 3. Choose a stack, a row, equal spacing, or **Fit to content**.
 4. Compare the **Before** and **After** diagrams.
 5. Select **Apply arrangement**.

@@ -745,3 +745,39 @@ it('preserves modifier selection through a pointer click and keyboard activation
 		}
 	}
 });
+
+it('opens the docked group it is part of on a double-click, and does nothing elsewhere', () => {
+	const onOpen = vi.fn();
+	const onSelect = vi.fn();
+	const instance = createWidget('text', 't');
+	const host = (groupId?: string, domId?: string, selected = false) => (
+		<WidgetHost
+			hub={createTelemetryHub()}
+			instance={instance}
+			editMode
+			flow
+			selected={selected}
+			onSelect={onSelect}
+			groupId={groupId}
+			domId={domId}
+			onOpen={onOpen}
+		/>
+	);
+	const { container, rerender } = render(host());
+	const press = () => fireEvent.doubleClick(container.querySelector('.drag-overlay')!);
+	press();
+	expect(onOpen).not.toHaveBeenCalled();
+	rerender(host('g', 'g/row/t'));
+	press();
+	expect(onOpen).toHaveBeenLastCalledWith('g', 'row');
+
+	// From the keyboard: Enter selects it, and once more opens it.
+	const enter = () =>
+		fireEvent.keyDown(container.querySelector('.drag-overlay')!, { key: 'Enter' });
+	enter();
+	expect(onSelect).toHaveBeenCalledTimes(1);
+	rerender(host('g', 'g/row/t', true));
+	enter();
+	expect(onOpen).toHaveBeenLastCalledWith('g');
+	expect(onSelect).toHaveBeenCalledTimes(1);
+});

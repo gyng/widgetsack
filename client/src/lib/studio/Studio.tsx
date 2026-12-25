@@ -4,12 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import '../widgets/windowSetup';
 import { toggleOverlayEdit } from '../bridge/editMode';
 import type { Effect } from '../core/effect';
-import { editedLibrary, desktopMonitor, previewDefinition } from '../core/editorMode';
+import {
+	editedLibrary,
+	desktopMonitor,
+	openPanel,
+	previewDefinition,
+	styledMonitor
+} from '../core/editorMode';
 import { drawSize, effectScale } from '../core/gpuLimits';
 import { DEFAULT_MONITOR, type Rect } from '../core/layout';
 import { isGroup, isLeaf, monitorHasWidgets, type Leaf } from '../core/layoutTree';
 import { collectContainerRects } from '../core/solve';
-import { starterWidgets } from '../core/starterPack';
+import { firstWidgets } from '../widgets/canvas/install';
 import { createTelemetryHub } from '../core/telemetry';
 import { copyToClipboard, monitorParam } from '../overlay';
 import StyleLayer from '../widgets/StyleLayer';
@@ -99,7 +105,7 @@ export default function Studio() {
 		() => monitorParam() ?? readStudioMonitor() ?? DEFAULT_MONITOR
 	);
 	const [monitors, setMonitors] = useState<MonitorOption[]>([]);
-	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : starterWidgets()), []);
+	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : firstWidgets()), []);
 	const readSensor = useCallback((id: string) => hub.sensor(id).getSnapshot().value, [hub]);
 	const { state, ...ops } = useEditorModel(true, seed, readSensor);
 	const { dispatch, commitOp } = ops;
@@ -147,14 +153,16 @@ export default function Studio() {
 	const preview = previewDefinition(state.mode);
 	const openDefId = state.mode.kind === 'definition' ? state.mode.defId : null;
 	const openDef = preview ?? library?.defs.find((d) => d.id === openDefId) ?? null;
-	const designing = openDef !== null;
+	const panel = openPanel(state.mode);
+	const opened = openDef ?? (panel && { name: panel.name, size: panel.rect });
+	const designing = opened !== null;
 	const previewing = preview !== null;
 	const current = monitors.find((m) => m.key === monitorKey);
 	const monitorSize = useMemo(
 		() => (current ? { w: current.w, h: current.h } : { w: 1920, h: 1080 }),
 		[current]
 	);
-	const { w, h } = openDef?.size ?? monitorSize;
+	const { w, h } = opened?.size ?? monitorSize;
 	const size = useMemo(() => ({ w, h }), [w, h]);
 	const workArea = useMemo((): Rect => ({ x: 0, y: 0, w, h }), [w, h]);
 	const nav = useStudioNav(designing);
@@ -167,7 +175,7 @@ export default function Studio() {
 	const { fit, fitRect, ...camera } = useZoomFit({
 		studio: true,
 		// Fits again when a custom widget opens or closes.
-		myMonitor: designing ? `def:${openDefId}` : monitorKey,
+		myMonitor: designing ? `def:${panel?.id ?? openDefId}` : monitorKey,
 		monSize: size,
 		stageW,
 		stageH,
@@ -202,8 +210,9 @@ export default function Studio() {
 	useEffect(() => {
 		if (!themeEditorOpen) setEffectDraft(null);
 	}, [themeEditorOpen]);
+	const styled = useMemo(() => styledMonitor(state.mode, monitor), [state.mode, monitor]);
 	const look = useStageLook({
-		monitor,
+		monitor: styled,
 		library,
 		selectedTheme,
 		themeCss: themes.themeCss,
@@ -310,7 +319,7 @@ export default function Studio() {
 	};
 	const navigate = (id: SectionId) => {
 		if (designing) {
-			const open = { previewing, dirty: defDirty, name: openDef.name };
+			const open = { previewing, dirty: defDirty, name: opened.name };
 			if (decideDesignerLeave(open, (question) => window.confirm(question)) === 'stay') return;
 			foldOpenDef();
 		}
@@ -356,8 +365,11 @@ export default function Studio() {
 			? `preview:${preview.name}`
 			: openDef
 				? `widget:${openDef.name}`
-				: `monitor:${monitorKey}`,
+				: panel
+					? `group:${panel.name}`
+					: `monitor:${monitorKey}`,
 		editing: (openDef && openDefId) || undefined,
+		docksOnly: !!openDef || !!panel,
 		previewing,
 		dirty: session.dirty,
 		hub,
@@ -452,6 +464,7 @@ export default function Studio() {
 					worldRef={worldRef}
 					view={view}
 					frame={workArea}
+					frameId={panel?.id}
 					editing={editor.editing}
 					inert={previewing}
 					solid
@@ -523,6 +536,18 @@ export default function Studio() {
 								</Action>
 							</DefBanner>
 						)}
+						{panel && (
+							<DefBanner doing="Editing" name={panel.name} size={size}>
+								<Action
+									onClick={() => {
+										foldOpenDef();
+										setSection('layouts');
+									}}
+								>
+									Done
+								</Action>
+							</DefBanner>
+						)}
 						{openDefId && (
 							<DefBanner
 								doing="Editing"
@@ -563,7 +588,7 @@ export default function Studio() {
 								state={state}
 								dispatch={dispatch}
 								editor={editor}
-								widget={openDef && { name: openDef.name, previewing }}
+								widget={opened && { name: opened.name, previewing }}
 								developer={developer}
 								onAdd={openCatalog}
 								onEditWidget={setSharedEdit}
@@ -613,7 +638,7 @@ export default function Studio() {
 								onDelete={editor.deleteSelected}
 								onAdd={openCatalog}
 								studio={{
-									editingName: openDef?.name ?? null,
+									editingName: opened?.name ?? null,
 									usage,
 									devices,
 									onEditDefinition: setSharedEdit,
@@ -629,6 +654,7 @@ export default function Studio() {
 							monitor={monitor}
 							floatingIds={editor.floatingIds}
 							developer={developer}
+							nested={state.mode.kind !== 'layout'}
 							onOp={handleOp}
 							onAdd={openCatalog}
 							stack={

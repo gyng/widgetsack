@@ -83,6 +83,15 @@ describe('containerStyle', () => {
 });
 
 describe('itemStyle (sizing)', () => {
+	it('holds a pair made by dropping to its size, but not another container', () => {
+		const row = { ...container('r', 'row', [leaf(prim('a'))]), basis: 120 };
+		expect(itemStyle({ ...row, pair: { a: null } }, 'col')).toMatchObject({
+			flexBasis: '120px',
+			minHeight: 0
+		});
+		expect(itemStyle(row, 'col').minHeight).toBeUndefined();
+	});
+
 	it('basis {fr} → grow proportionally from a 0 basis (can shrink past content)', () => {
 		const s = itemStyle({ ...leaf(prim('A'), { fr: 2 }) }, 'row');
 		expect(s).toMatchObject({

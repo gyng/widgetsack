@@ -382,14 +382,15 @@ const showsSensor = (type: string) => (getMeta(type)?.binds ?? 'scalar') !== 'no
 
 /** Apply a checked batch to a copy of `monitor`. Every edit is tried so that all problems are reported
  * at once; the caller keeps the result only when `errors` is empty. `editing` is the saved widget being
- * edited, if any: it has no free placement and must not contain itself. */
+ * edited, if any: it must not contain itself. With `docksOnly` nothing has a free placement. */
 export function applyStudioOps(
 	monitor: MonitorLayout,
 	ops: StudioOp[],
 	makeId: (type: string) => string,
 	library?: Library,
 	read?: ReadSensor,
-	editing?: string
+	editing?: string,
+	docksOnly = !!editing
 ): StudioOpsResult {
 	let current = monitor;
 	const result: StudioOpsResult = { monitor, applied: 0, addedIds: [], refs: {}, errors: [] };
@@ -700,8 +701,10 @@ export function applyStudioOps(
 			return null;
 		};
 
-		if (editing && (op.op === 'place' || (op.op === 'insert' && op.rect)))
-			return fail('a saved widget has no free placement; put this in one of its containers');
+		if (docksOnly && (op.op === 'place' || (op.op === 'insert' && op.rect)))
+			return fail(
+				'there is no free placement in a widget or group that is open; put this in one of its containers'
+			);
 
 		switch (op.op) {
 			case 'clear':

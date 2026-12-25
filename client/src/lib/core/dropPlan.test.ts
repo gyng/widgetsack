@@ -32,14 +32,29 @@ describe('a column', () => {
 			drop: { parentId: 'root', index: 1 },
 			line: box(0, 49, 100, 2),
 			area: null,
-			label: 'Column, before B',
+			label: 'In column, above B',
 			keys: ['free']
 		});
 		expect(plan(root, solved, [50, 5])).toMatchObject({ line: box(0, -1, 100, 2) });
 		expect(plan(root, solved, [50, 95])).toMatchObject({
 			line: box(0, 99, 100, 2),
-			label: 'Column, after B'
+			label: 'In column, below B'
 		});
+	});
+
+	it('puts it beside a widget at either side of it', () => {
+		expect(plan(root, solved, [95, 10])).toMatchObject({
+			drop: { beside: { id: 'A', side: 'right' } },
+			line: box(99, 0, 2, 40),
+			label: 'Side by side, right of A',
+			keys: ['free']
+		});
+		expect(plan(root, solved, [5, 70])).toMatchObject({
+			line: box(-1, 60, 2, 40),
+			label: 'Side by side, left of B'
+		});
+		const moved = { dx: 0, dy: 60 };
+		expect(plan(root, solved, [5, 70], 'A', moved)).toMatchObject({ stays: true });
 	});
 
 	it('changes nothing over its own slot, and floats with Alt or outside', () => {
@@ -67,9 +82,17 @@ it('draws an upright line in a row', () => {
 	// In the gap, past B's near half and before it.
 	expect(plan(root, solved, [90, 20])).toMatchObject({ drop: { parentId: 'row', index: 1 } });
 	expect(plan(root, solved, [5, 20]).line).toEqual(box(-1, 0, 2, 40));
+	expect(plan(root, solved, [40, 3])).toMatchObject({
+		line: box(0, -1, 80, 2),
+		label: 'Stacked, above A'
+	});
+	expect(plan(root, solved, [40, 38])).toMatchObject({
+		line: box(0, 39, 80, 2),
+		label: 'Stacked, below A'
+	});
 	expect(plan(root, solved, [175, 20])).toMatchObject({
 		line: box(179, 0, 2, 40),
-		label: 'Row, after B'
+		label: 'In row, right of B'
 	});
 });
 
@@ -114,7 +137,7 @@ describe('a grid', () => {
 	});
 
 	it('goes into a cell that already holds several, and calls it a cell', () => {
-		expect(plan(root, solved, [150, 5])).toMatchObject({ label: 'Cell, before C' });
+		expect(plan(root, solved, [150, 5])).toMatchObject({ label: 'In cell, above C' });
 		expect(plan(root, solved, [150, 90], 'C')).toMatchObject({ stays: true });
 		expect(plan(root, solved, [150, 70], 'new', { share: true })).toMatchObject({
 			drop: { parentId: 'cell', into: true },

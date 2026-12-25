@@ -265,7 +265,47 @@ export type Drop = {
 	index: number;
 	into?: boolean; // dropping INTO the parent container (highlight it), not beside a sibling
 	merge?: string; // a grid cell that's a bare leaf: wrap it + the dropped node into a shared cell
+	beside?: Beside; // across its parent's direction: wrap that leaf + the dropped node in a row or column
 };
+export type Beside = { id: string; side: 'left' | 'right' | 'above' | 'below' };
+
+/** How far a widget must be dragged across its column or row to be meant for another's side. */
+const SIDEWAYS = 24;
+/** How much of a widget, from either side, means "beside it". */
+const SIDE = 0.25;
+/** Which side of `r` across its parent's direction the point is on, or null for its middle. */
+function sideOf(
+	kind: Container['kind'],
+	r: Rect,
+	point: { x: number; y: number }
+): Beside['side'] | null {
+	if (kind === 'grid') return null;
+	const at = kind === 'col' ? (point.x - r.x) / r.w : (point.y - r.y) / r.h;
+	if (at < SIDE) return kind === 'col' ? 'left' : 'above';
+	if (at > 1 - SIDE) return kind === 'col' ? 'right' : 'below';
+	return null;
+}
+
+/** Move a node one place along its row or column, or one cell in its grid. The same root when there is
+ * no place that way. */
+export function stepNode(root: Container, id: string, dx: number, dy: number): Container {
+	const parent = findParent(root, id);
+	if (!parent) return root;
+	const across = Math.sign(dx);
+	const down = Math.sign(dy);
+	const from = parent.children.findIndex((child) => child.id === id);
+	let to = from + (parent.kind === 'col' ? down : across);
+	if (parent.kind === 'grid') {
+		const cols = parent.cols ?? 1;
+		const column = (from % cols) + across;
+		if (column < 0 || column >= cols) return root;
+		to = from + across + down * cols;
+	}
+	if (to === from || !parent.children[to]) return root;
+	const children = [...parent.children];
+	[children[from], children[to]] = [children[to], children[from]];
+	return updateNode(root, parent.id, () => ({ ...parent, children })) as Container;
+}
 
 /**
  * Dropping into an OCCUPIED grid cell's interior (the central region) targets that cell, so
@@ -322,14 +362,16 @@ function gridCellInteriorDrop(
  * parent + insertion index (already excluding the dragged node, so it feeds straight into
  * `moveNode`), or null when the point isn't over any flow leaf (the editor treats null as
  * "float"). Insertion side is the near half along the parent's main axis (col → y, else x).
- * Pure (Phase 5e).
+ * Near a leaf's other two sides it is `beside` that leaf. `moved` is how far a widget of this layout has
+ * been dragged. Pure (Phase 5e).
  */
 export function dropTarget(
 	root: Container,
 	solved: Map<string, Rect>,
 	point: { x: number; y: number },
 	draggingId: string,
-	intoCells = true
+	intoCells = true,
+	moved?: { dx: number; dy: number }
 ): Drop | null {
 	// Dropping into an occupied grid cell's interior wins over before/after a leaf (when enabled).
 	if (intoCells) {
@@ -345,7 +387,12 @@ export function dropTarget(
 		const after = parent.kind === 'col' ? point.y >= r.y + r.h / 2 : point.x >= r.x + r.w / 2;
 		const siblings = parent.children.filter((c) => c.id !== draggingId);
 		const ti = siblings.findIndex((c) => c.id === lf.id);
-		return { parentId: parent.id, index: ti + (after ? 1 : 0) };
+		const at = { parentId: parent.id, index: ti + (after ? 1 : 0) };
+		// Straight along a column reorders it, wherever the widget was picked up.
+		const strayed = parent.kind === 'col' ? moved?.dx : moved?.dy;
+		const side =
+			strayed === undefined || Math.abs(strayed) >= SIDEWAYS ? sideOf(parent.kind, r, point) : null;
+		return side ? { ...at, beside: { id: lf.id, side } } : at;
 	}
 	// Not over a leaf: fall into the DEEPEST non-root container the point is inside (e.g. an
 	// empty grid/row/col the user just added). The root is excluded so a

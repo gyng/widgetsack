@@ -1,10 +1,18 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { Rect } from '../../core/layout';
 import { isGroup, isLeaf, type Group, type Leaf, type MonitorLayout } from '../../core/layoutTree';
-import { findNode, flowLeaves, insertChild, moveNode, removeNode } from '../../core/layoutEdit';
+import { findNode, flowLeaves, removeNode } from '../../core/layoutEdit';
 import type { Solved } from '../../core/solve';
-import { boundsOf, snapRectToPeers, snapResizeToPeers } from '../../core/align';
+import {
+	boundsOf,
+	snapPlacement,
+	snapResizeToPeers,
+	usualGap,
+	type Neighbour,
+	type Placement
+} from '../../core/align';
 import { makeRoom } from '../../core/dragPhysics';
+import { nodeName } from '../../core/nodeName';
 import { planDrop, type DragKeys, type DropPlan } from '../../core/dropPlan';
 import { snap } from '../../core/geometry';
 import { dropPlacement } from './dropPlacement';
@@ -12,13 +20,19 @@ import { useSlide } from './dragMotion';
 import type { EditorState } from './types';
 import type { EditorModel } from './useEditorModel';
 import type { DragChange, FlowDrag } from './useWidgetDrag';
-import { wrapLeafWith, floatingLeafFrom, patchFloating, type NewAt } from './editorOps';
+import { floatingLeafFrom, patchFloating, placeAt, type NewAt } from './editorOps';
 
 // How near an edge must come to snap, in screen px, so it feels the same at every zoom.
 const SNAP = 6;
 // How far neighbours move aside for a drop, in screen px.
 const GAP = 6;
 const NEW = '__new__';
+
+/** Where a floating widget is, in words. */
+const floatsAt = ({ rect, beside }: Pick<Placement, 'rect' | 'beside'>) =>
+	beside
+		? `Floating, ${beside.gap} px ${beside.side} ${beside.name}`
+		: `Floating at ${Math.round(rect.x)}, ${Math.round(rect.y)}`;
 
 export type DragHint = { x: number; y: number; text: string; keys: DropPlan['keys'] };
 type Feedback = {
@@ -36,6 +50,8 @@ type Options = {
 	selectedIdsRef: RefObject<string[]>;
 	/** The monitor, or the custom widget being designed: its edges and centre are guides too. */
 	stage: { w: number; h: number };
+	/** A custom widget or panel is open: nothing floats in it. */
+	docksOnly: boolean;
 	/** Holds every widget's element, for the motion while dragging. */
 	worldRef: RefObject<HTMLElement | null>;
 	zoom: number;
@@ -53,6 +69,7 @@ export function useCanvasDrag({
 	monitorForDragRef,
 	selectedIdsRef,
 	stage,
+	docksOnly,
 	worldRef,
 	zoom,
 	toWorld,
@@ -81,18 +98,42 @@ export function useCanvasDrag({
 		(lf: Leaf): Rect => (isGroup(lf.unit) ? floatingGroupBox(lf) : lf.unit.rect),
 		[floatingGroupBox]
 	);
-	const peersWithout = useCallback(
-		(ids: readonly string[]): Rect[] => {
+	const neighbours = useCallback(
+		(without: readonly string[]): Neighbour[] => {
 			const mon = monitorForDragRef.current;
 			return [
-				{ x: 0, y: 0, w: stageW, h: stageH },
-				...mon.floating.filter((l) => !ids.includes(l.id)).map(boxOf),
-				...flowLeaves(mon.root).flatMap((l) => solvedRef.current.get(l.id) ?? [])
+				...mon.floating
+					.filter((l) => !without.includes(l.id))
+					.map((l) => ({ rect: boxOf(l), name: nodeName(l) })),
+				...flowLeaves(mon.root).flatMap((l) => {
+					const rect = solvedRef.current.get(l.id);
+					return rect ? { rect, name: nodeName(l) } : [];
+				})
 			];
 		},
-		[monitorForDragRef, solvedRef, boxOf, stageW, stageH]
+		[monitorForDragRef, solvedRef, boxOf]
 	);
 	const threshold = useCallback(() => SNAP * (toWorld(1, 0).x - toWorld(0, 0).x), [toWorld]);
+	const settle = useCallback(
+		(rect: Rect, without: readonly string[]): Placement => {
+			const near = neighbours(without);
+			const frame = { x: 0, y: 0, w: stageW, h: stageH };
+			// As between the other floating widgets, whatever the columns do.
+			const { floating } = monitorForDragRef.current;
+			const gap = usualGap(floating.filter((l) => !without.includes(l.id)).map(boxOf));
+			return snapPlacement(rect, near, frame, gap, threshold());
+		},
+		[neighbours, monitorForDragRef, boxOf, stageW, stageH, threshold]
+	);
+	/** Where nothing floats, what was dragged out of the layout stays, and what is new goes last. */
+	const inWords = useCallback(
+		(at: Pick<Placement, 'rect' | 'beside'>, inside: string) => (docksOnly ? inside : floatsAt(at)),
+		[docksOnly]
+	);
+	const keysFor = useCallback(
+		(keys: DropPlan['keys']) => (docksOnly ? keys.filter((key) => key !== 'free') : keys),
+		[docksOnly]
+	);
 	const plan = useCallback(
 		(id: string, x: number, y: number, keys: DragKeys) => {
 			const mon = monitorForDragRef.current;
@@ -118,8 +159,6 @@ export function useCanvasDrag({
 					...next,
 					hint: at ? { ...toCanvas(at.x, at.y), text, keys } : null
 				});
-			const position = (r: Rect) => `${Math.round(r.x)}, ${Math.round(r.y)}`;
-
 			const selected = selectedIdsRef.current;
 			if (!handle && selected.length > 1 && selected.includes(id)) {
 				const now = boxOf(lf);
@@ -127,26 +166,32 @@ export function useCanvasDrag({
 				let dy = rect.y - now.y;
 				const box = boundsOf(mon.floating.filter((l) => selected.includes(l.id)).map(boxOf))!;
 				let guides = {};
+				let beside: Placement['beside'] = null;
 				if (!free) {
-					const moved = { ...box, x: box.x + dx, y: box.y + dy };
-					const snapped = snapRectToPeers(moved, peersWithout(selected), threshold());
+					const snapped = settle({ ...box, x: box.x + dx, y: box.y + dy }, selected);
 					dx = snapped.rect.x - box.x;
 					dy = snapped.rect.y - box.y;
 					guides = { guideXs: snapped.guideXs, guideYs: snapped.guideYs };
+					beside = snapped.beside;
 				}
 				translateSelectedFloating(dx, dy);
-				show(guides, `${selected.length} widgets`);
+				const near = beside ? `, ${beside.gap} px ${beside.side} ${beside.name}` : '';
+				show(guides, `${selected.length} widgets${near}`);
 				return;
 			}
 
 			const next = !handle && at ? plan(id, at.x, at.y, at) : null;
 			pending.current = next?.drop ? { id, plan: next } : null;
-			const snapped =
+			const edges = () => [
+				{ x: 0, y: 0, w: stageW, h: stageH },
+				...neighbours([id]).map((n) => n.rect)
+			];
+			const snapped: Placement =
 				free || next?.drop
-					? { rect, guideXs: [], guideYs: [] }
+					? { rect, guideXs: [], guideYs: [], beside: null }
 					: handle
-						? snapResizeToPeers(rect, handle, peersWithout([id]), threshold())
-						: snapRectToPeers(rect, peersWithout([id]), threshold());
+						? { ...snapResizeToPeers(rect, handle, edges(), threshold()), beside: null }
+						: settle(rect, [id]);
 			// A floating group's position and size live in its config, not in a unit rect.
 			mutateNoSave((s) =>
 				isGroup(lf.unit)
@@ -160,14 +205,17 @@ export function useCanvasDrag({
 					{ guideXs, guideYs },
 					handle
 						? `${Math.round(snapped.rect.w)} × ${Math.round(snapped.rect.h)}`
-						: position(snapped.rect)
+						: floatsAt(snapped)
 				);
 		},
 		[
 			monitorForDragRef,
 			selectedIdsRef,
 			boxOf,
-			peersWithout,
+			neighbours,
+			settle,
+			stageW,
+			stageH,
 			threshold,
 			plan,
 			toCanvas,
@@ -184,10 +232,10 @@ export function useCanvasDrag({
 			const drop = landing?.plan.drop;
 			if (!lf || !drop) return {}; // it floats: save what the drag applied
 			const floating = s.monitor.floating.filter((l) => l.id !== lf.id);
-			const root = drop.merge
-				? wrapLeafWith(s.monitor.root, drop.merge, lf.id, lf)
-				: insertChild(s.monitor.root, drop.parentId, lf, drop.index);
-			return { monitor: { ...s.monitor, floating, root }, selectedId: lf.id };
+			return {
+				monitor: { ...s.monitor, floating, root: placeAt(s.monitor.root, drop, lf) },
+				selectedId: lf.id
+			};
 		});
 	}, [commitOp, clear]);
 
@@ -222,12 +270,12 @@ export function useCanvasDrag({
 				area: next.area,
 				hint: {
 					...toCanvas(e.x, e.y),
-					text: next.label ?? `Float at ${to.x}, ${to.y}`,
-					keys: next.keys
+					text: next.label ?? inWords({ rect: { ...to, w: 0, h: 0 }, beside: null }, 'Stays here'),
+					keys: keysFor(next.keys)
 				}
 			});
 		},
-		[plan, floatAt, toCanvas]
+		[plan, floatAt, toCanvas, inWords, keysFor]
 	);
 
 	const onDrop = useCallback(
@@ -241,17 +289,9 @@ export function useCanvasDrag({
 			commitOp((s) => {
 				const node = findNode(s.monitor.root, id);
 				if (!node) return { selectedId: id };
-				if (drop?.merge)
-					return {
-						monitor: { ...s.monitor, root: wrapLeafWith(s.monitor.root, drop.merge, id, node) },
-						selectedId: id
-					};
 				if (drop)
 					return {
-						monitor: {
-							...s.monitor,
-							root: moveNode(s.monitor.root, id, drop.parentId, drop.index)
-						},
+						monitor: { ...s.monitor, root: placeAt(s.monitor.root, drop, node) },
 						selectedId: id
 					};
 				if (!isLeaf(node)) return { selectedId: id };
@@ -272,31 +312,32 @@ export function useCanvasDrag({
 	const planNew = useCallback(
 		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys) => {
 			const next = plan(NEW, x, y, keys);
-			if (next.drop) return { to: next.drop as NewAt, next, rect: null, guides: {} };
+			if (next.drop) return { to: next.drop as NewAt, next, at: null };
 			const point = toWorld(x, y);
 			const placed = { ...dropPlacement(size, point.x, point.y, keys.free ? 1 : 8), ...size };
-			if (keys.free) return { to: placed as NewAt, next, rect: placed, guides: {} };
-			const { rect, guideXs, guideYs } = snapRectToPeers(placed, peersWithout([]), threshold());
-			return { to: rect as NewAt, next, rect, guides: { guideXs, guideYs } };
+			const at: Placement = keys.free
+				? { rect: placed, guideXs: [], guideYs: [], beside: null }
+				: settle(placed, []);
+			return { to: at.rect as NewAt, next, at };
 		},
-		[plan, toWorld, peersWithout, threshold]
+		[plan, toWorld, settle]
 	);
 	const onNewOver = useCallback(
 		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys) => {
-			const { next, rect, guides } = planNew(size, x, y, keys);
+			const { next, at } = planNew(size, x, y, keys);
 			setFeedback({
 				...NOTHING,
-				...guides,
+				...(at && !docksOnly && { guideXs: at.guideXs, guideYs: at.guideYs }),
 				line: next.line,
-				area: rect ?? next.area,
+				area: docksOnly ? next.area : (at?.rect ?? next.area),
 				hint: {
 					...toCanvas(x, y),
-					text: next.label ?? `${Math.round(rect!.x)}, ${Math.round(rect!.y)}`,
-					keys: next.keys
+					text: next.label ?? inWords(at!, 'Added last'),
+					keys: keysFor(next.keys)
 				}
 			});
 		},
-		[planNew, toCanvas]
+		[planNew, toCanvas, docksOnly, inWords, keysFor]
 	);
 	const newAt = useCallback(
 		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys): NewAt => {

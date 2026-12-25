@@ -3,11 +3,11 @@
 // operations on the editor model and hands the stage its `editing` props; what surrounds the stage is up
 // to its owner.
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
-import { definitionBaseline, editingDefinitionId } from '../../core/editorMode';
+import { definitionBaseline, editingDefinitionId, openPanel } from '../../core/editorMode';
 import type { ControlOverrides } from '../../core/controls';
 import type { Rect } from '../../core/layout';
-import { findNode, moveFloating, removeNode } from '../../core/layoutEdit';
-import { isContainer, type MonitorLayout } from '../../core/layoutTree';
+import { findNode, moveFloating, removeNode, stepNode } from '../../core/layoutEdit';
+import { isContainer, isGroup, isLeaf, type MonitorLayout } from '../../core/layoutTree';
 import type { ContainerBox } from '../../core/solve';
 import type { LayoutOp } from '../ops';
 import type { StageEditing } from '../stage/Stage';
@@ -81,6 +81,7 @@ export function useStageEditor(options: Options) {
 	const { monitor, selectedId, selectedIds } = state;
 	const editingDefId = editingDefinitionId(state.mode);
 	const baseline = definitionBaseline(state.mode);
+	const panel = openPanel(state.mode);
 
 	const handleOp = useCallback(
 		(op: LayoutOp) => {
@@ -157,7 +158,8 @@ export function useStageEditor(options: Options) {
 		containers,
 		targets,
 		menuOpen: menu !== null,
-		dirty: options.dirty ?? false
+		dirty: options.dirty ?? false,
+		inPanel: panel !== null
 	});
 
 	// --- dragging ----------------------------------------------------------------------------------
@@ -190,6 +192,7 @@ export function useStageEditor(options: Options) {
 		monitorForDragRef,
 		selectedIdsRef,
 		stage: options.size,
+		docksOnly: state.mode.kind !== 'layout',
 		worldRef,
 		zoom: camera.zoom,
 		toWorld,
@@ -262,6 +265,7 @@ export function useStageEditor(options: Options) {
 				menuOpen: now.menuOpen,
 				dirty: now.dirty,
 				hasSelection: now.targets.length > 0,
+				inPanel: now.inPanel,
 				previewing: now.previewing,
 				offStage: !now.shown || !!document.querySelector('[aria-modal="true"]')
 			};
@@ -274,7 +278,9 @@ export function useStageEditor(options: Options) {
 				const popover = document.querySelector<HTMLElement>(':popover-open');
 				if (popover) popover.hidePopover();
 				else if (live.current.menuOpen) closeMenu();
-				else if (!focusInTextField()) clearSelection();
+				else if (focusInTextField()) return;
+				else if (live.current.targets.length) clearSelection();
+				else if (live.current.inPanel) defs.foldOpenDef();
 			},
 			'studio.undo': undo,
 			'studio.redo': redo,
@@ -289,12 +295,15 @@ export function useStageEditor(options: Options) {
 		gotoSection: options.gotoSection,
 		nudge: (dx, dy) => {
 			const ids = live.current.targets;
-			if (moveFloating(monitorRef.current, ids, dx, dy) === monitorRef.current) return;
+			const move = (from: MonitorLayout): MonitorLayout => {
+				const floated = moveFloating(from, ids, dx, dy);
+				if (floated !== from || ids.length !== 1) return floated;
+				const root = stepNode(from.root, ids[0], dx, dy);
+				return root === from.root ? from : { ...from, root };
+			};
+			if (move(monitorRef.current) === monitorRef.current) return;
 			// A held arrow key folds into one undo step.
-			commitOp(
-				(s) => ({ monitor: moveFloating(s.monitor, ids, dx, dy) }),
-				`nudge:${ids.join(',')}`
-			);
+			commitOp((s) => ({ monitor: move(s.monitor) }), `nudge:${ids.join(',')}`);
 		}
 	});
 
@@ -302,6 +311,19 @@ export function useStageEditor(options: Options) {
 
 	// --- what the stage gets -----------------------------------------------------------------------
 	const { onChange, onCommit, onCancel, onDragOver, onDrop } = drag;
+	// One group at a time: what is in an open one is edited there, or ungrouped.
+	const canOpen = state.mode.kind === 'layout';
+	const open = useCallback(
+		(id: string, part?: string) => {
+			const now = monitorRef.current;
+			const node = now.floating.find((l) => l.id === id) ?? findNode(now.root, id);
+			if (!node || !isLeaf(node) || !isGroup(node.unit)) return;
+			const { def } = node.unit;
+			const linked = def && stateRef.current.library?.defs.some((d) => d.id === def);
+			handleOp(linked ? { op: 'editDef', defId: def } : { op: 'openPanel', id, part });
+		},
+		[monitorRef, stateRef, handleOp]
+	);
 	const callbacks = useMemo(
 		(): StageEditing['callbacks'] => ({
 			onChange,
@@ -315,6 +337,7 @@ export function useStageEditor(options: Options) {
 			},
 			onContextMenu: ({ id, x, y }) => openMenu(id, { x, y }),
 			onHover: setHoverId,
+			onOpen: canOpen ? open : undefined,
 			onSuppressContextMenu,
 			suppressContextMenu
 		}),
@@ -327,6 +350,8 @@ export function useStageEditor(options: Options) {
 			onSelect,
 			dispatch,
 			openMenu,
+			open,
+			canOpen,
 			onSuppressContextMenu,
 			suppressContextMenu
 		]
@@ -347,6 +372,8 @@ export function useStageEditor(options: Options) {
 		redo,
 		/** The custom widget open for editing or preview, and whether it has unsaved changes. */
 		editingDefId,
+		/** The group whose parts are being edited. */
+		panel,
 		defDirty: editingDefId !== null && baseline !== null && monitor !== baseline,
 		defs,
 		hoverId,

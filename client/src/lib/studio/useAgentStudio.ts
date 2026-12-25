@@ -33,6 +33,8 @@ type Options = {
 	target: string;
 	/** The custom widget open for editing. */
 	editing: string | undefined;
+	/** That, or a group: nothing in it floats. */
+	docksOnly: boolean;
 	previewing: boolean;
 	dirty: boolean;
 	hub: TelemetryHub;
@@ -89,6 +91,7 @@ function actions(live: RefObject<Options>): StudioActions {
 		return {
 			target: now.target,
 			editing: now.editing,
+			docksOnly: now.docksOnly,
 			editable: !now.previewing,
 			unsaved: now.dirty,
 			area: now.workArea,

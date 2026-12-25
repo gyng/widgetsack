@@ -23,3 +23,11 @@ test('a new install picks a set, saves it, and is not asked again', async ({ pag
 	await expect(welcome).toBeHidden();
 	expect(log.errors).toEqual([]);
 });
+
+test('someone who updates without ever saving a layout keeps their widgets', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('_mediaStore', '{}'));
+	await page.goto('/?mockNewInstall');
+	await expect(page.locator('.world [data-w="earlier-button"]')).toBeVisible();
+	await expect(properties(page)).toBeVisible();
+	await expect(page.getByRole('complementary', { name: 'Welcome' })).toBeHidden();
+});

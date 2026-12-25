@@ -1,13 +1,19 @@
-import { desktopMonitor, editedLibrary } from './editorMode';
+import { desktopMonitor, editedLibrary, panelRootId, wrapPart } from './editorMode';
 import {
 	container,
 	isContainer,
+	isGroup,
+	isLeaf,
 	type Container,
+	type LayoutNode,
 	type Library,
 	type MonitorLayout,
 	type WidgetDef
 } from './layoutTree';
+import type { Rect } from './layout';
 import { findNode } from './layoutEdit';
+import { settlePairs } from './pairs';
+import { nodeName } from './nodeName';
 import { clampTreeSpacing } from './spacingGuard';
 import type { EditorState, Snap } from './editorState';
 export type Patch = Partial<EditorState>;
@@ -41,25 +47,26 @@ function sameSnap(s: EditorState, t: Snap): boolean {
 	);
 }
 
-// Restore a snapshot's fields onto the state (undo/redo).
-function applySnap(s: EditorState, t: Snap): EditorState {
-	// What the step takes away cannot stay selected.
-	const here = (id: string) =>
-		!!findNode(t.monitor.root, id) || t.monitor.floating.some((l) => l.id === id);
+// What a step takes away cannot stay selected.
+function keepSelectable(s: EditorState): EditorState {
+	const { root, floating } = s.monitor;
+	const here = (id: string) => !!findNode(root, id) || floating.some((l) => l.id === id);
 	const selectedIds = s.selectedIds.filter(here);
 	const selectedId = s.selectedId && here(s.selectedId) ? s.selectedId : (selectedIds[0] ?? null);
-	return {
+	return { ...s, selectedIds, selectedId, lastPrimary: selectedId };
+}
+
+// Restore a snapshot's fields onto the state (undo/redo).
+function applySnap(s: EditorState, t: Snap): EditorState {
+	return keepSelectable({
 		...s,
-		selectedIds,
-		selectedId,
-		lastPrimary: selectedId,
 		monitor: t.monitor,
 		library: t.library,
 		pendingExtras: t.pendingExtras,
 		tokenOverrides: t.tokenOverrides,
 		selectedTheme: t.selectedTheme,
 		themeLock: t.themeLock
-	};
+	});
 }
 
 // Re-baseline history to the current layout (no undo entries across this point).
@@ -96,9 +103,14 @@ function recordHistory(next: EditorState, coalesceKey?: string, at = 0): Patch {
 
 function setBaselinePatch(s: EditorState, current: EditorState = s): Patch {
 	const library = editedLibrary(s);
+	const saved = desktopMonitor(s);
+	// Closing a group while its save runs puts the same parts back a second time: that is saved too.
+	const closed = s.mode.kind === 'panel' && current.mode.kind === 'layout';
+	const desktop =
+		closed && JSON.stringify(current.monitor) === JSON.stringify(saved) ? current.monitor : saved;
 	return {
 		savedBaseline: {
-			monitor: desktopMonitor(s),
+			monitor: desktop,
 			library,
 			theme: s.selectedTheme,
 			themeLock: s.themeLock,
@@ -109,7 +121,13 @@ function setBaselinePatch(s: EditorState, current: EditorState = s): Patch {
 		// A completed Save advances the saved snapshot without undoing newer mode transitions or edits.
 		...(current.library === s.library ? { library } : {}),
 		...(s.mode.kind === 'definition' && current.mode === s.mode
-			? { mode: { ...current.mode, baseline: s.monitor } }
+			? { mode: { ...s.mode, baseline: s.monitor } }
+			: {}),
+		// The save may have changed what the open group remembers of the desktop: keep that.
+		...(s.mode.kind === 'panel' &&
+		current.mode.kind === 'panel' &&
+		current.mode.baseline === s.mode.baseline
+			? { mode: { ...current.mode, baseline: s.monitor, desktop } }
 			: {})
 	};
 }
@@ -141,7 +159,9 @@ export type Action =
 	| { type: 'previewTemplate'; definition: WidgetDef | null } // read-only preview (NOT cloned into the library)
 	| { type: 'endPreview' } // leave a template preview, discarding it
 	| { type: 'clonePreview' } // promote the previewed template into the library + keep editing it
-	| { type: 'endDefEdit' }
+	// Open a group of the desktop to edit its parts, with one of them selected.
+	| { type: 'openPanel'; id: string; rect: Rect; part?: string }
+	| { type: 'endDefEdit' } // close whatever is open, keeping its edits
 	| { type: 'resetHistory' }
 	| { type: 'setBaseline'; snapshot?: EditorState }
 	| { type: 'load'; patch: Patch } // bulk set after reloadLayout (then resetHistory + setBaseline)
@@ -271,12 +291,12 @@ function reduceHistory(state: EditorState, action: HistoryAction): EditorState {
 
 // The scoped monitor for designing/previewing `def`: a clone of its child as the root, with any
 // pad/gap too big for the def's canvas self-healed (see spacingGuard.clampTreeSpacing).
-function scopedMonitorFromDef(def: WidgetDef): MonitorLayout {
-	const rawRoot: Container = isContainer(def.child)
-		? (clone(def.child) as Container)
-		: container(`${def.id}__root`, 'col', [clone(def.child)], { align: 'stretch' });
-	return { root: clampTreeSpacing(rawRoot, def.size) as Container, floating: [] };
+function scopedMonitor(child: LayoutNode, rootId: string, size: WidgetDef['size']): MonitorLayout {
+	const rawRoot: Container = isContainer(child) ? clone(child) : wrapPart(rootId, clone(child));
+	return { root: clampTreeSpacing(rawRoot, size) as Container, floating: [] };
 }
+const scopedMonitorFromDef = (def: WidgetDef): MonitorLayout =>
+	scopedMonitor(def.child, `${def.id}__root`, def.size);
 
 // Add a freshly-built def to the library, then enter the def editor scoped to it. Shared by
 // newWidget / cloneDef / newFromTemplate. Does NOT drop an instance onto the live monitor —
@@ -311,6 +331,7 @@ type DefEditAction = Extract<
 			| 'endPreview'
 			| 'clonePreview'
 			| 'enterDefEdit'
+			| 'openPanel'
 			| 'endDefEdit';
 	}
 >;
@@ -400,6 +421,8 @@ function reduceDefEdit(state: EditorState, action: DefEditAction): EditorState {
 			return { ...next, ...resetHistoryPatch(next), saveSeq: next.saveSeq + 1 };
 		}
 		case 'enterDefEdit': {
+			if (state.mode.kind === 'panel')
+				return reduceDefEdit(reduceDefEdit(state, { type: 'endDefEdit' }), action);
 			// Never re-enter while already designing — a nested enter would overwrite the retained desktop with
 			// the scoped tree and lose the real monitor layout (the UI folds the open def first).
 			if (state.mode.kind !== 'layout') return state;
@@ -421,8 +444,44 @@ function reduceDefEdit(state: EditorState, action: DefEditAction): EditorState {
 			};
 			return syncPrimary({ ...next, ...resetHistoryPatch(next) }, false);
 		}
+		case 'openPanel': {
+			if (state.mode.kind !== 'layout') return state;
+			const { monitor, undoStack, redoStack, lastSnap } = state;
+			const { id, rect, part } = action;
+			const found = monitor.floating.find((l) => l.id === id) ?? findNode(monitor.root, id);
+			if (!found || !isLeaf(found) || !isGroup(found.unit)) return state;
+			const inside = scopedMonitor(found.unit.child, panelRootId(id), rect);
+			const history = { undoStack, redoStack, lastSnap };
+			const next: EditorState = {
+				...state,
+				mode: {
+					kind: 'panel',
+					id,
+					name: nodeName(found),
+					rect,
+					desktop: monitor,
+					baseline: inside,
+					history
+				},
+				monitor: inside,
+				selectedId: part && findNode(inside.root, part) ? part : null
+			};
+			return syncPrimary({ ...next, ...resetHistoryPatch(next) }, false);
+		}
 		case 'endDefEdit': {
 			if (state.mode.kind === 'layout') return state;
+			if (state.mode.kind === 'panel') {
+				// All that was done inside is one more step on the desktop.
+				const closed: EditorState = {
+					...state,
+					...state.mode.history,
+					monitor: desktopMonitor(state),
+					mode: { kind: 'layout' },
+					selectedId: state.mode.id
+				};
+				const next = syncPrimary(closed, false);
+				return { ...next, ...commitPatch(next) };
+			}
 			const library = editedLibrary(state);
 			let next: EditorState = {
 				...state,
@@ -479,8 +538,19 @@ function reduceLoad(state: EditorState, action: LoadAction): EditorState {
 				t.pendingExtras.some((extra) => flushed.has(extra))
 					? { ...t, pendingExtras: remaining(t.pendingExtras) }
 					: t;
+			const { mode } = state;
 			return {
 				...state,
+				...(mode.kind === 'panel' && {
+					mode: {
+						...mode,
+						history: {
+							undoStack: mode.history.undoStack.map(strip),
+							redoStack: mode.history.redoStack.map(strip),
+							lastSnap: mode.history.lastSnap && strip(mode.history.lastSnap)
+						}
+					}
+				}),
 				pendingExtras: remaining(state.pendingExtras),
 				undoStack: state.undoStack.map(strip),
 				redoStack: state.redoStack.map(strip),
@@ -527,6 +597,10 @@ function reduce(state: EditorState, action: Action): EditorState {
 			const setSelectedIds = 'selectedIds' in patch;
 			let next = dockScopedFloating(state, { ...state, ...patch });
 			next = syncPrimary(next, setSelectedIds); // collapse the marquee unless the op set the set
+			const monitor = action.commit
+				? settlePairs((state.lastSnap ?? state).monitor, next.monitor)
+				: next.monitor;
+			if (monitor !== next.monitor) next = keepSelectable({ ...next, monitor });
 			if (action.commit) next = { ...next, ...commitPatch(next, action.coalesceKey, action.at) };
 			return next;
 		}
@@ -553,6 +627,7 @@ function reduce(state: EditorState, action: Action): EditorState {
 		case 'endPreview':
 		case 'clonePreview':
 		case 'enterDefEdit':
+		case 'openPanel':
 		case 'endDefEdit':
 			return reduceDefEdit(state, action);
 		case 'load':

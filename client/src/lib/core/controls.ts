@@ -57,6 +57,8 @@ export type ControlContext = {
 	menuOpen: boolean;
 	dirty: boolean;
 	hasSelection: boolean;
+	/** A group is open, to edit its parts. */
+	inPanel?: boolean;
 	spaceDown: boolean;
 	panning: boolean;
 	previewing: boolean;
@@ -75,6 +77,7 @@ export type Control = {
 	group: ControlGroup;
 	label: string; // action text for the hint bar / settings ('Save draft', 'Pan view')
 	triggers: Trigger[]; // effective triggers (defaults in code; replaced by an override at merge time)
+	custom?: boolean; // its triggers are the user's own
 	when?: (ctx: ControlContext) => boolean; // enablement: matched only when this passes
 	repeatable?: boolean; // allow OS key-repeat (nudge yes; save/undo no — default false)
 	preventDefault?: boolean; // hook calls event.preventDefault on match (default true)
@@ -177,19 +180,16 @@ function enabled(c: Control, ctx: ControlContext): boolean {
 	return c.when ? c.when(ctx) : true;
 }
 
-/** First enabled control whose key trigger matches `chord` (registration order = priority). */
+/** First enabled control whose key trigger matches `chord`. One the user set comes before a default,
+ * then registration order counts. */
 export function matchKeyChord(
 	chord: KeyChord,
 	controls: Control[],
 	ctx: ControlContext
 ): Control | null {
-	for (const c of controls) {
-		if (!enabled(c, ctx)) continue;
-		for (const t of c.triggers) {
-			if (t.type === 'key' && chordMatches(t, chord)) return c;
-		}
-	}
-	return null;
+	const hit = (c: Control) =>
+		enabled(c, ctx) && c.triggers.some((t) => t.type === 'key' && chordMatches(t, chord));
+	return controls.find((c) => c.custom && hit(c)) ?? controls.find(hit) ?? null;
 }
 
 /** First enabled control whose pointer trigger matches `gesture`. */
@@ -242,7 +242,7 @@ export function mergeOverrides(defaults: Control[], overrides: ControlOverrides)
 			continue;
 		}
 		if (o.disabled) continue;
-		out.push(o.triggers ? { ...c, triggers: o.triggers } : c);
+		out.push(o.triggers ? { ...c, triggers: o.triggers, custom: true } : c);
 	}
 	return out;
 }

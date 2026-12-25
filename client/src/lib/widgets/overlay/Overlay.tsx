@@ -2,6 +2,7 @@
 // that a passive overlay loads and runs. The editor for its on-desktop edit mode is a chunk of its own,
 // loaded the first time that is switched on. It then works on the state and the stage held here, so no
 // widget remounts when editing starts or stops.
+import { openPanel, styledMonitor } from '../../core/editorMode';
 import {
 	lazy,
 	Suspense,
@@ -20,7 +21,7 @@ import { disposalScope } from '../../core/disposalScope';
 import { DEFAULT_MONITOR, type Rect } from '../../core/layout';
 import { monitorHasWidgets, type Leaf } from '../../core/layoutTree';
 import { isMacWebview } from '../../core/platform';
-import { starterWidgets } from '../../core/starterPack';
+import { firstWidgets } from '../canvas/install';
 import { createTelemetryHub } from '../../core/telemetry';
 import {
 	copyToClipboard,
@@ -72,7 +73,7 @@ export default function Overlay() {
 	const [hub] = useState(createTelemetryHub);
 	const [monitorKey] = useState(() => monitorParam() ?? DEFAULT_MONITOR);
 	// A new install shows its starter widgets on the primary monitor, until a layout loads.
-	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : starterWidgets()), []);
+	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : firstWidgets()), []);
 	const [state, dispatch] = useEditorState(false, seed);
 	const { monitor, library, selectedTheme, tokenOverrides } = state;
 	const { themeCss, themeRef, applyTheme, adoptTheme } = useThemeCss(selectedTheme);
@@ -124,6 +125,8 @@ export default function Overlay() {
 		window.addEventListener('resize', onResize);
 		return () => window.removeEventListener('resize', onResize);
 	}, [updateWorkArea]);
+	/** A group whose parts are being edited keeps its place on the desktop. */
+	const panel = openPanel(state.mode);
 	const layout = useStageLayout({
 		hub,
 		monitor,
@@ -134,8 +137,9 @@ export default function Overlay() {
 		conditionsActive: !editMode
 	});
 	const [nativeGlass, setNativeGlass] = useState(() => isMacWebview(navigator.userAgent));
+	const styled = useMemo(() => styledMonitor(state.mode, monitor), [state.mode, monitor]);
 	const look = useStageLook({
-		monitor,
+		monitor: styled,
 		library,
 		selectedTheme,
 		themeCss,
@@ -221,7 +225,8 @@ export default function Overlay() {
 					layout={layout}
 					look={look}
 					worldRef={worldRef}
-					frame={prefs.respectWorkArea ? workArea : undefined}
+					frameId={panel?.id}
+					frame={panel?.rect ?? (prefs.respectWorkArea ? workArea : undefined)}
 					editing={editMode ? (editor?.editing ?? null) : null}
 				/>
 				{editorLoaded && (

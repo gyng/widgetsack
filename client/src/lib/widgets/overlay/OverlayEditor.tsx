@@ -25,6 +25,7 @@ import DragHint from '../canvas/DragHint';
 import { focusCatalogSearch } from '../canvas/focusCatalog';
 import LayoutReadStatus from '../canvas/LayoutReadStatus';
 import PropertiesPanel from '../canvas/PropertiesPanel';
+import { monitorChanged } from '../../core/editorMode';
 import type { EditorState } from '../canvas/types';
 import { useEditorOps } from '../canvas/useEditorModel';
 import type { LayoutDocument } from '../canvas/useLayoutDocument';
@@ -103,7 +104,7 @@ export default function OverlayEditor(props: Props) {
 		workArea: props.workArea,
 		overrides: props.overrides
 	});
-	const { editing, handleOp, pointer, drag, editingDefId, defs, clearSelection } = editor;
+	const { editing, handleOp, pointer, drag, editingDefId, panel, defs, clearSelection } = editor;
 	const { onCanvasMouseDown } = pointer;
 	const { onSurfaceContextMenu, setMenu } = editor;
 	const onMouseDown = useStable(onCanvasMouseDown);
@@ -121,8 +122,8 @@ export default function OverlayEditor(props: Props) {
 	useEffect(() => {
 		if (active) return;
 		setMenu(null);
-		if (editingDefId) foldOpenDef();
-	}, [active, editingDefId, foldOpenDef, setMenu]);
+		if (editingDefId || panel) foldOpenDef();
+	}, [active, editingDefId, panel, foldOpenDef, setMenu]);
 	// Back from a custom widget, select the copy it was opened from.
 	const origin = useRef(selectedId);
 	useEffect(() => {
@@ -170,6 +171,11 @@ export default function OverlayEditor(props: Props) {
 				/>
 			)}
 			{drag.hint && <DragHint {...drag.hint} />}
+			{panel && (
+				<DefBanner doing="Editing" name={panel.name} size={panel.rect}>
+					<Action onClick={foldOpenDef}>Done</Action>
+				</DefBanner>
+			)}
 			{editingDefId && (
 				<DefBanner doing="Editing" name={def?.name ?? editingDefId} size={def?.size ?? size}>
 					<Action tone="quiet" onClick={finishWidget}>
@@ -185,7 +191,7 @@ export default function OverlayEditor(props: Props) {
 				<span className="st-mute">
 					{exitKeys === 'Ctrl+E' ? keys(exitKeys) : anyAppKeys(exitKeys)} exit
 				</span>
-				{savedBaseline && monitor !== savedBaseline.monitor && (
+				{savedBaseline && monitorChanged(state, savedBaseline.monitor) && (
 					<Action
 						title="Go back to how this looked when you started editing"
 						onClick={() => void revert()}
@@ -231,6 +237,7 @@ export default function OverlayEditor(props: Props) {
 				monitor={monitor}
 				floatingIds={editor.floatingIds}
 				developer={props.developer}
+				nested={state.mode.kind !== 'layout'}
 				onOp={handleOp}
 				onAdd={openCatalog}
 			/>

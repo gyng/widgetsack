@@ -134,7 +134,8 @@ export function createStudioTools(
 			studio.makeId,
 			expected.library,
 			studio.catalog().readSensor,
-			expected.editing
+			expected.editing,
+			expected.docksOnly
 		);
 		if (result.errors.length)
 			throw new Error(

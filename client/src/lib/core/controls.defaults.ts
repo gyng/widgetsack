@@ -39,7 +39,7 @@ const CONTROLS: Control[] = [
 		group: 'edit',
 		label: 'Close menu / deselect',
 		triggers: [{ type: 'key', key: 'escape' }],
-		when: (c) => c.menuOpen || (c.studio && c.hasSelection && !c.offStage),
+		when: (c) => c.menuOpen || (c.studio && (c.hasSelection || !!c.inPanel) && !c.offStage),
 		allowInInput: true
 	},
 	{

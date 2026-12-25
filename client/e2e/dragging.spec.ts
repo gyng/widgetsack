@@ -54,3 +54,103 @@ test('dragging says where it lands: Escape puts it back, a grid cell takes it', 
 		await expect(page.locator('.world .widget.flow[data-type="gauge"]')).toHaveCount(1);
 	});
 });
+
+test('arranging: an even gap, side by side, arrow keys, and a group opened by double-click', async ({
+	page
+}) => {
+	const widget = (id: string, y: number, extra: object, type = 'text') => ({
+		id,
+		unit: { id, type, rect: { x: 48, y, w: 300, h: 120 }, config: { label: id } },
+		...extra
+	});
+	const inside = {
+		id: 'parts',
+		kind: 'col',
+		children: [widget('Top', 0, { basis: 60 }), widget('Bottom', 0, { basis: 60 })]
+	};
+	const panel = {
+		id: 'panel',
+		unit: {
+			id: 'panel',
+			kind: 'group',
+			name: 'Panel',
+			size: { w: 300, h: 120 },
+			config: { x: 900, y: 48 },
+			child: inside
+		}
+	};
+	const main = {
+		id: 'root',
+		kind: 'col',
+		children: [widget('One', 0, {}, 'bar'), widget('Two', 0, {}, 'gauge')]
+	};
+	const layout = {
+		version: 2,
+		monitors: {
+			default: { root: main, floating: [widget('Loose', 600, {}), widget('Low', 850, {}), panel] }
+		}
+	};
+	await page.goto(`/?mockLayout=${encodeURIComponent(JSON.stringify(layout))}`);
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	const at = (id: string) =>
+		page.locator(`.world [data-w="${id}"], .world [data-id="${id}"][data-group]`).first();
+	const box = async (id: string) => (await at(id).boundingBox())!;
+	const names = page.locator('.st-left [role=treeitem] .st-item-name');
+	const carry = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(from.x + 10, from.y + 10, { steps: 3 });
+		await page.mouse.move(to.x, to.y, { steps: 5 });
+	};
+
+	await test.step('an even gap below a neighbour, said in words', async () => {
+		const loose = await box('Loose');
+		const zoom = loose.width / 300;
+		const from = await middle(at('panel'));
+		await carry(from, { x: loose.x + loose.width / 2, y: loose.y - (60 + 20) * zoom });
+		// Loose and Low are 130 px apart, too far to be a gap that is kept, so it is the usual one.
+		await expect(hint(page)).toContainText('Floating, 24 px above Loose');
+		await page.mouse.up();
+		await expect
+			.poll(async () => {
+				const moved = await box('panel');
+				return Math.round((loose.y - moved.y - moved.height) / zoom);
+			})
+			.toBe(24);
+	});
+	await test.step('two side by side, and in order by arrow key', async () => {
+		const one = await box('One');
+		const two = await box('Two');
+		await carry(await middle(at('Two')), { x: one.x + one.width - 4, y: one.y + one.height / 2 });
+		await expect(hint(page)).toContainText('Side by side, right of One');
+		await page.mouse.up();
+		await expect(names.filter({ hasText: 'Row' })).toHaveCount(1);
+		await expect.poll(async () => (await box('Two')).y).toBe((await box('One')).y);
+		// A bar has no height of its own to give a row, and a gauge would take any.
+		for (const [id, was] of [['One', one] as const, ['Two', two] as const])
+			await expect.poll(async () => Math.abs((await box(id)).height - was.height)).toBeLessThan(2);
+		await page.keyboard.press('ArrowLeft');
+		await expect.poll(async () => (await box('Two')).x < (await box('One')).x).toBe(true);
+	});
+	await test.step('a group opens on the part that was double-clicked', async () => {
+		const part = await middle(at('panel/Bottom'));
+		await page.mouse.dblclick(part.x, part.y);
+		const banner = page.locator('.def-banner');
+		await expect(banner).toContainText('Editing Panel');
+		await expect(at('Bottom')).toHaveClass(/selected/);
+		await page.keyboard.press('ArrowUp');
+		await expect(names.nth(1)).toHaveText('Bottom');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.world .selected')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await expect(banner).toHaveCount(0);
+		await expect(at('panel')).toHaveClass(/selected/);
+		await expect
+			.poll(async () => (await box('panel/Bottom')).y < (await box('panel/Top')).y)
+			.toBe(true);
+		await page.getByRole('button', { name: 'Undo', exact: true }).click();
+		await expect
+			.poll(async () => (await box('panel/Bottom')).y > (await box('panel/Top')).y)
+			.toBe(true);
+	});
+});

@@ -2,7 +2,7 @@
 // inspectors show from the editor state; they only render it. Studio docks it as the right column, an
 // overlay's edit mode floats it over the desktop.
 import { lazy, Suspense, useCallback, useMemo, type ReactNode } from 'react';
-import { editingDefinitionId } from '../../core/editorMode';
+import { editingDefinitionId, openBaseline } from '../../core/editorMode';
 import type { WidgetInstance } from '../../core/layout';
 import { findNode, findParent } from '../../core/layoutEdit';
 import {
@@ -122,7 +122,8 @@ function One(props: PropertiesProps): ReactNode {
 
 	// The same node at the last Save, to mark what changed since. Only Studio has a Save.
 	const compare = studio ? savedBaseline : null;
-	const saved = compare && selectedId ? lookup(selectedId, compare.monitor) : null;
+	const saved =
+		compare && selectedId ? lookup(selectedId, openBaseline(state.mode) ?? compare.monitor) : null;
 	const base = parts(saved);
 
 	const choices = useSensorChoices(widget || container ? selectedId : null, hub);
@@ -151,6 +152,7 @@ function One(props: PropertiesProps): ReactNode {
 			def={library?.defs.find((d) => d.id === group?.def) ?? null}
 			defs={library?.defs ?? []}
 			editingDefId={editingDefinitionId(state.mode)}
+			nested={state.mode.kind !== 'layout'}
 			baseWidget={base.widget}
 			baseContainer={base.container}
 			baseGroup={base.group}

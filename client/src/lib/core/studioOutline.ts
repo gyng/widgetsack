@@ -17,7 +17,7 @@ export function outlineNode(
 ): Record<string, unknown> {
 	const id = prefix + node.id;
 	if (isContainer(node)) {
-		const { id: _id, children, ...rest } = node;
+		const { id: _id, children, pair: _pair, ...rest } = node;
 		return { id, ...rest, children: children.map((child) => outlineNode(child, library, prefix)) };
 	}
 	const { id: _id, unit, ...layout } = node;
