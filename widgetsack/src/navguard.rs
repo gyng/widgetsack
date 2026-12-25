@@ -56,7 +56,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     "blocked top-level navigation off the app origin",
                 )
                 .field("window", webview.label())
-                .field("url", url.as_str())
+                // Without the path or query: they can hold a token, and agents may read the log.
+                .field(
+                    "to",
+                    format!("{}://{}", url.scheme(), url.host_str().unwrap_or_default()),
+                )
                 .emit();
             }
             ok
