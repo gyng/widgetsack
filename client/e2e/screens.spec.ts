@@ -156,3 +156,14 @@ test('a widget dragged in from Add stops on the first screen it opens', async ({
 	expect(await page.locator('.screen-open').count()).toBe(count);
 	await expect(page.locator('.canvas > .world .widget.selected')).toBeVisible();
 });
+
+test('the empty card hides when its screen is drawn too small for it', async ({ page }) => {
+	const empty = { version: 2, monitors: { default: { root, floating: [] } } };
+	await page.goto(`/?${new URLSearchParams({ mockLayout: JSON.stringify(empty), monitors: '3' })}`);
+	const card = page.locator('.stage-empty');
+	await expect(card).toBeVisible();
+	await button(page, 'All screens').click();
+	await settled(page);
+	expect((await lit(page)).width).toBeLessThan(360);
+	await expect(card).toBeHidden();
+});

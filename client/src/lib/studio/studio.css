@@ -910,6 +910,9 @@
 	text-align: center;
 	pointer-events: none;
 }
+.canvas .stage-empty[hidden] {
+	display: none;
+}
 .empty-body {
 	display: grid;
 	justify-items: center;
