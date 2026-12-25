@@ -112,11 +112,14 @@ export function TopBar({
 export function StudioNav({
 	active,
 	mcp,
+	inbox = 0,
 	onSelect
 }: {
 	active: SectionId;
 	/** The switch on its row. */
 	mcp?: ReactNode;
+	/** How many things wait in the Inbox. */
+	inbox?: number;
 	onSelect: (id: SectionId) => void;
 }) {
 	const badge = updateBadge(useAppUpdate());
@@ -132,7 +135,13 @@ export function StudioNav({
 					data-gap={section.gap}
 					data-foot={section.foot}
 					aria-current={section.id === active ? 'page' : undefined}
-					meta={section.id === 'settings' && badge ? `Update ${badge}` : undefined}
+					meta={
+						section.id === 'settings' && badge
+							? `Update ${badge}`
+							: section.id === 'inbox' && inbox
+								? String(inbox)
+								: undefined
+					}
 					thumb={section.id === 'mcp' && mcp}
 					onClick={() => onSelect(section.id)}
 				/>

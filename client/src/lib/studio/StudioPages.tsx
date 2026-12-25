@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { EVENTS } from '../bridge/contract';
 import { builtinGroupLabel, builtinGroups, builtinName } from '../core/builtinThemes';
+import type { InboxItem } from '../core/inbox';
 import type { MonitorLayout } from '../core/layoutTree';
 import { sourceCatalogIds } from '../core/plugin';
 import { collectSensorRefs, sensorActivity } from '../core/sensorActivity';
@@ -36,6 +37,7 @@ const ThemesPage = lazy(() => import('./pages/ThemesPage'));
 const SensorsPage = lazy(() => import('./pages/SensorsPage'));
 const SavedSharedPage = lazy(() => import('./pages/SavedSharedPage'));
 const StudioSettingsPanel = lazy(() => import('../widgets/StudioSettingsPanel'));
+const InboxPage = lazy(() => import('./pages/InboxPage'));
 const McpSettingsPanel = lazy(() => import('../widgets/McpSettingsPanel'));
 const BackgroundPanel = lazy(() => import('../widgets/BackgroundPanel'));
 const PluginsPanel = lazy(() => import('../widgets/PluginsPanel'));
@@ -44,6 +46,7 @@ type Props = {
 	/** A page shows, rather than the canvas. */
 	open: boolean;
 	nav: StudioNav;
+	inbox: InboxItem[];
 	openSettings: (tab: SettingsTab) => void;
 	hub: TelemetryHub;
 	plugins: Plugin[];
@@ -228,6 +231,16 @@ export default function StudioPages(props: Props) {
 					onExport: () => void sacks.exportSack(),
 					onImport: (name) => void sacks.importSack(name),
 					onOpenFolder: () => void sacks.revealSacksDir()
+				}}
+			/>
+		),
+		inbox: () => (
+			<InboxPage
+				items={props.inbox}
+				onOpen={(place) => {
+					if (place === 'general') return props.openSettings('general');
+					nav.setPluginId(place === 'plugins' ? null : place.plugin);
+					nav.show('plugins');
 				}}
 			/>
 		),

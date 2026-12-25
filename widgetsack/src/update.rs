@@ -187,6 +187,17 @@ pub async fn set_claude_keychain(
     Ok(prefs)
 }
 
+/// Whether Claude usage waits for that setting: Claude Code is used here, its login is not in a file, and
+/// the Keychain is not allowed. Looks for files only, never in the Keychain.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub fn claude_needs_keychain(app: AppHandle) -> bool {
+    let Ok(dir) = app.path().home_dir().map(|home| home.join(".claude")) else {
+        return false;
+    };
+    !load_prefs(&app).claude_keychain && dir.is_dir() && !dir.join(".credentials.json").exists()
+}
+
 /// One background check: publish a result, or relabel the tray on failure.
 async fn run_check(app: &AppHandle) {
     match fetch_app_update(app).await {

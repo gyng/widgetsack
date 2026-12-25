@@ -1,16 +1,24 @@
 // Tells about a new version over the bottom of Studio. Not now hides it until Studio is next opened,
 // Skip until the version after it. Settings, About turns the check off.
-import { useState } from 'react';
 import { openReleasePage, putUpdateAside, updateAsideStore, useAppUpdate } from '../appUpdate';
+import { updateId } from '../core/inbox';
 import { updateToTell } from '../core/updateNotice';
 import { useStore } from '../../stores/createStore';
+import { dismiss, dismissedStore } from './inboxState';
 import { Action } from './kit';
 
-export default function UpdateToast({ onSettings }: { onSettings: () => void }) {
+export default function UpdateToast({
+	onSettings,
+	quiet = false
+}: {
+	onSettings: () => void;
+	/** The Inbox shows, which says the same. */
+	quiet?: boolean;
+}) {
 	const update = useAppUpdate();
-	const [later, setLater] = useState<string | null>(null);
+	const dismissed = useStore(dismissedStore);
 	const found = updateToTell(update, useStore(updateAsideStore));
-	const version = found === later ? null : found;
+	const version = !found || quiet || dismissed.includes(updateId(found)) ? null : found;
 	return (
 		<div className="st st-toasts" role="status">
 			{version && (
@@ -22,7 +30,7 @@ export default function UpdateToast({ onSettings }: { onSettings: () => void }) 
 					<Action
 						tone="quiet"
 						title="Hide until you next open Studio"
-						onClick={() => setLater(version)}
+						onClick={() => dismiss(updateId(version))}
 					>
 						Not now
 					</Action>

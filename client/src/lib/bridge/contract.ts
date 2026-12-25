@@ -57,6 +57,7 @@ export const COMMANDS = {
 	menubarOpenStudio: 'menubar_open_studio',
 	menubarLocalSensors: 'menubar_local_sensors',
 	menubarReadings: 'menubar_readings',
+	claudeNeedsKeychain: 'claude_needs_keychain',
 	setClaudeKeychain: 'set_claude_keychain',
 	mcpStatus: 'mcp_status',
 	mcpSetPreferences: 'mcp_set_preferences',

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { appUpdateStore, putUpdateAside, updateAsideStore } from '../appUpdate';
+import { dismissedStore } from './inboxState';
 import UpdateToast from './UpdateToast';
 
 const invoke = vi.hoisted(() => vi.fn(async () => null));
@@ -15,6 +16,7 @@ beforeEach(() => {
 	localStorage.clear();
 	updateAsideStore.set(null);
 	appUpdateStore.set(null);
+	dismissedStore.set([]);
 });
 afterEach(() => appUpdateStore.set(null));
 
@@ -38,6 +40,8 @@ it('hides until Studio is opened again on Not now', () => {
 	fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
 	expect(screen.queryByRole('button')).toBeNull();
 	unmount();
+	expect(dismissedStore.getSnapshot()).toEqual(['update:1.2.0']); // in the Inbox too
+	dismissedStore.set([]);
 	render(<UpdateToast onSettings={vi.fn()} />);
 	expect(screen.getByRole('button', { name: 'Download' })).toBeVisible();
 });
@@ -52,4 +56,12 @@ it('stays away for a skipped version, and comes back for the next', () => {
 	expect(screen.getByRole('button', { name: 'Download' })).toBeVisible();
 	act(() => putUpdateAside('1.3.0'));
 	expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('stays quiet while the Inbox shows the same', () => {
+	const view = render(<UpdateToast onSettings={vi.fn()} quiet />);
+	found('1.2.0');
+	expect(screen.queryByRole('button')).toBeNull();
+	view.rerender(<UpdateToast onSettings={vi.fn()} />);
+	expect(screen.getByRole('button', { name: 'Download' })).toBeVisible();
 });

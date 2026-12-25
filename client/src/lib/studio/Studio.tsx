@@ -74,6 +74,7 @@ import StudioStageLayer from './StudioStageLayer';
 import { useAgentStudio } from './useAgentStudio';
 import { useCatalogDrop } from './useCatalogDrop';
 import { usePluginStudio } from './usePluginStudio';
+import { useInbox } from './useInbox';
 import { useStudioDevices } from './useStudioDevices';
 import { useStudioNav } from './useStudioNav';
 import Welcome, { useWelcome } from './Welcome';
@@ -201,6 +202,7 @@ export default function Studio() {
 		}
 	);
 	const nav = useStudioNav(designing);
+	const inbox = useInbox(hub, plugins, nav.section === 'inbox');
 	const { section, setSection, setAdding } = nav;
 	const onStage = section === 'layouts' || section === 'widget-designer' || designing;
 	const editable = !previewing && (section === 'layouts' || designing);
@@ -635,6 +637,7 @@ export default function Studio() {
 						<div className="st">
 							<LeftColumn
 								nav={nav}
+								inbox={inbox.length}
 								onNavigate={navigate}
 								onStage={onStage}
 								hub={hub}
@@ -651,6 +654,7 @@ export default function Studio() {
 							<StudioPages
 								open={!onStage}
 								nav={nav}
+								inbox={inbox}
 								openSettings={openSettings}
 								hub={hub}
 								plugins={plugins}
@@ -708,7 +712,10 @@ export default function Studio() {
 								}}
 							/>
 						)}
-						<UpdateToast onSettings={() => openSettings('general')} />
+						<UpdateToast
+							onSettings={() => openSettings('general')}
+							quiet={nav.section === 'inbox'}
+						/>
 						<ContextMenu
 							target={menu}
 							onTarget={setMenu}

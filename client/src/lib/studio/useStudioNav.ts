@@ -22,7 +22,8 @@ export function useStudioNav(designing: boolean) {
 	const now = useLatest({ section, designing });
 	const gotoSection = useCallback(
 		(index: number) => {
-			const to = SECTIONS[index];
+			// The last digit is the last section, as in a browser's tabs: there are more than nine.
+			const to = index === 8 ? SECTIONS.at(-1) : SECTIONS[index];
 			if (to && !now.current.designing) show(to.id);
 		},
 		[now, show]
@@ -30,9 +31,10 @@ export function useStudioNav(designing: boolean) {
 	const cycleSection = useCallback(
 		(by: number) => {
 			const from = SECTIONS.findIndex((s) => s.id === now.current.section);
-			gotoSection((from + by + SECTIONS.length) % SECTIONS.length);
+			const to = SECTIONS[(from + by + SECTIONS.length) % SECTIONS.length];
+			if (!now.current.designing) show(to.id);
 		},
-		[now, gotoSection]
+		[now, show]
 	);
 
 	return {

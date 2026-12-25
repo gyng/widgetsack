@@ -202,7 +202,10 @@ describe('edit hotkey', () => {
 	});
 
 	it('lets AI usage read the Claude login, and passes a refusal on', async () => {
-		const { setClaudeKeychain } = await import('./appUpdate');
+		const { claudeNeedsKeychain, setClaudeKeychain } = await import('./appUpdate');
+		invoke.mockResolvedValueOnce(true);
+		expect(await claudeNeedsKeychain()).toBe(true);
+		expect(invoke).toHaveBeenLastCalledWith('claude_needs_keychain');
 		invoke.mockResolvedValueOnce({ claude_keychain: true });
 		expect(await setClaudeKeychain(true)).toBe(true);
 		expect(invoke).toHaveBeenLastCalledWith('set_claude_keychain', { enabled: true });

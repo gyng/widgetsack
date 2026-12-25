@@ -8,7 +8,10 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 - **Left column:** the widgets on this monitor, the widget catalog, or your own widgets. The list of Studio sections is at the top.
 - **Middle:** the canvas, or a page such as **Themes** or **Settings**.
 - **Right column:** the settings of the selected widget.
-- **Top line:** the monitor picker, and **MCP** to [connect your own agent](mcp.md). Select **widgetsack** to open a small menu.
+- **Inbox**, near the bottom of the left column: what needs your approval, such as a command an AI Usage widget wants to run,
+  and messages about connections and new versions.
+- **MCP** and **Settings**, below it. **MCP** [connects your own agent](mcp.md).
+- **Top line:** the monitor picker. Select **widgetsack** to open a small menu.
 - **Bottom line:** **Undo**, **Redo**, and zoom controls. **Revert** and **Save** appear on the right when you have unsaved changes.
 
 ## Find and add a widget

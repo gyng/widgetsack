@@ -28,6 +28,7 @@ const DesignerListPanel = lazy(() => import('../widgets/DesignerListPanel'));
 
 type Props = {
 	nav: StudioNav;
+	inbox: number;
 	onNavigate: (id: SectionId) => void;
 	onStage: boolean;
 	hub: TelemetryHub;
@@ -64,6 +65,7 @@ export default function LeftColumn(props: Props) {
 		<aside className="st-left" aria-label="Widgets">
 			<Navigation
 				active={nav.section}
+				inbox={props.inbox}
 				mcp={<McpSwitch onFail={() => props.onNavigate('mcp')} />}
 				onSelect={props.onNavigate}
 			/>

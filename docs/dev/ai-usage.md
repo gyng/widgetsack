@@ -43,8 +43,8 @@ widget-wide Behaviour settings.
 - **OMP:** runs `omp usage --json --redact --no-extensions`; optionally filters by provider ID.
   Uses the CLI's active environment/profile. Empty reports are displayed as unavailable readings.
 - **Custom command:** or a command override on any provider. Runs PowerShell without a visible
-  terminal, with bounded output and timeout. **Test / activate** validates output and activates
-  that exact command locally. Imported layouts do not activate commands. Overlays may execute
+  terminal, with bounded output and timeout. **Test / activate**, or **Test and activate** in Studio's
+  Inbox, validates output and activates that exact command locally. Imported layouts do not activate commands. Overlays may execute
   only exact commands present in their saved layout; Studio can test unsaved edits.
 
 A successful **Test / activate** and the **Refresh now** button below the providers poll every

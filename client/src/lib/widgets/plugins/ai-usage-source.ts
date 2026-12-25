@@ -11,7 +11,7 @@ import {
 const prefix = 'np.aiusage.history.';
 const approvals = 'np.aiusage.commands';
 export function commandApproved(p: UsageProvider): boolean {
-	if (!p.command && p.source !== 'command') return true;
+	if (!p.command.trim()) return p.source !== 'command';
 	try {
 		return (JSON.parse(localStorage.getItem(approvals) ?? '[]') as unknown[]).includes(p.command);
 	} catch {

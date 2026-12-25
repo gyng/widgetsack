@@ -77,6 +77,8 @@ export async function setUpdateCheck(enabled: boolean): Promise<AppPrefs> {
 	return (await invoke<AppPrefs>(COMMANDS.setUpdateCheck, { enabled })) ?? DEFAULT_APP_PREFS;
 }
 
+/** macOS: Claude Code is used here, and its login can only come from the Keychain, which is not allowed yet. */
+export const claudeNeedsKeychain = (): Promise<boolean> => invoke(COMMANDS.claudeNeedsKeychain);
 /** macOS: let AI usage read Claude Code's login from the Keychain, or stop. Waits while macOS asks the
  * user, and rejects with the reason when they refuse. */
 export async function setClaudeKeychain(enabled: boolean): Promise<boolean> {

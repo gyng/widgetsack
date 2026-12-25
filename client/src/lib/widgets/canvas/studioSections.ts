@@ -8,6 +8,7 @@ export type SectionId =
 	| 'sensors'
 	| 'plugins'
 	| 'sacks'
+	| 'inbox'
 	| 'mcp'
 	| 'settings';
 
@@ -15,7 +16,7 @@ export type SectionId =
 export type Section = { id: SectionId; label: string; gap?: boolean; foot?: boolean };
 
 // The ids are stable (Ctrl+digit jumps and tests key off them); only the words follow the interface.
-// Ctrl+1..9 and Ctrl+Tab index this array, so keyboard order is always the visible order.
+// Ctrl+1..8 and Ctrl+Tab index this array and Ctrl+9 is the last, so keyboard order is always the visible order.
 export const SECTIONS: Section[] = [
 	{ id: 'layouts', label: 'Layout' },
 	{ id: 'widget-designer', label: 'My widgets' },
@@ -24,6 +25,7 @@ export const SECTIONS: Section[] = [
 	{ id: 'sensors', label: 'Sensors', gap: true },
 	{ id: 'plugins', label: 'Plugins' },
 	{ id: 'sacks', label: 'Saved and shared', gap: true },
+	{ id: 'inbox', label: 'Inbox', foot: true },
 	{ id: 'mcp', label: 'MCP', foot: true },
 	{ id: 'settings', label: 'Settings', foot: true }
 ];

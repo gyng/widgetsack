@@ -162,3 +162,10 @@ describe('Banner', () => {
 		expect(screen.getByRole('button', { name: 'Reload' })).toBeVisible();
 	});
 });
+
+it('counts what waits in the Inbox', () => {
+	const view = render(<StudioNav active="layouts" inbox={2} onSelect={vi.fn()} />);
+	expect(screen.getByRole('button', { name: 'Inbox 2' })).toBeVisible();
+	view.rerender(<StudioNav active="layouts" onSelect={vi.fn()} />);
+	expect(screen.getByRole('button', { name: 'Inbox' })).toBeVisible();
+});

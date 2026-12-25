@@ -436,6 +436,8 @@ async fn main() -> Result<(), ()> {
             #[cfg(target_os = "macos")]
             menubar::menubar_readings,
             #[cfg(target_os = "macos")]
+            update::claude_needs_keychain,
+            #[cfg(target_os = "macos")]
             update::set_claude_keychain,
             command::layouts::load_layout,
             command::layouts::save_layout,

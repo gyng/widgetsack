@@ -19,6 +19,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - **Add to the tray** in **Settings**, **Tray** (on a Mac, **Menu bar**) puts **Keep awake** or a **Button** there without
   a widget on your desktop.
 - **Free, Grid and Flow** can also be switched in desktop edit mode.
+- **Inbox** in Studio's left column lists what waits for you: Claude usage and usage commands to approve, packages that
+  changed, connection problems and new versions. A number shows how many there are.
 
 ### Fixed
 

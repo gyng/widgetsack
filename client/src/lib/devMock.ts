@@ -285,6 +285,8 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.getAppPrefs:
 			case COMMANDS.setUpdateCheck:
 				return { ...DEFAULT_APP_PREFS, tray_widgets: trayWidgets };
+			case COMMANDS.claudeNeedsKeychain:
+				return true;
 			case COMMANDS.setTrayWidgets:
 				trayWidgets = (args as { widgets: TrayWidget[] }).widgets;
 				return null;

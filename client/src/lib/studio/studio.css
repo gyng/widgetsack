@@ -136,15 +136,18 @@
 .st-nav > .st-item:has(> [data-gap]) {
 	margin-top: 8px;
 }
-.st-left {
-	padding-bottom: 80px;
-}
 .st-nav > .st-item:has(> [data-foot]) {
 	position: absolute;
 	inset: auto calc(var(--st-pad) - 8px) 8px;
 }
+.st-left {
+	padding-bottom: 112px;
+}
 .st-nav > .st-item:has(> [data-section='mcp']) {
 	bottom: 40px;
+}
+.st-nav > .st-item:has(> [data-section='inbox']) {
+	bottom: 72px;
 }
 .st-nav .st-switch {
 	margin-right: 8px;
@@ -241,6 +244,33 @@
 	100% {
 		opacity: 0.15;
 	}
+}
+.st-nav [data-section='inbox'] > .st-item-meta {
+	color: var(--ui-fg);
+}
+.st-messages {
+	display: grid;
+	gap: 24px;
+	max-width: 560px;
+	margin: 8px 0 32px;
+	padding: 0;
+	list-style: none;
+}
+.st-message h3 {
+	margin: 0;
+	font: inherit;
+	color: var(--ui-fg);
+}
+.st-inbox:focus {
+	outline: none;
+}
+.st-message code {
+	display: block;
+	margin-top: 8px;
+	font-size: 12px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--ui-fg);
 }
 .st-loading {
 	animation: st-appear 0.2s 0.3s backwards;

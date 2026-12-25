@@ -11,6 +11,7 @@ describe('Studio sections', () => {
 			'sensors',
 			'plugins',
 			'sacks',
+			'inbox',
 			'mcp',
 			'settings'
 		]);

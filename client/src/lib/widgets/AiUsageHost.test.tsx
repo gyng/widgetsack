@@ -155,9 +155,25 @@ describe('AI usage refresh lifetime', () => {
 		expect(screen.getByRole('status')).toHaveTextContent('No reading');
 		expect(screen.getByRole('status')).toHaveAttribute(
 			'title',
-			'Activate this command in Studio provider settings.'
+			'Activate this command in Studio, Inbox.'
 		);
 		await act(async () => approveUsageCommand(providers[0]));
+		expect(readAiUsage).toHaveBeenCalledTimes(1);
+	});
+	it('asks for a command where none is set, and ignores a blank one elsewhere', async () => {
+		const [blank, codex] = usageProviders([
+			{ source: 'command', id: 'custom', command: ' ', label: 'Custom' },
+			{ source: 'codex', command: ' ' }
+		]);
+		render(<AiUsageHost providers={[blank]} />);
+		await act(async () => {});
+		expect(screen.getByRole('status')).toHaveAttribute(
+			'title',
+			'Set a command in this widget’s settings.'
+		);
+		expect(readAiUsage).not.toHaveBeenCalled();
+		render(<AiUsageHost providers={[codex]} />);
+		await act(async () => {});
 		expect(readAiUsage).toHaveBeenCalledTimes(1);
 	});
 	it('runs commands activated in another window, which only sees the storage write', async () => {
