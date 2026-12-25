@@ -1,5 +1,6 @@
 // The MCP tools Studio answers, on top of a few editor actions Studio supplies (studio/useAgentStudio.ts). Their names and
 // inputs are listed for agents in widgetsack/src/mcp/tools.json.
+import { isBuiltinLayout } from '../core/builtinLayouts';
 import { builtinCss } from '../core/builtinThemes';
 import { spanOf, type Cells } from '../core/cells';
 import { didYouMean } from '../core/closest';
@@ -223,6 +224,8 @@ export function createStudioTools(
 		if (!editable || docksOnly)
 			throw new Error('Go back to the layout first, with studio_open {}.');
 		if (action === 'save') {
+			if (isBuiltinLayout(name.trim()))
+				throw new Error(`"${name}" comes with the app and stays as it is. Choose another name.`);
 			const exists = saved.some((known) => known.toLowerCase() === name.trim().toLowerCase());
 			if (exists && args.replace !== true)
 				throw new Error(

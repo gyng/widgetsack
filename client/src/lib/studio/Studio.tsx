@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../widgets/windowSetup';
 import { toggleOverlayEdit } from '../bridge/editMode';
-import { modeOf } from '../core/layoutMode';
+import { fitted, modeOf } from '../core/layoutMode';
 import type { Effect } from '../core/effect';
 import {
 	editedLibrary,
@@ -14,7 +14,14 @@ import {
 } from '../core/editorMode';
 import { drawSize, effectScale } from '../core/gpuLimits';
 import { DEFAULT_MONITOR, type Rect } from '../core/layout';
-import { isGroup, isLeaf, monitorHasWidgets, type LayoutMode, type Leaf } from '../core/layoutTree';
+import {
+	isGroup,
+	isLeaf,
+	monitorHasWidgets,
+	type LayoutMode,
+	type Leaf,
+	type MonitorLayout
+} from '../core/layoutTree';
 import { collectContainerRects } from '../core/solve';
 import { firstWidgets } from '../widgets/canvas/install';
 import { createTelemetryHub } from '../core/telemetry';
@@ -164,7 +171,32 @@ export default function Studio() {
 	const { w, h } = opened?.size ?? monitorSize;
 	const size = useMemo(() => ({ w, h }), [w, h]);
 	const workArea = useMemo((): Rect => ({ x: 0, y: 0, w, h }), [w, h]);
-	const welcome = useWelcome(session.isNew, session.savedFlash, commitOp, ready && w > 0);
+	const startWith = useCallback(
+		(layout: MonitorLayout) => {
+			if (stateRef.current.undoStack.length) return;
+			const fit = fitted(layout, { area: { x: 0, y: 0, ...monitorSize }, library });
+			dispatch({ type: 'load', patch: { monitor: fit } });
+			dispatch({ type: 'resetHistory' });
+			dispatch({ type: 'setBaseline' });
+		},
+		[stateRef, monitorSize, library, dispatch]
+	);
+	const welcome = useWelcome(
+		session.isNew,
+		session.savedFlash,
+		commitOp,
+		ready && current ? startWith : null,
+		{
+			key: monitorKey,
+			// Not a custom widget that is open, and not a monitor that was emptied on purpose.
+			bare:
+				session.unsavedMonitor === monitorKey &&
+				state.mode.kind === 'layout' &&
+				!state.undoStack.length &&
+				!!savedBaseline &&
+				![monitor, savedBaseline.monitor].some(monitorHasWidgets)
+		}
+	);
 	const nav = useStudioNav(designing);
 	const { section, setSection, setAdding } = nav;
 	const onStage = section === 'layouts' || section === 'widget-designer' || designing;
@@ -338,13 +370,14 @@ export default function Studio() {
 	const [arranging, setArranging] = useState<ReadonlyMap<string, Rect> | null>(null);
 	const moveToMonitor = (id: string, key: string) => {
 		const node = lookup(id, stateRef.current.monitor);
-		if (!node || !isLeaf(node)) return;
+		const to = monitors.find((m) => m.key === key);
+		if (!node || !isLeaf(node) || !to) return;
 		const rect = solved.get(id);
 		const leaf = floatingLeafFrom(node, rect?.x ?? 24, rect?.y ?? 24, rect);
 		commitOp((s) => ({
 			...removeById(s, id),
 			selectedId: null,
-			pendingExtras: [...s.pendingExtras, { key, leaf }]
+			pendingExtras: [...s.pendingExtras, { key, leaf, area: { x: 0, y: 0, w: to.w, h: to.h } }]
 		}));
 	};
 
@@ -520,7 +553,10 @@ export default function Studio() {
 											fit,
 											zoomToContent,
 											selection: targets.length > 0,
-											arrange: designing ? undefined : { mode: modeOf(monitor), set: setMode },
+											arrange:
+												designing || !editable
+													? undefined
+													: { mode: modeOf(monitor), set: setMode },
 											copyDebug: developer ? () => void copyDebug() : undefined
 										}
 									: undefined

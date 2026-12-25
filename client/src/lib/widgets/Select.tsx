@@ -312,11 +312,13 @@ function SelectCombobox({
 	// text differs from the current value, and Downshift isn't about to pick a highlighted row itself
 	// (blur with an open menu + highlight selects that row via onSelectedItemChange — committing the
 	// half-typed text first would write an invalid id AND cost a second undo step).
-	const commitTyped = (): void => {
+	const commitTyped = (entered: boolean): void => {
 		if (isOpen && highlightedIndex >= 0) return;
 		if (!typedDirty.current) return;
 		typedDirty.current = false;
-		const next = typedValue(options, inputValue);
+		// Enter takes the first match; leaving the field with half a word changes nothing.
+		let next = typedValue(options, inputValue);
+		next ??= entered && inputValue.trim() !== value ? items[0].value : value;
 		if (next !== value) onChange(next);
 		setInputValue(displayValue(options, next, !!allowCustom, raw));
 	};
@@ -359,7 +361,7 @@ function SelectCombobox({
 						// Downshift reports the text a render later; a controlled input must follow each key at
 						// once, or fast typing loses letters.
 						onChange: (e: ChangeEvent<HTMLInputElement>) => setInputValue(e.currentTarget.value),
-						onBlur: deferCommit ? commitTyped : undefined
+						onBlur: deferCommit ? () => commitTyped(false) : undefined
 					})}
 					// Open the list on a plain click of the field (not just the ▾ caret) — clicking a combobox
 					// to see its options is what users expect ("I can't click to choose"). Attached after the
@@ -372,7 +374,7 @@ function SelectCombobox({
 									// Enter commits the typed text — unless an option is highlighted in the open
 									// menu, in which case Downshift picks it and onSelectedItemChange commits that.
 									// Escape cancels: the stateReducer above restores the text, so drop the edit.
-									if (e.key === 'Enter') commitTyped();
+									if (e.key === 'Enter') commitTyped(true);
 									else if (e.key === 'Escape') typedDirty.current = false;
 								}
 							: allowCustom

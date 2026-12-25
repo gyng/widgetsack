@@ -151,3 +151,49 @@ test('the menu bar panel shows its widgets without the editor or the overlay', a
 	await page.waitForTimeout(500);
 	expect(scripts.filter((path) => EDITOR.test(path) || /Overlay/.test(path))).toEqual([]);
 });
+
+test('only controls take clicks, whatever the mode, with a zone over the whole screen', async ({
+	page
+}) => {
+	const free = (id: string, type: string, x: number, config = {}) => ({
+		id,
+		unit: { id, type, rect: { x, y: 60, w: 200, h: 120 }, config }
+	});
+	const zone = { id: 'zone', type: 'zone', rect: { x: 0, y: 0, w: 1920, h: 1080 }, config: {} };
+	const floating = [
+		free('tap', 'button', 60, { label: 'Tap' }),
+		free('clock', 'clock', 300),
+		free('frame', 'iframe', 540),
+		{ id: 'zone', unit: zone }
+	];
+	for (const mode of ['free', 'grid']) {
+		const root = { id: 'root', kind: 'col', children: [] };
+		const saved = { version: 2, monitors: { default: { mode, root, floating } } };
+		await page.goto(
+			`/?mockWindow=main&mockLayout=${encodeURIComponent(JSON.stringify(saved))}&${mode}`
+		);
+		const tap = page.locator('[data-w="tap"]');
+		await expect(tap).toBeVisible();
+		await page.evaluate(() => {
+			const bridge = (window as unknown as { __TAURI_INTERNALS__: Bridge }).__TAURI_INTERNALS__;
+			const invoke = bridge.invoke;
+			bridge.invoke = (command, args) => {
+				if (command === 'set_interactive_rects') Object.assign(window, { taking: args!.rects });
+				return invoke(command, args);
+			};
+			document.querySelector('[data-w="tap"]')!.classList.add('changed');
+		});
+		const takes = (id: string) =>
+			page.evaluate((of) => {
+				type R = { x: number; y: number; w: number; h: number };
+				const rects = (window as unknown as { taking?: R[] }).taking;
+				const box = document.querySelector(`[data-w="${of}"]`)!.getBoundingClientRect();
+				const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+				return rects?.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+			}, id);
+		await expect.poll(() => takes('tap')).toBe(true);
+		for (const id of ['clock', 'frame', 'zone']) expect(await takes(id), id).toBe(false);
+		// The zone is not on top of it in the page either.
+		await tap.getByRole('button').click({ trial: true });
+	}
+});

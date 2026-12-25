@@ -51,9 +51,13 @@ export function displayValue(
 	return raw ? value : (optionFor(options, value)?.label ?? (allowCustom ? value : ''));
 }
 
-/** The value for typed text: that of the option with this value or label, or the text itself. */
-export function typedValue(options: SelectOption[], text: string): string {
+/** The value for typed text: that of the option with this value or label. Otherwise the text itself where
+ * it reads as an id or finds nothing, and null for a word that only finds options. */
+export function typedValue(options: SelectOption[], text: string): string | null {
 	const typed = text.trim();
-	const known = optionFor(options, typed) ?? options.find((o) => o.label === typed);
-	return known?.value ?? typed;
+	const label = typed.toLowerCase();
+	const known = optionFor(options, typed) ?? options.find((o) => o.label.toLowerCase() === label);
+	if (known) return known.value;
+	const isId = !typed || /[.:]/.test(typed);
+	return isId || !filterOptions(options, typed).length ? typed : null;
 }

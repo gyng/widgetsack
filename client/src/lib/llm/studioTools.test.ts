@@ -464,6 +464,7 @@ it('lists, loads and saves layouts, overwriting one only when told to', async ()
 	await save({ name: ' New ' });
 	expect(studio.layouts.save).toHaveBeenLastCalledWith('New', expect.anything(), false);
 
+	await expect(save({ name: 'Built-in: Starter', replace: true })).rejects.toThrow('comes with');
 	await expect(save({})).rejects.toThrow('"name" is missing');
 	await expect(call('studio_layouts', { action: 'drop' })).rejects.toThrow('list, load or save');
 	await expect(call('studio_layouts', { action: 'load', name: 'Wrk' })).rejects.toThrow('"Work"');

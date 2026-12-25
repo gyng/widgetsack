@@ -32,6 +32,12 @@ import {
 } from './layoutTree';
 import { intrinsicSize, resolveGroup } from './solve';
 
+/** A zone is a place for application windows, behind the widgets. It stays where it was put in every mode,
+ * and takes no room from them. */
+export const isZone = (node: LayoutNode): boolean =>
+	isLeaf(node) && !isGroup(node.unit) && node.unit.type === 'zone';
+const loose = ({ floating }: MonitorLayout): Leaf[] => floating.filter((node) => !isZone(node));
+
 const FLOW_GAP = 24;
 const clamp = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high);
 
@@ -56,7 +62,7 @@ export const flowRects = (monitor: MonitorLayout, boxes: ReadonlyMap<string, Rec
 	flowLeaves(monitor.root).flatMap(({ id }) => boxes.get(id) ?? []);
 
 export const movesOf = (monitor: MonitorLayout, library?: Library): Move[] =>
-	monitor.floating.map((node) => ({ id: node.id, rect: floatingBox(node, library) }));
+	loose(monitor).map((node) => ({ id: node.id, rect: floatingBox(node, library) }));
 
 export function withMoves(monitor: MonitorLayout, moves: readonly Move[]): MonitorLayout {
 	const to = new Map(moves.map(({ id, rect }) => [id, rect]));
@@ -161,7 +167,8 @@ function justifyOf(rects: readonly Rect[], inside: Rect, { at, size }: Axis): Ju
 
 /** Free widgets as columns that keep the arrangement as closely as columns can. */
 function stack(monitor: MonitorLayout, { area, boxes, library }: Measured): MonitorLayout {
-	const { root, floating } = monitor;
+	const { root } = monitor;
+	const floating = loose(monitor);
 	if (!floating.length) return monitor;
 	const used = new Set<string>();
 	const box = (kind: 'row' | 'col', items: readonly Item[], children: LayoutNode[], more = {}) => {
@@ -224,7 +231,7 @@ function stack(monitor: MonitorLayout, { area, boxes, library }: Measured): Moni
 	});
 	return {
 		...monitor,
-		floating: [],
+		floating: monitor.floating.filter(isZone),
 		root: { id: root.id, kind: 'col', align: 'stretch', pad, children: [row] }
 	};
 }
@@ -242,8 +249,8 @@ function dockLoose(monitor: MonitorLayout, { boxes }: Measured): MonitorLayout {
 	const target = columns.length ? columns.reduce((a, b) => (room(b) > room(a) ? b : a)) : root;
 	return {
 		...monitor,
-		floating: [],
-		root: floating.reduce((into, { unit }) => insertChild(into, target.id, leaf(unit)), root)
+		floating: floating.filter(isZone),
+		root: loose(monitor).reduce((into, { unit }) => insertChild(into, target.id, leaf(unit)), root)
 	};
 }
 
@@ -299,12 +306,18 @@ export function keepInMode(
 	const switched = mode !== was;
 	if (mode === 'flow') {
 		const flow = switched ? stack(after, measured) : after;
-		return tidyColumns(flow.floating.length ? dockLoose(flow, measured) : flow, measured.library);
+		return tidyColumns(loose(flow).length ? dockLoose(flow, measured) : flow, measured.library);
 	}
 	if (mode === 'free') return switched && after.mode ? lift(after, measured) : after;
 	const grid = after.grid ?? usualGrid(measured.area);
 	const next = { ...(switched ? lift(after, measured) : after), mode, grid };
 	return fitChanged(before, next, measured, switched || before.grid !== after.grid);
+}
+
+/** A whole layout from elsewhere, in its own mode. Its cells may not be the ones of this screen. */
+export function fitted(monitor: MonitorLayout, on: Omit<Measured, 'boxes'>): MonitorLayout {
+	const whole = { ...monitor, mode: modeOf(monitor) };
+	return keepInMode({ ...whole, floating: [] }, whole, { ...on, boxes: new Map() });
 }
 
 /** Put what an edit added, moved or resized in the closest free cells, or everything. */
@@ -342,7 +355,14 @@ export function shiftInCells(
 	const all = movesOf(monitor, library);
 	const mine = all.filter(({ id }) => ids.includes(id));
 	const others = all.filter(({ id }) => !ids.includes(id));
-	if (!mine.length) return null;
+	const zones = monitor.floating
+		.filter((node) => isZone(node) && ids.includes(node.id))
+		.map((node): Move => {
+			const { x, y, w, h } = floatingBox(node);
+			const step = { x: across * (cells.w + cells.gap), y: down * (cells.h + cells.gap) };
+			return { id: node.id, rect: { x: x + step.x, y: y + step.y, w, h } };
+		});
+	if (!mine.length) return zones.length ? zones : null;
 	const fixed = flowRects(monitor, boxes);
 	const moves = mine.map(({ id, rect }) => {
 		const span = spanOf(rect, cells);
@@ -355,7 +375,7 @@ export function shiftInCells(
 			same(back, rect) && same(rectOf(closestFree(spanOf(rect, cells), taken, cells), cells), rect)
 		);
 	});
-	if (fits) return moves;
+	if (fits) return [...moves, ...zones];
 	// One widget can still swap with a neighbour of its size.
 	if (mine.length > 1) return null;
 	const { moves: swap, swaps } = moveInCells(mine[0], moves[0].rect, others, fixed, cells);

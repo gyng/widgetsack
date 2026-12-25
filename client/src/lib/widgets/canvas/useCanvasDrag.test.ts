@@ -180,6 +180,27 @@ describe('something floating', () => {
 		expect(ids('col')).toEqual(['grp', 'A', 'B']);
 	});
 
+	it('adds nothing to undo when it ends where it began', () => {
+		const began = layout();
+		change('f', { x: 200, y: 600, w: 100, h: 40 });
+		change('f', { x: 24, y: 304, w: 100, h: 40 });
+		commit();
+		expect(layout()).toEqual(began);
+		expect(undos()).toBe(0);
+	});
+
+	it('keeps what another edit did meanwhile', () => {
+		const all = layout().floating;
+		change('f', { x: 24, y: 304, w: 100, h: 40 });
+		act(() =>
+			hook.current.model.commitOp((s) => ({
+				monitor: { ...s.monitor, floating: s.monitor.floating.slice(0, -1) }
+			}))
+		);
+		commit();
+		expect(layout().floating).toHaveLength(all.length - 1);
+	});
+
 	it('goes back when cancelled, or keeps what was applied when interrupted', () => {
 		change('f', { x: 200, y: 600, w: 100, h: 40 });
 		act(() => hook.current.onCancel({ commit: false }));
@@ -304,6 +325,14 @@ describe('in grid mode', () => {
 		expect(undos()).toBe(1);
 	});
 
+	it('lands in the cells when it is interrupted too', () => {
+		setup([], false, cells);
+		place('f', cell(4, 2));
+		change('f', near(cell(5, 3)));
+		act(() => hook.current.onCancel({ commit: true }));
+		expect(rectOf('f')).toEqual(cell(5, 3));
+	});
+
 	it('swaps with one of the same size', () => {
 		setup([], false, cells);
 		place('f', cell(4, 2));
@@ -334,8 +363,10 @@ describe('in grid mode', () => {
 		commit();
 		expect([rectOf('f'), rectOf('g')]).toMatchObject([cell(5, 3), cell(6, 3)]);
 		change('f', near(cell(7, 3)));
+		const steps = undos();
 		expect(hook.current.hint!.text).toBe('No room here');
 		commit();
+		expect(undos()).toBe(steps);
 		expect([rectOf('f'), rectOf('g')]).toMatchObject([cell(5, 3), cell(6, 3)]);
 	});
 });

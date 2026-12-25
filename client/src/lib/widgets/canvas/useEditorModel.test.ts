@@ -238,7 +238,11 @@ describe('history sub-reducer (undo / redo)', () => {
 describe('undo snapshots cover every commit-able field', () => {
 	it('undo after a cross-monitor move restores the widget AND drops the queued extra', () => {
 		const { result, ids } = modelWith(1);
-		const extra = { key: 'other', leaf: leaf(createWidget('text', 'moved')) };
+		const extra = {
+			key: 'other',
+			area: { x: 0, y: 0, w: 1920, h: 1080 },
+			leaf: leaf(createWidget('text', 'moved'))
+		};
 		act(() =>
 			result.current.commitOp((s) => ({
 				monitor: { ...s.monitor, root: { ...s.monitor.root, children: [] } },
@@ -504,7 +508,11 @@ describe('load / theme / monitor sub-reducer', () => {
 		expect(fresh.result.current.state.pendingExtras).toEqual([]);
 
 		const { result } = modelWith(1);
-		const extra = { key: 'other', leaf: leaf(createWidget('text', 'moved')) };
+		const extra = {
+			key: 'other',
+			area: { x: 0, y: 0, w: 1920, h: 1080 },
+			leaf: leaf(createWidget('text', 'moved'))
+		};
 		// A cross-monitor move: the leaf leaves this monitor and is queued for the other one.
 		act(() =>
 			result.current.commitOp((s) => ({
@@ -550,7 +558,15 @@ describe('load / theme / monitor sub-reducer', () => {
 		act(() =>
 			result.current.dispatch({
 				type: 'patch',
-				patch: { pendingExtras: [{ key: 'k', leaf: leaf(createWidget('text', 'extra')) }] }
+				patch: {
+					pendingExtras: [
+						{
+							key: 'k',
+							area: { x: 0, y: 0, w: 1920, h: 1080 },
+							leaf: leaf(createWidget('text', 'extra'))
+						}
+					]
+				}
 			})
 		);
 
@@ -952,5 +968,23 @@ describe('copying and arranging', () => {
 		expect(rect()).toEqual({ x: 20, y: 20, w: 100, h: 100 });
 		act(() => result.current.commitOp(() => ({ selectedId: 'g' })));
 		expect(result.current.state.selectedId).toBe('g');
+	});
+
+	it('opens a saved layout in its own mode, whatever this monitor is in', () => {
+		const { result } = renderHook(() => useEditorModel(true, []));
+		const saved = modelWith(2).result.current.state.monitor;
+		const row = { ...saved, mode: undefined };
+		act(() => result.current.openLayout(row));
+		expect(result.current.state.monitor).toBe(row); // nothing is on screen yet
+		result.current.stageRef.current = {
+			bounds: { x: 0, y: 0, w: 980, h: 500 },
+			solved: new Map()
+		} as never;
+		act(() =>
+			result.current.handleOp({ op: 'setMode', mode: 'grid' }, result.current.stageRef.current!)
+		);
+		act(() => result.current.openLayout(row));
+		expect(result.current.state.monitor).toMatchObject({ mode: 'free', root: row.root });
+		expect(result.current.state.selectedId).toBeNull();
 	});
 });

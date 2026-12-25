@@ -1,5 +1,5 @@
 // The position and size fields that widgets, groups and containers share.
-import type { ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, type ComponentProps, type FormEvent } from 'react';
 import { insideCells, MAX_CELL_GAP, MAX_COLS, rectOf, spanOf, type Cells } from '../../core/cells';
 import type { Rect } from '../../core/layout';
 import type { AlignH, AlignV, GridSpec, Leaf, LayoutNode, Length } from '../../core/layoutTree';
@@ -17,7 +17,7 @@ export type Sizing = 'fit' | 'grow' | 'fixed';
 const isFr = (basis?: Length): boolean => typeof basis === 'object' && 'fr' in basis;
 
 /** The number in a field, no less than `min`. Null while it is empty or half typed. */
-export function typedNumber({ value }: HTMLInputElement, min = -Infinity): number | null {
+export function typedNumber({ value }: { value: string }, min = -Infinity): number | null {
 	return value.trim() === '' || !Number.isFinite(Number(value))
 		? null
 		: Math.max(min, Number(value));
@@ -36,6 +36,65 @@ export function NumberField({
 	return (
 		<Field label={label} dirty={dirty}>
 			<Input type="number" min="0" {...rest} onInput={(e) => onInput(e.currentTarget)} />
+		</Field>
+	);
+}
+
+/** Handlers for a number that moves other widgets: one being typed counts when it is finished, as the 1 of
+ * 12 would already squeeze everything into one column. Arrows and dragging the label count at once. */
+function useFinished(commit: (typed: { value: string }) => void) {
+	const typed = useRef<string | null>(null);
+	const latest = useRef(commit);
+	useEffect(() => {
+		latest.current = commit;
+	});
+	const finish = useCallback(() => {
+		const value = typed.current;
+		typed.current = null;
+		if (value !== null) latest.current({ value });
+	}, []);
+	// Selecting something else can take the field away before it loses focus.
+	useEffect(() => finish, [finish]);
+	return {
+		onInput: (e: FormEvent<HTMLInputElement>) => {
+			typed.current = e.currentTarget.value;
+			if (!(e.nativeEvent as InputEvent).inputType) finish();
+		},
+		onBlur: finish,
+		onKeyDown: (e: { key: string; metaKey: boolean; ctrlKey: boolean }) => {
+			// Saving with the keyboard takes the number as it is.
+			if (e.key === 'Enter' || (e.key === 's' && (e.metaKey || e.ctrlKey))) finish();
+		}
+	};
+}
+
+type FinishedProps = {
+	label: string;
+	min: number;
+	max?: number;
+	value: number;
+	onChange: (value: number) => void;
+};
+function useFinishedNumber({ min, max = Infinity, value, onChange }: FinishedProps) {
+	return useFinished((typed) => {
+		const next = typedNumber(typed, min);
+		const whole = next === null ? value : Math.min(max, Math.round(next));
+		if (whole !== value) onChange(whole);
+	});
+}
+
+function CellField(props: FinishedProps) {
+	const { label, min, value } = props;
+	return (
+		<InsetInput label={label} type="number" min={min} value={value} {...useFinishedNumber(props)} />
+	);
+}
+
+function GridField(props: FinishedProps) {
+	const { label, min, max, value } = props;
+	return (
+		<Field label={label}>
+			<Input type="number" min={min} max={max} value={value} {...useFinishedNumber(props)} />
 		</Field>
 	);
 }
@@ -61,19 +120,14 @@ export function CellFields({
 	return (
 		<Pair>
 			{CELL_KEYS.map(([label, key, first]) => (
-				<InsetInput
+				<CellField
 					key={key}
 					label={label}
-					type="number"
-					min="1"
+					min={1}
 					value={span[key] + first}
-					onInput={(e) => {
-						const next = typedNumber(e.currentTarget, 1);
-						if (next !== null)
-							onChange(
-								rectOf(insideCells({ ...span, [key]: Math.round(next) - first }, cells), cells)
-							);
-					}}
+					onChange={(next) =>
+						onChange(rectOf(insideCells({ ...span, [key]: next - first }, cells), cells))
+					}
 				/>
 			))}
 		</Pair>
@@ -89,15 +143,12 @@ export function GridFields({
 	onChange: (grid: GridSpec) => void;
 }) {
 	const field = (label: string, key: keyof GridSpec, min: number, max: number) => (
-		<NumberField
+		<GridField
 			label={label}
 			min={min}
 			max={max}
 			value={grid[key]}
-			onInput={(input) => {
-				const next = typedNumber(input, min);
-				if (next !== null) onChange({ ...grid, [key]: Math.min(max, Math.round(next)) });
-			}}
+			onChange={(next) => onChange({ ...grid, [key]: next })}
 		/>
 	);
 	return (

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { cellsOf, rectOf } from './cells';
-import { cellsFor, floatingBox, keepInMode, modeOf, movesOf, shiftInCells } from './layoutMode';
+import {
+	cellsFor,
+	fitted,
+	floatingBox,
+	keepInMode,
+	modeOf,
+	movesOf,
+	shiftInCells
+} from './layoutMode';
 import type { Rect } from './layout';
 import {
 	container,
@@ -250,5 +258,48 @@ describe('shiftInCells', () => {
 			{ id: 'g', rect: at(1, 0) }
 		]);
 		expect(shift(['a'], -1, 0)).toBeNull();
+	});
+});
+
+describe('zones', () => {
+	const screen = { x: 10, y: 10, w: 960, h: 480 };
+	const zone = leaf({ ...createWidget('zone', 'z'), rect: screen });
+	const zoneIn = (m: MonitorLayout) => m.floating.find((node) => node.id === 'z')!;
+
+	it('stay where they are in every mode, and take no room', () => {
+		const free: MonitorLayout = { ...monitor(zone, gauge('a', at(2, 1))), mode: 'free' };
+		const cellular = keepInMode(free, { ...free, mode: 'grid' }, measured);
+		expect(where(cellular)).toEqual({ a: at(2, 1), flow: at(0, 0) });
+		expect(floatingBox(zoneIn(cellular))).toEqual(screen);
+		const flow = keepInMode(cellular, { ...cellular, mode: 'flow' }, measured);
+		expect(flow.floating).toEqual([zone]);
+		const more = { ...flow, floating: [...flow.floating, gauge('b', at(0, 0))] };
+		expect(keepInMode(flow, more, measured).floating).toEqual([zone]);
+		const only: MonitorLayout = { ...emptyMonitorLayout(), floating: [zone], mode: 'free' };
+		expect(keepInMode(only, { ...only, mode: 'flow' }, measured).floating).toEqual([zone]);
+	});
+
+	it('move by a cell, alone or with widgets', () => {
+		const start = monitor(zone, gauge('a', at(2, 1)));
+		const moved = { id: 'z', rect: { ...screen, x: screen.x + 120 } };
+		const shift = (...ids: string[]) => shiftInCells(start, ids, 1, 0, cells, { boxes });
+		expect(shift('z')).toEqual([moved]);
+		expect(shift('a', 'z')).toEqual([{ id: 'a', rect: at(3, 1) }, moved]);
+	});
+});
+
+describe('a layout from elsewhere', () => {
+	it('keeps its rows and columns when it is from before there were modes', () => {
+		const old = { ...monitor(gauge('a', { x: 33, y: 28, w: 90, h: 90 })), mode: undefined };
+		expect(fitted(old, { area })).toEqual({ ...old, mode: 'free' });
+	});
+
+	it('moves to the cells of this screen in grid mode, and stays where it already fits', () => {
+		const here = monitor(gauge('a', at(1, 1)), gauge('b', at(3, 2)));
+		expect(where(fitted(here, { area }))).toEqual({ a: at(1, 1), b: at(3, 2) });
+		const small = { x: 0, y: 0, w: 500, h: 300 };
+		const there = Object.values(where(fitted(here, { area: small })));
+		const own = cellsOf(grid, small);
+		for (const rect of there) expect(rect.x + rect.w).toBeLessThanOrEqual(small.w - own.gap);
 	});
 });

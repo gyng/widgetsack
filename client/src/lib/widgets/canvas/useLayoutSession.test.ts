@@ -95,6 +95,20 @@ it('recovery probes preserve both loaded edits and drafts created before the ini
 	});
 });
 
+it('tells a monitor the file has nothing for from one that was saved empty', async () => {
+	const { result } = renderHook(() => useSession('a'));
+	const read = async (raw: string | null) => {
+		invoke.mockResolvedValue(raw);
+		await act(async () => {
+			await result.current.reloadLayout();
+		});
+		return result.current.unsavedMonitor;
+	};
+	expect(await read(null)).toBe('a');
+	expect(await read(document('a', 'empty'))).toBeNull();
+	expect(await read(document('b', 'other'))).toBe('a');
+});
+
 describe('layout session', () => {
 	it('does not apply a completed Save baseline to a reloaded session on the same monitor', async () => {
 		invoke.mockResolvedValue(document('a', 'old'));

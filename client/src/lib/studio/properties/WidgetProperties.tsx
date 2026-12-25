@@ -195,8 +195,9 @@ export default function WidgetProperties({
 			)}
 			{placement && (
 				<Part title="Position" startOpen>
-					{cells && placement === 'floating' ? (
+					{cells && placement === 'floating' && widget.type !== 'zone' ? (
 						<CellFields
+							key={widget.id}
 							rect={widget.rect}
 							cells={cells}
 							onChange={(rect) => patch({ rect }, 'rect.cells')}

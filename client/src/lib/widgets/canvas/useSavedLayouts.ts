@@ -4,7 +4,6 @@
 // arrives from the panel's inline field (no prompt()); only the destructive/overwriting steps keep
 // a confirm(). Reads the live monitor via the editor's monitorRef so a save mid-render captures the
 // committed tree, not a stale closure.
-import { modeOf } from '../../core/layoutMode';
 import { keys } from '../../keyNames';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MonitorLayout } from '../../core/layoutTree';
@@ -17,7 +16,7 @@ type Deps = {
 	navSection: SectionId;
 	editingDefId: string | null;
 	monitorRef: React.RefObject<MonitorLayout>;
-	commitOp: EditorModel['commitOp'];
+	openLayout: EditorModel['openLayout'];
 };
 
 /** The last preset action's outcome, rendered inline by the Presets panel. */
@@ -40,7 +39,7 @@ export function useSavedLayouts({
 	navSection,
 	editingDefId,
 	monitorRef,
-	commitOp
+	openLayout
 }: Deps): SavedLayouts {
 	const [layoutNames, setLayoutNames] = useState<string[]>([]);
 	const [status, setStatus] = useState<PresetStatus>(null);
@@ -130,14 +129,13 @@ export function useSavedLayouts({
 			}
 			// One undoable commit replaces the current monitor; the persistence hook then writes it to
 			// widgets.json for this monitor. Selection is cleared (the old ids are gone).
-			const monitor = { ...mon, mode: modeOf(mon) };
-			commitOp(() => ({ monitor, selectedId: null, selectedIds: [] }));
+			openLayout(mon);
 			setStatus({
 				kind: 'ok',
 				message: `Loaded layout ${name} — ${keys('Ctrl+Z')} restores the previous layout.`
 			});
 		},
-		[editingDefId, monitorRef, commitOp]
+		[editingDefId, monitorRef, openLayout]
 	);
 
 	const deleteSavedLayout = useCallback(async (name: string) => {

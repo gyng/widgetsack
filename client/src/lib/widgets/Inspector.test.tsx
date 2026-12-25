@@ -89,6 +89,32 @@ describe('in grid mode', () => {
 		});
 	});
 
+	it('takes a typed number when it is finished, even if its field goes away first', () => {
+		const onOp = vi.fn();
+		const { rerender } = render(<Inspector {...props} grid={{ cols: 8, gap: 20 }} onOp={onOp} />);
+		const key = (label: string, value: string) =>
+			fireEvent.input(screen.getByLabelText(label), {
+				target: { value },
+				inputType: 'insertText'
+			});
+		key('Columns', '1');
+		key('Columns', '12');
+		expect(onOp).not.toHaveBeenCalled();
+		fireEvent.keyDown(screen.getByLabelText('Columns'), { key: '2' });
+		fireEvent.keyDown(screen.getByLabelText('Columns'), { key: 'Enter' });
+		fireEvent.blur(screen.getByLabelText('Columns'));
+		expect(onOp).toHaveBeenCalledExactlyOnceWith({ op: 'setGrid', grid: { cols: 12, gap: 20 } });
+		key('Gap', '9');
+		fireEvent.keyDown(screen.getByLabelText('Gap'), { key: 's', metaKey: true });
+		expect(onOp).toHaveBeenLastCalledWith({ op: 'setGrid', grid: { cols: 8, gap: 9 } });
+		key('Gap', '7');
+		fireEvent.keyDown(screen.getByLabelText('Gap'), { key: 's', ctrlKey: true });
+		expect(onOp).toHaveBeenLastCalledWith({ op: 'setGrid', grid: { cols: 8, gap: 7 } });
+		key('Gap', '8');
+		rerender(<Inspector {...props} onOp={onOp} />);
+		expect(onOp).toHaveBeenLastCalledWith({ op: 'setGrid', grid: { cols: 8, gap: 8 } });
+	});
+
 	it('changes the cells while nothing is selected', () => {
 		const onOp = vi.fn();
 		render(<Inspector {...props} grid={{ cols: 8, gap: 20 }} onOp={onOp} />);

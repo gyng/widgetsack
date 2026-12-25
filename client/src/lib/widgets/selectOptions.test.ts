@@ -55,7 +55,12 @@ describe('displayValue', () => {
 it('reads typed text as an id, a name, or itself', () => {
 	expect(typedValue(OPTS, ' cpu.total ')).toBe('cpu.total');
 	expect(typedValue(OPTS, 'CPU total')).toBe('cpu.total');
+	expect(typedValue(OPTS, 'cpu TOTAL')).toBe('cpu.total');
 	expect(typedValue(OPTS, 'my.sensor')).toBe('my.sensor');
+	expect(typedValue(OPTS, 'cpu.to')).toBe('cpu.to');
+	expect(typedValue(OPTS, 'nothing like it')).toBe('nothing like it');
+	expect(typedValue(OPTS, '')).toBe('');
+	expect(typedValue(OPTS, 'cpu')).toBeNull();
 });
 
 it('finds an option by its other words, from their start', () => {

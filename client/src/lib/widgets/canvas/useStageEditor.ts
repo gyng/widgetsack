@@ -314,13 +314,13 @@ export function useStageEditor(options: Options) {
 
 	// --- the keyboard ------------------------------------------------------------------------------
 	const undo = useCallback(() => {
-		slideRef.current();
+		if (stateRef.current.undoStack.length) slideRef.current();
 		dispatch({ type: 'undo' });
-	}, [dispatch]);
+	}, [dispatch, stateRef]);
 	const redo = useCallback(() => {
-		slideRef.current();
+		if (stateRef.current.redoStack.length) slideRef.current();
 		dispatch({ type: 'redo' });
-	}, [dispatch]);
+	}, [dispatch, stateRef]);
 	const { spaceDownRef, spaceDown } = useKeyboard({
 		studio,
 		ctx: () => {

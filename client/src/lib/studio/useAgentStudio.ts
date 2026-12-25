@@ -9,6 +9,7 @@ import { packLayout, unpackLayout } from '../core/savedLayout';
 import { listLayouts, readLayout, saveLayoutAs } from '../overlay';
 import type { Effect } from '../core/effect';
 import type { Rect } from '../core/layout';
+import { fitted } from '../core/layoutMode';
 import type { Library, MonitorLayout } from '../core/layoutTree';
 import { screenRectToLayout } from '../core/measureMath';
 import { menuBarImageFrom } from '../widgets/menuBarImage';
@@ -133,11 +134,16 @@ function actions(live: RefObject<Options>): StudioActions {
 				return false;
 			const { monitorRef, ops } = live.current;
 			monitorRef.current = next.monitor;
-			ops.commitOp((s) => ({
-				monitor: next.monitor,
-				...(next.library && { library: next.library }),
-				selectedId: next.addedIds[0] ?? s.selectedId
-			}));
+			// Each edit was settled to the mode as it was made; what is on screen is from before them.
+			ops.commitOp(
+				(s) => ({
+					monitor: next.monitor,
+					...(next.library && { library: next.library }),
+					selectedId: next.addedIds[0] ?? s.selectedId
+				}),
+				undefined,
+				null
+			);
 			return true;
 		},
 		verify: (expected, signal) =>
@@ -216,7 +222,8 @@ function actions(live: RefObject<Options>): StudioActions {
 				const raw = await readLayout(name);
 				const monitor = raw ? unpackLayout(raw) : null;
 				if (!monitor) throw new Error(`Studio could not read the saved layout "${name}".`);
-				return monitor;
+				const { workArea: area, library } = live.current;
+				return fitted(monitor, { area, library });
 			},
 			async save(name, monitor, replace) {
 				const json = JSON.stringify(packLayout(monitor, name), null, '\t');

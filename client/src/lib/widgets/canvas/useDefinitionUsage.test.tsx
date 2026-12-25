@@ -57,7 +57,11 @@ it('handles absent/corrupt documents, failed profile reads and pending moves wit
 	vi.mocked(readLayout).mockResolvedValue(null);
 	const view = renderHook(() =>
 		useDefinitionUsage('def', 'main', emptyMonitorLayout(), undefined, [
-			{ key: 'next', leaf: mon().root.children[0] as ReturnType<typeof leaf> }
+			{
+				key: 'next',
+				area: { x: 0, y: 0, w: 1920, h: 1080 },
+				leaf: mon().root.children[0] as ReturnType<typeof leaf>
+			}
 		])
 	);
 	await waitFor(() => expect(view.result.current.label).toContain('Usage partly unavailable'));
@@ -96,7 +100,7 @@ it('deduplicates queued placements already present in a saved destination and re
 	vi.mocked(listLayouts).mockResolvedValue([]);
 	const view = renderHook(() =>
 		useDefinitionUsage('def', 'main', emptyMonitorLayout(), undefined, [
-			{ key: 'other', leaf: placed }
+			{ key: 'other', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: placed }
 		])
 	);
 	await waitFor(() => expect(view.result.current.loading).toBe(false));

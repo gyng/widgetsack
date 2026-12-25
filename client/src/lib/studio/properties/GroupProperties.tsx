@@ -99,6 +99,7 @@ export default function GroupProperties({
 				<Part title="Position" startOpen>
 					{cells && placement === 'floating' ? (
 						<CellFields
+							key={id}
 							rect={{ x: rectValue('x'), y: rectValue('y'), w: rectValue('w'), h: rectValue('h') }}
 							cells={cells}
 							onChange={(rect) => patch({ config: { ...group.config, ...rect } })}

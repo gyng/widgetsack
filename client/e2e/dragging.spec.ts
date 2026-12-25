@@ -207,7 +207,7 @@ test('grid mode: widgets keep to cells, swap, resize by cells, and can go free a
 		await expect(hint(page)).toHaveText(/^Swaps with/);
 		await page.mouse.up();
 		await expect.poll(() => place(0)).toBe(second);
-		expect(await place(1)).toBe(first);
+		await expect.poll(() => place(1)).toBe(first);
 	});
 	await test.step('resize', async () => {
 		const handle = await middle(page.locator('.world .widget.selected > .handle.se'));

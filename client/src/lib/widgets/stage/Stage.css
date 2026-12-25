@@ -292,6 +292,7 @@
 @media (prefers-reduced-motion: reduce) {
 	.canvas .dropzone,
 	.canvas .cell-grid {
+		animation: none;
 		transition: none;
 	}
 }

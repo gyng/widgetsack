@@ -12,6 +12,8 @@ It shows an outline in Studio and stays hidden on the overlay.
 5. Move and resize it to cover the target area.
 6. Select **Save**.
 
+Zones are behind your widgets. They stay where you put them in **Free**, **Grid** and **Flow**, and widgets can go on top.
+
 ## Snap a window
 
 1. Hold Shift while you drag an application window over a zone.

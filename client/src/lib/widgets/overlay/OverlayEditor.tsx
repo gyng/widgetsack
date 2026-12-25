@@ -90,7 +90,10 @@ export default function OverlayEditor(props: Props) {
 		flushRef.current = flushPreviewWrite;
 	}, [flushRef, flushPreviewWrite]);
 
-	const size = { w: window.innerWidth, h: window.innerHeight };
+	const { innerWidth: w, innerHeight: h } = window;
+	const size = useMemo(() => ({ w, h }), [w, h]);
+	// The cells of a grid are those of the whole screen, as in Studio, wherever the Dock is.
+	const screen = useMemo(() => ({ x: 0, y: 0, w, h }), [w, h]);
 	const editor = useStageEditor({
 		studio: false,
 		active,
@@ -103,7 +106,7 @@ export default function OverlayEditor(props: Props) {
 		surfaceRef,
 		worldRef: props.worldRef,
 		size,
-		workArea: props.workArea,
+		workArea: screen,
 		overrides: props.overrides
 	});
 	const { editing, handleOp, pointer, drag, editingDefId, panel, defs, clearSelection } = editor;

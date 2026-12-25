@@ -165,13 +165,13 @@ describe('Outline row labels + hints', () => {
 	it('shows sensors only beside rows that share a name', () => {
 		const root = container('root', 'col', [
 			leaf(prim('g1', 'gauge', { sensor: 'cpu.total' })),
-			leaf(prim('g2', 'gauge', { sensor: 'mem.used' })),
+			leaf(prim('g2', 'gauge', { sensor: 'my.thing' })),
 			leaf(prim('s1', 'sparkline', { sensor: 'net.down' }))
 		]);
 		const { getByText, queryByText } = render(<Outline root={root} />);
-		expect(getByText('cpu.total')).toBeVisible();
-		expect(getByText('mem.used')).toBeVisible();
-		expect(queryByText('net.down')).toBeNull();
+		expect(getByText('CPU')).toBeVisible();
+		expect(getByText('my.thing')).toBeVisible(); // it has no other name
+		expect(queryByText('Download')).toBeNull();
 	});
 
 	it('shows a group leaf as "group" with its name as the hint', () => {

@@ -28,7 +28,7 @@ import {
 	type Cells,
 	type Move
 } from '../../core/cells';
-import { flowRects, shiftInCells, withMoves } from '../../core/layoutMode';
+import { flowRects, isZone, shiftInCells, withMoves } from '../../core/layoutMode';
 import { makeRoom } from '../../core/dragPhysics';
 import { nodeName } from '../../core/nodeName';
 import { closestSlot, planDrop, type DragKeys, type DropPlan } from '../../core/dropPlan';
@@ -212,7 +212,7 @@ export function useCanvasDrag({
 				without ? { ...mon, root: removeNode(mon.root, without) } : mon,
 				solvedRef.current
 			);
-			const taken = [...flow, ...mon.floating.map(boxOf)];
+			const taken = [...flow, ...mon.floating.filter((l) => !isZone(l)).map(boxOf)];
 			return rectOf(closestFree(spanOf(rect, grid), taken, grid), grid);
 		},
 		[monitorForDragRef, solvedRef, boxOf]
@@ -224,7 +224,7 @@ export function useCanvasDrag({
 		({ id, rect, handle, at }: DragChange, start: MonitorLayout, grid: Cells) => {
 			const from = boxOf(start.floating.find((l) => l.id === id)!);
 			const others = start.floating
-				.filter((l) => l.id !== id)
+				.filter((l) => l.id !== id && !isZone(l))
 				.map((l) => ({ id: l.id, rect: boxOf(l) }));
 			const fixed = flowRects(start, solvedRef.current);
 			const show = (area: Rect | null, text: string, near = area) =>
@@ -286,7 +286,10 @@ export function useCanvasDrag({
 			before.current ??= mon;
 			const lf = mon.floating.find((l) => l.id === id);
 			if (!lf) return;
-			if (cells) {
+			const selected = selectedIdsRef.current;
+			const together = !handle && selected.length > 1 && selected.includes(id);
+			const zone = isZone(lf) && !together;
+			if (cells && !zone) {
 				onCells(change, before.current, cells);
 				return;
 			}
@@ -297,8 +300,7 @@ export function useCanvasDrag({
 					...next,
 					hint: at ? { ...toCanvas(at.x, at.y), text, keys } : null
 				});
-			const selected = selectedIdsRef.current;
-			if (!handle && selected.length > 1 && selected.includes(id)) {
+			if (together) {
 				const now = boxOf(lf);
 				let dx = rect.x - now.x;
 				let dy = rect.y - now.y;
@@ -318,7 +320,9 @@ export function useCanvasDrag({
 				return;
 			}
 
-			const next = !handle && at ? plan(id, at.x, at.y, at) : null;
+			// Only in free mode does a zone go in a row or column.
+			const docks = !zone || !(cells || docksOnly);
+			const next = !handle && at && docks ? plan(id, at.x, at.y, at) : null;
 			pending.current = next?.drop ? { id, plan: next } : null;
 			const edges = () => [
 				{ x: 0, y: 0, w: stageW, h: stageH },
@@ -360,6 +364,7 @@ export function useCanvasDrag({
 			translateSelectedFloating,
 			mutateNoSave,
 			cells,
+			docksOnly,
 			onCells
 		]
 	);
@@ -369,31 +374,43 @@ export function useCanvasDrag({
 		const start = before.current;
 		const landed = moves.current;
 		clear();
+		/** Back where it began: nothing to undo. */
+		const unmoved = ({ root, floating }: MonitorLayout) =>
+			start !== null &&
+			root === start.root &&
+			floating.length === start.floating.length &&
+			floating.every((l, i) => {
+				const was = start.floating[i];
+				return l.id === was.id && sameRect(boxOf(l), boxOf(was));
+			});
 		if (landed && start) {
 			slide();
-			commitOp((s) => ({ monitor: withMoves({ ...s.monitor, floating: start.floating }, landed) }));
+			const end = withMoves(start, landed);
+			if (unmoved(end)) mutateNoSave(() => ({ monitor: start }));
+			else commitOp(() => ({ monitor: end }));
 			return;
 		}
 		commitOp((s) => {
 			const lf = landing && s.monitor.floating.find((l) => l.id === landing.id);
 			const drop = landing?.plan.drop;
-			if (!lf || !drop) return {}; // it floats: save what the drag applied
+			// It floats: save what the drag applied.
+			if (!lf || !drop) return start && unmoved(s.monitor) ? { monitor: start } : {};
 			const floating = s.monitor.floating.filter((l) => l.id !== lf.id);
 			return {
 				monitor: { ...s.monitor, floating, root: placeAt(s.monitor.root, drop, lf) },
 				selectedId: lf.id
 			};
 		});
-	}, [commitOp, clear, slide]);
+	}, [commitOp, mutateNoSave, clear, slide, boxOf]);
 
 	const onCancel = useCallback(
 		({ commit }: { commit: boolean }) => {
+			if (commit) return onCommit();
 			const start = before.current;
 			clear();
-			if (commit) commitOp(() => ({}));
-			else if (start) mutateNoSave(() => ({ monitor: start }));
+			if (start) mutateNoSave(() => ({ monitor: start }));
 		},
-		[clear, commitOp, mutateNoSave]
+		[clear, onCommit, mutateNoSave]
 	);
 
 	// Where a widget dragged out of the layout lands: where its ghost is, not at the pointer.

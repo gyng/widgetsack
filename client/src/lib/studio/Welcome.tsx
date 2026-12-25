@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
 import { defaultEditHotkey } from '../core/editHotkey';
+import type { MonitorLayout } from '../core/layoutTree';
 import { desktopWords } from '../core/platform';
 import { makeSet, WELCOME_SETS, type WelcomeSet } from '../core/welcome';
 import { anyAppKeys, onMac } from '../keyNames';
@@ -16,7 +17,9 @@ export function useWelcome(
 	isNew: boolean,
 	saved: boolean,
 	commitOp: EditorOps['commitOp'],
-	ready: boolean
+	/** Puts a layout there without that being an edit. Null until the monitor is known. */
+	start: ((monitor: MonitorLayout) => void) | null,
+	on: { key: string; bare: boolean }
 ) {
 	const [open, setOpen] = useState(() => !isWelcomed());
 	const touched = useRef(false);
@@ -31,12 +34,16 @@ export function useWelcome(
 		setOpen(false);
 	}, [saved]);
 	// The first set is there already, but not in the cells of this monitor.
-	const fitted = useRef(false);
+	// With nothing saved it is also gone after a look at another monitor.
+	const home = useRef<string | null>(null);
+	const { key, bare } = on;
 	useEffect(() => {
-		if (!open || !isNew || !ready || fitted.current) return;
-		fitted.current = true;
-		commitOp(() => ({ monitor: makeSet(WELCOME_SETS[0], onMac) }));
-	}, [open, isNew, ready, commitOp]);
+		if (!open || saved || !isNew || !start) return;
+		const set = makeSet(picked, onMac);
+		if (home.current !== null && !(home.current === key && bare && set.floating.length)) return;
+		home.current = key;
+		start(set);
+	}, [open, saved, isNew, start, key, bare, picked]);
 	const pick = (set: WelcomeSet) => {
 		// The first set is there already. Later a second press brings one back after an undo.
 		if (set === picked && !touched.current) return;

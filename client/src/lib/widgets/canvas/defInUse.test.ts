@@ -77,7 +77,14 @@ describe('defInUse (guards widget deletion)', () => {
 
 	it('counts an instance queued to move to another monitor', () => {
 		expect(
-			defInUse(stub({ pendingExtras: [{ key: 'm2', leaf: instanceOf('def-x') }] }), 'def-x')
+			defInUse(
+				stub({
+					pendingExtras: [
+						{ key: 'm2', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: instanceOf('def-x') }
+					]
+				}),
+				'def-x'
+			)
 		).toBe(true);
 	});
 

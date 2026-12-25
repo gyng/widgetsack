@@ -211,7 +211,13 @@ describe('persistToDisk — widgets.json assembly', () => {
 	});
 
 	it('appends a cross-monitor `extra` leaf onto its target monitor without clobbering this one', async () => {
-		const extras: Extra[] = [{ key: 'mon-B', leaf: leaf(createWidget('text', 'moved')) }];
+		const extras: Extra[] = [
+			{
+				key: 'mon-B',
+				area: { x: 0, y: 0, w: 1920, h: 1080 },
+				leaf: leaf(createWidget('text', 'moved'))
+			}
+		];
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		await act(async () => {
 			await result.current.persistToDisk(extras);
@@ -219,10 +225,18 @@ describe('persistToDisk — widgets.json assembly', () => {
 		const monitors = written().monitors as Record<string, MonitorLayout>;
 		expect(monitors['mon-A']).toBeDefined();
 		expect(monitors['mon-B'].floating?.map((l) => l.id)).toEqual(['moved']);
+		// That one was bare: it is a grid now, with the widget in its cells.
+		expect(monitors['mon-B']).toMatchObject({ mode: 'grid', grid: { cols: 12 } });
 	});
 
 	it('an extra whose key === this monitor is skipped (no double-append)', async () => {
-		const extras: Extra[] = [{ key: 'mon-A', leaf: leaf(createWidget('text', 'dup')) }];
+		const extras: Extra[] = [
+			{
+				key: 'mon-A',
+				area: { x: 0, y: 0, w: 1920, h: 1080 },
+				leaf: leaf(createWidget('text', 'dup'))
+			}
+		];
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		await act(async () => {
 			await result.current.persistToDisk(extras);
@@ -315,7 +329,13 @@ describe('persistToDisk — widgets.json assembly', () => {
 				}
 			}
 		});
-		const extras: Extra[] = [{ key: 'mon-B', leaf: leaf(createWidget('text', 'added')) }];
+		const extras: Extra[] = [
+			{
+				key: 'mon-B',
+				area: { x: 0, y: 0, w: 1920, h: 1080 },
+				leaf: leaf(createWidget('text', 'added'))
+			}
+		];
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		await act(async () => {
 			await result.current.persistToDisk(extras);
@@ -332,7 +352,13 @@ describe('persistToDisk — widgets.json assembly', () => {
 			version: 2,
 			monitors: { 'mon-B': { root: container('root', 'col', []) } }
 		});
-		const extras: Extra[] = [{ key: 'mon-B', leaf: leaf(createWidget('text', 'late')) }];
+		const extras: Extra[] = [
+			{
+				key: 'mon-B',
+				area: { x: 0, y: 0, w: 1920, h: 1080 },
+				leaf: leaf(createWidget('text', 'late'))
+			}
+		];
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		await act(async () => {
 			await result.current.persistToDisk(extras);
@@ -418,7 +444,13 @@ describe('persistToDisk — widgets.json assembly', () => {
 			version: 2,
 			monitors: { 'mon-B': monitorWith('keep') }
 		});
-		const extras: Extra[] = [{ key: 'mon-B', leaf: leaf(createWidget('text', 'moved')) }];
+		const extras: Extra[] = [
+			{
+				key: 'mon-B',
+				area: { x: 0, y: 0, w: 1920, h: 1080 },
+				leaf: leaf(createWidget('text', 'moved'))
+			}
+		];
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		await act(async () => {
 			await result.current.persistToDisk(extras);
@@ -906,7 +938,11 @@ describe('persistToDisk is single-flight with a trailing rerun (the last state w
 		const release = gatedLoad();
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		const p1 = result.current.persistToDisk([]);
-		const extra: Extra = { key: 'mon-B', leaf: leaf(createWidget('text', 'moved')) };
+		const extra: Extra = {
+			key: 'mon-B',
+			area: { x: 0, y: 0, w: 1920, h: 1080 },
+			leaf: leaf(createWidget('text', 'moved'))
+		};
 		const p2 = result.current.persistToDisk([extra]);
 		release();
 		await act(async () => {
@@ -929,7 +965,11 @@ describe('ordered persistence', () => {
 		);
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		const active = result.current.persistToDisk([]);
-		const extra: Extra = { key: 'mon-B', leaf: leaf(createWidget('text', 'moved')) };
+		const extra: Extra = {
+			key: 'mon-B',
+			area: { x: 0, y: 0, w: 1920, h: 1080 },
+			leaf: leaf(createWidget('text', 'moved'))
+		};
 		const save = result.current.persistToDisk([extra]);
 		act(() => result.current.schedulePreviewWrite());
 		await act(async () => {

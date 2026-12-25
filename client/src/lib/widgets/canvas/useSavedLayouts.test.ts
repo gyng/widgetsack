@@ -11,7 +11,6 @@ import { useSavedLayouts } from './useSavedLayouts';
 import { container, leaf, type MonitorLayout } from '../../core/layoutTree';
 import { createWidget } from '../../core/widget';
 import { packLayout } from '../../core/savedLayout';
-import type { EditorState } from './types';
 
 const listLayouts = vi.fn<() => Promise<string[]>>();
 const readLayout = vi.fn<(name: string) => Promise<string | null>>();
@@ -36,17 +35,17 @@ type Opts = {
 	monitor?: MonitorLayout;
 };
 function setup(opts: Opts = {}) {
-	const commitOp = vi.fn<(run: (s: EditorState) => Partial<EditorState>) => void>();
+	const openLayout = vi.fn<(monitor: MonitorLayout) => void>();
 	const monitorRef = { current: opts.monitor ?? monitorWith() } as React.RefObject<MonitorLayout>;
 	const hook = renderHook(() =>
 		useSavedLayouts({
 			navSection: opts.navSection ?? 'sacks',
 			editingDefId: opts.editingDefId ?? null,
 			monitorRef,
-			commitOp
+			openLayout
 		})
 	);
-	return { ...hook, commitOp, monitorRef };
+	return { ...hook, openLayout, monitorRef };
 }
 
 let promptSpy: ReturnType<typeof vi.spyOn>;
@@ -204,7 +203,7 @@ describe('saveCurrentLayout', () => {
 
 describe('loadSavedLayout', () => {
 	it('refuses (status error) while editing a custom widget', async () => {
-		const { result, commitOp } = setup({ editingDefId: 'd1' });
+		const { result, openLayout } = setup({ editingDefId: 'd1' });
 		await act(async () => {
 			await result.current.loadSavedLayout('Home');
 		});
@@ -212,12 +211,12 @@ describe('loadSavedLayout', () => {
 			kind: 'error',
 			message: expect.stringContaining('Finish editing')
 		});
-		expect(commitOp).not.toHaveBeenCalled();
+		expect(openLayout).not.toHaveBeenCalled();
 	});
 
 	it('reports and bails when the slot is unreadable', async () => {
 		readLayout.mockResolvedValue('not json');
-		const { result, commitOp } = setup();
+		const { result, openLayout } = setup();
 		await act(async () => {
 			await result.current.loadSavedLayout('Home');
 		});
@@ -225,17 +224,17 @@ describe('loadSavedLayout', () => {
 			kind: 'error',
 			message: 'Could not read the saved layout “Home”.'
 		});
-		expect(commitOp).not.toHaveBeenCalled();
+		expect(openLayout).not.toHaveBeenCalled();
 	});
 
 	it('reports and bails when the slot read returns null (missing file)', async () => {
 		readLayout.mockResolvedValue(null);
-		const { result, commitOp } = setup();
+		const { result, openLayout } = setup();
 		await act(async () => {
 			await result.current.loadSavedLayout('Gone');
 		});
 		expect(result.current.status?.kind).toBe('error');
-		expect(commitOp).not.toHaveBeenCalled();
+		expect(openLayout).not.toHaveBeenCalled();
 	});
 
 	it('does not replace a monitor that changes while a preset is being read', async () => {
@@ -247,7 +246,7 @@ describe('loadSavedLayout', () => {
 				})
 		);
 		vi.spyOn(window, 'confirm').mockReturnValue(true);
-		const { result, commitOp, monitorRef } = setup();
+		const { result, openLayout, monitorRef } = setup();
 		let loading!: Promise<void>;
 		act(() => {
 			loading = result.current.loadSavedLayout('Home');
@@ -257,7 +256,7 @@ describe('loadSavedLayout', () => {
 			release(JSON.stringify(packLayout(monitorWith('saved'), 'Home')));
 			await loading;
 		});
-		expect(commitOp).not.toHaveBeenCalled();
+		expect(openLayout).not.toHaveBeenCalled();
 		expect(result.current.status?.kind).toBe('error');
 	});
 
@@ -274,7 +273,7 @@ describe('loadSavedLayout', () => {
 			readLayout.mockResolvedValue(JSON.stringify(packLayout(monitorWith('newest'), 'Work')));
 			vi.spyOn(window, 'confirm').mockReturnValue(true);
 			const opts: Opts = { navSection: 'settings' };
-			const { result, commitOp, rerender, unmount } = setup(opts);
+			const { result, openLayout, rerender, unmount } = setup(opts);
 			let loading!: Promise<void>;
 			act(() => {
 				loading = result.current.loadSavedLayout('Home');
@@ -293,10 +292,9 @@ describe('loadSavedLayout', () => {
 				release(JSON.stringify(packLayout(monitorWith('stale'), 'Home')));
 				await loading;
 			});
-			expect(commitOp).toHaveBeenCalledTimes(action === 'newer load' ? 1 : 0);
+			expect(openLayout).toHaveBeenCalledTimes(action === 'newer load' ? 1 : 0);
 			if (action === 'newer load') {
-				const patch = commitOp.mock.calls[0]![0]({} as EditorState);
-				expect((patch.monitor as MonitorLayout).root.children[0]!.id).toBe('newest');
+				expect(openLayout.mock.calls[0]![0].root.children[0]!.id).toBe('newest');
 			}
 		}
 	);
@@ -304,30 +302,26 @@ describe('loadSavedLayout', () => {
 	it('asks to confirm the replace; declining does not commit', async () => {
 		readLayout.mockResolvedValue(JSON.stringify(packLayout(monitorWith('saved'), 'Home')));
 		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-		const { result, commitOp } = setup();
+		const { result, openLayout } = setup();
 		await act(async () => {
 			await result.current.loadSavedLayout('Home');
 		});
 		expect(confirm.mock.calls[0][0]).toMatch(
 			/Replace this monitor’s layout with the saved layout “Home”/
 		);
-		expect(commitOp).not.toHaveBeenCalled();
+		expect(openLayout).not.toHaveBeenCalled();
 	});
 
-	it('commits the loaded monitor + clears the selection on confirm, and says how to undo', async () => {
+	it('opens the loaded monitor on confirm, and says how to undo', async () => {
 		const saved = monitorWith('saved');
 		readLayout.mockResolvedValue(JSON.stringify(packLayout(saved, 'Home')));
 		vi.spyOn(window, 'confirm').mockReturnValue(true);
-		const { result, commitOp } = setup();
+		const { result, openLayout } = setup();
 		await act(async () => {
 			await result.current.loadSavedLayout('Home');
 		});
-		expect(commitOp).toHaveBeenCalledTimes(1);
-		// The op patch replaces the monitor and clears selection (the old ids are gone).
-		const patch = commitOp.mock.calls[0][0]({} as EditorState);
-		expect((patch.monitor as MonitorLayout).root.children.map((c) => c.id)).toEqual(['saved']);
-		expect(patch.selectedId).toBeNull();
-		expect(patch.selectedIds).toEqual([]);
+		expect(openLayout).toHaveBeenCalledTimes(1);
+		expect(openLayout.mock.calls[0][0].root.children.map((c) => c.id)).toEqual(['saved']);
 		expect(result.current.status).toEqual({
 			kind: 'ok',
 			message: 'Loaded layout Home — Ctrl+Z restores the previous layout.'

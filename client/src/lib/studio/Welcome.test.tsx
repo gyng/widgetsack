@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { isWelcomed } from '../widgets/canvas/firstRun';
+import { makeSet, WELCOME_SETS } from '../core/welcome';
 import Welcome, { useWelcome } from './Welcome';
 
 const { getEditHotkey } = vi.hoisted(() => ({ getEditHotkey: vi.fn() }));
@@ -14,29 +15,29 @@ beforeEach(() => {
 
 const setup = (isNew = true) => {
 	const commitOp = vi.fn();
-	const hook = renderHook(({ saved }) => useWelcome(isNew, saved, commitOp, true), {
-		initialProps: { saved: false }
+	const start = vi.fn();
+	const hook = renderHook(({ saved, on }) => useWelcome(isNew, saved, commitOp, start, on), {
+		initialProps: { saved: false, on: { key: 'one', bare: false } }
 	});
-	return { ...hook, commitOp };
+	return { ...hook, commitOp, start };
 };
 
 it('shows only to someone with no layout, until they save', () => {
 	expect(setup(false).result.current.open).toBe(false);
 	const { result, rerender } = setup();
 	expect(result.current.open).toBe(true);
-	rerender({ saved: true });
+	rerender({ saved: true, on: { key: 'one', bare: false } });
 	expect(result.current.open).toBe(false);
 	expect(isWelcomed()).toBe(true);
 	expect(setup().result.current.open).toBe(false);
 });
 
 it('puts the picked set in place of the widgets', () => {
-	const { result, commitOp } = setup();
+	const { result, commitOp, start } = setup();
 	act(() => result.current.pick(result.current.picked));
-	// Already there: only fitted to the cells of this monitor.
-	expect(commitOp).toHaveBeenCalledOnce();
-	expect(commitOp.mock.calls[0][0]().monitor).toMatchObject({ mode: 'grid' });
-	commitOp.mockClear();
+	// Already there: only fitted to the cells of this monitor, which is not an edit.
+	expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mode: 'grid' }));
+	expect(commitOp).not.toHaveBeenCalled();
 	const show = () => (
 		<Welcome welcome={result.current} onSave={() => undefined} onAgent={() => undefined} />
 	);
@@ -75,4 +76,23 @@ it('can be skipped for good', () => {
 	fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 	expect(isWelcomed()).toBe(true);
 	expect(result.current.open).toBe(false);
+});
+
+it('puts the set back after a look at another monitor', () => {
+	const { result, rerender, start } = setup();
+	expect(start).toHaveBeenCalledTimes(1);
+	rerender({ saved: false, on: { key: 'two', bare: true } });
+	expect(start).toHaveBeenCalledTimes(1);
+	rerender({ saved: false, on: { key: 'one', bare: true } });
+	expect(start).toHaveBeenCalledTimes(2);
+	expect(start.mock.lastCall![0].floating.length).toBeGreaterThan(1);
+	const empty = WELCOME_SETS.find((set) => !makeSet(set, false).floating.length)!;
+	act(() => result.current.pick(empty));
+	rerender({ saved: false, on: { key: 'one', bare: true } });
+	expect(start).toHaveBeenCalledTimes(2); // nothing to put back
+	// Saving a desktop that was emptied on purpose leaves it empty.
+	rerender({ saved: false, on: { key: 'one', bare: false } });
+	act(() => result.current.pick(WELCOME_SETS[1]));
+	rerender({ saved: true, on: { key: 'one', bare: true } });
+	expect(start).toHaveBeenCalledTimes(2);
 });

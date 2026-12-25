@@ -1108,3 +1108,46 @@ it('points only the ref of what was saved at its copy', () => {
 	expect(errors).toEqual([]);
 	expect(monitor.root.children.map(({ id }) => id)).toEqual([refs.one, refs.two]);
 });
+
+it('uses the size a widget has by then, and the default one where nothing is measured', () => {
+	const rect = { x: 40, y: 40, w: 100, h: 100 };
+	const monitor = {
+		...emptyMonitor(),
+		floating: [leaf({ ...createWidget('gauge', 'a'), rect })]
+	};
+	monitor.root.children = [leaf(createWidget('clock', 'c'))];
+	const done = applyStudioOps(
+		monitor,
+		decodeStudioOps([
+			{ op: 'place', id: 'a', rect: { x: 40, y: 40, w: 300, h: 200 } },
+			{ op: 'duplicate', id: 'a' },
+			{ op: 'place', id: 'a', at: 'top right' },
+			{ op: 'saveWidget', id: 'a', name: 'Big' },
+			{ op: 'duplicate', id: 'c', at: 'bottom left' }
+		]),
+		ids(),
+		undefined,
+		undefined,
+		undefined,
+		false,
+		{ area: { x: 0, y: 0, w: 1920, h: 1080 }, boxes: new Map([['a', rect]]) }
+	);
+	expect(done.errors).toEqual([]);
+	const boxes = done.monitor.floating.map((node) => floatingBox(node, done.library));
+	expect(boxes).toContainEqual({ x: 40, y: 264, w: 300, h: 200 });
+	expect(boxes.filter(({ w, h }) => w === 300 && h === 200)).toHaveLength(2);
+	expect(done.library!.defs[0].size).toEqual({ w: 300, h: 200 });
+});
+
+it('forgets the ids of what a saved widget took in', () => {
+	const { refs, addedIds, errors } = run(emptyMonitor(), [
+		{
+			op: 'insert',
+			node: { ref: 'box', kind: 'row', children: [{ ref: 'in', type: 'gauge' }] }
+		},
+		{ op: 'saveWidget', id: '$box', name: 'Box' }
+	]);
+	expect(errors).toEqual([]);
+	expect(refs).toEqual({ box: addedIds[0] });
+	expect(addedIds).toHaveLength(1);
+});

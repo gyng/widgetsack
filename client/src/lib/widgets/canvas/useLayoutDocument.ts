@@ -29,6 +29,8 @@ export type LayoutDocument = {
 	layoutReadFailed: boolean;
 	/** There was no widgets.json when this window opened: a new install. */
 	isNew: boolean;
+	/** The monitor that was last read, if the file has nothing for it yet. */
+	unsavedMonitor: string | null;
 	/** Resolves `false` when widgets.json could not be read. */
 	reloadLayout: () => Promise<boolean>;
 	/** Try again after a failed read, without ever replacing edits. */
@@ -63,6 +65,7 @@ export function useLayoutDocument({
 	});
 	const [layoutReadFailed, setLayoutReadFailed] = useState(false);
 	const [isNew, setIsNew] = useState(false);
+	const [unsavedMonitor, setUnsavedMonitor] = useState<string | null>(null);
 
 	// Set once backupLayoutFile (below) has copied an unparseable widgets.json aside: from then on
 	// persistence may write a fresh file over it, so a rebuilt layout can actually be saved.
@@ -106,11 +109,13 @@ export function useLayoutDocument({
 		// Keep editing/history live while reading. Only a successful load replaces the baseline.
 		const patch: Partial<EditorState> = {};
 		let nextTheme: string | null = null;
+		let inFile = false;
 		try {
 			const raw = await invoke<string | null>(COMMANDS.loadLayout);
 			if (!isCurrent()) return true;
 			const decoded = decodeLayoutDocument(raw);
 			const valid = decoded.kind === 'valid' ? decoded : null;
+			inFile = !!valid?.layout.monitors[myMon];
 			if (
 				decoded.kind === 'corrupt' ||
 				valid?.droppedMonitors.length ||
@@ -144,6 +149,7 @@ export function useLayoutDocument({
 		// historyReady=false during the load + interim awaits; clear pendingExtras; reset history;
 		// set baseline — all folded into one dispatch so the loaded layout is the committed baseline.
 		setLayoutReadFailed(false);
+		setUnsavedMonitor(inFile ? null : myMon);
 		dispatch({ type: 'load', patch: { ...patch, historyReady: false, pendingExtras: [] } });
 		// Write the loaded monitor into the ref synchronously so syncPrimaryOverlays (called right after
 		// reloadLayout during init, before React commits the dispatch) decides primary-window
@@ -179,6 +185,7 @@ export function useLayoutDocument({
 
 	return {
 		isNew,
+		unsavedMonitor,
 		layoutReadFailed,
 		reloadLayout,
 		retryLayout,

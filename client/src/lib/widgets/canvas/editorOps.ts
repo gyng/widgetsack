@@ -44,7 +44,7 @@ import {
 	updateNode,
 	type Drop
 } from '../../core/layoutEdit';
-import { keepInMode } from '../../core/layoutMode';
+import { isZone, keepInMode } from '../../core/layoutMode';
 import { insertInto, unpaired, wrapBeside } from '../../core/pairs';
 import { nodeName } from '../../core/nodeName';
 import { intrinsicSize } from '../../core/solve';
@@ -101,13 +101,14 @@ function occupiedRects(s: EditorState, solved: ReadonlyMap<string, Rect>): Rect[
 	// The solved map also carries every CONTAINER's box (the root spans the whole stage) — only
 	// widget / group boxes count as occupied, or nothing would ever be free.
 	const out: Rect[] = [];
+	const zones = new Set(s.monitor.floating.filter(isZone).map(({ id }) => id));
 	for (const [id, r] of solved) {
 		const node = findNode(s.monitor.root, id);
-		if (node && isContainer(node)) continue;
+		if ((node && isContainer(node)) || zones.has(id)) continue;
 		out.push(r);
 	}
 	for (const lf of s.monitor.floating) {
-		if (solved.has(lf.id)) continue;
+		if (solved.has(lf.id) || zones.has(lf.id)) continue;
 		if (isGroup(lf.unit)) {
 			const g = lf.unit;
 			out.push({

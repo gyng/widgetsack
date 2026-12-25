@@ -9,6 +9,7 @@
 // (up/down/out/in) so they stay keyboard-reachable while the row's own buttons are mouse-only;
 // Delete removes the focused row and the Menu key / Shift+F10 opens its More actions.
 import type { LayoutMode } from '../core/layoutTree';
+import { sensorName } from '../core/sensorNames';
 import {
 	memo,
 	useEffect,
@@ -303,7 +304,9 @@ function Outline({
 	const hintOf = (node: LayoutNode): string | undefined => {
 		if (showIds) return node.id;
 		if (isContainer(node) || isGroup(node.unit)) return undefined;
-		return nameCount.get(nodeName(node))! > 1 ? node.unit.sensor : undefined;
+		const { sensor } = node.unit;
+		if (!sensor || nameCount.get(nodeName(node))! < 2) return undefined;
+		return sensorName(sensor) ?? sensor;
 	};
 
 	// Drag a row, or something from the catalog, to where it should go: the top or bottom of a row puts it

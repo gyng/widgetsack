@@ -36,8 +36,8 @@ import {
 import { agentUnitRefusal, sanitizeAssistantConfig } from './llm';
 import { withDisplays } from './readings';
 import { parseBackgroundSpec } from './background';
-import { MAX_CELL_GAP, MAX_COLS, parseGridSpec, rectOf, usualGrid } from './cells';
-import { cellsFor, floatingBox, keepInMode, placed } from './layoutMode';
+import { MAX_CELL_GAP, MAX_COLS, parseGridSpec, rectOf, sameRect, usualGrid } from './cells';
+import { cellsFor, floatingBox, isZone, keepInMode, placed } from './layoutMode';
 import {
 	atCorner,
 	besideRect,
@@ -790,11 +790,13 @@ export function applyStudioOps(
 		return [
 			...flow(current.root),
 			...current.floating
-				.filter((node) => node.id !== except)
+				.filter((node) => node.id !== except && !isZone(node))
 				.map((node) => {
 					// What it shows can be larger than its own box.
 					const [own, shown] = [floatingBox(node, library), area.boxes.get(node.id)];
-					return shown && shown.x === own.x && shown.y === own.y ? shown : own;
+					const was = monitor.floating.find(({ id }) => id === node.id);
+					// Measured before this batch: only what has not moved or changed size since still fits.
+					return shown && was && sameRect(floatingBox(was, library), own) ? shown : own;
 				})
 		];
 	};
@@ -861,7 +863,10 @@ export function applyStudioOps(
 		if (unit && isGroup(unit) && defs.some((d) => d.id === unit.def))
 			return fail(`"${id}" is already a copy of a saved widget`);
 		const defId = makeId('def');
-		const natural = stage?.boxes.get(id) ?? intrinsicSize(node, library);
+		const free = current.floating.some((own) => own.id === id);
+		const natural = free
+			? floatingBox(node as Leaf, library)
+			: (stage?.boxes.get(id) ?? intrinsicSize(node, library));
 		const size = { w: Math.max(1, Math.round(natural.w)), h: Math.max(1, Math.round(natural.h)) };
 		const def: WidgetDef =
 			unit && isGroup(unit)
@@ -883,11 +888,15 @@ export function applyStudioOps(
 			return;
 		}
 		const copyId = makeId('grp');
-		const free = current.floating.some((leafNode) => leafNode.id === id);
 		const at = free ? { config: { x: unit!.rect.x, y: unit!.rect.y } } : {};
 		update(id, () => leaf(group(copyId, size, freshIds(node), { def: defId, name, ...at })));
-		result.addedIds.push(copyId);
-		for (const [ref, was] of Object.entries(result.refs)) if (was === id) result.refs[ref] = copyId;
+		// What was in it has new ids too.
+		const gone = new Set(ownIds(node));
+		result.addedIds = [...result.addedIds.filter((added) => !gone.has(added)), copyId];
+		for (const [ref, was] of Object.entries(result.refs)) {
+			if (was === id) result.refs[ref] = copyId;
+			else if (gone.has(was)) delete result.refs[ref];
+		}
 	};
 
 	ops.forEach((raw, i) => {
@@ -1004,7 +1013,9 @@ export function applyStudioOps(
 				const id = prefixOf(op.id) + copy.id;
 				const free = isLeaf(copy) && current.floating.some((own) => own.id === op.id);
 				if (isLeaf(copy) && stage && !op.id.includes('/') && (free || op.at)) {
-					const own = free ? floatingBox(node as Leaf, library) : stage.boxes.get(op.id)!;
+					const own = free
+						? floatingBox(node as Leaf, library)
+						: (stage.boxes.get(op.id) ?? { x: 0, y: 0, ...ownSize(node, library) });
 					const box = op.at
 						? spot(own, op.at, fail)
 						: spot(own, { side: 'below', of: op.id }, fail);
@@ -1041,7 +1052,9 @@ export function applyStudioOps(
 				if (node && isLeaf(node) && !op.id.includes('/')) {
 					if (!op.rect === !op.at) fail('needs either "rect" or "at"');
 					else if (!op.rect && !stage) fail('nothing is measured yet; use "rect"');
-					const { w, h } = stage?.boxes.get(op.id) ?? ownSize(node, library);
+					const { w, h } = current.floating.some((own) => own.id === op.id)
+						? floatingBox(node, library)
+						: (stage?.boxes.get(op.id) ?? ownSize(node, library));
 					const box = op.rect ?? spot({ w, h }, op.at, fail, op.id);
 					update(op.id, () => null);
 					current = { ...current, floating: [...current.floating, placed(node, box)] };

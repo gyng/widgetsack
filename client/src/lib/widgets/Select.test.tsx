@@ -270,6 +270,36 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 		expect(onChange).toHaveBeenCalledWith('typed.id');
 	});
 
+	it('commitOn="blur": a word that finds options takes the first on Enter, and nothing on blur', () => {
+		const onChange = vi.fn();
+		render(
+			<Select value="s.1" options={SENSORS} onChange={onChange} allowCustom commitOn="blur" />
+		);
+		const input = screen.getByRole('combobox') as HTMLInputElement;
+		fireEvent.focus(input);
+		fireEvent.change(input, { target: { value: 'sensor' } });
+		fireEvent.blur(input);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(input.value).toBe('Sensor 1');
+		fireEvent.focus(input);
+		fireEvent.change(input, { target: { value: 'sensor' } });
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(onChange).toHaveBeenCalledExactlyOnceWith('s.0');
+	});
+
+	it('commitOn="blur": typing the current value again keeps it, though it is not listed', () => {
+		const onChange = vi.fn();
+		render(
+			<Select value="ens" options={SENSORS} onChange={onChange} allowCustom commitOn="blur" />
+		);
+		const input = screen.getByRole('combobox') as HTMLInputElement;
+		fireEvent.focus(input);
+		fireEvent.change(input, { target: { value: 'en' } });
+		fireEvent.change(input, { target: { value: 'ens' } });
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
 	it('commitOn="blur": Escape, Escape, blur leaves the binding alone (no silent clear)', () => {
 		// Downshift's second Escape (menu already closed) empties the input; that must not become a
 		// commit of '' on blur — the field reverts to the current value instead.

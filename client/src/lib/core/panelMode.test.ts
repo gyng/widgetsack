@@ -140,7 +140,7 @@ describe('an open group', () => {
 
 	it('counts as saved after the two steps of a real save, with or without a queued move', () => {
 		const queue = edit((m) => ({ ...m }));
-		const extra = { key: 'other', leaf: text('X') };
+		const extra = { key: 'other', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: text('X') };
 		for (const before of [
 			start(),
 			run(start(), { type: 'op', run: () => ({ pendingExtras: [extra] }), commit: true }, queue)
@@ -210,7 +210,7 @@ describe('an open group', () => {
 	});
 
 	it('never queues a move to another monitor again after a save', () => {
-		const extra = { key: 'other', leaf: text('X') };
+		const extra = { key: 'other', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: text('X') };
 		const queue: Action = {
 			type: 'op',
 			run: () => ({ pendingExtras: [extra] }),

@@ -12,7 +12,8 @@ import type { EditorGeometry } from './editorOps';
 import { useCallback, useMemo, useRef, type RefObject } from 'react';
 import { useEditorState } from './useEditorState';
 import { DEFAULT_MONITOR } from '../../core/layout';
-import type { Leaf } from '../../core/layoutTree';
+import { fitted } from '../../core/layoutMode';
+import type { Leaf, MonitorLayout } from '../../core/layoutTree';
 import { collapseContainer } from '../../core/layoutEdit';
 import { getTemplate } from '../../core/templates';
 import type { LayoutOp } from '../ops';
@@ -102,7 +103,14 @@ export type EditorModel = {
 	handleOp: (op: LayoutOp, geometry?: EditorGeometry) => void;
 	// Convenience wrappers the editor calls directly (drag/drop/marquee/keyboard paths). An optional
 	// `coalesceKey` folds a same-key burst (typing, key-repeat) into ONE undo step — see recordHistory.
-	commitOp: (run: (s: EditorState) => Patch, coalesceKey?: string) => void; // mutate + saveLayout
+	// mutate + saveLayout. With `on` null the run has settled what it changes to the monitor's mode itself.
+	commitOp: (
+		run: (s: EditorState) => Patch,
+		coalesceKey?: string,
+		on?: EditorGeometry | null
+	) => void;
+	/** Put a saved layout in place of the monitor's. It keeps its own mode. */
+	openLayout: (monitor: MonitorLayout) => void;
 	/** What is on screen. The stage keeps it up to date, for edits that depend on it. */
 	stageRef: RefObject<EditorGeometry | null>;
 	mutateNoSave: (run: (s: EditorState) => Patch) => void; // mutate, no save (transient onChange)
@@ -135,7 +143,11 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 	const stageRef = useRef<EditorGeometry | null>(null);
 	// Whatever makes an edit, what it adds or moves keeps to the monitor's mode.
 	const commit = useCallback(
-		(run: (s: EditorState) => Patch, coalesceKey?: string, on = stageRef.current) =>
+		(
+			run: (s: EditorState) => Patch,
+			coalesceKey?: string,
+			on: EditorGeometry | null = stageRef.current
+		) =>
 			dispatch({
 				type: 'op',
 				run: on ? (s) => inMode(s, run(s), on) : run,
@@ -144,6 +156,22 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 				at: Date.now()
 			}),
 		[dispatch]
+	);
+
+	const openLayout = useCallback(
+		(monitor: MonitorLayout) => {
+			const area = stageRef.current?.bounds;
+			commit(
+				({ library }) => ({
+					monitor: area ? fitted(monitor, { area, library }) : monitor,
+					selectedId: null,
+					selectedIds: []
+				}),
+				undefined,
+				null
+			);
+		},
+		[commit]
 	);
 
 	const mutateNoSave = useCallback(
@@ -346,8 +374,8 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 	);
 
 	return useMemo<EditorOps>(
-		() => ({ dispatch, handleOp, commitOp: commit, mutateNoSave, stageRef }),
-		[dispatch, handleOp, commit, mutateNoSave]
+		() => ({ dispatch, handleOp, commitOp: commit, openLayout, mutateNoSave, stageRef }),
+		[dispatch, handleOp, commit, openLayout, mutateNoSave]
 	);
 }
 

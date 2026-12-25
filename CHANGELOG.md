@@ -5,6 +5,10 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ## Unreleased
 
+Choose how your widgets are arranged: **Free**, **Grid** or **Flow**, with one switch at the bottom of Studio. Studio is
+also quicker to use, with copy and paste, a search that understands everyday words, and weather locations by name.
+Your saved layouts stay as they are until you switch their mode.
+
 ### Added
 
 - **Free, Grid and Flow:** choose how a monitor is arranged, at the bottom of Studio. In Grid, widgets keep to cells:
@@ -19,14 +23,21 @@ Notable changes per release. Older releases are described by their auto-generate
 ### Changed
 
 - The **Add** search finds widgets by everyday words, such as *music*, *photo* or *ram*.
+- The **Add** list is shorter: widgets few people need, such as **Clock (JP weekday)** and **Custom HTML**, moved to a new
+  **Extras** group. Search still finds them.
 - The sensor list shows plain names and current values, grouped by subject.
 - New widgets keep the margin and gap your other widgets have, and never land under another one while there is room.
 - The right-click menu has the same actions as **More**. **Float** is now **Place freely**, **Snap into layout** is
   **Move into main column**, and **Focus** is **Zoom to selection**.
+- **Network speed**, its one-line style and **Clock (JP weekday)** in the Add list have the current look. The ones you
+  already have don't change.
 
 ### Fixed
 
 - A gauge kept the label "CPU" after you picked another sensor.
+- Typing part of a sensor's name and pressing Enter picks the first match, instead of a sensor that doesn't exist.
+- A **Web Frame** without a valid address no longer blocks clicks on the desktop behind it.
+- Dragging a widget back to where it was no longer adds a step to undo.
 
 ## 0.0.75
 

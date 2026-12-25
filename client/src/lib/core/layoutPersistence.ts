@@ -1,6 +1,9 @@
 import { desktopMonitor, editedLibrary, type EditorMode } from './editorMode';
 // Pure layout write planning. The backend still merges touched fields atomically at commit time.
 import { emptyMonitorLayout, type Library, type LayoutV2, type MonitorLayout } from './layoutTree';
+import type { Rect } from './layout';
+import { keepInMode } from './layoutMode';
+
 export type Baseline = {
 	monitor: MonitorLayout;
 	library: Library | undefined;
@@ -12,7 +15,8 @@ export type Baseline = {
 };
 
 /** A floating leaf queued for ANOTHER monitor's layout (a cross-monitor move), merged on Save. */
-export type Extra = { key: string; leaf: import('./layoutTree').Leaf };
+/** A widget moved to another monitor, and the size of that one. */
+export type Extra = { key: string; leaf: import('./layoutTree').Leaf; area: Rect };
 
 export type PersistView = {
 	myMonitor: string;
@@ -85,7 +89,13 @@ function assemble(
 	for (const extra of extras) {
 		if (extra.key === key) continue;
 		const target = monitors[extra.key] ?? emptyMonitorLayout();
-		monitors[extra.key] = { ...target, floating: [...target.floating, extra.leaf] };
+		const more = { ...target, floating: [...target.floating, extra.leaf] };
+		const library = snapshot.library ?? file.fileLib;
+		monitors[extra.key] = keepInMode(target, more, {
+			area: extra.area,
+			boxes: new Map(),
+			library: library ?? undefined
+		});
 	}
 	const document: LayoutDocument = { version: 2, monitors };
 	if (snapshot.library !== undefined) document.library = snapshot.library;

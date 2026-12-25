@@ -538,6 +538,20 @@ describe('copy and paste', () => {
 		]);
 	});
 
+	it('can put them over a zone, which only application windows fill', () => {
+		const { state, ids } = twoFree();
+		const rect = { x: 0, y: 0, w: 1920, h: 1080 };
+		const zone = leaf({ ...createWidget('zone', 'z'), rect });
+		const floating = [...state.monitor.floating, zone];
+		const zoned = { ...state, monitor: { ...state.monitor, floating } };
+		expect(
+			rects({ ...zoned, ...pasteNodes(zoned, copyNodes(zoned, ids)!) }).slice(3)
+		).toMatchObject([
+			{ x: 40, y: 200 },
+			{ x: 200, y: 200 }
+		]);
+	});
+
 	it('puts parts of the layout after the selected one, or in the main column', () => {
 		const { state, col1Id } = stateWithLayout();
 		const column = lookup(col1Id, state.monitor) as Container;
