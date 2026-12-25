@@ -46,8 +46,8 @@ export async function allowForAgent(
 		);
 	if (runsStore.getSnapshot()[item.id]?.busy) return 'running';
 	const { title } = inboxText(item);
-	// Not the command: people paste the log into reports.
-	const log = (what: string) => logClient('info', 'mcp', `${what}: ${title}`);
+	// A warning, so Logs shows it without a change of level. Not the command: people paste the log into reports.
+	const log = (what: string) => logClient('warn', 'mcp', `${what}: ${title}`);
 	log('an agent asked to allow');
 	const still = async () => {
 		if (signal.aborted) throw new Error('The agent cancelled this before it was allowed.');

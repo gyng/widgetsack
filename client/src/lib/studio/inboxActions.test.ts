@@ -54,6 +54,7 @@ it('tries a command, allows it, and logs both without the command', async () => 
 		'an agent asked to allow: Team usage command',
 		'allowed for an agent: Team usage command'
 	]);
+	expect(mocks.log.mock.calls.every(([level]) => level === 'warn')).toBe(true); // Logs shows these
 	expect(JSON.stringify(mocks.log.mock.calls)).not.toContain('--key');
 });
 
