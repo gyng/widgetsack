@@ -6,7 +6,8 @@
 ;      that writes the durable HKCU preference the app re-asserts on startup (see widgetsack/src/autostart.rs);
 ;   2. cleanup of that preference in the delete-app-data branch.
 ;   3. installation-scoped file guards instead of image-name process termination;
-;   4. guarded replacement uninstallers instead of executing old shutdown hooks.
+;   4. guarded replacement uninstallers instead of executing old shutdown hooks;
+;   5. the version at the bottom of every page, in place of the copyright.
 ; RE-SYNC THIS FILE when the Tauri bundler is upgraded: diff against the new version's
 ; src/bundle/windows/nsis/installer.nsi and re-apply the WIDGETSACK additions.
 Unicode true
@@ -85,7 +86,8 @@ Var WixMode
 Var OldMainBinaryName
 
 Name "${PRODUCTNAME}"
-BrandingText "${COPYRIGHT}"
+; WIDGETSACK: the version, at the bottom of every page
+BrandingText "${PRODUCTNAME} ${VERSION}"
 OutFile "${OUTFILE}"
 
 ; We don't actually use this value as default install path,
