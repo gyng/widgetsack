@@ -29,7 +29,6 @@ import type { WidgetInstance } from '../src/lib/core/layout';
 import type { TelemetryHub } from '../src/lib/core/telemetry';
 import { fakeSpectrum, makeHub } from './seed';
 import './gallery.css';
-import PresetGallery from './PresetGallery';
 import DensityGallery from './DensityGallery';
 import ContentDensityGallery from './ContentDensityGallery';
 
@@ -89,7 +88,10 @@ const OVERRIDES: Record<string, { sensor?: string; h?: number; config?: Record<s
 		// Event countdown to a fixed future date (the frozen clock is 2026-06-08, so this reads "~206d …").
 		countdown: { config: { mode: 'event', target: '2026-12-31T00:00', label: 'New Year' } },
 		rss: { config: { title: 'Headlines' } },
-		agenda: { config: { title: 'Agenda' } },
+		// Heights that end below a line of text, not through it.
+		agenda: { h: 206, config: { title: 'Agenda' } },
+		audiomixer: { h: 144 },
+		gpu: { h: 176 },
 		image: { config: { src: PHOTO, fit: 'cover' } },
 		'ha.sensor': { sensor: 'demo.temperature' },
 		'ha.light': { sensor: 'demo.light' },
@@ -269,19 +271,9 @@ const styleCss = [
 	.filter(Boolean)
 	.join('\n');
 
-function Stage({
-	inst,
-	w,
-	h,
-	shot = inst.type
-}: {
-	inst: WidgetInstance;
-	w: number;
-	h: number;
-	shot?: string;
-}) {
+function Stage({ inst, shot = inst.type }: { inst: WidgetInstance; shot?: string }) {
 	return (
-		<div className="stage" data-shot={`widget-${shot}`} style={{ width: w, height: h }}>
+		<div className="stage" data-shot={`widget-${shot}`}>
 			<WidgetHost hub={hub} instance={inst} />
 		</div>
 	);
@@ -327,13 +319,6 @@ export default function Gallery() {
 				<DensityGallery />
 			</>
 		);
-	if (new URLSearchParams(location.search).has('presets'))
-		return (
-			<>
-				<StyleLayer css={styleCss} />
-				<PresetGallery />
-			</>
-		);
 
 	return (
 		<TelemetryHubContext.Provider value={hub}>
@@ -346,17 +331,15 @@ export default function Gallery() {
 						const meta = getMeta(inst.type);
 						const natW = meta?.defaultSize?.w ?? inst.rect.w;
 						const natH = OVERRIDES[inst.type]?.h ?? meta?.defaultSize?.h ?? inst.rect.h;
-						// Cap the thumbnail width so an oversized widget (e.g. the 600×400 zone) can't overflow
-						// its grid column and overlap a neighbour's shot. ≤224 keeps the stage (content + 36px
-						// pad) inside the grid's 260px minimum track. Proportional; the instance is resized to
-						// match so the widget renders AT the shown size (not its full rect, which would overlap).
-						const scale = Math.min(1, 224 / natW);
-						const w = Math.round(natW * scale);
-						const h = Math.round(natH * scale);
-						const shown = scale < 1 ? { ...inst, rect: { ...inst.rect, w, h } } : inst;
+						// An oversized widget (e.g. the 600×400 zone) is drawn smaller, so every one fits the frame
+						// they share with room around it. It renders AT that size, instead of being cut off.
+
+						const w = Math.min(natW, 224);
+						const h = Math.min(natH, 244);
+						const shown = { ...inst, rect: { ...inst.rect, w, h } };
 						return (
 							<figure key={inst.type} className="cell">
-								<Stage inst={shown} w={w} h={h} />
+								<Stage inst={shown} />
 								<figcaption>{meta?.label ?? inst.type}</figcaption>
 							</figure>
 						);
@@ -364,18 +347,14 @@ export default function Gallery() {
 					<figure className="cell">
 						<Stage
 							inst={buildInstance('timer', 'w-timer-dial', {
-								rect: { x: 0, y: 0, w: 220, h: 280 },
+								rect: { x: 0, y: 0, w: 192, h: 244 },
 								config: { style: 'dial', duration: 1500 }
 							})}
-							w={220}
-							h={280}
 							shot="timer-dial"
 						/>
 						<figcaption>Timer · dial</figcaption>
 					</figure>
 				</section>
-
-				<PresetGallery />
 				<h2>Demo layout</h2>
 				<div className="demo-panel" data-shot="demo">
 					{DEMO.map((inst) => (

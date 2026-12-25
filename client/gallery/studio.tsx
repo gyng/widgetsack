@@ -43,6 +43,11 @@ registerSource({
 	}
 });
 
+// The number would be out of date with the next release.
+document.head.append(
+	Object.assign(document.createElement('style'), { textContent: '.st-version { display: none }' })
+);
+
 const root = document.getElementById('root');
 if (root) {
 	createRoot(root).render(<App />);

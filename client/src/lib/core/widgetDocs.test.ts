@@ -126,7 +126,7 @@ describe('widgetReferenceMarkdown', () => {
 		const blob: WidgetMeta = { type: 'blob', interactive: true };
 		const md = widgetReferenceMarkdown([blob]);
 		expect(md).toContain('### blob — `blob`');
-		expect(md).toContain('![blob widget]');
+		expect(md).toContain('alt="blob widget"');
 		expect(md).toContain('Numeric sensor.');
 		expect(md).toContain('- **Controls:** available on the desktop.');
 	});

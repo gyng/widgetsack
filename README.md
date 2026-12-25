@@ -22,9 +22,11 @@ The Mac version is a preview. It needs Apple silicon and macOS 14.6 or later. It
 2. Pick a set to start with. It shows on your desktop straight away.
 3. Select **Save and start**.
 
-| Starter | Work | Gaming | Minimal |
-| --- | --- | --- | --- |
-| <img src="docs/img/readme/set-starter.png" width="208" alt="Starter set: clock, network speed, music and system readings"> | <img src="docs/img/readme/set-work.png" width="208" alt="Work set: agenda, tasks, focus timer and alerts"> | <img src="docs/img/readme/set-gaming.png" width="208" alt="Gaming set: CPU and GPU history, ping and music"> | <img src="docs/img/readme/set-minimal.png" width="208" alt="Minimal set: time, download speed, CPU history and alerts"> |
+| Starter | Work |
+| --- | --- |
+| <img src="docs/img/readme/set-starter.png" width="430" alt="Starter set: time and music on the left, system readings and network speed on the right"> | <img src="docs/img/readme/set-work.png" width="430" alt="Work set: time and agenda on the left, a timer, tasks and alerts on the right"> |
+| **Gaming** | **Minimal** |
+| <img src="docs/img/readme/set-gaming.png" width="430" alt="Gaming set: time, GPU and history on the left, music and ping on the right"> | <img src="docs/img/readme/set-minimal.png" width="430" alt="Minimal set: time, network speed and CPU history"> |
 
 There are also **Desktop** and **Home** sets, or start empty. The pictures use sample data.
 

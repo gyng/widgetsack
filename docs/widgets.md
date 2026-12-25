@@ -17,7 +17,7 @@ For the layout file structure, see the [developer reference](dev/layout-format.m
 
 ### Readings — `readings`
 
-![Readings widget](img/widgets/readings.png)
+<img src="img/widgets/readings.png" width="260" alt="Readings widget">
 
 Choose your own readings: any sensor or formula, as a number, bar or graph, with warning colors.
 
@@ -33,7 +33,7 @@ Choose your own readings: any sensor or formula, as a number, bar or graph, with
 
 ### Sensor History — `history`
 
-![Sensor History widget](img/widgets/history.png)
+<img src="img/widgets/history.png" width="260" alt="Sensor History widget">
 
 Compare sensor histories on one scale, with a threshold band and min/average/max summaries.
 
@@ -54,7 +54,7 @@ Compare sensor histories on one scale, with a threshold band and min/average/max
 
 ### GPU — `gpu`
 
-![GPU widget](img/widgets/gpu.png)
+<img src="img/widgets/gpu.png" width="260" alt="GPU widget">
 
 Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.
 
@@ -68,7 +68,7 @@ Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, me
 
 ### Disks — `disks`
 
-![Disks widget](img/widgets/disks.png)
+<img src="img/widgets/disks.png" width="260" alt="Disks widget">
 
 Show used space for each detected drive. Nearly full drives show a warning.
 
@@ -81,7 +81,7 @@ Show used space for each detected drive. Nearly full drives show a warning.
 
 ### Battery — `battery`
 
-![Battery widget](img/widgets/battery.png)
+<img src="img/widgets/battery.png" width="260" alt="Battery widget">
 
 Show battery charge and charging status or remaining time. A computer without a battery shows “—”.
 
@@ -94,7 +94,7 @@ Show battery charge and charging status or remaining time. A computer without a 
 
 ### Top Process — `topproc`
 
-![Top Process widget](img/widgets/topproc.png)
+<img src="img/widgets/topproc.png" width="260" alt="Top Process widget">
 
 Show the process with the highest CPU, memory, disk activity, or GPU memory usage.
 
@@ -108,7 +108,7 @@ Show the process with the highest CPU, memory, disk activity, or GPU memory usag
 
 ### Status / Alerts — `alerts`
 
-![Status / Alerts widget](img/widgets/alerts.png)
+<img src="img/widgets/alerts.png" width="260" alt="Status / Alerts widget">
 
 Show sensor threshold alerts only when attention is needed; snooze individual alerts.
 
@@ -126,7 +126,7 @@ Show sensor threshold alerts only when attention is needed; snooze individual al
 
 ### Clock — `clock`
 
-![Clock widget](img/widgets/clock.png)
+<img src="img/widgets/clock.png" width="260" alt="Clock widget">
 
 Show the date and time using a configurable format.
 
@@ -142,7 +142,7 @@ Show the date and time using a configurable format.
 
 ### Analog Clock — `analogclock`
 
-![Analog Clock widget](img/widgets/analogclock.png)
+<img src="img/widgets/analogclock.png" width="260" alt="Analog Clock widget">
 
 Show the time on an analog clock with hour, minute, and second hands.
 
@@ -162,7 +162,7 @@ Show the time on an analog clock with hour, minute, and second hands.
 
 ### Calendar — `calendar`
 
-![Calendar widget](img/widgets/calendar.png)
+<img src="img/widgets/calendar.png" width="260" alt="Calendar widget">
 
 Show a month calendar and highlight today. Choose the first weekday and whether to show dates from the next month.
 
@@ -180,7 +180,7 @@ Show a month calendar and highlight today. Choose the first weekday and whether 
 
 ### Agenda — `agenda`
 
-![Agenda widget](img/widgets/agenda.png)
+<img src="img/widgets/agenda.png" width="260" alt="Agenda widget">
 
 Show upcoming events from the configured ICS calendar feed.
 
@@ -195,7 +195,7 @@ Show upcoming events from the configured ICS calendar feed.
 
 ### Countdown — `countdown`
 
-![Countdown widget](img/widgets/countdown.png)
+<img src="img/widgets/countdown.png" width="260" alt="Countdown widget">
 
 Count down to a date and time, or alternate Pomodoro work and break periods. Use Timer if you need start and pause controls.
 
@@ -215,7 +215,7 @@ Count down to a date and time, or alternate Pomodoro work and break periods. Use
 
 ### Timer — `timer`
 
-![Timer widget](img/widgets/timer.png)
+<img src="img/widgets/timer.png" width="260" alt="Timer widget">
 
 Use a countdown timer or stopwatch with start, pause, and reset controls. Drag the dial to set up to 60 minutes. Release to start.
 
@@ -234,7 +234,7 @@ Use a countdown timer or stopwatch with start, pause, and reset controls. Drag t
 
 ### Task Checklist — `checklist`
 
-![Task Checklist widget](img/widgets/checklist.png)
+<img src="img/widgets/checklist.png" width="260" alt="Task Checklist widget">
 
 Persistent task list with checkboxes and add/remove controls; syncs across studio and overlay.
 
@@ -247,7 +247,7 @@ Persistent task list with checkboxes and add/remove controls; syncs across studi
 
 ### Sticky Note — `note`
 
-![Sticky Note widget](img/widgets/note.png)
+<img src="img/widgets/note.png" width="260" alt="Sticky Note widget">
 
 Enter a note on the overlay. The widget keeps the text across restarts.
 
@@ -263,7 +263,7 @@ Enter a note on the overlay. The widget keeps the text across restarts.
 
 ### Now Playing — `nowplaying`
 
-![Now Playing widget](img/widgets/nowplaying.png)
+<img src="img/widgets/nowplaying.png" width="260" alt="Now Playing widget">
 
 The song or video playing now, with its cover, progress and buttons.
 
@@ -277,7 +277,7 @@ The song or video playing now, with its cover, progress and buttons.
 
 ### Volume — `volume`
 
-![Volume widget](img/widgets/volume.png)
+<img src="img/widgets/volume.png" width="260" alt="Volume widget">
 
 Adjust or mute the default audio output device.
 
@@ -290,7 +290,7 @@ Adjust or mute the default audio output device.
 
 ### Audio Switcher — `audioswitch`
 
-![Audio Switcher widget](img/widgets/audioswitch.png)
+<img src="img/widgets/audioswitch.png" width="260" alt="Audio Switcher widget">
 
 Select the default audio output device. The widget lists available devices and marks the active one.
 
@@ -303,7 +303,7 @@ Select the default audio output device. The widget lists available devices and m
 
 ### Spectrum — `spectrum`
 
-![Spectrum widget](img/widgets/spectrum.png)
+<img src="img/widgets/spectrum.png" width="260" alt="Spectrum widget">
 
 Show output audio as frequency bars or a scrolling spectrogram.
 
@@ -323,7 +323,7 @@ Show output audio as frequency bars or a scrolling spectrogram.
 
 ### Weather — `weather`
 
-![Weather widget](img/widgets/weather.png)
+<img src="img/widgets/weather.png" width="260" alt="Weather widget">
 
 The weather where you are: now, today’s high and low, and a forecast.
 
@@ -338,7 +338,7 @@ The weather where you are: now, today’s high and low, and a forecast.
 
 ### Air Quality — `airquality`
 
-![Air Quality widget](img/widgets/airquality.png)
+<img src="img/widgets/airquality.png" width="260" alt="Air Quality widget">
 
 Show the European Air Quality Index, PM2.5, and UV index for the configured weather location.
 
@@ -352,7 +352,7 @@ Show the European Air Quality Index, PM2.5, and UV index for the configured weat
 
 ### RSS — `rss`
 
-![RSS widget](img/widgets/rss.png)
+<img src="img/widgets/rss.png" width="260" alt="RSS widget">
 
 Show headlines from the configured RSS or Atom feed.
 
@@ -366,7 +366,7 @@ Show headlines from the configured RSS or Atom feed.
 
 ### Stock Ticker — `ticker`
 
-![Stock Ticker widget](img/widgets/ticker.png)
+<img src="img/widgets/ticker.png" width="260" alt="Stock Ticker widget">
 
 The price of a stock, fund or cryptocurrency, its change and a chart.
 
@@ -384,7 +384,7 @@ The price of a stock, fund or cryptocurrency, its change and a chart.
 
 ### Connections — `netconn`
 
-![Connections widget](img/widgets/netconn.png)
+<img src="img/widgets/netconn.png" width="260" alt="Connections widget">
 
 Show network connections by process. Include established connections, listening connections, and connections to public IP addresses.
 
@@ -398,7 +398,7 @@ Show network connections by process. Include established connections, listening 
 
 ### Ping — `ping`
 
-![Ping widget](img/widgets/ping.png)
+<img src="img/widgets/ping.png" width="260" alt="Ping widget">
 
 Check whether a host responds to ping and show its round-trip time. The default host is 1.1.1.1.
 
@@ -414,7 +414,7 @@ Check whether a host responds to ping and show its round-trip time. The default 
 
 ### Wi-Fi — `wifi`
 
-![Wi-Fi widget](img/widgets/wifi.png)
+<img src="img/widgets/wifi.png" width="260" alt="Wi-Fi widget">
 
 Show the Wi-Fi network name, signal strength, and connection details. The widget shows “Not connected” when Wi-Fi is disconnected.
 
@@ -429,7 +429,7 @@ Show the Wi-Fi network name, signal strength, and connection details. The widget
 
 ### AI Usage — `aiusage`
 
-![AI Usage widget](img/widgets/aiusage.png)
+<img src="img/widgets/aiusage.png" width="260" alt="AI Usage widget">
 
 Claude and Codex quotas, token activity, credit balances and banked resets, with optional local history graphs and consumption estimates. Add OpenRouter, OMP or custom JSON commands.
 
@@ -477,7 +477,7 @@ Run a saved prompt with live sensor readings, manually or on an interval or cron
 
 ### Button / Macro — `button`
 
-![Button / Macro widget](img/widgets/button.png)
+<img src="img/widgets/button.png" width="260" alt="Button / Macro widget">
 
 Run Home Assistant service calls or media controls when you select the button.
 
@@ -492,7 +492,7 @@ Run Home Assistant service calls or media controls when you select the button.
 
 ### Keep awake — `keepawake`
 
-![Keep awake widget](img/widgets/keepawake.png)
+<img src="img/widgets/keepawake.png" width="260" alt="Keep awake widget">
 
 Stop the computer from falling asleep, until you turn it off or for a set time. It is also in the tray menu, or on a Mac in the menu bar.
 
@@ -514,7 +514,7 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ### HA Sensor — `ha.sensor`
 
-![HA Sensor widget](img/widgets/ha.sensor.png)
+<img src="img/widgets/ha.sensor.png" width="260" alt="HA Sensor widget">
 
 A Home Assistant sensor, such as temperature, humidity or power, with its unit.
 
@@ -527,7 +527,7 @@ A Home Assistant sensor, such as temperature, humidity or power, with its unit.
 
 ### HA Binary Sensor — `ha.binary_sensor`
 
-![HA Binary Sensor widget](img/widgets/ha.binary_sensor.png)
+<img src="img/widgets/ha.binary_sensor.png" width="260" alt="HA Binary Sensor widget">
 
 A Home Assistant on/off sensor, such as a door, window or motion sensor.
 
@@ -540,7 +540,7 @@ A Home Assistant on/off sensor, such as a door, window or motion sensor.
 
 ### HA Light — `ha.light`
 
-![HA Light widget](img/widgets/ha.light.png)
+<img src="img/widgets/ha.light.png" width="260" alt="HA Light widget">
 
 Turn a Home Assistant light on or off and set its brightness.
 
@@ -555,7 +555,7 @@ Turn a Home Assistant light on or off and set its brightness.
 
 ### HA Switch — `ha.switch`
 
-![HA Switch widget](img/widgets/ha.switch.png)
+<img src="img/widgets/ha.switch.png" width="260" alt="HA Switch widget">
 
 Turn a Home Assistant switch or smart plug on or off.
 
@@ -569,7 +569,7 @@ Turn a Home Assistant switch or smart plug on or off.
 
 ### HA Fan — `ha.fan`
 
-![HA Fan widget](img/widgets/ha.fan.png)
+<img src="img/widgets/ha.fan.png" width="260" alt="HA Fan widget">
 
 Control a Home Assistant fan: on, off and speed.
 
@@ -585,7 +585,7 @@ Control a Home Assistant fan: on, off and speed.
 
 ### HA Climate / A-C — `ha.climate`
 
-![HA Climate / A-C widget](img/widgets/ha.climate.png)
+<img src="img/widgets/ha.climate.png" width="260" alt="HA Climate / A-C widget">
 
 A Home Assistant thermostat: target temperature, mode and fan.
 
@@ -602,7 +602,7 @@ A Home Assistant thermostat: target temperature, mode and fan.
 
 ### HA Cover — `ha.cover`
 
-![HA Cover widget](img/widgets/ha.cover.png)
+<img src="img/widgets/ha.cover.png" width="260" alt="HA Cover widget">
 
 Open, close or position Home Assistant blinds, curtains or a garage door.
 
@@ -618,7 +618,7 @@ Open, close or position Home Assistant blinds, curtains or a garage door.
 
 ### HA Lock — `ha.lock`
 
-![HA Lock widget](img/widgets/ha.lock.png)
+<img src="img/widgets/ha.lock.png" width="260" alt="HA Lock widget">
 
 Lock or unlock a Home Assistant lock.
 
@@ -632,7 +632,7 @@ Lock or unlock a Home Assistant lock.
 
 ### HA Scene — `ha.scene`
 
-![HA Scene widget](img/widgets/ha.scene.png)
+<img src="img/widgets/ha.scene.png" width="260" alt="HA Scene widget">
 
 Start a Home Assistant scene or script.
 
@@ -646,7 +646,7 @@ Start a Home Assistant scene or script.
 
 ### HA Input — `ha.input`
 
-![HA Input widget](img/widgets/ha.input.png)
+<img src="img/widgets/ha.input.png" width="260" alt="HA Input widget">
 
 Change a Home Assistant helper: a toggle, number or choice.
 
@@ -660,7 +660,7 @@ Change a Home Assistant helper: a toggle, number or choice.
 
 ### HA Media Player — `ha.media_player`
 
-![HA Media Player widget](img/widgets/ha.media_player.png)
+<img src="img/widgets/ha.media_player.png" width="260" alt="HA Media Player widget">
 
 Control a Home Assistant media player: play, pause, skip and volume.
 
@@ -678,7 +678,7 @@ Control a Home Assistant media player: play, pause, skip and volume.
 
 ### Text — `text`
 
-![Text widget](img/widgets/text.png)
+<img src="img/widgets/text.png" width="260" alt="Text widget">
 
 Show a formatted sensor value with an optional label and inline history sparkline. Formats include percentages, rates, bytes, durations, and integers.
 
@@ -702,7 +702,7 @@ Show a formatted sensor value with an optional label and inline history sparklin
 
 ### Image — `image`
 
-![Image widget](img/widgets/image.png)
+<img src="img/widgets/image.png" width="260" alt="Image widget">
 
 Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.
 
@@ -716,7 +716,7 @@ Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Cho
 
 ### Gauge — `gauge`
 
-![Gauge widget](img/widgets/gauge.png)
+<img src="img/widgets/gauge.png" width="260" alt="Gauge widget">
 
 Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. The default range is 0–100%.
 
@@ -743,7 +743,7 @@ Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. T
 
 ### Process Watcher — `procwatch`
 
-![Process Watcher widget](img/widgets/procwatch.png)
+<img src="img/widgets/procwatch.png" width="260" alt="Process Watcher widget">
 
 Show whether a named process is running. Combine CPU and memory usage across its instances.
 
@@ -757,7 +757,7 @@ Show whether a named process is running. Combine CPU and memory usage across its
 
 ### Recycle Bin — `recyclebin`
 
-![Recycle Bin widget](img/widgets/recyclebin.png)
+<img src="img/widgets/recyclebin.png" width="260" alt="Recycle Bin widget">
 
 Show the Recycle Bin item count and size. Set a size threshold for a warning.
 
@@ -770,7 +770,7 @@ Show the Recycle Bin item count and size. Set a size threshold for a warning.
 
 ### Sun & Moon — `sunmoon`
 
-![Sun & Moon widget](img/widgets/sunmoon.png)
+<img src="img/widgets/sunmoon.png" width="260" alt="Sun & Moon widget">
 
 Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.
 
@@ -784,7 +784,7 @@ Show sunrise and sunset for the configured weather location. Show the current mo
 
 ### App Audio / Microphone — `audiomixer`
 
-![App Audio / Microphone widget](img/widgets/audiomixer.png)
+<img src="img/widgets/audiomixer.png" width="260" alt="App Audio / Microphone widget">
 
 Independent app-session volume and mute, plus default communications microphone mute.
 
@@ -797,7 +797,7 @@ Independent app-session volume and mute, plus default communications microphone 
 
 ### Service Health — `servicehealth`
 
-![Service Health widget](img/widgets/servicehealth.png)
+<img src="img/widgets/servicehealth.png" width="260" alt="Service Health widget">
 
 HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden, unless shared as a sensor.
 
@@ -832,7 +832,7 @@ Select the microphone to record speech. Select it again to stop and transcribe. 
 
 ### CLI Command — `command`
 
-![CLI Command widget](img/widgets/command.png)
+<img src="img/widgets/command.png" width="260" alt="CLI Command widget">
 
 Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
 
@@ -847,7 +847,7 @@ Run a configured shell command (PowerShell, or zsh on macOS) and show its output
 
 ### Monitor Switch — `monitorswitch`
 
-![Monitor Switch widget](img/widgets/monitorswitch.png)
+<img src="img/widgets/monitorswitch.png" width="260" alt="Monitor Switch widget">
 
 Switch monitor inputs and show the current source. Enable DDC/CI in the monitor settings. Available input codes depend on the monitor.
 
@@ -869,7 +869,7 @@ Switch monitor inputs and show the current source. Enable DDC/CI in the monitor 
 
 ### Web Frame — `iframe`
 
-![Web Frame widget](img/widgets/iframe.png)
+<img src="img/widgets/iframe.png" width="260" alt="Web Frame widget">
 
 Show a web page in a frame. Enable interaction to use its controls.
 
@@ -889,7 +889,7 @@ Show a web page in a frame. Enable interaction to use its controls.
 
 ### Custom HTML — `customhtml`
 
-![Custom HTML widget](img/widgets/customhtml.png)
+<img src="img/widgets/customhtml.png" width="260" alt="Custom HTML widget">
 
 Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and selected sensors.
 
@@ -907,7 +907,7 @@ Build a portable isolated widget with HTML, CSS, JavaScript, theme tokens and se
 
 ### Zone — `zone`
 
-![Zone widget](img/widgets/zone.png)
+<img src="img/widgets/zone.png" width="260" alt="Zone widget">
 
 Define an area for application windows. Hold Shift while dragging a window into it to snap. The zone is hidden on the overlay.
 
@@ -921,7 +921,7 @@ Define an area for application windows. Hold Shift while dragging a window into 
 
 ### Spacer — `spacer`
 
-![Spacer widget](img/widgets/spacer.png)
+<img src="img/widgets/spacer.png" width="260" alt="Spacer widget">
 
 Reserve empty space between widgets. Studio shows an outline while editing.
 
@@ -934,7 +934,7 @@ _No configurable fields._
 
 ### Bar — `bar`
 
-![Bar widget](img/widgets/bar.png)
+<img src="img/widgets/bar.png" width="260" alt="Bar widget">
 
 Show one numeric sensor as a horizontal or vertical bar.
 
@@ -955,7 +955,7 @@ Show one numeric sensor as a horizontal or vertical bar.
 
 ### Sparkline — `sparkline`
 
-![Sparkline widget](img/widgets/sparkline.png)
+<img src="img/widgets/sparkline.png" width="260" alt="Sparkline widget">
 
 Show sensor history as a line, area chart, or histogram.
 
@@ -976,7 +976,7 @@ Show sensor history as a line, area chart, or histogram.
 
 ### CPU — `cpu`
 
-![CPU widget](img/widgets/cpu.png)
+<img src="img/widgets/cpu.png" width="260" alt="CPU widget">
 
 Show CPU usage as per-core charts or one combined gauge. Readings replaces this widget.
 
@@ -997,7 +997,7 @@ Show CPU usage as per-core charts or one combined gauge. Readings replaces this 
 
 ### System monitor — `system`
 
-![System monitor widget](img/widgets/system.png)
+<img src="img/widgets/system.png" width="260" alt="System monitor widget">
 
 Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs and a chart for each CPU core or thread. Readings replaces this widget.
 

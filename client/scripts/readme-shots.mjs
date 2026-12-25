@@ -35,7 +35,8 @@ const WOW = {
 };
 
 const SCREEN = { width: 1440, height: 810 };
-const SET = { x: 0, y: 0, width: 416, height: 704 };
+/** A small screen, so the widgets can be read in a picture half as wide as the page. */
+const SET = { width: 960, height: 600 };
 const THEME = { x: 0, y: 0, width: 336, height: 400 };
 const SETS = ['Starter', 'Work', 'Gaming', 'Minimal'];
 const THEMES = ['hairline', 'pixel-square', 'vectorscope', 'synthwave'];
@@ -46,7 +47,7 @@ const shots = [
 	...SETS.map((name) => ({
 		file: `set-${name.toLowerCase()}`,
 		url: `sets.html?wallpaper&set=${encodeURIComponent(`Built-in: ${name}`)}`,
-		clip: SET
+		size: SET
 	})),
 	...THEMES.map((id) => ({
 		file: `theme-${id}`,

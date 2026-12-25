@@ -52,28 +52,18 @@ test('gallery: calendar and agenda columns align, and a dial timer runs', async 
 		expect(todayColor).not.toBe(weekendColor);
 	});
 	await test.step('agenda times and names align', async () => {
-		for (const shot of ['widget-agenda', 'preset-work', 'preset-home']) {
-			const agenda = page.locator(`[data-shot="${shot}"] .agenda`);
-			await expect(agenda.getByText('Dentist', { exact: true })).toBeAttached();
-			const rows = await agenda.locator('.ag-event').evaluateAll((nodes) =>
-				nodes.map((node) => {
-					const time = node.querySelector('.ag-when')!.getBoundingClientRect();
-					const name = node.querySelector('.ag-summary')!.getBoundingClientRect();
-					return { timeY: time.y, nameY: name.y, nameX: name.x };
-				})
-			);
-			for (const row of rows) {
-				expect(Math.abs(row.timeY - row.nameY)).toBeLessThan(0.5);
-				expect(row.nameX).toBeCloseTo(rows[0].nameX, 1);
-			}
-			if (shot.startsWith('preset-')) {
-				expect(rows).toHaveLength(2);
-				expect(
-					await agenda
-						.locator('.ag-list')
-						.evaluate((node) => node.scrollHeight <= node.clientHeight)
-				).toBe(true);
-			}
+		const agenda = page.locator('[data-shot="widget-agenda"] .agenda');
+		await expect(agenda.getByText('Dentist', { exact: true })).toBeAttached();
+		const rows = await agenda.locator('.ag-event').evaluateAll((nodes) =>
+			nodes.map((node) => {
+				const time = node.querySelector('.ag-when')!.getBoundingClientRect();
+				const name = node.querySelector('.ag-summary')!.getBoundingClientRect();
+				return { timeY: time.y, nameY: name.y, nameX: name.x };
+			})
+		);
+		for (const row of rows) {
+			expect(Math.abs(row.timeY - row.nameY)).toBeLessThan(0.5);
+			expect(row.nameX).toBeCloseTo(rows[0].nameX, 1);
 		}
 	});
 	await test.step('a narrow agenda scrolls to later events', async () => {
@@ -344,38 +334,4 @@ test('gallery: Home Assistant and ticker follow every density inside their boxes
 		);
 		await expect(ticker.locator('.np-ticker-price')).toHaveCSS('font-size', '30px');
 	});
-});
-
-test('gallery: preset shots match in size and keep their media readable', async ({ page }) => {
-	const log = watchConsole(page);
-	await page.goto('/gallery/?presets');
-	await test.step('sizes', async () => {
-		const shots = page.locator('[data-shot^="preset-"]');
-		await expect(shots).toHaveCount(5);
-		const sizes = await shots.evaluateAll((nodes) =>
-			nodes.map((node) => {
-				const { width, height } = node.getBoundingClientRect();
-				return { width, height };
-			})
-		);
-		for (const size of sizes) expect(size).toEqual(sizes[0]);
-		for (const group of await shots.locator('.preset-frame > div > [data-def^="dashboard-"]').all())
-			await expect(group).toHaveCSS('width', '320px');
-		await expect(page.locator('[data-shot="preset-minimal"] [data-group=""]')).toHaveCSS(
-			'height',
-			'320px'
-		);
-	});
-	await test.step('Gaming media', async () => {
-		const media = page.locator('[data-shot="preset-gaming"] .np-nowplaying');
-		await expect(media.locator('.np-title')).toHaveText('Midnight Drive');
-		for (const selector of ['.np-title', '.np-artist']) {
-			expect(
-				await media.locator(selector).evaluate((node) => node.scrollWidth <= node.clientWidth)
-			).toBe(true);
-		}
-		const cover = await media.locator('.np-thumb-stack').boundingBox();
-		expect(cover!.height).toBeGreaterThan(30);
-	});
-	expect(log.errors).toEqual([]);
 });
