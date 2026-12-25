@@ -3,7 +3,14 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
-## Unreleased
+## 0.0.75
+
+Widgetsack has a new look and a simpler Studio. New installs start from a ready-made set of widgets, and
+**Readings** shows any mix of sensors in one widget. Arranging is easier: widgets keep even gaps, drop side by
+side, and a group opens with a double-click. AI agents connected over MCP can now build and set up everything.
+Your saved layouts and settings carry over.
+
+If you never picked a theme, your widgets take on the new default look. Choose **Themes**, **Original** to go back.
 
 ### Added
 
@@ -69,6 +76,9 @@ Notable changes per release. Older releases are described by their auto-generate
 - New installs start with the **Starter** widgets: time and date, CPU, memory and GPU, network speed, and
   now playing. They are also under **Saved and shared**, where the earlier set is now **Local desktop
   (legacy)**. Layouts you have saved don't change.
+- Arranging: a floating widget keeps the gap its neighbours have. Dropping on the left or right of a widget in a
+  column puts the two side by side. Arrow keys also move widgets in columns, rows and grids.
+- Double-click a group to edit its parts, in Studio or right on the desktop, without ungrouping it.
 - Dragging in Studio shows where a widget will land and says so beside the pointer. Hold Alt to place it
   freely or Shift to share a grid cell, and press Escape to put it back. Widgets, saved widgets and
   templates can be dragged from the list straight into a row, column or grid cell. This replaces the
@@ -91,7 +101,9 @@ Notable changes per release. Older releases are described by their auto-generate
 - Widgets have a new default look, Hairline: thin bars and arcs, sentence-case labels, one text color
   and the Geist font. It applies to any layout with no theme selected. To get the previous look back,
   choose **Themes → Original** (formerly **App**). Layouts with a selected theme keep it, and CSS
-  written for a single widget still applies.
+  written for a single widget still applies. A few status colors in the other themes changed too, to be easier to read.
+- MCP: **studio_apply** has new operations, such as `insert`, `move` and `place`. Agents read the list when they
+  connect, but a saved prompt that names the old ones (`addWidget`, `moveWidget`) needs updating.
 - The Timer's dial is now a thin ring with the time inside, instead of a drawn kitchen timer. You set
   it the same way.
 - Home Assistant tiles say On and Off instead of ON and OFF.
