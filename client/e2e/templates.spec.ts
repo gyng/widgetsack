@@ -7,15 +7,15 @@ import { addWidget, gotoStudio, previewTemplate, watchConsole } from './helpers'
 test('built-in templates keep their rows and columns', async ({ page }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
-	await test.step('Clock: the dial has a box, and day and month share a row', async () => {
+	await test.step('Clock: the dial is beside the time, and weekday, day and month share a row', async () => {
 		await previewTemplate(page, 'Clock (JP weekday)');
 
 		// The analog clock is a FILL meter; this guards the regression where halign:'left' collapsed its
 		// width to 0 and it vanished — it must render with a real box.
 		const dial = page.locator('.analog-clock').first();
 		await expect(dial).toBeVisible();
-		await expect(dial.locator('.np-clock-face')).toHaveCSS('border-top-width', '2px');
-		await expect(dial.locator('.np-clock-minute')).toHaveCSS('width', '2px');
+		await expect(dial.locator('.np-clock-face')).toHaveCSS('border-top-width', '1px');
+		await expect(dial.locator('.np-clock-minute')).toHaveCSS('width', '1.5px');
 		const box = await dial.boundingBox();
 		expect(box, 'analog clock has a layout box').not.toBeNull();
 		expect(
@@ -27,17 +27,19 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 		const clocks = page.locator('.np-clock');
 		await expect(clocks).toHaveCount(4);
 
-		// …and the last two (date + month) share ONE row, adjacent — the content-basis fix (was spaced /
-		// wrapped before). DOM order is time, weekday, date, month.
+		// …and the last three share ONE row, adjacent — the content-basis fix (was spaced / wrapped
+		// before). DOM order is time, weekday, date, month.
 		const rects = await clocks.evaluateAll((els) =>
 			els.map((e) => {
 				const r = e.getBoundingClientRect();
 				return { x: r.x, y: r.y };
 			})
 		);
+		const weekday = rects[1];
 		const date = rects[2];
 		const month = rects[3];
 		expect(Math.abs(date.y - month.y), 'date + month on the same row').toBeLessThan(24);
+		expect(date.x, 'the day comes after the weekday').toBeGreaterThan(weekday.x);
 		expect(month.x, 'month sits to the right of the day-of-month').toBeGreaterThan(date.x);
 	});
 	await test.step('System monitor: values in columns above the cores', async () => {
@@ -78,47 +80,24 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 		expect(g.coreTracks, 'per-core grid has 8 columns').toBe(8);
 		expect(g.coresY, 'cores grid fills below the value rows').toBeGreaterThan(g.gpu.y);
 	});
-	await test.step('Network: up above down, up rate left of down rate', async () => {
+	await test.step('Network: download over upload, each rate over its chart', async () => {
 		await previewTemplate(page, 'Network speed');
-		await expect(page.locator('[data-type="sparkline"][data-sensor="net.up"]')).toBeVisible();
-
-		const g = await page.evaluate(() => {
-			const box = (sel: string) => {
-				const el = document.querySelector(sel);
-				if (!el) throw new Error(`missing ${sel}`);
-				const r = el.getBoundingClientRect();
-				return { x: r.x, y: r.y, w: r.width, h: r.height };
-			};
-			const rate = (sensor: string) => {
-				const host = document.querySelector(`[data-type="text"][data-sensor="${sensor}"]`);
-				const v = host?.querySelector('.value');
-				if (!host || !v || !v.parentElement) throw new Error(`missing rate cell ${sensor}`);
-				return {
-					x: host.getBoundingClientRect().x,
-					justify: getComputedStyle(v.parentElement).justifyContent,
-					tnum: getComputedStyle(v).fontVariantNumeric
-				};
-			};
-			return {
-				up: box('[data-type="sparkline"][data-sensor="net.up"]'),
-				down: box('[data-type="sparkline"][data-sensor="net.down"]'),
-				upRate: rate('net.up'),
-				downRate: rate('net.down'),
-				sparks: document.querySelectorAll('[data-type="sparkline"]').length
-			};
-		});
-
-		expect(g.sparks).toBe(2);
-		expect(g.up.y, 'up histogram above down').toBeLessThan(g.down.y);
-		expect(Math.abs(g.up.h - g.down.h), 'fixed equal-height rows (no vertical shift)').toBeLessThan(
-			2
+		const box = async (type: string, sensor: string) =>
+			(await page.locator(`.world [data-type="${type}"][data-sensor="${sensor}"]`).boundingBox())!;
+		const parts = [
+			await box('text', 'net.down'),
+			await box('sparkline', 'net.down'),
+			await box('text', 'net.up'),
+			await box('sparkline', 'net.up')
+		];
+		for (const [i, part] of parts.entries())
+			if (i) expect(part.y).toBeGreaterThanOrEqual(parts[i - 1].y + parts[i - 1].height);
+		expect(Math.abs(parts[1].height - parts[3].height), 'charts of one height').toBeLessThan(2);
+		expect(Math.abs(parts[1].width - parts[3].width), 'and one width').toBeLessThan(2);
+		await expect(page.locator('.world .np-text .value').first()).toHaveCSS(
+			'font-variant-numeric',
+			/tabular-nums/
 		);
-		expect(Math.abs(g.up.w - g.down.w), 'histograms same width (stretch)').toBeLessThan(2);
-		expect(g.upRate.x, 'up rate sits left of down rate').toBeLessThan(g.downRate.x);
-		// Chromium 161 serializes flex-end as flow-end.
-		expect(g.upRate.justify, 'up value right-anchored').toMatch(/^(flex|flow)-end$/);
-		expect(g.downRate.justify, 'down value left-anchored').not.toMatch(/^(flex|flow)-end$/);
-		expect(g.upRate.tnum, 'tabular digits (no horizontal shift)').toContain('tabular-nums');
 	});
 	await test.step('Network: wide rates stay inside the stage', async () => {
 		await expect(page.locator('.np-text')).toHaveCount(2);
@@ -182,8 +161,8 @@ test('inline templates line up numbers and charts', async ({ page }) => {
 		await previewTemplate(page, 'Network speed, one line');
 		const readings = page.locator('.world .np-text');
 		await expect(readings).toHaveCount(2);
-		await expect(readings.first().locator('.label')).toHaveText('▼');
-		await expect(readings.last().locator('.label')).toHaveText('▲');
+		await expect(readings.first().locator('.label')).toHaveText('↓');
+		await expect(readings.last().locator('.label')).toHaveText('↑');
 		const boxes = [];
 		let largestOwnGap = 0;
 		for (const reading of await readings.all()) {

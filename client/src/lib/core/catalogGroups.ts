@@ -9,6 +9,8 @@ import {
 } from './templates';
 
 export const LEGACY_GROUP = 'Legacy';
+/** What few people need, so the other groups stay short. */
+const EXTRAS_GROUP = 'Extras';
 /** A plugin's own group goes before Basics; what names no group goes under Other. */
 const GROUPS = [
 	'System',
@@ -20,6 +22,7 @@ const GROUPS = [
 	'Controls',
 	'Home Assistant',
 	'Basics',
+	EXTRAS_GROUP,
 	'Other',
 	LEGACY_GROUP
 ];

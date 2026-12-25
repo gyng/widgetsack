@@ -4,7 +4,7 @@
 2. Open **Layout** and select **Add** in the left column.
 3. Select **AI Prompt** or **AI Chat**.
 
-They are in the **AI** group, with **Transcribe / Translate** and the AI usage widgets.
+They are in the **AI** group, with the AI usage widgets. **Transcribe / Translate** is under **Extras**.
 
 | Widget        | Use it for                                                             | Controls                                                                               |
 | ------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |

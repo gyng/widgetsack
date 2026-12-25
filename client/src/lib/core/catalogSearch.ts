@@ -48,7 +48,7 @@ const WORDS: Record<string, string> = {
 	gauge: 'dial meter ring progress cpu ram memory',
 	iframe: 'website web page browser embed',
 	customhtml: 'code javascript css web',
-	zone: 'area region empty space',
+	zone: 'area region empty space fences fancyzones snap tile window',
 	bar: 'progress meter level',
 	sparkline: 'graph chart line',
 	'ha.sensor': 'home assistant smart home temperature humidity',

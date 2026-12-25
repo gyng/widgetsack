@@ -106,33 +106,6 @@ Show the process with the highest CPU, memory, disk activity, or GPU memory usag
 | `label` | text |  |  | header (defaults to "Top CPU" etc.) |
 | `color` | color |  |  | value color (blank = theme accent) |
 
-### Process Watcher — `procwatch`
-
-![Process Watcher widget](img/widgets/procwatch.png)
-
-Show whether a named process is running. Combine CPU and memory usage across its instances.
-
-- **Default size:** 200×44
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `name` | text | "chrome.exe" |  | executable name, e.g. chrome.exe, obs64.exe, Spotify.exe |
-| `label` | text |  |  | override the shown name (defaults to the process) |
-| `color` | color |  |  | running-state color (blank = theme accent) |
-
-### Recycle Bin — `recyclebin`
-
-![Recycle Bin widget](img/widgets/recyclebin.png)
-
-Show the Recycle Bin item count and size. Set a size threshold for a warning.
-
-- **Default size:** 150×48
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `color` | color |  |  | icon color (blank = theme accent) |
-| `warnGb` | number | 0 | min 0, step 1 | highlight when the bin reaches this many GB (0 = never) |
-
 ### Status / Alerts — `alerts`
 
 ![Status / Alerts widget](img/widgets/alerts.png)
@@ -259,20 +232,6 @@ Use a countdown timer or stopwatch with start, pause, and reset controls. Drag t
 | `color` | color | "" |  | text color (blank = theme) |
 | `loop` | toggle | false |  | restart automatically when a countdown reaches zero |
 
-### Sun & Moon — `sunmoon`
-
-![Sun & Moon widget](img/widgets/sunmoon.png)
-
-Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.
-
-- **Default size:** 210×64
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showSun` | toggle | true |  | show today’s sunrise + sunset times (location is set in Plugins → Weather) |
-| `showMoon` | toggle | true |  | show the current moon phase + illumination |
-| `color` | color |  |  | sun / moon icon color (blank = theme accent) |
-
 ### Task Checklist — `checklist`
 
 ![Task Checklist widget](img/widgets/checklist.png)
@@ -341,19 +300,6 @@ Select the default audio output device. The widget lists available devices and m
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `color` | color |  |  | active-device color (blank = theme accent) |
-
-### App Audio / Microphone — `audiomixer`
-
-![App Audio / Microphone widget](img/widgets/audiomixer.png)
-
-Independent app-session volume and mute, plus default communications microphone mute.
-
-- **Default size:** 340×200
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `showMicrophone` | toggle | true |  | Show mute status and a toggle for the default communications microphone. |
 
 ### Spectrum — `spectrum`
 
@@ -479,22 +425,6 @@ Show the Wi-Fi network name, signal strength, and connection details. The widget
 | `showDetail` | toggle | true |  | show band / channel / generation / RSSI / link rate under the SSID |
 | `color` | color |  |  | signal bars color (blank = theme accent) |
 
-### Service Health — `servicehealth`
-
-![Service Health widget](img/widgets/servicehealth.png)
-
-HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden.
-
-- **Default size:** 260×85
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "Service health" |  | Name of the service being monitored. |
-| `url` | text | "" |  | HTTP or HTTPS health endpoint. Tries HEAD, then GET if unsupported; reads headers only and reports redirects without following them. |
-| `interval` | number | 60 | min 15, max 3600 | Seconds between checks; requests time out after 10 seconds. |
-| `slowMs` | number | 1000 | min 1 | Mark responses at or above this latency as slow. |
-| `warnDays` | number | 14 | min 0 | Warn when the HTTPS certificate expires within this many days. Unavailable for plain HTTP. |
-
 ## AI
 
 ### AI Usage — `aiusage`
@@ -543,24 +473,6 @@ Run a saved prompt with live sensor readings, manually or on an interval or cron
 | `label` | text | "AI Prompt" |  | header text |
 | `color` | color | "" |  | text color (blank = theme) |
 
-### Transcribe / Translate — `transcribe`
-
-Select the microphone to record speech. Select it again to stop and transcribe. Configure an OpenAI-compatible AI Provider. Translation and speech playback are optional.
-
-- **Default size:** 320×120
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `mode` | select | "transcribe" | `transcribe`, `translate` | transcribe speech, or transcribe then translate. Click the mic to talk (push-to-talk — never always-listening). |
-| `targetLang` | text | "English" |  | target language for translate mode (e.g. English, Spanish, 日本語) |
-| `sourceLang` | text | "auto" |  | a hint for accuracy, or "auto" to detect (e.g. auto, en, ja, es) |
-| `audioSource` | select | "" | (runtime list) — from `microphones` | which microphone to record from (blank = system default) |
-| `model` | text | "" |  | blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe |
-| `speak` | toggle | false |  | speak the result (TTS) |
-| `label` | text | "" |  | header text |
-| `color` | color | "" |  | text color (blank = theme) |
-
 ## Controls
 
 ### Button / Macro — `button`
@@ -577,41 +489,6 @@ Run Home Assistant service calls or media controls when you select the button.
 | `label` | text | "Tap" |  | text on the button |
 | `actions` | macro | [] |  | run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous) |
 | `tray` | toggle | false |  | adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
-
-### CLI Command — `command`
-
-![CLI Command widget](img/widgets/command.png)
-
-Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
-
-- **Default size:** 360×220
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `label` | text | "CLI Command" |  | Header displayed above the output. |
-| `command` | text | "" |  | Command or script to run when you press Run. Executes with your user permissions. |
-
-### Monitor Switch — `monitorswitch`
-
-![Monitor Switch widget](img/widgets/monitorswitch.png)
-
-Switch monitor inputs and show the current source. Enable DDC/CI in the monitor settings. Available input codes depend on the monitor.
-
-- **Default size:** 220×150
-- **Controls:** available on the desktop.
-
-| key | type | default | options / range | description |
-| --- | --- | --- | --- | --- |
-| `monitor` | select |  | (runtime list) — from `displayNames` | which monitor to control (blank = the primary monitor) |
-| `sources` | monitorSources |  |  | pick which inputs to show and rename them (blank = show all detected) — Each source can also carry a volume (0–100, e.g. 0x12=NS2@20) applied when switching to it — only while "volume target" is not off. |
-| `label` | text |  |  | title override (blank = the monitor’s name) |
-| `showCurrent` | toggle | true |  | highlight the currently-selected input |
-| `showStats` | toggle | false |  | show the current resolution + refresh rate |
-| `compact` | toggle | false |  | show a compact list instead of large touch buttons |
-| `color` | color |  |  | active-source color (blank = theme accent) |
-| `volumeTarget` | select | "off" | `off`, `system`, `monitor` | what a source’s paired volume changes when you switch (off = volumes are ignored) — The paired volume is the @NN in sources. system = the Windows master volume, set after the switch; monitor = the monitor’s own speakers over DDC/CI, set just before the switch. |
-| `volumeDevice` | select |  | (runtime list) — from `audioOutputs` | which Windows output’s volume to set (blank = whatever is the default output at the time) |
 
 ### Keep awake — `keepawake`
 
@@ -858,6 +735,131 @@ Show a numeric sensor as an arc, circle, bar, segmented gauge, or needle dial. T
 | `direction` | select | "arc" | `arc`, `ltr`, `rtl`, `btt`, `ttb` | pips + linear styles only: arc keeps pips on the ring; ltr/rtl/btt/ttb lay the bar or pip row along an axis |
 | `pips` | number | 10 | min 3, max 40, step 1 | pips style only: number of segments |
 | `sweep` | number | 270 | min 90, max 360, step 15 | arc/pips/needle styles: arc span in degrees (180 = semicircle); the gap stays centred at the bottom |
+
+## Extras
+
+### Process Watcher — `procwatch`
+
+![Process Watcher widget](img/widgets/procwatch.png)
+
+Show whether a named process is running. Combine CPU and memory usage across its instances.
+
+- **Default size:** 200×44
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `name` | text | "chrome.exe" |  | executable name, e.g. chrome.exe, obs64.exe, Spotify.exe |
+| `label` | text |  |  | override the shown name (defaults to the process) |
+| `color` | color |  |  | running-state color (blank = theme accent) |
+
+### Recycle Bin — `recyclebin`
+
+![Recycle Bin widget](img/widgets/recyclebin.png)
+
+Show the Recycle Bin item count and size. Set a size threshold for a warning.
+
+- **Default size:** 150×48
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `color` | color |  |  | icon color (blank = theme accent) |
+| `warnGb` | number | 0 | min 0, step 1 | highlight when the bin reaches this many GB (0 = never) |
+
+### Sun & Moon — `sunmoon`
+
+![Sun & Moon widget](img/widgets/sunmoon.png)
+
+Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.
+
+- **Default size:** 210×64
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showSun` | toggle | true |  | show today’s sunrise + sunset times (location is set in Plugins → Weather) |
+| `showMoon` | toggle | true |  | show the current moon phase + illumination |
+| `color` | color |  |  | sun / moon icon color (blank = theme accent) |
+
+### App Audio / Microphone — `audiomixer`
+
+![App Audio / Microphone widget](img/widgets/audiomixer.png)
+
+Independent app-session volume and mute, plus default communications microphone mute.
+
+- **Default size:** 340×200
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showMicrophone` | toggle | true |  | Show mute status and a toggle for the default communications microphone. |
+
+### Service Health — `servicehealth`
+
+![Service Health widget](img/widgets/servicehealth.png)
+
+HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden.
+
+- **Default size:** 260×85
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "Service health" |  | Name of the service being monitored. |
+| `url` | text | "" |  | HTTP or HTTPS health endpoint. Tries HEAD, then GET if unsupported; reads headers only and reports redirects without following them. |
+| `interval` | number | 60 | min 15, max 3600 | Seconds between checks; requests time out after 10 seconds. |
+| `slowMs` | number | 1000 | min 1 | Mark responses at or above this latency as slow. |
+| `warnDays` | number | 14 | min 0 | Warn when the HTTPS certificate expires within this many days. Unavailable for plain HTTP. |
+
+### Transcribe / Translate — `transcribe`
+
+Select the microphone to record speech. Select it again to stop and transcribe. Configure an OpenAI-compatible AI Provider. Translation and speech playback are optional.
+
+- **Default size:** 320×120
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | select | "transcribe" | `transcribe`, `translate` | transcribe speech, or transcribe then translate. Click the mic to talk (push-to-talk — never always-listening). |
+| `targetLang` | text | "English" |  | target language for translate mode (e.g. English, Spanish, 日本語) |
+| `sourceLang` | text | "auto" |  | a hint for accuracy, or "auto" to detect (e.g. auto, en, ja, es) |
+| `audioSource` | select | "" | (runtime list) — from `microphones` | which microphone to record from (blank = system default) |
+| `model` | text | "" |  | blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe |
+| `speak` | toggle | false |  | speak the result (TTS) |
+| `label` | text | "" |  | header text |
+| `color` | color | "" |  | text color (blank = theme) |
+
+### CLI Command — `command`
+
+![CLI Command widget](img/widgets/command.png)
+
+Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.
+
+- **Default size:** 360×220
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `label` | text | "CLI Command" |  | Header displayed above the output. |
+| `command` | text | "" |  | Command or script to run when you press Run. Executes with your user permissions. |
+
+### Monitor Switch — `monitorswitch`
+
+![Monitor Switch widget](img/widgets/monitorswitch.png)
+
+Switch monitor inputs and show the current source. Enable DDC/CI in the monitor settings. Available input codes depend on the monitor.
+
+- **Default size:** 220×150
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `monitor` | select |  | (runtime list) — from `displayNames` | which monitor to control (blank = the primary monitor) |
+| `sources` | monitorSources |  |  | pick which inputs to show and rename them (blank = show all detected) — Each source can also carry a volume (0–100, e.g. 0x12=NS2@20) applied when switching to it — only while "volume target" is not off. |
+| `label` | text |  |  | title override (blank = the monitor’s name) |
+| `showCurrent` | toggle | true |  | highlight the currently-selected input |
+| `showStats` | toggle | false |  | show the current resolution + refresh rate |
+| `compact` | toggle | false |  | show a compact list instead of large touch buttons |
+| `color` | color |  |  | active-source color (blank = theme accent) |
+| `volumeTarget` | select | "off" | `off`, `system`, `monitor` | what a source’s paired volume changes when you switch (off = volumes are ignored) — The paired volume is the @NN in sources. system = the Windows master volume, set after the switch; monitor = the monitor’s own speakers over DDC/CI, set just before the switch. |
+| `volumeDevice` | select |  | (runtime list) — from `audioOutputs` | which Windows output’s volume to set (blank = whatever is the default output at the time) |
 
 ### Web Frame — `iframe`
 

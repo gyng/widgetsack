@@ -61,59 +61,68 @@ const lf = (
 	...(box?.pad !== undefined ? { pad: box.pad } : {})
 });
 
-// gyng\DateTime (+ the Enigma analog icon on top, as in the saved layout): a small clock icon, the
-// time, the weekday glyph, and a "D MMMM" date row. Text leaves use basis 'content' so each hugs its
-// own text (the date "5" + month "JUNE" sit adjacent); the icon is a fixed square with a bottom margin
-// so it sits clear of the time. The tree bakes the DEFAULTS (ja weekday, en date, 24-hour "HHmm" →
-// "1700 / 火 / 5 JUNE"); the languages + time format are PARAMS (ParamSpec, below) applied onto the
-// built tree via the same applyParams mechanism library defs use — so a template cloned into the
-// library keeps its options, switchable per instance.
+// A large time with a small dial beside it, over one quiet line: weekday, day and month. The tree has the
+// default languages and time format; CLOCK_PARAMS sets others.
 function clockTree(): Container {
-	const weekdayLang = 'ja';
-	const dateLang = 'en';
-	const time = 'HHmm';
+	const text = (id: string, config: Record<string, unknown>, more = '') =>
+		lf(
+			prim(id, 'clock', config, {
+				w: 40,
+				h: 24,
+				css: `.np-clock .value { font-size: 16px; line-height: 24px; opacity: 0.7;${more} }`
+			}),
+			'content'
+		);
 	return container(
 		'dt-root',
 		'col',
 		[
-			lf(
-				prim(
-					'dt-icon',
-					'analogclock',
-					{ showSeconds: true, showTicks: false, showNumbers: false, showCap: false, lineWidth: 2 },
-					{ w: 30, h: 30 }
-				),
-				'content',
-				'left',
-				{ margin: { t: 0, r: 0, b: 8, l: 0 } }
-			),
-			lf(prim('dt-time', 'clock', { format: time }, { w: 150, h: 34 }), 'content'),
-			lf(
-				prim('dt-day', 'clock', { format: 'ddd', locale: weekdayLang }, { w: 60, h: 34 }),
-				'content'
+			container(
+				'dt-time-row',
+				'row',
+				[
+					lf(
+						prim(
+							'dt-time',
+							'clock',
+							{ format: 'HHmm' },
+							{ w: 150, h: 44, css: '.np-clock .value { font-size: 40px; line-height: 44px; }' }
+						),
+						'content'
+					),
+					lf(
+						prim(
+							'dt-icon',
+							'analogclock',
+							{
+								showSeconds: true,
+								showTicks: false,
+								showNumbers: false,
+								showCap: false,
+								lineWidth: 1.5
+							},
+							{ w: 32, h: 32 }
+						),
+						'content',
+						undefined,
+						// Centred on the time, which gives the row its height.
+						{ margin: { t: 6, r: 0, b: 6, l: 0 } }
+					)
+				],
+				{ align: 'stretch', gap: 12, basis: 44 }
 			),
 			container(
 				'dt-date-row',
 				'row',
 				[
-					lf(
-						prim('dt-date', 'clock', { format: 'D', locale: dateLang }, { w: 30, h: 22 }),
-						'content'
-					),
-					lf(
-						prim(
-							'dt-month',
-							'clock',
-							{ format: 'MMMM', locale: dateLang },
-							{ w: 100, h: 22, css: 'text-transform: uppercase;' }
-						),
-						'content'
-					)
+					text('dt-day', { format: 'ddd', locale: 'ja' }),
+					text('dt-date', { format: 'D', locale: 'en' }),
+					text('dt-month', { format: 'MMMM', locale: 'en' })
 				],
 				{ align: 'end', gap: 6, basis: 'content' }
 			)
 		],
-		{ align: 'stretch', gap: 2 }
+		{ align: 'stretch', gap: 4 }
 	);
 }
 
@@ -192,7 +201,31 @@ function systemTree(showSparklines = false): Container {
 	);
 }
 
-// gyng\Network: out (cyan ▲) over in (mint ▼) throughput histograms — FIXED-height rows so the
+// Download over upload: each its rate, then its chart.
+const NET_RATE_H = 20;
+const NET_CHART_H = 44;
+function networkTree(): Container {
+	const rate = (id: string, label: string, sensor: string) =>
+		lf(prim(id, 'text', { format: 'rate', label }, { sensor, w: 240, h: NET_RATE_H }), NET_RATE_H);
+	const chart = (id: string, sensor: string) =>
+		lf(
+			prim(id, 'sparkline', { min: 0, seconds: 90 }, { sensor, w: 240, h: NET_CHART_H }),
+			NET_CHART_H
+		);
+	return container(
+		'net-root',
+		'col',
+		[
+			rate('net-down-txt', '↓', 'net.down'),
+			chart('net-down', 'net.down'),
+			rate('net-up-txt', '↑', 'net.up'),
+			chart('net-up', 'net.up')
+		],
+		{ align: 'stretch', gap: 4 }
+	);
+}
+
+// The one of versions up to 0.0.74 (earlierWidgets.ts). gyng\Network: out (cyan ▲) over in (mint ▼) throughput histograms — FIXED-height rows so the
 // cluster never shifts vertically — then a rate row (up left, down right). Each rate cell is a fixed
 // fr half with tabular digits, the up value right-anchored + the down value left-anchored, so the
 // numbers grow OUTWARD from the centre arrows and never shove the layout as the magnitude changes.
@@ -204,7 +237,7 @@ const HIST_SECONDS = 90; // 1.5× the default 60s window — the histograms reta
 // The template's def box must fit the stacked content (two fixed histograms + their margins + the
 // rate row), else the bottom rows clip. Derived from the constants so it can't drift when they change.
 const NETWORK_H = HIST_H * 2 + HIST_GAP + HIST_TEXT_GAP + RATE_H; // 150
-function networkTree(): Container {
+function earlierNetworkTree(): Container {
 	const rate = (
 		id: string,
 		label: string,
@@ -284,9 +317,8 @@ function inlineNetworkTree(): Container {
 					'net-inline-down',
 					'text',
 					{
-						label: '▼',
+						label: '↓',
 						format: 'rate-short',
-						color: 'var(--np-label)',
 						showSparkline: true,
 						sparklineSeconds: 90,
 						sparklineWidth: 32,
@@ -305,9 +337,8 @@ function inlineNetworkTree(): Container {
 					'net-inline-up',
 					'text',
 					{
-						label: '▲',
+						label: '↑',
 						format: 'rate-short',
-						color: 'var(--np-accent)',
 						showSparkline: true,
 						sparklineSeconds: 90,
 						sparklineWidth: 32,
@@ -377,8 +408,8 @@ const TIME_CHOICES: NonNullable<ParamSpec['choices']> = [
 	{ value: 'h.mm A', label: '12-hour · 5.00 PM' }
 ];
 
-// Param targets are INDEX paths into clockTree's structure (children.1 = dt-time, children.2 =
-// dt-day, children.3 = the date row holding dt-date + dt-month). Index paths survive the fresh-id
+// Param targets are INDEX paths into clockTree's structure (children.0.children.0 = dt-time, children.1 =
+// the row of dt-day, dt-date and dt-month). Index paths survive the fresh-id
 // remap on insert/clone, which id-based paths would not. templates.test.ts pins each one to the
 // node it must hit, so a clockTree reshuffle fails the suite instead of silently no-op'ing.
 const CLOCK_PARAMS: ParamSpec[] = [
@@ -386,14 +417,14 @@ const CLOCK_PARAMS: ParamSpec[] = [
 		key: 'time',
 		label: 'Time',
 		default: 'HHmm',
-		target: 'children.1.unit.config.format',
+		target: 'children.0.children.0.unit.config.format',
 		choices: TIME_CHOICES
 	},
 	{
 		key: 'weekdayLang',
 		label: 'Weekday',
 		default: 'ja',
-		target: 'children.2.unit.config.locale',
+		target: 'children.1.children.0.unit.config.locale',
 		choices: CLOCK_LANGS
 	},
 	{
@@ -402,8 +433,8 @@ const CLOCK_PARAMS: ParamSpec[] = [
 		default: 'en',
 		// One language drives BOTH the day-of-month and the month name (they form one phrase).
 		targets: [
-			'children.3.children.0.unit.config.locale',
-			'children.3.children.1.unit.config.locale'
+			'children.1.children.1.unit.config.locale',
+			'children.1.children.2.unit.config.locale'
 		],
 		choices: CLOCK_LANGS
 	}
@@ -463,7 +494,7 @@ export const TEMPLATES: Template[] = [
 	{
 		id: 'cli-command',
 		sameAs: 'command',
-		category: 'Controls',
+		category: 'Extras',
 		name: 'CLI Command',
 		description: 'Run a shell command and see its output',
 		size: { w: 360, h: 220 },
@@ -475,11 +506,10 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'clock-jp',
-		styleOf: 'clock',
-		category: 'Time and tasks',
+		category: 'Extras',
 		name: 'Clock (JP weekday)',
-		description: 'Analog icon · time · weekday · date (configurable)',
-		size: { w: 170, h: 150 },
+		description: 'A large time with a small dial, over the weekday and date.',
+		size: { w: 240, h: 72 },
 		params: CLOCK_PARAMS,
 		tree: clockTree
 	},
@@ -551,14 +581,14 @@ export const TEMPLATES: Template[] = [
 		id: 'network',
 		category: 'Network',
 		name: 'Network speed',
-		description: 'Upload and download charts with current transfer rates.',
-		size: { w: 170, h: NETWORK_H },
+		description: 'Download and upload rates, each over its chart.',
+		size: { w: 240, h: 2 * (NET_RATE_H + NET_CHART_H) + 3 * 4 },
 		params: [
 			{
 				key: 'smooth',
 				label: 'Smooth charts',
 				default: false,
-				targets: ['children.0.unit.config.smooth', 'children.1.unit.config.smooth'],
+				targets: ['children.1.unit.config.smooth', 'children.3.unit.config.smooth'],
 				choices: [
 					{ value: 'false', label: 'Off' },
 					{ value: 'true', label: 'On' }
@@ -612,6 +642,15 @@ export const TEMPLATES: Template[] = [
 		tree: musicLeaf
 	}
 ];
+
+/** Network speed as it was up to 0.0.74, for earlierWidgets.ts. */
+export const EARLIER_NETWORK: Template = {
+	id: 'network',
+	name: 'Network speed',
+	description: '',
+	size: { w: 170, h: NETWORK_H },
+	tree: earlierNetworkTree
+};
 
 // ---- template registry (groups) ---------------------------------------------------------------
 // The Add palette + widget designer used to read the TEMPLATES const directly; third-party plugin

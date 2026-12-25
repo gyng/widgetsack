@@ -69,7 +69,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'servicehealth',
 		label: 'Service Health',
-		category: 'Network',
+		category: 'Extras',
 		binds: 'none',
 		defaultSize: { w: 260, h: 85 },
 		description:
@@ -120,7 +120,7 @@ export const dashboardMetas: WidgetMeta[] = [
 	{
 		type: 'audiomixer',
 		label: 'App Audio / Microphone',
-		category: 'Sound and media',
+		category: 'Extras',
 		binds: 'none',
 		interactive: true,
 		defaultSize: { w: 340, h: 200 },

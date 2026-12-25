@@ -167,7 +167,7 @@ describe('templates', () => {
 		}
 	});
 
-	it('clock-jp: analog icon, ja weekday, and a date ROW (DD + MMMM hugging content, adjacent)', () => {
+	it('clock-jp: small dial, ja weekday, and a row of weekday, day and month hugging their text', () => {
 		const tree = treeOf('clock-jp');
 		const ls = leaves(tree);
 		expect(ls.some((w) => w.type === 'analogclock')).toBe(true);
@@ -176,7 +176,7 @@ describe('templates', () => {
 			.filter((n): n is Container => isContainer(n) && n.kind === 'row')
 			.find(
 				(r) =>
-					r.children.length === 2 &&
+					r.children.length === 3 &&
 					r.children.every((c) => isLeaf(c) && !isGroup(c.unit) && c.unit.type === 'clock')
 			);
 		expect(dateRow).toBeTruthy();
@@ -189,10 +189,14 @@ describe('templates', () => {
 		expect(ls.some((w) => w.type === 'cpu' && w.config.mode === 'cores')).toBe(true);
 	});
 
-	it('network: two histogram sparklines + two auto-scaled rate readouts', () => {
+	it('network: download over upload, each its rate over its chart', () => {
 		const ls = leaves(treeOf('network'));
-		expect(ls.filter((w) => w.type === 'sparkline' && w.config.histogram === true)).toHaveLength(2);
-		expect(ls.filter((w) => w.type === 'text' && w.config.format === 'rate')).toHaveLength(2);
+		expect(ls.map((w) => [w.type, w.sensor])).toEqual([
+			['text', 'net.down'],
+			['sparkline', 'net.down'],
+			['text', 'net.up'],
+			['sparkline', 'net.up']
+		]);
 	});
 
 	it('templates colour from theme TOKENS, not baked literals (so widgets follow the active theme)', () => {
@@ -206,14 +210,6 @@ describe('templates', () => {
 				}
 			}
 		}
-	});
-
-	it('network: up tracks --np-accent, down tracks --np-label (two-tone, theme-driven)', () => {
-		const tree = treeOf('network');
-		expect(byId(tree, 'net-up')?.config.color).toBe('var(--np-accent)');
-		expect(byId(tree, 'net-down')?.config.color).toBe('var(--np-label)');
-		expect(byId(tree, 'net-up-txt')?.config.color).toBe('var(--np-accent)');
-		expect(byId(tree, 'net-down-txt')?.config.color).toBe('var(--np-label)');
 	});
 });
 

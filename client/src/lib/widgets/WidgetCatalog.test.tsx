@@ -73,9 +73,8 @@ describe('built-in widgets', () => {
 		];
 		const { onOp } = show({ widgetTypes: types });
 		expect(screen.queryByRole('button', { name: /^Analog —/ })).toBeNull();
-		click('2 more like Clock');
+		click('1 more like Clock');
 		const styles = within(screen.getByRole('group', { name: 'More like Clock' }));
-		expect(styles.getByRole('button', { name: 'Set up Clock (JP weekday)' })).toBeVisible();
 		fireEvent.click(styles.getByRole('button', { name: /^Analog —/ }));
 		expect(onOp).toHaveBeenCalledWith({ op: 'addWidget', widgetType: 'analogclock' });
 		// A search shows them as rows of their own.
@@ -195,7 +194,7 @@ describe('templates', () => {
 	});
 	it('asks for a template’s options before adding it', () => {
 		const { onOp } = show();
-		click('1 more like Clock');
+		click('Extras section');
 		click('Set up Clock (JP weekday)');
 		const dialog = within(screen.getByRole('dialog', { name: 'Set up Clock (JP weekday)' }));
 		fireEvent.click(dialog.getByLabelText('Clock (JP weekday) — Weekday'));

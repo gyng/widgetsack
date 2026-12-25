@@ -204,16 +204,16 @@ describe('DesignerListPanel library list', () => {
 describe('DesignerListPanel template groups', () => {
 	it('lists a built-in template with the widgets about the same', () => {
 		const view = render(<DesignerListPanel {...baseProps()} />);
-		fireEvent.click(view.getByRole('button', { name: '2 more like Clock' }));
-		const group = within(view.getByRole('region', { name: 'Time and tasks' }));
+		fireEvent.click(view.getByRole('button', { name: /^Extras section/ }));
+		const group = within(view.getByRole('region', { name: 'Extras' }));
 		expect(group.getByRole('button', { name: 'Clock (JP weekday)' })).toHaveTextContent('template');
-		expect(group.getByRole('button', { name: /^Clock —/ })).toBeVisible();
+		expect(group.getByRole('button', { name: /^Custom HTML —/ })).toBeVisible();
 	});
 
 	it('clicking a template name previews it (read-only)', () => {
 		const props = baseProps();
 		const { getByRole } = render(<DesignerListPanel {...props} />);
-		fireEvent.click(getByRole('button', { name: '2 more like Clock' }));
+		fireEvent.click(getByRole('button', { name: /^Extras section/ }));
 		fireEvent.click(getByRole('button', { name: 'Clock (JP weekday)' }));
 		expect(props.actions.previewTemplate).toHaveBeenCalledWith('clock-jp');
 	});

@@ -243,7 +243,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	{
 		type: 'command',
 		label: 'CLI Command',
-		category: 'Controls',
+		category: 'Extras',
 		description:
 			'Run a configured shell command (PowerShell, or zsh on macOS) and show its output and exit status. Select Run to start. Execution stops after 30 seconds.',
 		binds: 'none',
@@ -916,7 +916,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: (config) => procWatchSensors(String(config.name ?? 'chrome.exe')),
 		label: 'Process Watcher',
-		category: 'System',
+		category: 'Extras',
 		defaultSize: { w: 200, h: 44 },
 		defaultConfig: { name: 'chrome.exe' },
 		configFields: [
@@ -1103,7 +1103,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Show a web page in a frame. Enable interaction to use its controls.',
 		binds: 'none',
 		label: 'Web Frame',
-		category: 'Basics',
+		category: 'Extras',
 		defaultSize: { w: 320, h: 240 },
 		interactive: true,
 		defaultConfig: {
@@ -1182,7 +1182,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			'Define an area for application windows. Hold Shift while dragging a window into it to snap. The zone is hidden on the overlay.',
 		binds: 'none',
 		label: 'Zone',
-		category: 'Basics',
+		category: 'Extras',
 		defaultSize: { w: 600, h: 400 },
 		defaultConfig: { matchExe: '', matchClass: '', matchTitle: '' },
 		configFields: [
@@ -1226,7 +1226,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		sensors: () => ({ items: 'recyclebin.items', bytes: 'recyclebin.bytes' }),
 		label: 'Recycle Bin',
-		category: 'System',
+		category: 'Extras',
 		defaultSize: { w: 150, h: 48 },
 		defaultConfig: { warnGb: 0 },
 		configFields: [
@@ -1344,7 +1344,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		description: 'Reserve empty space between widgets. Studio shows an outline while editing.',
 		binds: 'none',
 		label: 'Spacer',
-		category: 'Basics',
+		category: 'Extras',
 		defaultSize: { w: 60, h: 40 }
 	},
 	{
@@ -1475,7 +1475,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		interactive: true,
 		label: 'Monitor Switch',
-		category: 'Controls',
+		category: 'Extras',
 		defaultSize: { w: 220, h: 150 },
 		defaultConfig: { showCurrent: true, showStats: false, compact: false },
 		configFields: [

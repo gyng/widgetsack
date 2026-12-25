@@ -15,4 +15,9 @@ it('are the widgets of 0.0.74, where they were', () => {
 		['earlier-nowplaying', 210, 16],
 		['button', 16, 310]
 	]);
+	// Bars and all, though the Add list has a newer Network speed.
+	const { unit } = earlierWidgets()[1];
+	expect(
+		isGroup(unit) && [unit.size, JSON.stringify(unit.child).match(/"histogram":true/g)]
+	).toEqual([{ w: 170, h: 150 }, ['"histogram":true', '"histogram":true']]);
 });

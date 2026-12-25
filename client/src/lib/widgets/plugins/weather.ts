@@ -95,7 +95,7 @@ export const registerWeatherPlugin = (): void =>
 				// multi-sensor — the sensors map binds weather.sun.{rise,set}; the moon needs no backend.
 				meta: {
 					type: 'sunmoon',
-					category: 'Time and tasks',
+					category: 'Extras',
 					binds: 'none',
 					sensors: () => ({ rise: 'weather.sun.rise', set: 'weather.sun.set' }),
 					label: 'Sun & Moon',

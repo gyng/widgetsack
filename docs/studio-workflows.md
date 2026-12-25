@@ -46,7 +46,7 @@ Select the new widget on the canvas to change its source, content, position, or 
 Point at a widget and select its star to add it to **Favourites**. For a template or a saved widget, select **More** first.
 Favourites appear in Layout and My widgets, and stay after a restart. This does not add the widget to your layout.
 
-The list is grouped by subject: **System**, **Network**, **AI** and so on. Select a group's name to open it. Groups you open stay open. Beside some widgets, **2 more** opens other styles of it, such as an analog clock under **Clock**. **Desktop** has ready-made widgets, and a plugin package's templates are in a group with its name.
+The list is grouped by subject: **System**, **Network**, **AI** and so on. Select a group's name to open it. Groups you open stay open. Beside some widgets, **1 more** or **3 more** opens other styles of it, such as an analog clock under **Clock**. **Extras** has the widgets few people need, and **Legacy** the ones that something newer replaces. **Desktop** has ready-made widgets, and a plugin package's templates are in a group with its name.
 
 Rows marked *template* are working starting points. Select a template to add a separate copy. A template with options opens a short form first.
 To look at a template without adding it, select **More**, then **Preview**.

@@ -156,7 +156,7 @@ export const registerLlmPlugin = (): void =>
 					// Push-to-talk speech-to-text, optionally translated. Self-sourcing + interactive (the
 					// mic must catch clicks in the passive overlay).
 					type: 'transcribe',
-					category: 'AI',
+					category: 'Extras',
 					binds: 'none',
 					interactive: true,
 					label: 'Transcribe / Translate',

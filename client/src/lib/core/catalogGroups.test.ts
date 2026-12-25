@@ -104,10 +104,11 @@ describe('catalogGroups', () => {
 					flat
 				)
 			);
-		expect(rows('Time and tasks')).toEqual(['clock(clock-jp,analogclock)']);
+		expect(rows('Time and tasks')).toEqual(['clock(analogclock)']);
 		expect(rows('AI')).toEqual(['aiusage(ai-usage-minimal,ai-usage-compact,ai-usage-detailed)']);
 		expect(rows('Network')).toEqual(['network(network-inline)']);
-		expect(rows('Time and tasks', true)).toEqual(['clock-jp', 'clock', 'analogclock']);
+		expect(rows('Time and tasks', true)).toEqual(['clock', 'analogclock']);
+		expect(rows('Extras')).toContain('clock-jp');
 		expect(rows('Legacy')[0]).toBe('bar');
 		// Without the widget it is a style of, it is a row.
 		const [group] = catalogGroups([types[1]], []);
