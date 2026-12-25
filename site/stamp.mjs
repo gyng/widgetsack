@@ -7,7 +7,7 @@ const { tagName, publishedAt, assets } = JSON.parse(readFileSync(0, 'utf8'));
 if (!/^v\d+\.\d+\.\d+$/.test(tagName)) throw new Error(`Not a release tag: ${tagName}`);
 const installer = assets.find(({ name }) => name.endsWith('-setup.exe'));
 if (!installer) throw new Error(`${tagName} has no installer`);
-const mac = assets.find(({ name }) => name.endsWith('.dmg')); // built by hand, so it may come later
+const mac = assets.find(({ name }) => name.endsWith('.dmg')); // its own workflow, so it may come later
 const date = new Date(publishedAt);
 const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 

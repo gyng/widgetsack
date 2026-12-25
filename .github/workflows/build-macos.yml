@@ -1,0 +1,84 @@
+name: Build Mac download
+
+# Builds the unsigned Mac preview (Apple silicon) and attaches it to the DRAFT release of a pushed `v*` tag.
+# Apart from build.yml, so a problem here never holds up the Windows installer. That workflow is also the one
+# that checks the version files and that Test passed on the commit.
+# Run it by hand to try the packing: the disk image is then kept with the run for a few days.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # attach the disk image to the draft release
+  id-token: write # sign the provenance
+  attestations: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mac:
+    name: Mac disk image
+    runs-on: macos-latest # Apple silicon
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: rustup update stable && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false # as in build.yml: a cache saved on a tag is never restored
+      - name: Install what packing needs
+        # Chromium draws the disk image's window, and uv runs dmgbuild (client/scripts/mac-dmg.mjs).
+        run: |
+          brew install uv
+          npm ci
+          npx playwright install chromium
+        working-directory: client
+      - name: Build the app
+        run: RUSTFLAGS="--remap-path-prefix=$HOME=home" npx --yes @tauri-apps/cli@2.12.4 build --bundles app
+      - name: Pack the disk image
+        run: npm run mac:dmg -- ../target/release/bundle/macos/widgetsack.app
+        working-directory: client
+      - name: Check that the app in it starts
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version widgetsack/tauri.conf.json)
+          dmg="target/dmg/widgetsack_${version}_aarch64.dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$dmg"
+          app="$RUNNER_TEMP/dmg/widgetsack.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/widgetsack" > "$RUNNER_TEMP/app.log" 2>&1 &
+          pid=$!
+          sleep 15
+          if ! kill -0 "$pid"; then
+            cat "$RUNNER_TEMP/app.log"; echo "::error::the packed app quit within 15 seconds"; exit 1
+          fi
+          kill "$pid"; wait "$pid" || true
+          hdiutil detach "$RUNNER_TEMP/dmg" -force
+      - uses: actions/upload-artifact@v6
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: mac-download
+          path: target/dmg/*.dmg
+          retention-days: 3
+      - name: Attach it to the release (retried)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG" "target/dmg/widgetsack_${TAG#v}_aarch64.dmg" --clobber; then exit 0; fi
+            echo "Upload attempt $attempt failed; retrying in 20s"; sleep 20
+          done
+          echo "::error::release upload failed after 5 attempts"; exit 1
+      - uses: actions/attest-build-provenance@v4
+        if: github.event_name == 'push'
+        with:
+          subject-path: target/dmg/*.dmg

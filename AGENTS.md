@@ -230,7 +230,7 @@ Generated / vendored — **do not hand-edit**: `client/node_modules/`, `target/`
 > many features are still stubs on macOS. macOS window, Spaces and display code lives in `macos.rs`;
 > credentials are sealed with a login-Keychain key (`crates/core/src/keychain.rs`). Widgets with no macOS backend are
 > hidden from the palette (`core/platform.ts`): remove a type there when you implement it. The macOS
-> download is built by hand ([steps](docs/dev/development.md#mac-download)). Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+> download is built in CI on a release tag ([steps](docs/dev/development.md#mac-download)). Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 > The React client and its tests run on any OS.
 
 Shell here is **PowerShell** — chain with `;` or `&&` (pwsh 7 supports both). Avoid `cd`

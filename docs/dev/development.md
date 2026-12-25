@@ -141,9 +141,9 @@ of the GitHub release notes too.
    `test-macos.yml` the same way.
 5. Create a draft release for `v<version>` with the release notes.
 6. Tag the checked commit and push that tag.
-7. Wait for the release workflow to finish.
+7. Wait for the release workflow and **Build Mac download** to finish.
 8. Check the installer asset, cleanup test, and attestation results.
-9. Add the [Mac download](#mac-download), built from the tagged commit.
+9. Check that the [Mac download](#mac-download) is attached. If its workflow failed, it can be added later.
 10. Publish the draft. This also publishes the [project page](../../site/index.html) with the version, date
    and installer link filled in ([workflow](../../.github/workflows/site.yml)).
 
@@ -152,7 +152,11 @@ Do not publish before the installer is attached.
 
 ## Mac download
 
-Built on a Mac, not in CI, and signed for no one: macOS makes people allow it in System Settings.
+The [Mac workflow](../../.github/workflows/build-macos.yml) builds it when a `v*` tag is pushed, checks that the app
+starts, and attaches it to the draft. Run it by hand to try a change to the packing: the disk image is kept with the run.
+It is signed for no one: macOS makes people allow it in System Settings.
+
+To build it on your own Mac:
 
 1. From the tagged commit, build the app. The flags keep your own folder names out of it:
 
@@ -167,7 +171,6 @@ Built on a Mac, not in CI, and signed for no one: macOS makes people allow it in
    ```
 
 3. Open `target/dmg/widgetsack_<version>_aarch64.dmg`, check the window, and start the app from it.
-4. Attach it to the draft: `gh release upload v<version> target/dmg/widgetsack_<version>_aarch64.dmg`.
 
 The icon and the window are drawn from [branding/mac](../../branding/mac). Packing draws the window, with the
 version on it. After changing the icon, run `npm run gen:mac-art` in `client/`.
