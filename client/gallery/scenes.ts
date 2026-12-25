@@ -57,6 +57,22 @@ const SCENES: Record<string, () => MonitorLayout> = {
 		);
 		return { root, floating: [...floating, ...dials] };
 	},
+	/** Few and large, on the right: the name goes on the left of a link's picture. */
+	social: () => {
+		const music = starterMonitor().floating.find(({ unit }) => unit.type === 'nowplaying')!;
+		const dials = [
+			['cpu.total', 'CPU'],
+			['gpu.util', 'GPU'],
+			['mem.used', 'RAM']
+		].map(([sensor, label], i) =>
+			placed('gauge', `scene-${label}`, 72 + i * 176, 428, 144, 144, sensor, { label })
+		);
+		const cover = { ...music, unit: { ...music.unit, rect: { x: 800, y: 72, w: 408, h: 496 } } };
+		return {
+			root: emptyRoot(),
+			floating: [cover as typeof music, ...dials]
+		};
+	},
 	/** Few and large, for a clip of Studio, where the canvas is small. */
 	small: () => ({
 		root: emptyRoot(),

@@ -3,6 +3,8 @@
 //   set-<name>.png    What can I start with?
 //   theme-<id>.png    How different can it look? The same widgets in several themes.
 //   studio.png        How do I change it?
+//   preview.jpg       What a link to the page or the repository shows. It is in site/, and has to be
+//                     uploaded by hand under the repository's Settings, Social preview.
 // and two clips that say it faster:
 //   hero.webp         The desktop with its readings moving, in one theme after another.
 //   drag.webp         Arranging in Studio: an even gap, a new widget, and a group opened to edit its parts.
@@ -51,6 +53,28 @@ const shots = [
 		url: `sets.html?set=themes&theme=${id}`,
 		clip: THEME
 	})),
+	{
+		file: '../../../site/preview',
+		type: 'jpg',
+		url: 'sets.html?set=social',
+		size: { width: 1280, height: 640 },
+		scale: 1,
+		act: async (page) => {
+			await page.evaluate(() => {
+				const title = document.createElement('div');
+				title.innerHTML =
+					'<b>widgetsack</b><p>Live widgets on your desktop.</p><small>Free and open source</small>';
+				title.style.cssText =
+					'position:fixed;left:72px;top:64px;z-index:9;color:#fff;font:500 40px/1.3 "Geist",sans-serif';
+				const [name, line, note] = title.children;
+				name.style.cssText = 'font:500 104px/1.1 "Geist Pixel";letter-spacing:-2px';
+				line.style.cssText = 'margin:20px 0 12px';
+				note.style.cssText = 'font-size:26px;opacity:.75';
+				document.body.append(title);
+			});
+			await page.evaluate(() => document.fonts.ready);
+		}
+	},
 	{
 		file: 'studio',
 		url: 'studio.html?scene=desktop',
@@ -260,15 +284,16 @@ try {
 			await save(`${name}.webp`, await animate(browser, frames, size), `${frames.length} frames, `);
 		}
 	}));
-	const shotTasks = shots.map(({ file, url, clip, size = SCREEN, act }) => ({
+	const shotTasks = shots.map(({ file, type = 'png', url, clip, size = SCREEN, scale, act }) => ({
 		file,
 		async run() {
-			const page = await open(url, size);
+			const page = await open(url, size, { scale });
 			if (act) {
 				await act(page);
 				await page.waitForTimeout(500);
 			}
-			await save(`${file}.png`, await page.screenshot({ clip }));
+			const how = type === 'jpg' ? { type: 'jpeg', quality: 92 } : {};
+			await save(`${file}.${type}`, await page.screenshot({ clip, ...how }));
 			await page.close();
 		}
 	}));

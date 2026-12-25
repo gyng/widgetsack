@@ -25,6 +25,11 @@ export function inspect(root, { widget, backdrop }) {
 	};
 	const over = (top, under) =>
 		[0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+	// The chosen part of the mode switch is filled by a piece that moves behind it.
+	const fillOf = (el) =>
+		el.matches('.st-choice > [aria-pressed="true"]')
+			? getComputedStyle(el.parentElement, '::before').backgroundColor
+			: getComputedStyle(el).backgroundColor;
 	const luminance = (color) => {
 		const [r, g, b] = color.slice(0, 3).map((v) => {
 			const c = v / 255;
@@ -111,10 +116,7 @@ export function inspect(root, { widget, backdrop }) {
 			if (!picture && !el.closest(':disabled, [aria-disabled="true"]')) {
 				const behind = chain
 					.reverse()
-					.reduce(
-						(under, at) => over(rgba(getComputedStyle(at).backgroundColor), under),
-						rgba(backdrop)
-					);
+					.reduce((under, at) => over(rgba(fillOf(at)), under), rgba(backdrop));
 				const alpha = chain.reduce((sum, at) => sum * Number(getComputedStyle(at).opacity), 1);
 				const ink = rgba(el instanceof SVGElement ? style.fill : style.color);
 				const front = over([ink[0], ink[1], ink[2], ink[3] * alpha], behind);
