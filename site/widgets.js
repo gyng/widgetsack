@@ -98,21 +98,37 @@ const slide = () => {
 	bar.classList.add('slides');
 };
 addEventListener('resize', slide);
+// The highlight fills up, and then it is the next look's turn. Picking one stops that.
+let timer, picked;
+const count = () => {
+	if (still) return;
+	const fill = ['inset(0 100% 0 0 round 6px)', 'inset(0 0 0 0 round 6px)'];
+	timer = document.querySelector('.looks').animate({ clipPath: fill }, { duration: 8000, pseudoElement: '::after' });
+	timer.onfinish = () => {
+		const now = looks.findIndex((button) => button.dataset.look === document.body.dataset.look);
+		wear(looks[(now + 1) % looks.length].dataset.look);
+		count();
+	};
+};
+/** Wait while a widget is held or the page is hidden. */
+const wait = () => {
+	if (timer?.playState === 'idle') return;
+	if (document.hidden || document.querySelector('.held')) timer?.pause();
+	else timer?.play();
+};
+document.addEventListener('visibilitychange', wait);
 for (const button of looks)
 	button.addEventListener('click', () => {
-		clearInterval(timer);
+		picked = true;
+		timer?.cancel();
 		wear(button.dataset.look);
 	});
-const timer = setInterval(() => {
-	if (still || document.hidden || document.querySelector('.held')) return;
-	const now = looks.findIndex((button) => button.dataset.look === document.body.dataset.look);
-	wear(looks[(now + 1) % looks.length].dataset.look);
-}, 8000);
 
 const title = document.querySelector('h1');
 title.addEventListener('pointerenter', () => glitch(title));
 document.fonts.ready.then(() => {
 	slide();
+	if (!picked) count();
 	glitch(title);
 	glitch(side);
 });
@@ -155,6 +171,7 @@ for (const widget of document.querySelectorAll('.w')) {
 		};
 		widget.setPointerCapture(e.pointerId);
 		widget.classList.add('held');
+		wait();
 		const move = (to) => {
 			[x, y] = [to.clientX - fromX, to.clientY - fromY];
 			put();
@@ -164,6 +181,7 @@ for (const widget of document.querySelectorAll('.w')) {
 			widget.removeEventListener('pointermove', move);
 			cancelAnimationFrame(frame);
 			widget.classList.remove('held');
+			wait();
 			widget.style.rotate = '';
 			if (!still) [x, y] = [x + vx * 7, y + vy * 7];
 			// Not off the page.
