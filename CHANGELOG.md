@@ -3,6 +3,31 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.78
+
+Opening widgetsack from the Start menu or desktop shortcut while it is already running **no longer freezes it**. In Studio,
+**adding widgets is simpler**: with nothing selected, the right column shows what you can add. An empty screen also lets
+you hand the work to your **AI agent**.
+
+### Added
+
+- **MCP on an empty screen:** under **Add a widget**, a switch lets your AI agent build the layout for you. To connect your
+  agent, open **MCP** in Studio's left column.
+- Drag the empty space outside the monitor to move the view. Hold **Shift** to select an area from there instead.
+
+### Changed
+
+- **Adding widgets:** the widgets you can add are in the right column whenever nothing is selected, so the list of what is on
+  the monitor stays in view. **Add** goes there, and there is no **Done** to press.
+- In a wide window, the list of widgets has its own column beside the navigation.
+- **Grid** shows a plus where cells meet. They glow around a widget as you drag it, and ripple when it lands.
+- The message on an empty screen in Studio is tidier, and fits wide, low screens.
+
+### Fixed
+
+- On Windows, starting widgetsack again while it was running with Studio closed could freeze it for good.
+- With several monitors, the message on an empty screen no longer covers the screens beside it when you zoom out.
+
 ## 0.0.77
 
 Studio shows **all your screens** side by side, and has an **Inbox** for what needs your approval and what went wrong.
