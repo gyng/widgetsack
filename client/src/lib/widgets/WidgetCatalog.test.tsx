@@ -129,7 +129,10 @@ describe('favourites', () => {
 	it('repeats favourites in a group at the top, without adding anything', () => {
 		const { onOp } = show({ defs: [def('d1', 'My Widget')] });
 		expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
+		const star = () => screen.getAllByRole('button', { name: /Clock (to|from) favourites/ })[0];
+		expect(star().querySelector('svg')).toHaveAttribute('data-icon', 'star');
 		click('Add Clock to favourites');
+		expect(star().querySelector('svg')).toHaveAttribute('data-icon', 'star-on');
 		click('Legacy section');
 		click('More actions for My Widget');
 		click('Add My Widget to favourites');

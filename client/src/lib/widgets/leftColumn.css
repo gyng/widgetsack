@@ -101,6 +101,40 @@
 	outline-offset: -1px;
 }
 
+/* --- Small samples beside the names ---------------------------------------------------------------- */
+.st-item:has(> .st-thumb) {
+	padding-right: 56px;
+}
+.st-thumb {
+	position: absolute;
+	top: 50%;
+	right: 8px;
+	width: 48px;
+	height: 24px;
+	overflow: hidden;
+	pointer-events: none;
+	opacity: 0.35;
+	transform: translateY(-50%);
+	transition: opacity var(--motion-fast) var(--ease-out);
+}
+/* Dim until its row is the one in use, so the names lead. */
+.st-item:is(:hover, :focus-within, [data-on='true']) > .st-thumb {
+	opacity: 1;
+}
+.st-thumb > span {
+	position: absolute;
+	top: 0;
+	left: 0;
+	transform-origin: 0 0;
+}
+/* The row's button reaches under its sample, so the sample is pointed at, clicked and dragged as the row. */
+.st-item:has(> .st-thumb) > .st-item-main::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: 56px;
+}
+
 /* --- Previews ------------------------------------------------------------------------------------ */
 .st-specimen {
 	display: flex;

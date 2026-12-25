@@ -233,6 +233,9 @@ export default function WidgetPreview({ type, node, size, w = 200, h = 120 }: Pr
 		>
 			<div
 				style={{
+					// A column, as on a layout: a widget's own height is its share of one.
+					display: 'flex',
+					flexDirection: 'column',
 					position: 'absolute',
 					top: 0,
 					left: 0,

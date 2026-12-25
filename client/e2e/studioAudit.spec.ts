@@ -29,7 +29,13 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 	const entries = catalog.locator('button[draggable="true"]');
 	await openGroup(catalog, 'System');
 	expect(await entries.count()).toBeGreaterThan(5);
-	await entries.first().hover();
+	// The small sample beside the name is part of the row: it is what the pointer meets first here.
+	const sample = catalog.locator('.st-thumb').first();
+	await expect(sample).toHaveText(/CPU/);
+	await expect(sample).toHaveCSS('opacity', '0.35');
+	const box = (await sample.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await expect(sample).toHaveCSS('opacity', '1');
 	const tooltip = page.getByRole('tooltip');
 	await expect(tooltip).toBeVisible();
 	const preview = (await tooltip.boundingBox())!;
@@ -37,6 +43,11 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 	expect(text.x - preview.x).toBeGreaterThanOrEqual(12);
 	expect(preview.y + preview.height - text.y - text.height).toBeGreaterThanOrEqual(12);
 	await page.screenshot({ path: 'test-results/studio-outline-tooltip.png' });
+	// A widget that fills its height has one in its sample.
+	await openGroup(catalog, 'Time and tasks');
+	await catalog.getByRole('button', { name: /^Calendar —/ }).hover();
+	await expect(tooltip.locator('.calendar')).toBeVisible();
+	expect((await tooltip.locator('.cal-grid').boundingBox())!.height).toBeGreaterThan(40);
 	const monitor = page.getByRole('combobox', { name: 'Monitor', exact: true });
 	expect((await monitor.boundingBox())!.width).toBeGreaterThanOrEqual(150);
 	await expect(monitor).toContainText(/Current monitor|Mock/);

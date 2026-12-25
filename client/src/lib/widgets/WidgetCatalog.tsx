@@ -26,6 +26,7 @@ import { useCatalogFavourites } from './useCatalogFavourites';
 import { useTemplateGroups } from './useTemplateGroups';
 import { usePalettePreview } from './usePalettePreview';
 import Dialog from '../studio/Dialog';
+import Icon from './Icon';
 import CatalogEntryButton from './CatalogEntryButton';
 import CatalogViewToggle from './CatalogViewToggle';
 import PalettePreview from './PalettePreview';
@@ -221,9 +222,10 @@ export default function WidgetCatalog({
 				tone="quiet"
 				aria-label={starred ? `Remove ${name} from favourites` : `Add ${name} to favourites`}
 				aria-pressed={starred}
+				title={starred ? 'Remove from favourites' : 'Add to favourites'}
 				onClick={() => toggle(key)}
 			>
-				Favourite
+				<Icon name={starred ? 'star-on' : 'star'} size={18} />
 			</Action>
 		);
 	};

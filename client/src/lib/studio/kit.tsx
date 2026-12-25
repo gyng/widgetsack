@@ -77,6 +77,7 @@ export function Item({
 	quiet,
 	indent,
 	actions,
+	thumb,
 	...rest
 }: Omit<ComponentProps<'button'>, 'name'> & {
 	name: ReactNode;
@@ -85,6 +86,8 @@ export function Item({
 	quiet?: boolean;
 	indent?: number;
 	actions?: ReactNode;
+	/** A small picture at the right edge. */
+	thumb?: ReactNode;
 }) {
 	return (
 		<div className="st-item" data-on={on} data-quiet={quiet} data-indent={indent || undefined}>
@@ -99,6 +102,7 @@ export function Item({
 				)}
 			</button>
 			{actions && <span className="st-item-actions">{actions}</span>}
+			{thumb}
 		</div>
 	);
 }

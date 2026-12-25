@@ -33,7 +33,7 @@ test('dragging says where it lands: Escape puts it back, a grid cell takes it', 
 		await leftColumn(page).getByRole('button', { name: 'Add grid', exact: true }).click();
 		const catalog = await openCatalog(page);
 		const to = await middle(page.locator('.canvas .cbound').last());
-		const gauge = page.locator('.canvas .widget[data-type="gauge"]');
+		const gauge = page.locator('.world .widget[data-type="gauge"]');
 		const count = await gauge.count();
 		const entry = catalog.getByRole('button', { name: /^Gauge —/ });
 		await openGroup(catalog, 'Basics');
@@ -43,9 +43,14 @@ test('dragging says where it lands: Escape puts it back, a grid cell takes it', 
 		await page.mouse.down();
 		await page.mouse.move(from.x + 20, from.y + 5, { steps: 3 });
 		await page.mouse.move(to.x, to.y, { steps: 4 });
-		await expect(hint(page)).toContainText(/cell/i);
+		// The browser can skip a move while a drag starts; a hand never holds the pointer this still.
+		await expect(async () => {
+			await page.mouse.move(to.x + 1, to.y);
+			await page.mouse.move(to.x, to.y);
+			await expect(hint(page)).toContainText(/cell/i, { timeout: 500 });
+		}).toPass();
 		await page.mouse.up();
 		await expect(gauge).toHaveCount(count + 1);
-		await expect(page.locator('.canvas .widget.flow[data-type="gauge"]')).toHaveCount(1);
+		await expect(page.locator('.world .widget.flow[data-type="gauge"]')).toHaveCount(1);
 	});
 });

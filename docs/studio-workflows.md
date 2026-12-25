@@ -38,10 +38,10 @@ Select a widget to see its settings in the right column.
 - **fx** beside a setting uses a [formula](templating.md) for it.
 - To change a number, type it or drag its name sideways. Hold Shift to change it faster.
 
-Use **Search** to find a widget by name, description or group. A group's name shows everything in it. Select the picture icon (**Previews**) to show a sample of each widget.
+Use **Search** to find a widget by name, description or group. A group's name shows everything in it. A small sample of each widget is beside its name; point at the row for a larger one, or select the picture icon (**Previews**) to show them all larger.
 Select the new widget on the canvas to change its source, content, position, or appearance in the right column.
 
-Select **Favourite** on a widget to add it to **Favourites**. For a template or a saved widget, select **More** first.
+Point at a widget and select its star to add it to **Favourites**. For a template or a saved widget, select **More** first.
 Favourites appear in Layout and My widgets, and stay after a restart. This does not add the widget to your layout.
 
 The list is grouped by subject: **System**, **Network**, **AI** and so on. Select a group's name to open it. Groups you open stay open. Beside some widgets, **2 more** opens other styles of it, such as an analog clock under **Clock**. **Desktop** has ready-made widgets, and a plugin package's templates are in a group with its name.

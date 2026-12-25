@@ -43,6 +43,9 @@ const paths = {
 	cat: 'M3.3 3.400L7 5.800a9.5 9.5 0 0 1 6 0l3.7-2.400v7.300c0 3.6-2.9 5.9-6.7 5.900s-6.7-2.3-6.7-5.900zM7.3 10.300h.01M12.7 10.300h.01M9.2 13.100h1.6',
 	cup: 'M3 8h11v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM14 9h1a2.500 2.500 0 0 1 0 5h-1M6 2v3M10.500 2v3',
 	trash: 'M4 6h12M7 6V3h6v3M5 6l1 11h8l1-11M8 9v5M12 9v5',
+	star: 'M10 2.500l2.350 4.750 5.250.760-3.800 3.700.900 5.220L10 14.460l-4.700 2.470.900-5.220-3.800-3.700 5.250-.760z',
+	'star-on':
+		'M10 2.500l2.350 4.750 5.250.760-3.800 3.700.900 5.220L10 14.460l-4.700 2.470.900-5.220-3.800-3.700 5.250-.760z',
 	image: 'M2 3h16v14H2zM3 15l5-6 4 4 2-2 3 4M13 6h.01',
 	note: 'M3 3h14v9l-5 5H3zM12 17v-5h5M6 7h8M6 10h4',
 	spacer: 'M3 4v12M17 4v12M3 10h14M6 7l-3 3 3 3M14 7l3 3-3 3',
@@ -115,7 +118,7 @@ export default function Icon({ name, size = '1em' }: { name: string; size?: numb
 			style={{ display: 'inline-block', verticalAlign: '-0.15em', flexShrink: 0 }}
 		>
 			<path
-				fill={name.startsWith('moon-') && name !== 'moon-new' ? 'currentColor' : 'none'}
+				fill={/^(moon-(?!new)|star-on)/.test(name) ? 'currentColor' : 'none'}
 				d={paths[name as keyof typeof paths] ?? paths.help}
 			/>
 		</svg>

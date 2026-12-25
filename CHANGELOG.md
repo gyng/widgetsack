@@ -29,7 +29,7 @@ Notable changes per release. Older releases are described by their auto-generate
   settings and color overrides are kept. **Unlink** frees a linked copy from its shared widget.
 - The **Add** list is grouped by subject, such as **System**, **Network** and **AI**, with templates beside
   the widgets about the same. Groups start closed, and other styles of a widget are under its row, such as an
-  analog clock under **Clock**. Search finds a group by its name, and a widget that was also a template is
+  analog clock under **Clock**. A small live sample is beside each name. Search finds a group by its name, and a widget that was also a template is
   listed once. The widget guide and MCP use the same groups. **Plugins** separates built-in plugins from packages.
 - **Font weight** and **Font width** in Themes, for fonts that have more than one, and for a single widget
   under **Appearance**. Variable fonts installed for one user can now use their whole range.

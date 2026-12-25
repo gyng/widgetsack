@@ -1,6 +1,7 @@
 import { useId, useState, type DragEventHandler, type ReactNode, type Ref } from 'react';
 import { Action, Item } from '../studio/kit';
 import { keepInView } from './keepInView';
+import PaletteThumb from './PaletteThumb';
 import type { PalettePreviewSpec } from './usePalettePreview';
 import './leftColumn.css';
 
@@ -73,6 +74,8 @@ export default function CatalogEntryButton({
 						hidePreview();
 					}
 				}}
+				// With a sample under the row, a second one beside its name says nothing new.
+				thumb={!sample && <PaletteThumb type={spec.type} node={spec.node} size={spec.size} />}
 				actions={
 					expands ? (
 						<>
