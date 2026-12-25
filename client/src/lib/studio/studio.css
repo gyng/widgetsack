@@ -873,8 +873,7 @@
 }
 
 /* --- Frame details -------------------------------------------------------------------------------- */
-.st .st-wordmark {
-	min-height: var(--st-row);
+.st-wordmark {
 	font: 400 18px/28px var(--ui-font-display);
 }
 .st-monitor {
@@ -1118,10 +1117,6 @@
 	background: transparent;
 	cursor: default;
 	pointer-events: auto;
-}
-.st-menu-main {
-	top: calc(var(--bar-h) - 8px);
-	left: 16px;
 }
 /* --- Dialogs ------------------------------------------------------------------------------------- */
 .st-dialog-back {

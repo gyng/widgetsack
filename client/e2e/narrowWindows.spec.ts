@@ -17,7 +17,7 @@ test('the frame fits a narrow window', async ({ page }) => {
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 	await test.step('top line controls', async () => {
 		const shell = page.locator('.st-top');
-		await expect(shell.getByRole('button', { name: 'Menu', exact: true })).toHaveCSS(
+		await expect(shell.getByRole('button', { name: 'Close', exact: true })).toHaveCSS(
 			'border-radius',
 			'5px'
 		);

@@ -7,7 +7,7 @@ Preserve configurable widget fonts, colors, and themes.
 
 Studio is one frame with three columns, built from text and space.
 
-- The top line holds the wordmark menu. The monitor picker is above the open screen, and beside the title of a page that
+- The top line holds the wordmark and the window buttons. The monitor picker is above the open screen, and beside the title of a page that
   is about one monitor.
 - The left column has the navigation, and what is on the monitor or your own widgets: beside it from 1400px wide, else under it. A full page (Themes, Settings…) leaves only the navigation there. Settings lists its pages there. **MCP** and **Settings** keep to the bottom.
 - The middle is the canvas, or a full page such as Themes or Settings.

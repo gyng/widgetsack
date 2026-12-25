@@ -2,7 +2,7 @@
 // Presentational only. StudioFrame.tsx passes the values and callbacks.
 import type { LayoutMode } from '../core/layoutTree';
 import { keys } from '../keyNames';
-import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import type { ReactNode } from 'react';
 import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
 import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
@@ -10,69 +10,18 @@ import { Action, Item } from './kit';
 import ModeChoice from './ModeChoice';
 import { Wordmark } from './Wordmark';
 
-export type FrameMenu = {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	ref: Ref<HTMLDivElement>;
-	onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-	items: { label: string; onSelect: () => void }[];
-};
-
 export function TopBar({
-	menu,
 	dev,
 	window: win
 }: {
-	menu: FrameMenu;
 	dev: boolean;
 	window: { minimize: () => void; toggleMaximize: () => void; close: () => void };
 }) {
-	const menuId = useId();
 	return (
 		<header className="st-top" data-tauri-drag-region>
-			<button
-				type="button"
-				className="st-wordmark"
-				aria-label="Menu"
-				aria-haspopup="menu"
-				aria-expanded={menu.open}
-				aria-controls={menuId}
-				onClick={() => menu.onOpenChange(!menu.open)}
-			>
+			<span className="st-wordmark" data-tauri-drag-region>
 				<Wordmark />
-			</button>
-			{menu.open && (
-				<>
-					<div
-						className="st-backdrop"
-						data-testid="menu-backdrop"
-						onClick={() => menu.onOpenChange(false)}
-					/>
-					<div
-						id={menuId}
-						ref={menu.ref}
-						className="st-menu st-menu-main"
-						role="menu"
-						aria-label="Studio menu"
-						tabIndex={-1}
-						onKeyDown={menu.onKeyDown}
-					>
-						{menu.items.map((item) => (
-							<button
-								key={item.label}
-								type="button"
-								role="menuitem"
-								onClick={() => {
-									menu.onOpenChange(false);
-									item.onSelect();
-								}}
-							>
-								{item.label}
-							</button>
-						))}
-					</div>
-				</>
-			)}
+			</span>
 			{dev && (
 				<span
 					className="st-mute"

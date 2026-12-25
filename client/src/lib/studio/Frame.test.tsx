@@ -1,4 +1,3 @@
-import { createRef } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,35 +14,12 @@ afterEach(() => {
 });
 
 const top = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
-	menu: {
-		open: false,
-		onOpenChange: vi.fn(),
-		ref: createRef<HTMLDivElement>(),
-		onKeyDown: vi.fn(),
-		items: [{ label: 'Keyboard shortcuts', onSelect: vi.fn() }]
-	},
 	dev: false,
 	window: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn() },
 	...over
 });
 
 describe('TopBar', () => {
-	it('opens the menu, runs an item and closes behind it', () => {
-		const props = top();
-		const view = render(<TopBar {...props} />);
-		fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-		expect(props.menu.onOpenChange).toHaveBeenLastCalledWith(true);
-
-		view.rerender(<TopBar {...props} menu={{ ...props.menu, open: true }} />);
-		fireEvent.click(screen.getByRole('menuitem', { name: 'Keyboard shortcuts' }));
-		expect(props.menu.onOpenChange).toHaveBeenLastCalledWith(false);
-		expect(props.menu.items[0].onSelect).toHaveBeenCalledOnce();
-
-		vi.mocked(props.menu.onOpenChange).mockClear();
-		fireEvent.click(screen.getByTestId('menu-backdrop'));
-		expect(props.menu.onOpenChange).toHaveBeenCalledWith(false);
-	});
-
 	it('controls the window, and marks an extra copy', () => {
 		const props = top({ dev: true });
 		render(<TopBar {...props} />);

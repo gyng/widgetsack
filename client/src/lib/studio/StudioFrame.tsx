@@ -1,13 +1,10 @@
-// Around the canvas: the top line with its menu, the bottom line, what the layout
+// Around the canvas: the top line, the bottom line, what the layout
 // file has to say, and the edges that resize the columns.
 import { invoke } from '@tauri-apps/api/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { COMMANDS } from '../bridge/contract';
-import { closeWindow, minimizeWindow, openDevtools, toggleMaximizeWindow } from '../overlay';
-import type { SettingsTab } from '../widgets/canvas/settingsPages';
-import type { SectionId } from '../widgets/canvas/studioSections';
+import { closeWindow, minimizeWindow, toggleMaximizeWindow } from '../overlay';
 import type { useLayoutSession } from '../widgets/canvas/useLayoutSession';
-import { useMenuFocus } from '../widgets/canvas/useMenuFocus';
 import type { PaneSizing } from '../widgets/canvas/usePaneSizes';
 import { Banner, BottomBar, TopBar, type StageControls } from './Frame';
 import { Action } from './kit';
@@ -16,14 +13,11 @@ type Props = {
 	session: ReturnType<typeof useLayoutSession>;
 	/** The welcome has its own Save. */
 	welcoming: boolean;
-	developer: boolean;
 	/** Absent on pages without a canvas. */
 	stage?: StageControls;
 	rightOpen: boolean;
 	startResize: PaneSizing['startResize'];
 	resizeKey: PaneSizing['resizeKey'];
-	onNavigate: (id: SectionId) => void;
-	openSettings: (tab: SettingsTab) => void;
 };
 
 /** Tells a --multi or debug instance from the installed release. */
@@ -44,31 +38,13 @@ const nativeWindow = {
 };
 
 export default function StudioFrame(props: Props) {
-	const { session, openSettings } = props;
+	const { session } = props;
 	const { externalChange, layoutBackup } = session;
 	const dev = useDevInstance();
-	const [menuOpen, setMenuOpen] = useState(false);
-	const menuRef = useRef<HTMLDivElement | null>(null);
-	const closeMenu = useCallback(() => setMenuOpen(false), []);
-	const { onKeyDown } = useMenuFocus(menuRef, menuOpen, closeMenu);
 
 	return (
 		<div className="st">
-			<TopBar
-				menu={{
-					open: menuOpen,
-					onOpenChange: setMenuOpen,
-					ref: menuRef,
-					onKeyDown,
-					items: [
-						{ label: 'Export or import a sack', onSelect: () => props.onNavigate('sacks') },
-						{ label: 'Keyboard shortcuts', onSelect: () => openSettings('controls') },
-						...(props.developer ? [{ label: 'Open DevTools', onSelect: () => openDevtools() }] : [])
-					]
-				}}
-				dev={dev}
-				window={nativeWindow}
-			/>
+			<TopBar dev={dev} window={nativeWindow} />
 			<BottomBar
 				stage={props.stage}
 				dirty={session.dirty}

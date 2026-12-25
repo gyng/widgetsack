@@ -1,3 +1,7 @@
+/* The top line around it is what moves the window. */
+.st-name {
+	pointer-events: none;
+}
 /* Each letter starts at its own time and runs at its own speed, so they never change together. ELSH
    is the shape of the font's dots (PIXEL_SHAPES). */
 .st-name > span {

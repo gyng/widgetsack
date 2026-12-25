@@ -689,7 +689,6 @@ export default function Studio() {
 						<StudioFrame
 							session={session}
 							welcoming={editable && welcoming}
-							developer={developer}
 							stage={
 								onStage && !previewing
 									? {
@@ -714,8 +713,6 @@ export default function Studio() {
 							rightOpen={editable}
 							startResize={startResize}
 							resizeKey={resizeKey}
-							onNavigate={navigate}
-							openSettings={openSettings}
 						/>
 						{drag.hint && <DragHint {...drag.hint} />}
 						{preview && (
