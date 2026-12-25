@@ -10,22 +10,25 @@
 
 use std::collections::HashMap;
 
+use block2::Block;
 use objc2::msg_send;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject, Imp, NSObjectProtocol, Sel};
+use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplicationActivationOptions, NSAutoresizingMaskOptions, NSBitmapImageFileType,
-    NSBitmapImageRep, NSFont, NSFontWeightBold, NSFontWeightMedium, NSFontWeightRegular,
-    NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSRunningApplication, NSScreen,
-    NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
+    NSAlert, NSAlertFirstButtonReturn, NSAppearance, NSAppearanceCustomization,
+    NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplicationActivationOptions,
+    NSAutoresizingMaskOptions, NSBitmapImageFileType, NSBitmapImageRep, NSFont, NSFontWeightBold,
+    NSFontWeightMedium, NSFontWeightRegular, NSGlassEffectView, NSGlassEffectViewStyle, NSImage,
+    NSRunningApplication, NSScreen, NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior,
+    NSWindowOrderingMode, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
     CGDisplayBounds, CGDisplayModelNumber, CGEvent, CGWindowLevelForKey, CGWindowLevelKey,
 };
 use objc2_foundation::{
-    MainThreadMarker, NSDataBase64EncodingOptions, NSDictionary, NSError, NSNumber, ns_string,
+    MainThreadMarker, NSDataBase64EncodingOptions, NSDictionary, NSError, NSNumber, NSString,
+    ns_string,
 };
 use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 use tauri::{ActivationPolicy, AppHandle, Manager, Webview, WebviewWindow};
@@ -217,6 +220,7 @@ pub fn set_glass(window: &WebviewWindow, panes: Vec<GlassPane>) -> bool {
 /// Every new webview: give overlays their Spaces behaviour, or bring up the Dock icon for the studio.
 pub fn webview_ready(webview: &Webview) {
     note_iframe_navigations(webview);
+    answer_dialogs(webview);
     let app = webview.app_handle();
     let window = app.get_webview_window(webview.label());
     if webview.label() == STUDIO {
@@ -316,6 +320,113 @@ fn note_iframe_navigations(webview: &Webview) {
             }
         }
     });
+}
+
+/// `alert` and `confirm`. WebKit leaves them to the app and wry doesn't take them, so without this an alert is
+/// never seen and every confirm is answered "no". Adds the two delegate methods (once: all webviews share the
+/// class).
+fn answer_dialogs(webview: &Webview) {
+    type Alert = unsafe extern "C-unwind" fn(
+        *mut AnyObject,
+        Sel,
+        *mut AnyObject,
+        *mut NSString,
+        *mut AnyObject,
+        *mut Block<dyn Fn()>,
+    );
+    type Confirm = unsafe extern "C-unwind" fn(
+        *mut AnyObject,
+        Sel,
+        *mut AnyObject,
+        *mut NSString,
+        *mut AnyObject,
+        *mut Block<dyn Fn(Bool)>,
+    );
+    /// SAFETY: `message` and `frame` are WebKit's own arguments, valid for the call.
+    unsafe fn ask(message: *mut NSString, frame: *mut AnyObject, choice: bool) -> bool {
+        // A page inside a widget gets no say over the desktop.
+        let ours: bool = unsafe { msg_send![frame, isMainFrame] };
+        let (true, Some(mtm)) = (ours, MainThreadMarker::new()) else {
+            return false;
+        };
+        let message = unsafe { message.as_ref() }.map(ToString::to_string);
+        let message = message.unwrap_or_default();
+        let (title, rest) = split_message(&message);
+        let alert = NSAlert::new(mtm);
+        alert.setMessageText(&NSString::from_str(title));
+        alert.setInformativeText(&NSString::from_str(rest));
+        alert.addButtonWithTitle(ns_string!("OK"));
+        if choice {
+            alert.addButtonWithTitle(ns_string!("Cancel"));
+        }
+        alert.runModal() == NSAlertFirstButtonReturn
+    }
+    unsafe extern "C-unwind" fn alert(
+        _: *mut AnyObject,
+        _: Sel,
+        _: *mut AnyObject,
+        message: *mut NSString,
+        frame: *mut AnyObject,
+        done: *mut Block<dyn Fn()>,
+    ) {
+        // SAFETY: as `ask`; WebKit's completion block is valid, and has to be called once.
+        unsafe {
+            ask(message, frame, false);
+            (*done).call(());
+        }
+    }
+    unsafe extern "C-unwind" fn confirm(
+        _: *mut AnyObject,
+        _: Sel,
+        _: *mut AnyObject,
+        message: *mut NSString,
+        frame: *mut AnyObject,
+        done: *mut Block<dyn Fn(Bool)>,
+    ) {
+        // SAFETY: as in `alert`.
+        unsafe {
+            let yes = ask(message, frame, true);
+            (*done).call((Bool::new(yes),));
+        }
+    }
+    let _ = webview.with_webview(|view| {
+        // SAFETY: on the main thread, with the WKWebView alive for this call. Both functions have the
+        // signature the encoding gives; adding a method the class already has does nothing.
+        unsafe {
+            let view: *mut AnyObject = view.inner().cast();
+            let delegate: *mut AnyObject = msg_send![view, UIDelegate];
+            let Some(object) = delegate.as_ref() else {
+                return;
+            };
+            let class = std::ptr::from_ref(object.class()).cast_mut();
+            let types = c"v@:@@@@?".as_ptr();
+            objc2::ffi::class_addMethod(
+                class,
+                objc2::sel!(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:),
+                std::mem::transmute::<Alert, Imp>(alert),
+                types,
+            );
+            objc2::ffi::class_addMethod(
+                class,
+                objc2::sel!(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:),
+                std::mem::transmute::<Confirm, Imp>(confirm),
+                types,
+            );
+            // WebKit looked at what the delegate can do when it was set.
+            let _: () = msg_send![view, setUIDelegate: delegate];
+        }
+    });
+}
+
+/// The first sentence, which a Mac alert shows in bold, and the rest.
+fn split_message(message: &str) -> (&str, &str) {
+    let end = ["\n", ". ", "? "]
+        .iter()
+        .filter_map(|mark| message.find(mark).map(|at| at + mark.len()))
+        .min()
+        .unwrap_or(message.len());
+    let (title, rest) = message.split_at(end);
+    (title.trim(), rest.trim())
 }
 
 /// Keep a window drawing while other windows cover it. WebKit pauses covered pages, and an agent works
@@ -499,6 +610,16 @@ fn display_uuid(id: u32) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dialog_leads_with_its_first_sentence() {
+        assert_eq!(split_message("Discard all?"), ("Discard all?", ""));
+        assert_eq!(
+            split_message("Remove “a”? Its folder is deleted. For good."),
+            ("Remove “a”?", "Its folder is deleted. For good.")
+        );
+        assert_eq!(split_message("One\ntwo"), ("One", "two"));
+    }
 
     #[test]
     fn layers_sit_between_wallpaper_icons_and_windows() {
