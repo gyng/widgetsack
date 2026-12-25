@@ -30,7 +30,7 @@ import { moveItem } from '../core/reorder';
 import { sensorCatalog } from '../core/sensors';
 import { getAppPrefs } from '../appUpdate';
 import { getMeta } from '../core/widget';
-import { Action, Actions, Field, Input, Label, Note, Range, Switch } from '../studio/kit';
+import { Action, Actions, Field, Input, Label, Loading, Note, Range, Switch } from '../studio/kit';
 import WidgetConfig from './WidgetConfig';
 import ReadingsEditor from '../studio/properties/ReadingsEditor';
 import ReorderList from '../studio/properties/ReorderList';
@@ -105,7 +105,7 @@ export default function MenuBarSettings() {
 	};
 
 	const problem = error && <Note tone="error">Couldn’t change the menu bar: {error}</Note>;
-	if (!draft) return problem || <Note>Loading…</Note>;
+	if (!draft) return problem || <Loading>the menu bar</Loading>;
 	const { enabled, items, widgets, look } = draft;
 	const restyle = (patch: Partial<MenuBarLook>) =>
 		update({ look: { ...(newest.current ?? draft).look, ...patch } });

@@ -360,15 +360,27 @@ describe('HaSettings', () => {
 		expect(url.value).toBe('');
 	});
 
-	it('stays on the flat list when the registry snapshot fetch rejects', async () => {
+	it('says when the areas could not be read, and tries again', async () => {
 		vi.mocked(haRegistrySnapshot).mockRejectedValueOnce(new Error('ws down'));
-		const { findByText, getByLabelText, queryByText } = renderPanel();
+		const { findByText, getByLabelText, getByText, queryByText } = renderPanel();
 		open(/^Entities/);
 		await findByText('Kitchen Light');
 		fireEvent.click(getByLabelText('Group by area'));
-		// The rejection is swallowed: no grouped headers appear, and the panel doesn't crash.
-		await waitFor(() => expect(haRegistrySnapshot).toHaveBeenCalled());
+		await findByText('Couldn’t read the areas from Home Assistant.');
 		expect(queryByText('Living Room')).toBeNull();
+		fireEvent.click(getByText('Try again'));
+		await findByText('Living Room');
+	});
+
+	it('ignores a registry snapshot that fails after unmount', async () => {
+		let fail: (e: Error) => void = () => undefined;
+		vi.mocked(haRegistrySnapshot).mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+		const { findByText, getByLabelText, unmount } = renderPanel();
+		open(/^Entities/);
+		await findByText('Kitchen Light');
+		fireEvent.click(getByLabelText('Group by area'));
+		unmount();
+		await act(async () => fail(new Error('late')));
 	});
 
 	it('ignores a registry snapshot that resolves after unmount', async () => {

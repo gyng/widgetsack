@@ -19,7 +19,7 @@ import {
 import ErrorBoundary from './ErrorBoundary';
 import SensorList from './SensorList';
 import { useSensor } from './useSensor';
-import { Action, Field, Head, Input, Label, Note, Switch } from '../studio/kit';
+import { Action, Field, Head, Input, Label, Loading, Note, Switch } from '../studio/kit';
 import { Fact, Line, Lines, PageSection, useOpenSection } from './settingsRows';
 
 type Props = {
@@ -299,7 +299,7 @@ export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Pro
 						{Settings ? (
 							// A throwing panel degrades to an inline error, not a blank page.
 							<ErrorBoundary label={`${p.name} settings`}>
-								<Suspense fallback={<Note>Loading…</Note>}>
+								<Suspense fallback={<Loading>the settings</Loading>}>
 									<Settings />
 								</Suspense>
 							</ErrorBoundary>

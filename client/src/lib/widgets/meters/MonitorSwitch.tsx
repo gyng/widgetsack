@@ -62,11 +62,11 @@ export default function MonitorSwitch({
 			</div>
 			{loading && rows.length === 0 ? (
 				<div className="ms-empty" data-part="empty">
-					loading…
+					Loading inputs…
 				</div>
 			) : missing ? (
 				<div className="ms-empty" data-part="empty">
-					monitor not found
+					Monitor not found. Choose another in this widget’s settings.
 				</div>
 			) : unavailable ? (
 				<div className="ms-empty" data-part="empty">
@@ -74,7 +74,7 @@ export default function MonitorSwitch({
 				</div>
 			) : rows.length === 0 ? (
 				<div className="ms-empty" data-part="empty">
-					—
+					No inputs found
 				</div>
 			) : (
 				<div className="ms-list">

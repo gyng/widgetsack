@@ -21,6 +21,7 @@ import { getMeta, type ConfigField } from '../../core/widget';
 import { selectionBreadcrumb } from '../../core/widgetContext';
 import type { Solved } from '../../core/solve';
 import { copyToClipboard } from '../../overlay';
+import { Loading } from '../../studio/kit';
 import ErrorBoundary from '../ErrorBoundary';
 import type { LayoutOp } from '../ops';
 import { bulkPatchConfig, bulkSetBasis, lookup } from './editorOps';
@@ -100,7 +101,7 @@ export default function PropertiesPanel(props: PropertiesProps) {
 			aria-label="Properties"
 		>
 			<ErrorBoundary label="Properties" resetKey={state.selectedId} onCopy={copyToClipboard}>
-				<Suspense fallback={<p role="status">Loading…</p>}>
+				<Suspense fallback={<Loading>the settings</Loading>}>
 					{state.selectedIds.length > 1 ? <Several {...props} /> : <One {...props} />}
 				</Suspense>
 			</ErrorBoundary>

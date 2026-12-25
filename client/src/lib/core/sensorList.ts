@@ -2,6 +2,7 @@
 // filtering, and grouping by source. Framework-agnostic and unit-tested here so the React
 // component stays a clean, Fast-Refresh-friendly module (component-only exports).
 import { formatScalar, guessSensorFormat } from './format';
+import { haStatusBadge } from './haStatus';
 import type { SensorValue } from './telemetry';
 
 /** A short, human display of a sensor's current value (pure — unit-tested). */
@@ -23,6 +24,20 @@ export function formatSensorValue(v: SensorValue | null): string {
 export function displaySensorValue(id: string, v: SensorValue | null): string {
 	if (v?.kind === 'scalar') return formatScalar(v.value, guessSensorFormat(id));
 	return formatSensorValue(v);
+}
+
+/** The sensor that says how the source of `id` is doing, for those that have one. */
+export const statusSensorOf = (id: string): string | null =>
+	/^(ai\.\w+|ha|mqtt|weather|stocks|rss|agenda)(?=\.)/.exec(id)?.[0].concat('.status') ?? null;
+
+const FINE = ['ok', 'configured', 'connected'];
+
+/** Why a sensor has no value. `status` is what its source says; `waited`, that one would be here by now. */
+export function whyNoValue(id: string, status: string | null, waited: boolean): string {
+	if (status && !FINE.includes(status)) {
+		return id.startsWith('ai.') ? status : haStatusBadge(status).label;
+	}
+	return waited ? 'No value' : 'Reading…';
 }
 
 /** Case-insensitive substring filter over sensor ids (pure — unit-tested). Empty query → all ids. */

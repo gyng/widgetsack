@@ -1,11 +1,17 @@
 // A live list of sensors and their current values. Each row subscribes to one sensor via useSensor, so
 // values tick in place. Ids come from the union of the hub's seen sensors + every source's catalog (so
-// not-yet-emitted sensors still show as "—"). Optionally: a filter field with a one-line summary, groups
+// not-yet-emitted sensors show too, with the reason they have no value). Optionally: a filter field with a one-line summary, groups
 // that open and close by source, and the source's name per row in the flat list.
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useSensor } from './useSensor';
 import { useSensorRowVisibility } from './useSensorRowVisibility';
-import { displaySensorValue, filterSensorIds, groupSensorIds } from '../core/sensorList';
+import {
+	displaySensorValue,
+	filterSensorIds,
+	groupSensorIds,
+	statusSensorOf,
+	whyNoValue
+} from '../core/sensorList';
 import type { SensorActivity } from '../core/sensorActivity';
 import type { TelemetryHub } from '../core/telemetry';
 import { Hidden, Input, Note, Section } from '../studio/kit';
@@ -27,6 +33,7 @@ const SensorRow = memo(function SensorRow({
 }) {
 	const { ref, visible } = useSensorRowVisibility();
 	const state = useSensor(hub, id, visible);
+	const missing = !state.value || (state.value.kind === 'text' && state.value.value === '');
 	const value = displaySensorValue(id, state.value);
 	return (
 		<div ref={ref} className="st-sensor" data-sensor-row={id} title={id}>
@@ -47,12 +54,39 @@ const SensorRow = memo(function SensorRow({
 				) : (
 					<Hidden>{activity.active ? 'Always on' : 'On demand'}</Hidden>
 				))}
-			<span className="st-mute st-sensor-value" title={value}>
-				{value}
-			</span>
+			{missing ? (
+				visible && <NoValue hub={hub} id={id} />
+			) : (
+				<span className="st-mute st-sensor-value" title={value}>
+					{value}
+				</span>
+			)}
 		</div>
 	);
 });
+
+/** Longer than any local sensor takes. */
+const PATIENCE_MS = 5000;
+
+function NoValue({ hub, id }: { hub: TelemetryHub; id: string }) {
+	const [waited, setWaited] = useState(false);
+	useEffect(() => {
+		const timer = setTimeout(() => setWaited(true), PATIENCE_MS);
+		return () => clearTimeout(timer);
+	}, []);
+	const source = statusSensorOf(id);
+	const { value } = useSensor(hub, source ?? '', source !== null);
+	const text = whyNoValue(id, value?.kind === 'text' ? value.value : null, waited);
+	return (
+		<span
+			className="st-mute st-sensor-value"
+			data-missing={waited ? 'settled' : 'reading'}
+			title={text}
+		>
+			{text}
+		</span>
+	);
+}
 
 type Props = {
 	hub: TelemetryHub;

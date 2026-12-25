@@ -19,7 +19,7 @@ import type { PaletteEntry } from '../core/catalogGroups';
 import { StudioNav as Navigation } from './Frame';
 import InlineName from './InlineName';
 import McpSwitch from './McpSwitch';
-import { Action, Head, Item, Note } from './kit';
+import { Action, Head, Item, Loading, Note } from './kit';
 import type { StudioNav } from './useStudioNav';
 
 const Outline = lazy(() => import('../widgets/Outline'));
@@ -90,15 +90,7 @@ export default function LeftColumn(props: Props) {
 			{/* A full page has the column to itself. */}
 			{onStage && (
 				<ErrorBoundary label="Left column" resetKey={nav.section} onCopy={copyToClipboard}>
-					<Suspense
-						fallback={
-							<p className="st-mute" role="status">
-								Loading…
-							</p>
-						}
-					>
-						{list(props)}
-					</Suspense>
+					<Suspense fallback={<Loading>the list</Loading>}>{list(props)}</Suspense>
 				</ErrorBoundary>
 			)}
 		</aside>

@@ -285,10 +285,10 @@ describe('edit mode shortcut', () => {
 		);
 	});
 
-	it('is unavailable outside the app', async () => {
+	it('says so when the shortcut cannot be read', async () => {
 		getEditHotkey.mockResolvedValueOnce(null);
 		await openPanel();
-		expect(screen.getByText('Unavailable')).toBeVisible();
+		expect(screen.getByText('Couldn’t be read')).toBeVisible();
 		expect(screen.queryByLabelText(LABEL)).toBeNull();
 	});
 });

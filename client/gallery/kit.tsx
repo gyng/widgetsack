@@ -15,6 +15,7 @@ import {
 	InsetInput,
 	Item,
 	Label,
+	Busy,
 	Note,
 	Pair,
 	Range,
@@ -90,6 +91,7 @@ function Kit() {
 				</Head>
 				<Label>Meters</Label>
 				<Note>Rows, columns and grids line widgets up.</Note>
+				<Busy>Connecting to the server…</Busy>
 				<Note tone="ok">Connected.</Note>
 				<Note tone="error">Could not reach the server.</Note>
 			</Specimen>

@@ -429,7 +429,7 @@ it('reports filtered successful readings rather than waiting for a provider', ()
 		/>
 	);
 	expect(screen.getByText('No selected readings')).toBeVisible();
-	expect(screen.queryByText('Waiting')).toBeNull();
+	expect(screen.queryByText('Loading…')).toBeNull();
 });
 it('keeps an ETA cell available for active, idle and unbounded compact rates', () => {
 	const now = 3600000;
@@ -485,7 +485,7 @@ it.each([
 	'Provider usage returned HTTP 429; retry paused for 15 minutes',
 	'Provider usage returned HTTP 401 Unauthorized',
 	'Usage refresh timed out'
-])('shows ? for errors with the full message available on hover: %s', (error) => {
+])('shows no reading for errors with the full message available on hover: %s', (error) => {
 	const p = defaultUsageProviders()[0];
 	render(
 		<AiUsage
@@ -494,6 +494,6 @@ it.each([
 			now={0}
 		/>
 	);
-	expect(screen.getByRole('status')).toHaveTextContent(/^\?$/);
+	expect(screen.getByRole('status')).toHaveTextContent('No reading');
 	expect(screen.getByRole('status')).toHaveAttribute('title', error);
 });

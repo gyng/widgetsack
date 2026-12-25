@@ -31,3 +31,34 @@
 	max-width: 360px;
 	margin-bottom: 8px;
 }
+
+/* A sentence, not a value: it may take the row, and the name keeps its width. */
+.st-sensor > .st-sensor-value[data-missing] {
+	max-width: 70%;
+	white-space: normal;
+	text-align: right;
+}
+
+/* A value lights up as it comes in, then rests. */
+.st-sensor > .st-sensor-value:not([data-missing]) {
+	animation: st-arrive 0.9s ease-out;
+}
+@keyframes st-arrive {
+	from {
+		color: rgb(var(--ui-accent-rgb));
+	}
+}
+.st-sensor > .st-sensor-value[data-missing='reading'] {
+	animation: st-reading 1.1s ease-in-out infinite alternate;
+}
+@keyframes st-reading {
+	to {
+		opacity: 0.45;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.st-sensor > .st-sensor-value,
+	.st-sensor > .st-sensor-value[data-missing='reading'] {
+		animation: none;
+	}
+}

@@ -291,7 +291,7 @@ export default function AiUsage({
 								{stale && <span>{staleLabel}</span>}
 								{reading?.error ? (
 									<span className="usage-inline-status" role="status" title={reading.error}>
-										?
+										No reading
 									</span>
 								) : !metrics.length ? (
 									<span>
@@ -299,7 +299,7 @@ export default function AiUsage({
 											? 'Refreshing…'
 											: reading?.snapshot
 												? 'No selected readings'
-												: 'Waiting'}
+												: 'Loading…'}
 									</span>
 								) : null}
 							</section>
@@ -317,7 +317,7 @@ export default function AiUsage({
 										: stale
 											? staleLabel
 											: reading?.at === undefined
-												? 'Waiting'
+												? 'Loading…'
 												: `Updated ${duration(Math.max(0, now - reading.at) / 3600000)} ago`}
 								</small>
 							</div>

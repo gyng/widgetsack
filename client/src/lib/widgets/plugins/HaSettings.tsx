@@ -22,7 +22,7 @@ import {
 import { haExposedStore } from './ha-exposed-store';
 import { refreshHaCatalog } from './ha-source';
 import type { HaEntity } from './ha-types';
-import { Action, Actions, Field, Input, Label, Note, Switch } from '../../studio/kit';
+import { Action, Actions, Field, Input, Label, Loading, Note, Switch } from '../../studio/kit';
 import { Line, Lines, SubSection } from '../settingsRows';
 import { ConnectionStatus, Feedback, SaveAction, type TestState } from './settingsFeedback';
 import { useSettingsOperations } from './useSettingsOperations';
@@ -84,9 +84,11 @@ export default function HaSettings() {
 	// Area > device > entity grouping (Phase 3): lazily fetched registry snapshot + the pure tree.
 	const [groupByArea, setGroupByArea] = useState(false);
 	const [registry, setRegistry] = useState<HaRegistry | null>(null);
+	const [areasFailed, setAreasFailed] = useState(false);
 
 	const onRefreshEntities = async () => {
 		setRefreshing(true);
+		setAreasFailed(false);
 		setRegistry(null); // force the grouped view to refetch the registry too
 		try {
 			setEntities(await refreshHaCatalog());
@@ -97,17 +99,19 @@ export default function HaSettings() {
 
 	// Fetch the registry the first time grouping is turned on (or after a Refresh cleared it).
 	useEffect(() => {
-		if (!groupByArea || registry) return;
+		if (!groupByArea || registry || areasFailed) return;
 		let alive = true;
 		haRegistrySnapshot()
 			.then((r) => {
 				if (alive) setRegistry(r);
 			})
-			.catch(() => undefined);
+			.catch(() => {
+				if (alive) setAreasFailed(true);
+			});
 		return () => {
 			alive = false;
 		};
-	}, [groupByArea, registry]);
+	}, [groupByArea, registry, areasFailed]);
 
 	const filtered = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -362,7 +366,16 @@ export default function HaSettings() {
 							))}
 						</div>
 					) : (
-						<Note>{registry ? 'No entities match the filter.' : 'Loading areas…'}</Note>
+						<>
+							{registry && <Note>No entities match the filter.</Note>}
+							{!registry && !areasFailed && <Loading>areas</Loading>}
+							{areasFailed && (
+								<>
+									<Note tone="error">Couldn’t read the areas from Home Assistant.</Note>
+									<Action onClick={() => setAreasFailed(false)}>Try again</Action>
+								</>
+							)}
+						</>
 					)
 				) : filtered.length ? (
 					<Lines aria-label="Home Assistant entities" scroll>

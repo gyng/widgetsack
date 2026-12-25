@@ -211,6 +211,57 @@
 	max-width: 64ch;
 	color: var(--st-mute);
 }
+.st-busy {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: var(--st-row);
+}
+.st-pixels {
+	display: grid;
+	flex: none;
+	grid-template-columns: repeat(3, 4px);
+	gap: 1px;
+}
+/* The light runs across from the first corner to the last. Each goes on at once and fades out. */
+.st-pixels > i {
+	height: 4px;
+	background: rgb(var(--ui-accent-rgb));
+	opacity: 0.15;
+	animation: st-pixel 1.1s linear infinite;
+}
+@keyframes st-pixel {
+	0% {
+		opacity: 0.15;
+	}
+	1% {
+		opacity: 1;
+	}
+	60%,
+	100% {
+		opacity: 0.15;
+	}
+}
+.st-loading {
+	animation: st-appear 0.2s 0.3s backwards;
+}
+.st-page {
+	animation: st-appear 0.18s;
+}
+@keyframes st-appear {
+	from {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.st-page,
+	.st-pixels > i {
+		animation: none;
+	}
+	.st-pixels > i {
+		opacity: 0.6;
+	}
+}
 .st-note[data-tone='error'] {
 	color: var(--ui-danger-fg);
 }
@@ -993,6 +1044,12 @@
 	background: var(--ui-bg);
 	white-space: nowrap;
 	transform: translateX(-50%);
+}
+
+.canvas .overlay-powerbar .st-choice {
+	position: relative;
+	inset: auto;
+	translate: none;
 }
 
 /* Too short to keep a row at the bottom and still show a list: the whole column scrolls. */

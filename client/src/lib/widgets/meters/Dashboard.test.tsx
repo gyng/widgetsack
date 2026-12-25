@@ -119,7 +119,7 @@ describe('dashboard meters', () => {
 			onMicrophone
 		};
 		const { rerender } = render(<AudioMixer {...props} />);
-		expect(screen.getByText('Loading…')).toBeVisible();
+		expect(screen.getByText('Loading apps…')).toBeVisible();
 		const snapshot = {
 			sessions: [{ id: 's1', name: 'Player', level: 0.5, muted: false }],
 			microphone: { level: 1, muted: false }
@@ -147,7 +147,7 @@ describe('dashboard meters', () => {
 		rerender(
 			<AudioMixer {...props} snapshot={{ sessions: [], microphone: null }} error="Offline" />
 		);
-		expect(screen.getByText('No app audio sessions')).toBeVisible();
+		expect(screen.getByText('No app is playing sound')).toBeVisible();
 		expect(screen.getByRole('alert')).toHaveTextContent('Offline');
 		rerender(
 			<AudioMixer

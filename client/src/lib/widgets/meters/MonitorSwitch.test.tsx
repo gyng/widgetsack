@@ -67,7 +67,7 @@ describe('MonitorSwitch meter', () => {
 		const loading = render(
 			<MonitorSwitch title="Desk" rows={[]} loading onPick={() => undefined} />
 		);
-		expect(loading.container.querySelector('.ms-empty')?.textContent).toBe('loading…');
+		expect(loading.container.querySelector('.ms-empty')?.textContent).toBe('Loading inputs…');
 		loading.unmount();
 		const unavailable = render(
 			<MonitorSwitch title="Desk" rows={[]} unavailable onPick={() => undefined} />
@@ -81,14 +81,14 @@ describe('MonitorSwitch meter', () => {
 		const { container } = render(
 			<MonitorSwitch title="Desk" rows={rows} missing onPick={() => undefined} />
 		);
-		expect(container.querySelector('.ms-empty')?.textContent).toBe('monitor not found');
+		expect(container.querySelector('.ms-empty')?.textContent).toContain('Monitor not found');
 		expect(container.querySelector('.ms-row')).toBeNull();
 	});
 
-	it('shows a dash placeholder when there are no input rows (and not missing)', () => {
+	it('says so when there are no input rows (and not missing)', () => {
 		const { container } = render(<MonitorSwitch title="Desk" rows={[]} onPick={() => undefined} />);
 		const empty = container.querySelector('.ms-empty');
-		expect(empty?.textContent).toBe('—');
+		expect(empty?.textContent).toBe('No inputs found');
 		expect(container.querySelector('.ms-row')).toBeNull();
 	});
 

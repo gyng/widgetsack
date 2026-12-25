@@ -28,7 +28,7 @@ import { formatDuration } from '../core/timer';
 import { openDevtoolsFor, reloadWindow, setWindowInteractive } from '../diag';
 import { useDiagnostics } from './useDiagnostics';
 import Select from './Select';
-import { Action, Actions, Field, Input, Label, Note, Switch } from '../studio/kit';
+import { Busy, Action, Actions, Field, Input, Label, Note, Switch } from '../studio/kit';
 import { Fact, Line, Lines } from './settingsRows';
 
 // Log lines kept client-side (matches the backend ring buffer) and shown in the pane at once.
@@ -126,7 +126,7 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 				</Fact>
 			)}
 			{rows.length === 0 ? (
-				<Note>Checking windows…</Note>
+				<Busy>Checking windows…</Busy>
 			) : (
 				rows.map((row) => {
 					const r = row.report;

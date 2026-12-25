@@ -122,6 +122,29 @@ export function Note({
 	);
 }
 
+/** Something is under way: pixels that light up in turn beside what it is. */
+export function Busy({ children }: { children: ReactNode }) {
+	return (
+		<p className="st-note st-busy" role="status">
+			<span className="st-pixels" aria-hidden>
+				{Array.from({ length: 9 }, (_, i) => (
+					<i key={i} style={{ animationDelay: `${((i % 3) + Math.floor(i / 3)) * 0.1}s` }} />
+				))}
+			</span>
+			<span>{children}</span>
+		</p>
+	);
+}
+
+/** Loads something, and names it. Shows only after a moment, so that a quick load does not flash. */
+export function Loading({ children }: { children: string }) {
+	return (
+		<div className="st-loading">
+			<Busy>Loading {children}…</Busy>
+		</div>
+	);
+}
+
 /** One full-width list row: a main button, an optional quiet value, and actions shown on hover. */
 export function Item({
 	name,

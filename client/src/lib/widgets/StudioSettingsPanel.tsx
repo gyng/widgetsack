@@ -137,11 +137,14 @@ function AppUpdateCheck() {
 // shortcut is active), and an invalid value is rejected without changing anything.
 function EditHotkeySetting() {
 	const [status, setStatus] = useState<EditHotkeyStatus | null>(null);
+	const [unreadable, setUnreadable] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	useEffect(() => {
 		let alive = true;
 		void getEditHotkey().then((s) => {
-			if (alive) setStatus(s);
+			if (!alive) return;
+			setStatus(s);
+			setUnreadable(!s);
 		});
 		return () => {
 			alive = false;
@@ -183,7 +186,7 @@ function EditHotkeySetting() {
 						aria-label="Edit mode shortcut"
 					/>
 				) : (
-					<span>Unavailable</span>
+					<span className="st-mute">{unreadable ? 'Couldn’t be read' : ''}</span>
 				)}
 			</Field>
 			{error ? (

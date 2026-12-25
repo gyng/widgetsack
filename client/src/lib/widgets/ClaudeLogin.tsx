@@ -2,7 +2,8 @@
 // macOS then asks them too (claude_keychain_macos.rs).
 import { useEffect, useState } from 'react';
 import { getAppPrefs, setClaudeKeychain } from '../appUpdate';
-import { Field, Label, Note, Switch } from '../studio/kit';
+import { requestUsageRefresh } from './plugins/ai-usage-source';
+import { Busy, Field, Label, Note, Switch } from '../studio/kit';
 
 export default function ClaudeLogin() {
 	const [on, setOn] = useState<boolean | null>(null);
@@ -20,6 +21,7 @@ export default function ClaudeLogin() {
 		setError('');
 		try {
 			setOn(await setClaudeKeychain(next));
+			requestUsageRefresh(); // the widgets that show it, now rather than at their next reading
 		} catch (err) {
 			setError(String(err));
 		}
@@ -30,7 +32,7 @@ export default function ClaudeLogin() {
 			<Label>AI usage</Label>
 			<Field
 				label="Claude usage"
-				help="Reads Claude Code’s login from the Keychain, and never changes it. macOS asks you first: choose Always Allow."
+				help="Reads Claude Code’s login from the Keychain, and never changes it. macOS asks you first: choose Always Allow. If your usage doesn’t show, open Claude Code in a terminal to renew its login."
 			>
 				<Switch
 					checked={on ?? false}
@@ -38,7 +40,7 @@ export default function ClaudeLogin() {
 					onChange={(e) => void change(e.currentTarget.checked)}
 				/>
 			</Field>
-			{busy && <Note>Waiting for macOS…</Note>}
+			{busy && <Busy>Waiting for macOS…</Busy>}
 			{error && <Note tone="error">{error}</Note>}
 		</>
 	);

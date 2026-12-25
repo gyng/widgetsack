@@ -249,3 +249,19 @@ it('samples only intersecting rows and disconnects observers on disposal', () =>
 	signal(0, true);
 	expect(hub.activeSensorIds()).toEqual([]);
 });
+
+it('says that a sensor is being read, then why it has no value', () => {
+	vi.useFakeTimers();
+	const hub = createTelemetryHub();
+	const { container } = render(<SensorList hub={hub} ids={['gpu.fan', 'ai.claude.week']} />);
+	const shown = () => [...container.querySelectorAll('.st-sensor-value')].map((e) => e.textContent);
+	expect(shown()).toEqual(['Reading…', 'Reading…']);
+	ingest(hub, 'ai.claude.status', 'Open Claude Code to renew it.');
+	act(() => vi.advanceTimersByTime(5000));
+	expect(shown()).toEqual(['No value', 'Open Claude Code to renew it.']);
+	ingest(hub, 'ai.claude.week', 41);
+	expect(shown()[1]).toBe('41%');
+	ingest(hub, 'ai.claude.week', ''); // cleared once too old
+	expect(shown()[1]).toBe('Open Claude Code to renew it.');
+	vi.useRealTimers();
+});

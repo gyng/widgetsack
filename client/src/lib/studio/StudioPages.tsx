@@ -28,7 +28,8 @@ import type { LayoutOp } from '../widgets/ops';
 import { pluginSensorNames, type Plugin } from '../widgets/plugin';
 import { refreshPackages } from '../widgets/plugins/packages';
 import type { StageLook } from '../widgets/stage/useStageLook';
-import { Head } from './kit';
+import { SECTIONS } from '../widgets/canvas/studioSections';
+import { Head, Loading } from './kit';
 import type { StudioNav } from './useStudioNav';
 
 const ThemesPage = lazy(() => import('./pages/ThemesPage'));
@@ -250,6 +251,8 @@ export default function StudioPages(props: Props) {
 			/>
 		)
 	};
+	// A Settings page has a title of its own.
+	const name = section === 'settings' ? null : SECTIONS.find((s) => s.id === section)?.label;
 	return (
 		<main
 			className="st-page"
@@ -257,7 +260,19 @@ export default function StudioPages(props: Props) {
 			key={section === 'settings' ? nav.settingsTab : section} // starts at the top
 		>
 			<ErrorBoundary label="Page" resetKey={section} onCopy={copyToClipboard}>
-				<Suspense fallback={<p className="st-mute">Loading…</p>}>{pages[section]?.()}</Suspense>
+				<Suspense
+					fallback={
+						<>
+							{/* The title is where it will be, so that nothing moves. */}
+							{name && <Head title={name} />}
+							<Loading>
+								{name?.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) ?? 'this page'}
+							</Loading>
+						</>
+					}
+				>
+					{pages[section]?.()}
+				</Suspense>
 			</ErrorBoundary>
 		</main>
 	);

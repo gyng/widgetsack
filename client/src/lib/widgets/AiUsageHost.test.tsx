@@ -152,7 +152,7 @@ describe('AI usage refresh lifetime', () => {
 		render(<AiUsageHost providers={providers} />);
 		await act(async () => {});
 		expect(readAiUsage).not.toHaveBeenCalled();
-		expect(screen.getByRole('status')).toHaveTextContent(/^\?$/);
+		expect(screen.getByRole('status')).toHaveTextContent('No reading');
 		expect(screen.getByRole('status')).toHaveAttribute(
 			'title',
 			'Activate this command in Studio provider settings.'

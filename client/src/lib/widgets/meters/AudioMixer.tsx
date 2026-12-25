@@ -32,7 +32,9 @@ export default function AudioMixer({
 								? snapshot.microphone.muted
 									? 'muted'
 									: 'live'
-								: 'unavailable'}
+								: snapshot
+									? 'not found'
+									: ''}
 						</span>
 					</div>
 					<button
@@ -76,11 +78,13 @@ export default function AudioMixer({
 					</div>
 				</div>
 			))}
-			{snapshot && !snapshot.sessions.length && (
-				<span>{snapshot.sessionError ? 'App audio unavailable' : 'No app audio sessions'}</span>
+			{snapshot && !snapshot.sessions.length && !snapshot.sessionError && (
+				<span>No app is playing sound</span>
 			)}
-			{snapshot?.sessionError && <span role="alert">{snapshot.sessionError}</span>}
-			{!snapshot && !error && <span>Loading…</span>}
+			{snapshot?.sessionError && (
+				<span role="alert">Couldn’t read the apps: {snapshot.sessionError}</span>
+			)}
+			{!snapshot && !error && <span role="status">Loading apps…</span>}
 			{error && <span role="alert">{error}</span>}
 		</section>
 	);

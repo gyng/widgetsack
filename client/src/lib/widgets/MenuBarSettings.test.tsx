@@ -228,7 +228,7 @@ it('reports a failed load or save, and recovers with the next save', async () =>
 
 	loadMenuBarConfig.mockRejectedValue('no backend');
 	render(<MenuBarSettings />);
-	expect(screen.getByText('Loading…')).toBeVisible();
+	expect(screen.getByText('Loading the menu bar…')).toBeVisible();
 	await settle();
 	expect(screen.getByText(/no backend/)).toBeVisible();
 });

@@ -195,7 +195,7 @@ describe('AI usage meter', () => {
 	});
 	it('distinguishes waiting, refreshing, disabled providers and unknown allowances', () => {
 		const view = render(<AiUsage providers={[p]} readings={{}} now={now} />);
-		expect(screen.getByText('Waiting')).toBeVisible();
+		expect(screen.getByText('Loading…')).toBeVisible();
 		view.rerender(<AiUsage providers={[p]} readings={reading([], { busy: true })} now={now} />);
 		expect(screen.getByText('Refreshing…')).toBeVisible();
 		const tokens: UsageMetric = {
