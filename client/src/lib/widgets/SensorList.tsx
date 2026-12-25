@@ -31,7 +31,7 @@ const SensorRow = memo(function SensorRow({
 	badge?: string | null;
 	activity?: SensorActivity | null;
 }) {
-	const { ref, visible } = useSensorRowVisibility();
+	const { ref, visible, seen } = useSensorRowVisibility();
 	const state = useSensor(hub, id, visible);
 	const missing = !state.value || (state.value.kind === 'text' && state.value.value === '');
 	const value = displaySensorValue(id, state.value);
@@ -55,7 +55,7 @@ const SensorRow = memo(function SensorRow({
 					<Hidden>{activity.active ? 'Always on' : 'On demand'}</Hidden>
 				))}
 			{missing ? (
-				visible && <NoValue hub={hub} id={id} />
+				seen && <NoValue hub={hub} id={id} live={visible} />
 			) : (
 				<span className="st-mute st-sensor-value" title={value}>
 					{value}
@@ -68,14 +68,14 @@ const SensorRow = memo(function SensorRow({
 /** Longer than any local sensor takes. */
 const PATIENCE_MS = 5000;
 
-function NoValue({ hub, id }: { hub: TelemetryHub; id: string }) {
+function NoValue({ hub, id, live }: { hub: TelemetryHub; id: string; live: boolean }) {
 	const [waited, setWaited] = useState(false);
 	useEffect(() => {
 		const timer = setTimeout(() => setWaited(true), PATIENCE_MS);
 		return () => clearTimeout(timer);
 	}, []);
 	const source = statusSensorOf(id);
-	const { value } = useSensor(hub, source ?? '', source !== null);
+	const { value } = useSensor(hub, source ?? '', live && source !== null);
 	const text = whyNoValue(id, value?.kind === 'text' ? value.value : null, waited);
 	return (
 		<span

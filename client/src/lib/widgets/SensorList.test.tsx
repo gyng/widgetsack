@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import SensorList from './SensorList';
+import { LINGER_MS } from './useSensorRowVisibility';
 import { createTelemetryHub, type TelemetryHub } from '../core/telemetry';
 import type { SensorActivity } from '../core/sensorActivity';
 
@@ -223,6 +224,7 @@ it('samples only intersecting rows and disconnects observers on disposal', () =>
 			disconnect();
 		}
 	}
+	vi.useFakeTimers();
 	vi.stubGlobal('IntersectionObserver', Observer);
 	const hub = createTelemetryHub();
 	const view = render(<SensorList hub={hub} ids={['recyclebin.items', 'gpu.util']} />);
@@ -242,12 +244,29 @@ it('samples only intersecting rows and disconnects observers on disposal', () =>
 	);
 	signal(0, false);
 	signal(1, true);
+	// Scrolling back soon starts nothing again: it was never let go.
+	expect(hub.activeSensorIds()).toEqual(['recyclebin.items', 'gpu.util']);
+	act(() => vi.advanceTimersByTime(LINGER_MS - 1));
+	signal(0, true);
+	act(() => vi.advanceTimersByTime(LINGER_MS));
+	expect(hub.activeSensorIds()).toEqual(['recyclebin.items', 'gpu.util']);
+	signal(0, false);
+	act(() => vi.advanceTimersByTime(LINGER_MS));
 	expect(hub.activeSensorIds()).toEqual(['gpu.util']);
+	// What it was found to be is still there, instead of being read once more.
+	const value = (id: string) => view.getByTitle(id).querySelector('.st-sensor-value')?.textContent;
+	expect(value('gpu.util')).toBe('No value');
+	signal(1, false);
+	act(() => vi.advanceTimersByTime(LINGER_MS));
+	expect(hub.activeSensorIds()).toEqual([]);
+	signal(1, true);
+	expect(value('gpu.util')).toBe('No value');
 	view.unmount();
 	expect(hub.activeSensorIds()).toEqual([]);
 	expect(disconnect).toHaveBeenCalledTimes(2);
 	signal(0, true);
 	expect(hub.activeSensorIds()).toEqual([]);
+	vi.useRealTimers();
 });
 
 it('says that a sensor is being read, then why it has no value', () => {
