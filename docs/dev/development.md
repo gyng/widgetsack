@@ -169,8 +169,8 @@ Built on a Mac, not in CI, and signed for no one: macOS makes people allow it in
 3. Open `target/dmg/widgetsack_<version>_aarch64.dmg`, check the window, and start the app from it.
 4. Attach it to the draft: `gh release upload v<version> target/dmg/widgetsack_<version>_aarch64.dmg`.
 
-The icon and the window are drawn from [branding/mac](../../branding/mac). After changing them, run
-`npm run gen:mac-art` in `client/`.
+The icon and the window are drawn from [branding/mac](../../branding/mac). Packing draws the window, with the
+version on it. After changing the icon, run `npm run gen:mac-art` in `client/`.
 
 ## macOS notes
 

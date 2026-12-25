@@ -3,14 +3,13 @@
 import os
 
 app = defines["app"]  # noqa: F821 - dmgbuild provides it
-here = defines["here"]  # noqa: F821
 
 format = "ULFO"
 filesystem = "HFS+"
 files = [app]
 symlinks = {"Applications": "/Applications"}
 icon = os.path.join(app, "Contents/Resources/icon.icns")
-background = os.path.join(here, "dmg-background.tiff")
+background = defines["background"]  # noqa: F821
 window_rect = ((240, 240), (660, 420 + 32))  # and the title bar
 default_view = "icon-view"
 show_status_bar = show_tab_view = show_toolbar = show_pathbar = show_sidebar = False
