@@ -3,7 +3,10 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
-## Unreleased
+## 0.0.77
+
+Studio has an **Inbox** for what needs your approval and what went wrong. AI usage, sound, Keep awake and your own
+commands now work as sensors, and you can put widgets in the tray without having them on your desktop.
 
 ### Added
 

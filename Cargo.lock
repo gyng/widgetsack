@@ -4823,7 +4823,7 @@ dependencies = [
 
 [[package]]
 name = "widgetsack"
-version = "0.0.76"
+version = "0.0.77"
 dependencies = [
  "base64 0.23.1",
  "block2",
