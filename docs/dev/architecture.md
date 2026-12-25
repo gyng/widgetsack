@@ -1,6 +1,6 @@
 # Architecture
 
-Widgetsack is a desktop overlay for Windows, with a macOS version in development. It has a Rust/Tauri
+Widgetsack is a desktop overlay for Windows, with a macOS version in preview. It has a Rust/Tauri
 backend and a React client.
 Read [AGENTS.md](../../AGENTS.md) for repository conventions and testing requirements.
 

@@ -225,12 +225,12 @@ Generated / vendored — **do not hand-edit**: `client/node_modules/`, `target/`
 
 ## 3. Commands
 
-> **Build platforms: Windows (shipping) and macOS (in development, unreleased).** The backend
+> **Build platforms: Windows (shipping) and macOS (unsigned preview, Apple silicon).** The backend
 > builds, tests and runs on both; `win-gsmtc`, WebView2 and Win32 code is `cfg`-gated to Windows, and
 > many features are still stubs on macOS. macOS window, Spaces and display code lives in `macos.rs`;
 > credentials are sealed with a login-Keychain key (`crates/core/src/keychain.rs`). Widgets with no macOS backend are
 > hidden from the palette (`core/platform.ts`): remove a type there when you implement it. The macOS
-> build is unsigned, so don't distribute it yet. Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+> download is built by hand ([steps](docs/dev/development.md#mac-download)). Both need the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 > The React client and its tests run on any OS.
 
 Shell here is **PowerShell** — chain with `;` or `&&` (pwsh 7 supports both). Avoid `cd`

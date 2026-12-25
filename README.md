@@ -9,16 +9,16 @@ Live widgets on your desktop: system readings, clocks, music, weather and your h
   </picture>
 </p>
 
-[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md)
+[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [**Mac preview**](docs/getting-started.md#on-a-mac) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md)
 
 Widgets sit on your wallpaper and stay out of the way: clicks pass through to the desktop, except on
 buttons and controls. Free and open source.
 
-A macOS version is in development. It has no installer yet.
+The Mac version is a preview for Apple silicon, on macOS 14.6 or later. macOS blocks it the first time: [how to open it](docs/getting-started.md#on-a-mac).
 
 ## Start in a minute
 
-1. Run the [installer](https://github.com/gyng/widgetsack/releases/latest), then open **Studio** from the tray icon.
+1. Run the [installer](https://github.com/gyng/widgetsack/releases/latest), then open **Studio** from the tray icon. On a Mac, [follow these steps](docs/getting-started.md#on-a-mac).
 2. Pick a set to start with. It shows on your desktop straight away.
 3. Select **Save and start**.
 

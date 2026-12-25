@@ -11,6 +11,20 @@
 You can load a set later from **Saved and shared**. Loading a layout replaces the monitor's widgets; **Undo**
 goes back. Importing a sack adds its widgets to the **Add** list instead.
 
+### On a Mac
+
+The Mac version is a preview. It needs a Mac with Apple silicon and macOS 14.6 or later. It isn't signed with an
+Apple developer certificate, so macOS blocks it the first time you open it.
+
+1. Download the `.dmg` from the [latest release](https://github.com/gyng/widgetsack/releases/latest) and open it.
+2. Drag **widgetsack** into **Applications**, then open it from there.
+3. macOS says it can't check the app. Select **Done**.
+4. Open **System Settings**, **Privacy & Security**, scroll down and select **Open Anyway** beside widgetsack.
+5. Open **Studio** from the cat in the menu bar, then carry on from step 3 above.
+
+To update, quit widgetsack and drag the new version over the old one. Your layouts and settings stay. macOS may block
+the new version once more, and ask again before widgetsack can use its passwords in the Keychain.
+
 Weather, agenda, Home Assistant and other services need setting up once, under **Plugins**.
 
 ## Change your widgets

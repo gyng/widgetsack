@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- The window of the Mac download, 660 x 420. The app and Applications icons are drawn by Finder, 128 px
+     at (180, 196) and (480, 196), with names that are black or white by the Mac's appearance: what is behind them has
+     to suit both. Rendered by client/scripts/mac-art.mjs. -->
+<style>
+	@font-face {
+		font-family: 'Geist Pixel';
+		src: url('../../client/src/lib/assets/fonts/GeistPixel-Variable.woff2');
+	}
+	@font-face {
+		font-family: Geist;
+		src: url('../../client/src/lib/assets/fonts/Geist-Variable.woff2');
+	}
+	body {
+		position: relative;
+		width: 660px;
+		height: 420px;
+		margin: 0;
+		overflow: hidden;
+		background: url('../../site/wallpaper.svg') -70px -66px / 1040px auto;
+		color: #f3f1ea;
+		font: 13px/1.4 Geist;
+	}
+	h1 {
+		position: absolute;
+		inset: 34px 0 auto;
+		margin: 0;
+		font: 26px/1 'Geist Pixel';
+		text-align: center;
+	}
+	p {
+		position: absolute;
+		inset: auto 0 34px;
+		margin: 0;
+		text-align: center;
+		opacity: 0.86;
+	}
+	svg {
+		position: absolute;
+		inset: 0;
+	}
+	.band {
+		position: absolute;
+		inset: 262px 0 auto;
+		height: 32px;
+	}
+	.name {
+		position: absolute;
+		width: 112px;
+		height: 24px;
+		top: 267px;
+		border-radius: 12px;
+		background: #74878d;
+	}
+</style>
+<h1>widgetsack</h1>
+<span class="name" style="left: 124px"></span>
+<span class="name" style="left: 424px"></span>
+<svg width="660" height="420" fill="#f3f1ea"></svg>
+<p>Drag widgetsack into Applications</p>
+<script>
+	// An arrow of pixels, brighter towards its point.
+	const svg = document.querySelector('svg');
+	const cell = 6;
+	const dot = (x, y, o) => {
+		const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+		const set = { x: 330 + x * cell, y: 196 + y * cell - 2, width: 4, height: 4, opacity: o };
+		for (const [k, v] of Object.entries(set)) r.setAttribute(k, v);
+		svg.append(r);
+	};
+	for (let x = -7; x <= 6; x++) dot(x, 0, 0.18 + ((x + 7) / 13) * 0.82);
+	for (let i = 1; i <= 4; i++) for (const s of [1, -1]) dot(6 - i, i * s, 1);
+</script>

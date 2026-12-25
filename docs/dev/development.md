@@ -1,7 +1,6 @@
 # Development
 
-Widgetsack ships for Windows. A macOS port is in development: the backend builds, tests and runs
-there, but many features are missing and the app is not signed, so do not distribute it.
+Widgetsack ships for Windows, and as an unsigned preview for Macs with Apple silicon.
 The React client and its tests can also run on other operating systems.
 Read [AGENTS.md](../../AGENTS.md) before making changes.
 
@@ -144,11 +143,34 @@ of the GitHub release notes too.
 6. Tag the checked commit and push that tag.
 7. Wait for the release workflow to finish.
 8. Check the installer asset, cleanup test, and attestation results.
-9. Publish the draft. This also publishes the [project page](../../site/index.html) with the version, date
+9. Add the [Mac download](#mac-download), built from the tagged commit.
+10. Publish the draft. This also publishes the [project page](../../site/index.html) with the version, date
    and installer link filled in ([workflow](../../.github/workflows/site.yml)).
 
 The in-app update check sees published releases only.
 Do not publish before the installer is attached.
+
+## Mac download
+
+Built on a Mac, not in CI, and signed for no one: macOS makes people allow it in System Settings.
+
+1. From the tagged commit, build the app. The flags keep your own folder names out of it:
+
+   ```bash
+   RUSTFLAGS="--remap-path-prefix=$HOME=home" npx --yes @tauri-apps/cli@2.12.4 build --bundles app
+   ```
+
+2. In `client/`, pack it. This needs [uv](https://docs.astral.sh/uv):
+
+   ```bash
+   npm run mac:dmg -- ../target/release/bundle/macos/widgetsack.app
+   ```
+
+3. Open `target/dmg/widgetsack_<version>_aarch64.dmg`, check the window, and start the app from it.
+4. Attach it to the draft: `gh release upload v<version> target/dmg/widgetsack_<version>_aarch64.dmg`.
+
+The icon and the window are drawn from [branding/mac](../../branding/mac). After changing them, run
+`npm run gen:mac-art` in `client/`.
 
 ## macOS notes
 

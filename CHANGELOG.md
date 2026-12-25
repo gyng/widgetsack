@@ -9,8 +9,12 @@ Studio shows **all your screens** side by side, and has an **Inbox** for what ne
 AI usage, sound, Keep awake and your own commands now work as sensors, and you can put widgets in the tray without having
 them on your desktop.
 
+There is now a **Mac preview** to download, for Apple silicon.
+
 ### Added
 
+- **Mac preview:** a disk image you open and drag into Applications. It isn't signed, so macOS blocks it the first time:
+  see [how to open it](docs/getting-started.md#on-a-mac).
 - **More sensors** for **Readings**, gauges, formulas and the Mac menu bar:
   - **AI usage:** how much of your Claude or Codex plan you have used, for the session and the week, and when each
     starts again. It is read every 15 minutes, and only while something shows it.

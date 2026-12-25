@@ -18,6 +18,8 @@
 		"audit:ui": "node scripts/ui-audit.mjs",
 		"gen:shots": "node scripts/screenshots.mjs",
 		"gen:readme": "node scripts/readme-shots.mjs",
+		"gen:mac-art": "node scripts/mac-art.mjs",
+		"mac:dmg": "node scripts/mac-dmg.mjs",
 		"gen:gallery": "npm run gen:shots && npm run gen:docs"
 	},
 	"devDependencies": {
