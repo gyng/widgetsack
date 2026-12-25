@@ -494,6 +494,16 @@ describe('sanitizeAssistantConfig', () => {
 		]);
 	});
 
+	it('takes an icon as SVG code or an image, and nothing else', () => {
+		const icon = (iconOn: unknown) => sanitizeAssistantConfig('keepawake', { iconOn });
+		for (const good of ['<svg/>', 'data:image/png;base64,AA', ''])
+			expect(icon(good)).toEqual({ config: { iconOn: good }, errors: [] });
+		for (const bad of [3, 'https://example.com/a.png']) {
+			expect(icon(bad).config).toEqual({});
+			expect(icon(bad).errors).toEqual([expect.stringContaining('SVG code')]);
+		}
+	});
+
 	it('drops non-object config and reports an unknown widget type', () => {
 		expect(sanitizeAssistantConfig('gauge', null)).toEqual({ config: {}, errors: [] });
 		expect(sanitizeAssistantConfig('gauge', [1])).toEqual({ config: {}, errors: [] });

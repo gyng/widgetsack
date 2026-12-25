@@ -61,6 +61,13 @@ export const leftColumn = (page: Page): Locator => page.locator('.st-left');
 export const properties = (page: Page): Locator => page.locator('.st-right');
 export const studioPage = (page: Page): Locator => page.locator('.st-page');
 
+/** One of the pages of Settings, which must be open. */
+export const settingsPage = (page: Page, name: string): Promise<void> =>
+	page
+		.getByRole('navigation', { name: 'Settings pages' })
+		.getByRole('button', { name, exact: true })
+		.click();
+
 /** Open a collapsed section (a heading button with a + or –) inside `scope`. */
 export async function openPart(scope: Locator, title: string | RegExp): Promise<void> {
 	const name = typeof title === 'string' ? new RegExp(`^${title}( |$)`) : title;

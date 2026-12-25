@@ -1,13 +1,15 @@
 // The agent connection (MCP): on/off, a prompt that lets the user's own agent set itself up, and the
-// rare parts (manual setup, browser access) behind sections. Shown in Settings.
+// rare parts (manual setup, browser access) behind sections.
 import { useEffect, useRef, useState } from 'react';
-import { mcpSetPreferences, mcpStatus, type McpStatus } from '../bridge/mcp';
+import { useStore } from '../../stores/createStore';
+import { loadMcp, mcpProblem, mcpStore, setMcp } from '../mcpState';
 import { copyToClipboard } from '../overlay';
 import { Action, Actions, Field, Note, Switch, TextArea } from '../studio/kit';
 import { SubSection } from './settingsRows';
 
 export default function McpSettingsPanel() {
-	const [status, setStatus] = useState<McpStatus | null>(null);
+	const status = useStore(mcpStore);
+	const problem = useStore(mcpProblem);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState('');
 	const [error, setError] = useState('');
@@ -19,18 +21,12 @@ ${config}
 
 Add or update only the widgetsack server in the appropriate MCP settings for this client. Preserve all other servers and settings. Use the executable and arguments shown above; no Node.js wrapper is needed.
 
-Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if it is not enabled, and keep Widgetsack running. Reconnect the server and call studio_read to verify the connection. If this client needs a restart or cannot update its own MCP settings, explain the exact remaining step. Do not edit my widgets or layout during setup.`
+Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it is not enabled, and keep Widgetsack running. Reconnect the server and call studio_read to verify the connection. If this client needs a restart or cannot update its own MCP settings, explain the exact remaining step. Do not edit my widgets or layout during setup.`
 		: '';
 	const alive = useRef(true);
 	useEffect(() => {
 		alive.current = true;
-		void mcpStatus()
-			.then((value) => {
-				if (alive.current) setStatus(value);
-			})
-			.catch((error) => {
-				if (alive.current) setError(String(error));
-			});
+		void loadMcp();
 		return () => {
 			alive.current = false;
 		};
@@ -41,21 +37,15 @@ Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if 
 		setBusy(true);
 		setMessage('');
 		setError('');
-		try {
-			const result = await mcpSetPreferences(enabled, browserAccess);
-			if (alive.current) {
-				setStatus(result);
-				setMessage(
-					browserAccess !== status!.browserAccess
-						? 'Saved. Restart Widgetsack to apply the change.'
-						: 'Saved.'
-				);
-			}
-		} catch (error) {
-			if (alive.current) setError(String(error));
-		} finally {
-			if (alive.current) setBusy(false);
-		}
+		const saved = await setMcp(enabled, browserAccess);
+		if (!alive.current) return;
+		setBusy(false);
+		if (saved)
+			setMessage(
+				browserAccess !== status!.browserAccess
+					? 'Saved. Restart Widgetsack to apply the change.'
+					: 'Saved.'
+			);
 	};
 	const copy = async (text: string, done: string, failed: string) => {
 		setMessage('');
@@ -86,7 +76,7 @@ Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if 
 						? status.running
 							? `Listening at ${status.endpoint}`
 							: 'MCP is off.'
-						: error
+						: problem
 							? ''
 							: 'Checking MCP…'}
 				</Note>
@@ -107,7 +97,7 @@ Ask me to enable MCP in Widgetsack under Settings → Agent connection (MCP) if 
 				when the agent needs it.
 			</Note>
 			<div role="status">{message && <Note tone="ok">{message}</Note>}</div>
-			{error && <Note tone="error">{error}</Note>}
+			{(error || problem) && <Note tone="error">{error || problem}</Note>}
 
 			<SubSection title="Read the prompt">
 				<div className="st-prompt">

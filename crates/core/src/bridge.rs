@@ -54,6 +54,8 @@ pub const AWAKE_CHANGED_EVENT: &str = "awake_changed";
 /// A widget's own item in the tray menu was clicked (tray_items.rs). Sent to the window that added it;
 /// payload = the item's id.
 pub const TRAY_ITEM_EVENT: &str = "tray_item";
+/// What the tray holds changed (tray_items.rs). Payload: the whole list, as `list_tray_items` returns it.
+pub const TRAY_CHANGED_EVENT: &str = "tray_changed";
 
 /// Foreign-window drag watcher (windowmgr.rs → DragSnapLayer.tsx).
 pub const WIN_DRAG_START_EVENT: &str = "win_drag_start";

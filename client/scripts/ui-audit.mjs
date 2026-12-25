@@ -122,9 +122,10 @@ const STUDIO = [
 	['Plugins', (page) => go(page, 'plugins')],
 	['Plugin settings', (page) => page.getByRole('button', { name: /^Home Assistant/ }).click()],
 	['Saved and shared', (page) => go(page, 'sacks')],
+	['MCP', (page) => go(page, 'mcp')],
 	['Settings', (page) => go(page, 'settings')],
-	['MCP', (page) => button(page, 'MCP settings').click()],
-	['Diagnostics', (page) => page.getByRole('button', { name: /^Diagnostics/ }).click()],
+	['Shortcuts', (page) => button(page, 'Shortcuts').click()],
+	['Help', (page) => button(page, 'Help').click()],
 	['Menu', (page) => button(page, 'Menu').click()]
 ];
 

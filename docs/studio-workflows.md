@@ -186,4 +186,10 @@ Open **Settings**, then **Menu bar**. Changes are saved and shown at once.
   It matches macOS, or uses any theme.
 - Turn off **Show readings and panel** to keep only the icon, which then opens Studio.
 - **Keep awake** in the panel is also in the icon's right-click menu. The cat is filled in while it is on; other icons turn into a cup.
+  Turn on **Its own tray icon** in its settings for a separate cup that you click to turn it on or off.
+  You can upload your own pictures for on and off, or have an AI agent draw them.
+- **Show in the menu bar** lists everything Widgetsack has there, and which widget it comes from.
+  Turn off an icon or a right-click menu item to hide it without changing its widget.
 - **Reset menu bar** goes back to the defaults.
+
+On Windows, **Settings**, **Tray** has the same list for the tray.

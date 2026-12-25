@@ -9,10 +9,11 @@
 //! the tray + studio badge reflect whichever check ran last. Pure seams (`tray_label`,
 //! `url_allowed`, `parse_prefs`) hold the logic and the tests.
 //!
-//! The background check is OPT-IN (off by default): it is a periodic call to a third-party API the
-//! user never asked for, so it runs only when the `update_check` preference in `<config>/prefs.json`
-//! is true (About tab → "check for updates automatically"). The manual check always works.
+//! The background check is on unless the `update_check` preference in `<config>/prefs.json` is false
+//! (Settings → General → "Check for updates automatically"). It asks GitHub for the latest release and
+//! sends nothing about the user. The manual check always works.
 
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -53,19 +54,21 @@ pub struct UpdateState {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct AppPrefs {
-    /// Poll GitHub for a newer release in the background (opt-in — `false` by default; the manual
-    /// check is unaffected).
+    /// Poll GitHub for a newer release in the background (the manual check is unaffected).
     pub update_check: bool,
     /// The global edit-mode accelerator (`"Ctrl+Alt+E"` by default, `"Off"` for none) — see
     /// hotkey.rs, which validates and registers it.
     pub edit_hotkey: String,
+    /// Widgets' icons and menu items that Settings keeps out of the tray (tray_items.rs `hide_key`).
+    pub tray_hidden: BTreeSet<String>,
 }
 
 impl Default for AppPrefs {
     fn default() -> Self {
         Self {
-            update_check: false,
+            update_check: true,
             edit_hotkey: crate::hotkey::DEFAULT_EDIT_HOTKEY.to_string(),
+            tray_hidden: BTreeSet::new(),
         }
     }
 }
@@ -190,7 +193,7 @@ pub fn init(app: AppHandle) {
 /// The tray item's label while background checks are off (the item is inert; it can't be hidden).
 pub fn tray_label_off() -> TrayLabel {
     TrayLabel {
-        text: "Update checks off (Settings → About)".to_string(),
+        text: "Update checks off (Settings → General)".to_string(),
         enabled: false,
     }
 }
@@ -380,7 +383,8 @@ mod tests {
                 saved,
                 AppPrefs {
                     update_check: check,
-                    edit_hotkey: hotkey
+                    edit_hotkey: hotkey,
+                    ..AppPrefs::default()
                 },
                 "round {round}"
             );
@@ -398,13 +402,13 @@ mod tests {
     }
 
     #[test]
-    fn prefs_default_to_no_background_update_check() {
-        // Opt-in: an absent/empty/garbage prefs file must NOT start polling GitHub.
+    fn prefs_check_for_updates_unless_turned_off() {
+        // A missing or unreadable file checks; a saved "off" (from any version) stays off.
         assert_eq!(parse_prefs(""), AppPrefs::default());
         assert_eq!(parse_prefs("{}"), AppPrefs::default());
         assert_eq!(parse_prefs("not json"), AppPrefs::default());
-        assert!(!AppPrefs::default().update_check);
-        assert!(parse_prefs(r#"{"update_check":true}"#).update_check);
+        assert!(AppPrefs::default().update_check);
+        assert!(!parse_prefs(r#"{"update_check":false}"#).update_check);
         // Unknown fields (a newer build's prefs) are ignored, not fatal.
         assert!(parse_prefs(r#"{"update_check":true,"future":1}"#).update_check);
         // A prefs file from before the edit-hotkey setting keeps the default.

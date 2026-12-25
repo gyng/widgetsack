@@ -4,10 +4,10 @@ import {
 	leftColumn,
 	navItem,
 	openCatalog,
-	openPart,
 	openSection,
 	previewTemplate,
 	properties,
+	settingsPage,
 	studioPage,
 	watchConsole
 } from './helpers';
@@ -49,6 +49,7 @@ test('studio boots clean and every section opens inside a frame that does not mo
 	await expect(undo).toBeVisible();
 	const frame = async () => [await nav.boundingBox(), await footer.boundingBox()];
 	const before = await frame();
+	const TITLES: Record<string, string> = { layouts: 'Widgets', settings: 'General' };
 	const sections = await page
 		.locator('.st-nav [data-section]')
 		.evaluateAll((els) => els.map((el) => el.getAttribute('data-section')!));
@@ -60,7 +61,7 @@ test('studio boots clean and every section opens inside a frame that does not mo
 		// The section shows its title: on its page, or on the left column beside the canvas.
 		await expect(
 			page.locator('.st-page, .st-left').getByRole('heading', { level: 1 }).last()
-		).toHaveText(id === 'layouts' ? 'Widgets' : (await navItem(page, id).textContent())!);
+		).toHaveText(TITLES[id] ?? (await navItem(page, id).textContent())!);
 		await expect(page.locator('.error-boundary')).toHaveCount(0);
 		await expect(footer.getByRole('status')).toBeVisible();
 		expect(await frame(), id).toEqual(before);
@@ -75,7 +76,7 @@ test('studio boots clean and every section opens inside a frame that does not mo
 	await expect(outline).toBeVisible();
 
 	for (const [keys, id] of [
-		['Control+8', 'settings'],
+		['Control+9', 'settings'],
 		['Control+1', 'layouts'],
 		['Control+Tab', 'widget-designer']
 	]) {
@@ -139,7 +140,19 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await expect(page.getByRole('button', { name: 'Overdrive GPU Always moving' })).toBeVisible();
 	await page.getByRole('button', { name: 'Limit them in Settings.' }).click();
 	const panel = studioPage(page);
+	const pages = [
+		['General', [['Widget layer', 'Below windows', 'On desktop']]],
+		[
+			'GPU effects',
+			[
+				['Frame rate', '30 fps', '10 fps'],
+				['Resolution', '75%', '25%']
+			]
+		]
+	] as const;
+	await expect(panel.getByLabel('Frame rate')).toBeVisible();
 
+	await settingsPage(page, 'General');
 	// The mock's OS keeps login start off, so the optimistic tick reverts.
 	const login = panel.getByRole('checkbox', { name: /^Open at login/ });
 	await expect(login).toBeEnabled();
@@ -147,23 +160,24 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await login.click();
 	await expect(login).not.toBeChecked();
 
-	const choices = [
-		['Widget layer', 'Below windows', 'On desktop'],
-		['GPU effects frame rate', '30 fps', '10 fps'],
-		['GPU effects resolution', '75%', '25%']
-	];
-	for (const [name, before, option] of choices) {
-		const select = panel.getByLabel(name);
-		await expect(select).toHaveText(before);
-		await select.click();
-		await page.getByRole('option', { name: option, exact: true }).click();
+	for (const [title, choices] of pages) {
+		await settingsPage(page, title);
+		for (const [name, before, option] of choices) {
+			const select = panel.getByLabel(name);
+			await expect(select).toHaveText(before);
+			await select.click();
+			await page.getByRole('option', { name: option, exact: true }).click();
+		}
 	}
 	await page.reload();
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 	await openSection(page, 'settings');
-	for (const [name, , option] of choices) await expect(panel.getByLabel(name)).toHaveText(option);
+	for (const [title, choices] of pages) {
+		await settingsPage(page, title);
+		for (const [name, , option] of choices) await expect(panel.getByLabel(name)).toHaveText(option);
+	}
 
-	await openPart(panel, 'About');
+	await settingsPage(page, 'About');
 	// Not just an <img> in the DOM: the bundled PNG decoded.
 	const mascot = panel.getByRole('img', { name: /mascot/ });
 	await expect
@@ -196,7 +210,8 @@ test('the wheel scrolls a page and zooms only the stage', async ({ page }) => {
 		page.locator('.world').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	const pane = page.locator('.st-page');
-	await expect(pane.getByRole('combobox', { name: 'Widget layer' })).toBeVisible(); // loaded, so there is something to scroll
+	await settingsPage(page, 'Shortcuts');
+	await expect(pane.getByText('Reset all shortcuts')).toBeAttached(); // loaded, so there is something to scroll
 	await pane.hover();
 	const before = await zoom(); // opening a page refits the stage
 	await page.mouse.wheel(0, 200);
@@ -208,4 +223,45 @@ test('the wheel scrolls a page and zooms only the stage', async ({ page }) => {
 		)
 		.toBeGreaterThan(0);
 	expect(await zoom()).toBeCloseTo(before, 5);
+});
+
+test('Settings opens one page at a time, each from its top', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await gotoStudio(page);
+	await openSection(page, 'settings');
+	const pane = page.locator('.st-page');
+	const title = pane.getByRole('heading', { level: 1 });
+	await expect(title).toHaveText('General');
+	// Where a Mac has its menu bar, Windows has the tray.
+	await settingsPage(page, 'Tray');
+	await expect(pane.getByRole('list')).toContainText('Movie nightButton, right-click menu');
+	const cup = pane.getByLabel('Show Keep awake, own icon');
+	await cup.uncheck();
+	await settingsPage(page, 'General');
+	await settingsPage(page, 'Tray');
+	await expect(cup).not.toBeChecked();
+	await settingsPage(page, 'General');
+	await settingsPage(page, 'Shortcuts');
+	await pane.getByText('Reset all shortcuts').scrollIntoViewIfNeeded();
+	await settingsPage(page, 'Help');
+	await expect(title).toHaveText('Help');
+	await expect(title).toBeInViewport();
+	await openSection(page, 'layouts');
+	await expect(page.getByRole('navigation', { name: 'Settings pages' })).toHaveCount(0);
+});
+
+test('clearing the monitor is offered where its widgets are, and can be undone', async ({
+	page
+}) => {
+	await gotoStudio(page);
+	const widgets = page.locator('.world .widget');
+	const before = await widgets.count();
+	expect(before).toBeGreaterThan(0);
+	page.on('dialog', (dialog) => dialog.accept());
+	const clear = page.getByRole('button', { name: 'Clear this monitor' });
+	await clear.click();
+	await expect(widgets).toHaveCount(0);
+	await expect(clear).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(widgets).toHaveCount(before);
 });

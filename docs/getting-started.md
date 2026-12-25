@@ -26,7 +26,7 @@ See [Layout and My widgets](studio-workflows.md) for rows, columns, grids and re
 ## Edit on the desktop
 
 Press **Ctrl+Alt+E** (**Ctrl+Option+W** on a Mac) to turn desktop edit mode on or off, from any app. To change the shortcut or turn it off,
-open **Settings**, **Edit shortcut**. On some keyboard layouts AltGr is the same as Ctrl+Alt, so the default can
+open **Settings** and change **Edit shortcut**. On some keyboard layouts AltGr is the same as Ctrl+Alt, so the default can
 block characters such as ę or €.
 
 ## Settings worth knowing
@@ -34,7 +34,8 @@ block characters such as ę or €.
 - **Widget layer** puts widgets below windows, above them, or behind the desktop icons. **On desktop** keeps
   them visible and clickable during Show Desktop (Win+D).
 - **Open at login** starts the widgets without opening Studio.
-- **About** has automatic update checks.
+- **Check for updates automatically** asks GitHub for a newer version. Studio tells you when there is one, with a link
+  to download it. **Skip** hides that version for good.
 - **Plugins**, **Now Playing** sets which player the music widget prefers.
 
 ## Update
@@ -50,7 +51,7 @@ block characters such as ę or €.
 | Widgets are blank | Right-click the tray icon, then **Refresh overlays**. |
 | Widgets are in the wrong place | Right-click the tray icon, then **Re-fit overlays to monitors**. |
 | A widget window can't be clicked | Press **Ctrl+Alt+Shift+E** to bring every widget window forward. |
-| Something else | Open **Settings**, **Diagnostics** to read the log or copy details for a [report](https://github.com/gyng/widgetsack/issues). |
+| Something else | Open **Settings**, **Help** to read the log or copy details for a [report](https://github.com/gyng/widgetsack/issues). |
 
 If the browser engine behind the widgets crashes, Widgetsack restarts it by itself, up to three times. Two
 minutes without trouble, or a manual refresh, resets that count.

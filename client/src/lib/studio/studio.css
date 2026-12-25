@@ -136,6 +136,45 @@
 .st-nav > .st-item:has(> [data-gap]) {
 	margin-top: 8px;
 }
+.st-left {
+	padding-bottom: 80px;
+}
+.st-nav > .st-item:has(> [data-foot]) {
+	position: absolute;
+	inset: auto calc(var(--st-pad) - 8px) 8px;
+}
+.st-nav > .st-item:has(> [data-section='mcp']) {
+	bottom: 40px;
+}
+.st-nav .st-switch {
+	margin-right: 8px;
+}
+/* Lists and wide controls keep to the width of the settings beside them. */
+.st-page > :is([data-panel='settings'], [data-panel='mcp']) {
+	max-width: 600px;
+}
+/* On a middle grey, a black icon and a white one both show. */
+.st-icon-pick {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.st-icon-sample {
+	box-sizing: border-box;
+	width: 24px;
+	height: 24px;
+	padding: 3px;
+	border-radius: 4px;
+	background: #888;
+	object-fit: contain;
+}
+.st-apple {
+	width: 12px;
+	height: 12px;
+	margin-left: 6px;
+	fill: currentColor;
+	vertical-align: -1px;
+}
 /* The list runs off the bottom edge as a fade, not a row cut through its text. */
 /* A list that goes on fades out, and what is scrolled to stops above the fade. */
 .st-left .st-item {
@@ -282,7 +321,7 @@
 	flex: none;
 	color: var(--st-mute);
 }
-.st-item:hover,
+.st-item:hover:not(:has(> :disabled)),
 .st-item[data-hover='true'] {
 	background: color-mix(in srgb, var(--st-fill) 50%, transparent);
 }
@@ -778,6 +817,43 @@
 	pointer-events: auto;
 }
 
+/* A notice over the bottom right that waits to be answered. */
+.st-toasts {
+	position: fixed;
+	right: 16px;
+	bottom: calc(var(--bar-b) + 8px);
+	z-index: 9;
+}
+.st-toast {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 20px;
+	max-width: calc(100vw - 32px);
+	padding: 6px 16px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-raised);
+	animation: st-toast 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+/* Above the mode pill, which it would reach here. */
+@media (max-width: 1300px) {
+	.st-toasts {
+		bottom: calc(var(--bar-b) + 64px);
+	}
+}
+@keyframes st-toast {
+	from {
+		opacity: 0;
+		transform: translateY(16px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.st-toast {
+		animation: none;
+	}
+}
+
 /* --- Menus ----------------------------------------------------------------------------------------- */
 .st-backdrop {
 	position: fixed;
@@ -917,6 +993,23 @@
 	background: var(--ui-bg);
 	white-space: nowrap;
 	transform: translateX(-50%);
+}
+
+/* Too short to keep a row at the bottom and still show a list: the whole column scrolls. */
+@media (max-height: 600px) {
+	.st-left {
+		padding-bottom: 8px;
+		overflow-y: auto;
+	}
+	.st-nav > .st-item:has(> [data-foot]) {
+		position: relative;
+		inset: auto;
+	}
+	.st-left .st-scroll {
+		flex: none;
+		overflow: visible;
+		mask: none;
+	}
 }
 
 /* --- Small windows ---------------------------------------------------------------------------------- */

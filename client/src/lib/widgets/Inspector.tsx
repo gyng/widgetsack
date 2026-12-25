@@ -38,6 +38,8 @@ import '../studio/properties/properties.css';
 type Props = {
 	onEditDefinition?: (id: string) => void;
 	onArrange?: () => void;
+	/** Remove every widget. Only while there is one. */
+	onClear?: () => void;
 	/** Its data comes from a plugin that has to be set up. */
 	setup?: { label: string; onOpen: () => void };
 	/** A group is open already: those in it can't be. */
@@ -125,6 +127,7 @@ const haEntities = (sensors: string[]): string[] =>
 export default function Inspector({
 	onEditDefinition,
 	onArrange,
+	onClear,
 	setup,
 	nested = false,
 	definitionUsageLabel = 'Linked copies share this widget.',
@@ -446,6 +449,13 @@ export default function Inspector({
 											onChange={(next) => op({ op: 'setGrid', grid: next })}
 										/>
 									</Part>
+								)}
+								{onClear && (
+									<Actions>
+										<Action tone="quiet" onClick={onClear}>
+											Clear this monitor
+										</Action>
+									</Actions>
 								)}
 							</>
 						)}

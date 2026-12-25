@@ -48,6 +48,8 @@ export type StudioProperties = {
 	devices: { audioOutputs: Named[]; microphones: Named[]; displayNames: Named[] };
 	onEditDefinition: (id: string) => void;
 	onArrange: () => void;
+	/** Remove every widget from the monitor. */
+	onClear: () => void;
 	onDeleteDef: (id: string, name: string) => void;
 	onPreviewTemplate: (id: string) => void;
 	/** Open the settings of the plugin a widget gets its data from. */
@@ -192,6 +194,11 @@ function One(props: PropertiesProps): ReactNode {
 					: undefined
 			}
 			onArrange={studio?.onArrange}
+			onClear={
+				state.mode.kind === 'layout' && monitor.floating.length + monitor.root.children.length > 0
+					? studio?.onClear
+					: undefined
+			}
 			onDeleteDef={studio?.onDeleteDef}
 			onPreviewTemplate={studio?.onPreviewTemplate}
 			onOp={props.onOp}

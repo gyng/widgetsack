@@ -14,6 +14,8 @@ import {
 } from '../core/editorMode';
 import { drawSize, effectScale } from '../core/gpuLimits';
 import { DEFAULT_MONITOR, type Rect } from '../core/layout';
+import { emptyRoot } from '../core/layoutTree';
+import { keys } from '../keyNames';
 import {
 	isGroup,
 	isLeaf,
@@ -27,7 +29,7 @@ import { firstWidgets } from '../widgets/canvas/install';
 import { createTelemetryHub } from '../core/telemetry';
 import { copyToClipboard, monitorParam } from '../overlay';
 import StyleLayer from '../widgets/StyleLayer';
-import type { SettingsTab } from '../widgets/StudioSettingsPanel';
+import type { SettingsTab } from '../widgets/canvas/settingsPages';
 import ContextMenu from '../widgets/canvas/ContextMenu';
 import { buildDebugInfo } from '../widgets/canvas/debugInfo';
 import DefBanner from '../widgets/canvas/DefBanner';
@@ -75,6 +77,7 @@ import { usePluginStudio } from './usePluginStudio';
 import { useStudioDevices } from './useStudioDevices';
 import { useStudioNav } from './useStudioNav';
 import Welcome, { useWelcome } from './Welcome';
+import UpdateToast from './UpdateToast';
 
 /** Every part has its own loading boundary, so a slow chunk never hides the frame or the other parts.
  * Loading them all once the window is up makes going between them immediate. */
@@ -361,6 +364,18 @@ export default function Studio() {
 		nav.setSettingsTab(tab);
 		navigate('settings');
 	};
+	const clearMonitor = () => {
+		if (
+			window.confirm(
+				`Remove all widgets on this monitor?\n\nThe desktop overlay changes immediately. Press ${keys('Ctrl+Z')} to undo before you open the widget editor or reload the layout.`
+			)
+		)
+			commitOp(() => ({
+				monitor: { ...stateRef.current.monitor, root: emptyRoot(), floating: [] },
+				selectedId: null,
+				selectedIds: []
+			}));
+	};
 	const openCatalog = () => {
 		setAdding(true);
 		if (!designing) setSection('layouts');
@@ -644,8 +659,6 @@ export default function Studio() {
 								monitorRef={monitorRef}
 								monitor={{ key: monitorKey, name: monitorName, size: monitorSize }}
 								monitors={monitors}
-								workArea={workArea}
-								view={{ zoom, fit }}
 								look={look}
 								themes={themes}
 								prefs={prefs}
@@ -659,7 +672,7 @@ export default function Studio() {
 							<Welcome
 								welcome={welcome}
 								onSave={() => void session.commitSave()}
-								onAgent={() => openSettings('mcp')}
+								onAgent={() => navigate('mcp')}
 							/>
 						)}
 						{editable && !welcoming && (
@@ -685,6 +698,7 @@ export default function Studio() {
 									devices,
 									onEditDefinition: setSharedEdit,
 									onArrange: () => setArranging(measureContent(monitor, targets, solved)),
+									onClear: clearMonitor,
 									onDeleteDef: defs.deleteWidget,
 									onPreviewTemplate: defs.previewTemplate,
 									onSetUp: (id) => {
@@ -694,6 +708,7 @@ export default function Studio() {
 								}}
 							/>
 						)}
+						<UpdateToast onSettings={() => openSettings('general')} />
 						<ContextMenu
 							target={menu}
 							onTarget={setMenu}

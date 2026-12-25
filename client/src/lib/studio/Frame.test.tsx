@@ -23,7 +23,6 @@ const top = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 		items: [{ label: 'Keyboard shortcuts', onSelect: vi.fn() }]
 	},
 	monitor: <span>Display 1</span>,
-	onMcp: vi.fn(),
 	dev: false,
 	window: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn() },
 	...over
@@ -46,15 +45,14 @@ describe('TopBar', () => {
 		expect(props.menu.onOpenChange).toHaveBeenCalledWith(false);
 	});
 
-	it('controls the window, opens MCP settings and marks an extra copy', () => {
+	it('controls the window, and marks an extra copy', () => {
 		const props = top({ dev: true });
 		render(<TopBar {...props} />);
-		for (const name of ['Minimize', 'Maximize or restore', 'Close', 'MCP settings'])
+		for (const name of ['Minimize', 'Maximize or restore', 'Close'])
 			fireEvent.click(screen.getByRole('button', { name }));
 		expect(props.window.minimize).toHaveBeenCalledOnce();
 		expect(props.window.toggleMaximize).toHaveBeenCalledOnce();
 		expect(props.window.close).toHaveBeenCalledOnce();
-		expect(props.onMcp).toHaveBeenCalledOnce();
 		expect(screen.getByText('dev')).toBeVisible();
 	});
 });
@@ -63,12 +61,13 @@ describe('StudioNav', () => {
 	it('marks the current place, reports a choice and shows a waiting update', () => {
 		update.badge = '2.0';
 		const onSelect = vi.fn();
-		render(<StudioNav active="layouts" onSelect={onSelect} />);
+		render(<StudioNav active="layouts" mcp={<i data-testid="switch" />} onSelect={onSelect} />);
 		const nav = screen.getByRole('navigation', { name: 'Studio sections' });
 		expect(within(nav).getAllByRole('button')).toHaveLength(SECTIONS.length);
 		expect(screen.getByRole('button', { name: 'Layout' })).toHaveAttribute('aria-current', 'page');
 		fireEvent.click(screen.getByRole('button', { name: /Settings.*Update 2\.0/ }));
 		expect(onSelect).toHaveBeenCalledWith('settings');
+		expect(screen.getByTestId('switch').parentElement).toHaveTextContent('MCP');
 	});
 });
 

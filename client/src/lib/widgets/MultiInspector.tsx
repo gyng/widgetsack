@@ -42,7 +42,7 @@ type Props = {
 };
 
 // Lists and trees have their own editors, one widget at a time: a text box would overwrite them.
-const STRUCTURED = new Set(['macro', 'monitorSources', 'usageProviders', 'readings']);
+const STRUCTURED = new Set(['macro', 'monitorSources', 'usageProviders', 'readings', 'icon']);
 const MIXED = { value: '', label: 'Mixed' };
 
 function SharedField({

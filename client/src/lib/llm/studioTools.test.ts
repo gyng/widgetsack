@@ -381,6 +381,15 @@ it('edits the menu bar where there is one', async () => {
 	expect(config.look.image).toBe('');
 	await call('studio_menu_bar', { look: { image: '<svg/>', tint: false } });
 	expect(config.look.tint).toBe(false);
+
+	// A widget's own icon is drawn too, unless it is a picture already.
+	const png = 'data:image/png;base64,BB';
+	await call('studio_menu_bar', {
+		widgets: [{ type: 'keepawake', config: { trayIcon: true, iconOn: '<svg/>', iconOff: png } }]
+	});
+	expect(config.widgets).toMatchObject([
+		{ config: { iconOn: 'data:image/png;base64,AA', iconOff: png } }
+	]);
 });
 
 it('publishes exactly the edits Studio accepts', () => {

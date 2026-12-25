@@ -23,6 +23,7 @@ import { getLogFilePath, getLogs, revealLogDir, subscribeLogs } from '../logs';
 import { copyToClipboard, studioMonitorOptions } from '../overlay';
 import { heapUsedFraction } from '../core/diagnostics';
 import { formatBytes } from '../core/format';
+import { getMeta } from '../core/widget';
 import { formatDuration } from '../core/timer';
 import { openDevtoolsFor, reloadWindow, setWindowInteractive } from '../diag';
 import { useDiagnostics } from './useDiagnostics';
@@ -233,7 +234,7 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 						{costs.slice(0, 8).map((c) => (
 							<Line
 								key={c.id}
-								name={c.type}
+								name={getMeta(c.type)?.label ?? c.type}
 								title={`${c.id}, ${c.commits} updates`}
 								meta={`${c.perSec.toFixed(1)} per second, ${c.avgMs.toFixed(2)} ms`}
 								data-hot={c.perSec >= 2 || undefined}

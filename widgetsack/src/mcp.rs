@@ -765,7 +765,7 @@ fn parse_descriptor(bytes: &[u8]) -> Result<StdioEndpoint, String> {
 
 fn read_descriptor(path: &std::path::Path) -> Result<StdioEndpoint, String> {
     parse_descriptor(
-        &std::fs::read(path).map_err(|_| "Start widgetsack and enable Settings → MCP first")?,
+        &std::fs::read(path).map_err(|_| "Start widgetsack and turn on MCP in Studio first")?,
     )
 }
 

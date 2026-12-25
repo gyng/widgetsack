@@ -310,7 +310,8 @@ function withMods(mods: string[], core: string): string {
 export function formatTrigger(trigger: Trigger): string {
 	if (trigger.type === 'key') {
 		const mods: string[] = [];
-		if (trigger.ctrl) mods.push(cmdAsCtrl ? 'Cmd' : 'Ctrl');
+		// Cmd+Tab never arrives: macOS switches apps with it.
+		if (trigger.ctrl) mods.push(cmdAsCtrl && trigger.key !== 'tab' ? 'Cmd' : 'Ctrl');
 		if (trigger.shift) mods.push('Shift');
 		if (trigger.alt) mods.push('Alt');
 		if (trigger.meta) mods.push('Cmd');
@@ -416,4 +417,22 @@ export function detectConflicts(controls: Control[]): ControlConflict[] {
 		}
 	}
 	return conflicts;
+}
+
+const RUNS: { keys: string[]; name: string }[] = [
+	{ keys: ['←', '→', '↑', '↓'], name: 'Arrow keys' },
+	{ keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], name: '1 to 9' }
+];
+
+/** All the triggers of one control: 'Del, Backspace', with a full set of keys as one: 'Ctrl+1 to 9'. */
+export function formatTriggers(triggers: Trigger[]): string {
+	let names = [...new Set(triggers.map(formatTrigger))];
+	for (const { keys, name } of RUNS)
+		for (const first of names.filter((n) => n.endsWith(keys[0]))) {
+			const mods = first.slice(0, -1);
+			const run = keys.map((key) => mods + key);
+			if (run.every((n) => names.includes(n)))
+				names = names.flatMap((n) => (n === first ? [mods + name] : run.includes(n) ? [] : [n]));
+		}
+	return names.join(', ');
 }

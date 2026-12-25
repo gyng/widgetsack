@@ -3,7 +3,7 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
-## Unreleased
+## 0.0.76
 
 Choose how your widgets are arranged: **Free**, **Grid** or **Flow**, with one switch at the bottom of Studio. Studio is
 also quicker to use, with copy and paste, a search that understands everyday words, and weather locations by name.
@@ -15,6 +15,13 @@ Your saved layouts stay as they are until you switch their mode.
   drag one and the others move aside, drop it on one of the same size to swap them, or resize it by whole cells. Flow
   lines widgets up in columns. You can switch at any time, and new layouts start in Grid.
 - **Copy, cut and paste** widgets with the usual keys or the right-click menu. Copies go to the closest free place.
+- Studio tells you when a new version is out, with a link to download it. It asks GitHub every 6 hours; turn that off under
+  **Settings**. If you turned the check off before, it stays off.
+- **Keep awake** can have its own icon in the tray, or in the Mac menu bar: a cup that you click to turn it on or off.
+  Turn on **Its own tray icon** in the widget's settings. You can upload your own pictures for on and off, or have an
+  AI agent draw them. Windows may keep new icons behind the **^** arrow.
+- **Settings** lists what is in the tray or menu bar now, and which widget it comes from: **Tray** on Windows,
+  **Menu bar** on a Mac. Each icon and menu item there has a switch to hide it.
 - **Weather** finds your location by name, so you don't need coordinates. Widgets that need setting up have a
   button for it in their settings.
 - AI agents can place widgets in words, such as "top right" or below another one, duplicate them, save them to
@@ -25,6 +32,9 @@ Your saved layouts stay as they are until you switch their mode.
 - The **Add** search finds widgets by everyday words, such as *music*, *photo* or *ram*.
 - The **Add** list is shorter: widgets few people need, such as **Clock (JP weekday)** and **Custom HTML**, moved to a new
   **Extras** group. Search still finds them.
+- **MCP** has its own page and an on/off switch, above **Settings** at the bottom of the left column.
+- **Settings** is split into short pages, such as **General**, **Shortcuts** and **Help**. **One theme for all monitors** moved to
+  **Themes**, and **Clear this monitor** to **Layout**, in the right column while nothing is selected.
 - The sensor list shows plain names and current values, grouped by subject.
 - New widgets keep the margin and gap your other widgets have, and never land under another one while there is room.
 - The right-click menu has the same actions as **More**. **Float** is now **Place freely**, **Snap into layout** is
@@ -37,6 +47,8 @@ Your saved layouts stay as they are until you switch their mode.
 - A gauge kept the label "CPU" after you picked another sensor.
 - Typing part of a sensor's name and pressing Enter picks the first match, instead of a sensor that doesn't exist.
 - A **Web Frame** without a valid address no longer blocks clicks on the desktop behind it.
+- Clearing a monitor keeps its background and its layout mode.
+- On a Mac, the shortcut list names **Ctrl+Tab** for the next section, instead of the keys that switch apps.
 - Dragging a widget back to where it was no longer adds a step to undo.
 
 ## 0.0.75

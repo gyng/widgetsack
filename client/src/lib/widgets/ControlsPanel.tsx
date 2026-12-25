@@ -1,6 +1,6 @@
 // Settings → Shortcuts: lists every registered control (grouped), shows its effective
 // binding, lets the user rebind keyboard chords (capture the next chord), flags conflicts, and resets
-// one or all remaps. All the logic (formatTrigger, detectConflicts, mergeOverrides) lives in
+// one or all remaps. All the logic (formatTriggers, detectConflicts, mergeOverrides) lives in
 // core/controls.ts — this is just the presentational shell + the capture interaction. Pointer/wheel
 // gestures and the multi-directional nudge are shown read-only; remap those by editing controls.json
 // (it live-reloads).
@@ -9,7 +9,7 @@ import { getEditHotkey } from '../appUpdate';
 import { defaultEditHotkey, editHotkeyLabel, type EditHotkeyStatus } from '../core/editHotkey';
 import {
 	detectConflicts,
-	formatTrigger,
+	formatTriggers,
 	listControls,
 	mergeOverrides,
 	parseKeyEvent,
@@ -42,10 +42,10 @@ const GROUP_ORDER: ControlGroup[] = ['edit', 'selection', 'view', 'file', 'navig
 // The OS-level hotkeys the backend registers (main.rs / hotkey.rs). They work while any app is focused
 // and can't be remapped from here, so they're listed read-only as "built-in" — the rescue chord in
 // particular must be discoverable from the same page as every other shortcut. The edit chord is the
-// CONFIGURED one (changed at the top of Settings), read from the backend.
+// CONFIGURED one (changed in Settings → General), read from the backend.
 const EDIT_SHORTCUT = {
 	label: 'Edit the desktop',
-	help: `Arrange widgets right on the desktop. ${keys('Ctrl+E')} does the same inside a widgetsack window. Change it at the top of Settings.`
+	help: `Arrange widgets right on the desktop. ${keys('Ctrl+E')} does the same inside a widgetsack window. Change it in General.`
 } as const;
 export const BUILTIN_SHORTCUTS = [
 	{
@@ -65,7 +65,7 @@ function rebindableAsKey(c: Control): boolean {
 }
 
 function triggerText(triggers: Trigger[]): string {
-	return Array.from(new Set(triggers.map(formatTrigger))).join(', ') || 'None';
+	return formatTriggers(triggers) || 'None';
 }
 
 // The registry's labels double as mid-sentence hints, so some start in lower case.

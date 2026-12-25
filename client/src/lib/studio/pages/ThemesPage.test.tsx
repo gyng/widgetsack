@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AutoTheme } from '../../widgets/canvas/useAutoTheme';
 import { readEffect, writeEffect } from '../../core/effect';
@@ -20,7 +20,8 @@ const page = (
 	active = '',
 	autoTheme = auto(),
 	gpu: ThemesPageProps['gpu'] = null,
-	hiddenByLayer = false
+	hiddenByLayer = false,
+	lock: ThemesPageProps['lock'] = null
 ) => {
 	const onEditCss = vi.fn();
 	const onGpuLimits = vi.fn();
@@ -39,6 +40,7 @@ const page = (
 				onDuplicate: vi.fn(),
 				onDelete: vi.fn()
 			}}
+			lock={lock}
 			gpu={gpu}
 			onGpuLimits={onGpuLimits}
 			hiddenByLayer={hiddenByLayer}
@@ -112,5 +114,21 @@ describe('ThemesPage', () => {
 		openColors();
 		expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t read the image’s colors.');
 		expect(screen.getByText(/set an image background first/)).toBeVisible();
+	});
+
+	it('gives every monitor one theme, or says whose this one is', () => {
+		const onChange = vi.fn();
+		page('', auto(), null, false, { on: true, onChange, monitor: 'DELL' });
+		fireEvent.click(screen.getByLabelText('One theme for all monitors'));
+		expect(onChange).toHaveBeenCalledWith(false);
+		expect(screen.queryByText(/This theme is only for/)).toBeNull();
+		for (const [monitor, whose] of [
+			['DELL', 'DELL'],
+			['', 'this monitor']
+		]) {
+			cleanup();
+			page('', auto(), null, false, { on: false, onChange, monitor });
+			expect(screen.getByText(`This theme is only for ${whose}.`)).toBeVisible();
+		}
 	});
 });

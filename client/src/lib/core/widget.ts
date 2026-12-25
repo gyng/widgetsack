@@ -76,6 +76,8 @@ export type ConfigField =
 	// `code=label` spec string `text` would hold (core/monitorInputs); the editor just builds it. The
 	// inspector renders MonitorSourcesEditor (it detects inputs via a Tauri command — studio-only).
 	| ({ key: string; label: string; kind: 'monitorSources' } & FieldMeta)
+	// A picture for the tray or menu bar: an image data URL, or SVG code from an agent.
+	| ({ key: string; label: string; kind: 'icon' } & FieldMeta)
 	| ({ key: string; label: string; kind: 'usageProviders' } & FieldMeta)
 	// Up to `max` sensors, stored as comma-separated ids (core/sensorList.ts `sensorList`).
 	| ({ key: string; label: string; kind: 'sensors'; max: number } & FieldMeta)
@@ -1266,7 +1268,16 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		label: 'Keep awake',
 		category: 'Controls',
 		defaultSize: { w: 190, h: 36 },
-		defaultConfig: { label: 'Keep awake', minutes: 0, screen: true, tray: true, color: '' },
+		defaultConfig: {
+			label: 'Keep awake',
+			minutes: 0,
+			screen: true,
+			tray: true,
+			trayIcon: false,
+			iconOn: '',
+			iconOff: '',
+			color: ''
+		},
 		configFields: [
 			text('label', 'label', { group: DATA, help: 'its name here and in the tray menu' }),
 			num('minutes', 'turn off after (minutes)', {
@@ -1290,6 +1301,21 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DO,
 				help: "adds the switch to the tray icon's right-click menu too (on a Mac, the menu bar icon)"
 			},
+			{
+				key: 'trayIcon',
+				label: 'Its own tray icon',
+				kind: 'toggle',
+				group: DO,
+				help: 'adds a cup to the tray (on a Mac, the menu bar); click it to turn this on or off'
+			},
+			...(['On', 'Off'] as const).map((state) => ({
+				key: `icon${state}`,
+				label: `icon while ${state.toLowerCase()}`,
+				kind: 'icon' as const,
+				group: DO,
+				help: 'your own picture, or SVG code from an agent (blank = a cup); a Mac tints one-color shapes, Windows shows it as it is',
+				showWhen: (config: Record<string, unknown>) => !!config.trayIcon
+			})),
 			color('color', 'accent', { group: LOOK, help: 'color while on (blank = theme accent)' })
 		]
 	},

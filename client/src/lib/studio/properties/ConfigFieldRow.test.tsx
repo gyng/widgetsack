@@ -8,6 +8,10 @@ vi.mock('../../ddc/monitors', () => ({
 	setMonitorInput: vi.fn().mockResolvedValue(true)
 }));
 
+vi.mock('../../widgets/menuBarImage', () => ({
+	menuBarImage: async () => ({ image: 'data:image/png;base64,BB', tint: true })
+}));
+
 const onOp = vi.fn();
 // oxlint-disable-next-line typescript/no-explicit-any -- the value's shape depends on the field
 const patched = (): Record<string, any> => {
@@ -44,6 +48,17 @@ it('edits the readings of a Readings widget', () => {
 	fireEvent.click(screen.getByRole('button', { name: /^CPU cores/ }));
 	fireEvent.click(screen.getByRole('button', { name: 'Remove reading' }));
 	expect(patched()).toEqual({ rows: [] });
+});
+
+it('shows the icon of a widget, takes a new one, and goes back to the usual one', async () => {
+	const field: ConfigField = { key: 'iconOn', label: 'icon', kind: 'icon', default: '' };
+	show(field, { iconOn: 'data:image/png;base64,AA' });
+	expect(screen.getByRole('button', { name: 'Upload icon' })).toHaveTextContent('Change…');
+	const file = new File(['x'], 'cup.png');
+	fireEvent.change(screen.getByLabelText('icon: file'), { target: { files: [file] } });
+	await vi.waitFor(() => expect(patched()).toEqual({ iconOn: 'data:image/png;base64,BB' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Reset icon' }));
+	expect(patched()).toEqual({ iconOn: '' });
 });
 
 it('edits a list of sensors as the text it is stored as', () => {

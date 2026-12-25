@@ -1,18 +1,11 @@
 // Studio's full pages: everything that isn't about the canvas. Stays mounted while the canvas shows,
 // because a page keeps what was typed or reported on it while the user looks elsewhere.
-import { keys } from '../keyNames';
 import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { EVENTS } from '../bridge/contract';
-import {
-	BUILTIN_THEMES,
-	builtinGroupLabel,
-	builtinGroups,
-	builtinName
-} from '../core/builtinThemes';
-import type { Rect } from '../core/layout';
-import { emptyRoot, type MonitorLayout } from '../core/layoutTree';
+import { builtinGroupLabel, builtinGroups, builtinName } from '../core/builtinThemes';
+import type { MonitorLayout } from '../core/layoutTree';
 import { sourceCatalogIds } from '../core/plugin';
 import { collectSensorRefs, sensorActivity } from '../core/sensorActivity';
 import { SYSTEM_GROUP } from '../core/sensorList';
@@ -21,7 +14,7 @@ import type { TelemetryHub } from '../core/telemetry';
 import { themeOptionEdit, themeSettings } from '../core/themeOptions';
 import { copyToClipboard } from '../overlay';
 import ErrorBoundary from '../widgets/ErrorBoundary';
-import type { SettingsTab } from '../widgets/StudioSettingsPanel';
+import type { SettingsTab } from '../widgets/canvas/settingsPages';
 import type { OverlayPrefs } from '../widgets/canvas/overlayPrefs';
 import type { EditorState, MonitorOption } from '../widgets/canvas/types';
 import { useAutoTheme } from '../widgets/canvas/useAutoTheme';
@@ -35,12 +28,14 @@ import type { LayoutOp } from '../widgets/ops';
 import { pluginSensorNames, type Plugin } from '../widgets/plugin';
 import { refreshPackages } from '../widgets/plugins/packages';
 import type { StageLook } from '../widgets/stage/useStageLook';
+import { Head } from './kit';
 import type { StudioNav } from './useStudioNav';
 
 const ThemesPage = lazy(() => import('./pages/ThemesPage'));
 const SensorsPage = lazy(() => import('./pages/SensorsPage'));
 const SavedSharedPage = lazy(() => import('./pages/SavedSharedPage'));
 const StudioSettingsPanel = lazy(() => import('../widgets/StudioSettingsPanel'));
+const McpSettingsPanel = lazy(() => import('../widgets/McpSettingsPanel'));
 const BackgroundPanel = lazy(() => import('../widgets/BackgroundPanel'));
 const PluginsPanel = lazy(() => import('../widgets/PluginsPanel'));
 
@@ -56,8 +51,6 @@ type Props = {
 	monitorRef: RefObject<MonitorLayout>;
 	monitor: { key: string; name: string; size: { w: number; h: number } };
 	monitors: MonitorOption[];
-	workArea: Rect;
-	view: { zoom: number; fit: () => void };
 	look: StageLook;
 	themes: Themes;
 	prefs: OverlayPrefs;
@@ -86,7 +79,7 @@ export default function StudioPages(props: Props) {
 	const { section } = nav;
 	const { monitor, library, selectedTheme, tokenOverrides } = state;
 	const { dispatch, commitOp, openLayout } = ops;
-	const { themeList, themeLabel, setTheme, userThemeSwatches } = themes;
+	const { themeList, setTheme, userThemeSwatches } = themes;
 
 	const [appVersion, setAppVersion] = useState<string | null>(null);
 	useEffect(() => {
@@ -132,34 +125,10 @@ export default function StudioPages(props: Props) {
 		[sensorRefs]
 	);
 
-	const themeOptions = useMemo(() => {
-		const options = [
-			{ value: '', label: 'Default' },
-			...BUILTIN_THEMES.map((t) => ({ value: builtinName(t.id), label: t.name })),
-			...themeList.map((name) => ({ value: name, label: name }))
-		];
-		// Gone from the folder, but still the one selected.
-		if (!options.some((o) => o.value === selectedTheme))
-			options.push({ value: selectedTheme, label: themeLabel(selectedTheme) });
-		return options;
-	}, [themeList, selectedTheme, themeLabel]);
 	const setThemeLock = (themeLock: boolean) => {
 		dispatch({ type: 'patch', patch: { themeLock } });
 		commitOp(() => ({})); // the theme isn't part of the layout: this only writes it
 	};
-	const clearMonitor = () => {
-		if (
-			window.confirm(
-				`Remove all widgets on this monitor?\n\nThe desktop overlay changes immediately. Press ${keys('Ctrl+Z')} to undo before you open the widget editor or reload the layout.`
-			)
-		)
-			commitOp(() => ({
-				monitor: { root: emptyRoot(), floating: [] },
-				selectedId: null,
-				selectedIds: []
-			}));
-	};
-
 	if (!open) return null;
 	const clearTokens = () => onOp({ op: 'clearTokens' });
 	const pages: Partial<Record<typeof section, () => React.ReactNode>> = {
@@ -188,9 +157,14 @@ export default function StudioPages(props: Props) {
 					onDuplicate: themes.duplicateTheme,
 					onDelete: themes.deleteTheme
 				}}
+				lock={
+					props.monitors.length > 1 || !state.themeLock
+						? { on: state.themeLock, onChange: setThemeLock, monitor: props.monitor.name }
+						: null
+				}
 				gpu={look.gpu}
 				hiddenByLayer={props.prefs.overlayLayer === 'top' && look.gpu?.kind === 'custom'}
-				onWidgetLayer={() => props.openSettings('overlay')}
+				onWidgetLayer={() => props.openSettings('general')}
 				onGpuLimits={() => props.openSettings('gpu')}
 				options={{
 					overrides: tokenOverrides,
@@ -256,24 +230,15 @@ export default function StudioPages(props: Props) {
 				}}
 			/>
 		),
+		mcp: () => (
+			<div data-panel="mcp">
+				<Head title="MCP" />
+				<McpSettingsPanel />
+			</div>
+		),
 		settings: () => (
 			<StudioSettingsPanel
 				tab={nav.settingsTab}
-				onTab={nav.setSettingsTab}
-				display={{
-					monName: props.monitor.name,
-					monSize: props.monitor.size,
-					workArea: props.workArea,
-					multiMonitor: props.monitors.length > 1,
-					...props.view
-				}}
-				theme={{
-					options: themeOptions,
-					selected: selectedTheme,
-					setTheme,
-					lock: state.themeLock,
-					setLock: setThemeLock
-				}}
 				overlay={{ prefs: props.prefs, setPrefs: props.setPrefs, layerStatus }}
 				controls={{
 					overrides: props.controls.overrides,
@@ -282,12 +247,15 @@ export default function StudioPages(props: Props) {
 					onResetAll: props.controls.resetAll
 				}}
 				appVersion={appVersion}
-				clearMonitor={clearMonitor}
 			/>
 		)
 	};
 	return (
-		<main className="st-page" data-page={section}>
+		<main
+			className="st-page"
+			data-page={section}
+			key={section === 'settings' ? nav.settingsTab : section} // starts at the top
+		>
 			<ErrorBoundary label="Page" resetKey={section} onCopy={copyToClipboard}>
 				<Suspense fallback={<p className="st-mute">Loading…</p>}>{pages[section]?.()}</Suspense>
 			</ErrorBoundary>

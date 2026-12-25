@@ -452,6 +452,10 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			return typeof value === 'string' && (field.catalog || field.options.includes(value))
 				? null
 				: `one of ${field.options.map((o) => JSON.stringify(o)).join(', ')}`;
+		case 'icon':
+			return typeof value === 'string' && /^(<svg|data:image\/|$)/.test(value)
+				? null
+				: 'SVG code, or a data:image/… URL';
 		default:
 			// text / sensors / color / expr / monitorSources all hold a string
 			return typeof value === 'string' ? null : `a ${field.kind}`;

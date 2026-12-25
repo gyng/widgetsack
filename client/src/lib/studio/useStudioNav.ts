@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { SettingsTab } from '../widgets/StudioSettingsPanel';
+import type { SettingsTab } from '../widgets/canvas/settingsPages';
 import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
 import { useLatest } from '../widgets/canvas/useLatest';
 
@@ -10,7 +10,7 @@ export function useStudioNav(designing: boolean) {
 	const [section, setSection] = useState<SectionId>('layouts');
 	/** The left column shows the widget catalog instead of what is on the monitor. */
 	const [adding, setAdding] = useState(false);
-	const [settingsTab, setSettingsTab] = useState<SettingsTab>('display');
+	const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
 	const [pluginId, setPluginId] = useState<string | null>(null);
 	const show = useCallback((id: SectionId) => {
 		setAdding(false);

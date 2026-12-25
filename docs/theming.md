@@ -52,7 +52,7 @@ The themes in the **GPU** group use the graphics card, and more battery.
 Themes marked **Always moving** draw all the time. The glass themes draw only when a widget, the picture or
 a setting changes. Vectorscope GPU draws only while a reading or its trail changes.
 
-To use less power, open **Settings** and lower **GPU effects frame rate** or **GPU effects resolution**.
+To use less power, open **Settings**, **GPU effects** and lower **Frame rate** or **Resolution**.
 The limits apply to every GPU theme, on every monitor. Overdrive GPU also has **Atmosphere** and **Sparks**.
 
 A glass theme uses the background you set for the monitor, or else your desktop picture. Text turns dark on
@@ -91,10 +91,10 @@ The option appears on the **Themes** page while the theme is selected.
 
 ## Use a different theme on each monitor
 
-1. Open **Settings** in Studio.
+1. Open **Themes** in Studio, with more than one monitor connected.
 2. Turn off **One theme for all monitors**.
 3. Select a monitor in the top line.
-4. Select its theme in **Themes**.
+4. Select its theme.
 
 A theme is a CSS file. It can change widget styles and the Studio interface.
 Use widget tokens for widgets. Use Studio tokens for the editor.

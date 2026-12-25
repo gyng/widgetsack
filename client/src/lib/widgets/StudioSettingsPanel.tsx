@@ -1,18 +1,19 @@
-// The Settings page : the everyday settings, then the rest in sections that open
-// in place. The prefs/handlers it surfaces stay owned by Studio and arrive as grouped props; the only
+// Settings, one page at a time; the left column lists the pages (canvas/settingsPages.ts). The
+// prefs/handlers it surfaces stay owned by Studio and arrive as grouped props; the only
 // module calls it makes itself are the stateless overlay helpers (devtools / rescue / clipboard /
 // launch at login). Lazy-loaded like the other studio panels (studio/StudioPages.tsx), so the overlay
 // never fetches it.
 import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
-import { desktopWords, isMacWebview } from '../core/platform';
-import { anyAppKeys, keys, onMac } from '../keyNames';
+import { desktopWords } from '../core/platform';
+import { anyAppKeys, onMac } from '../keyNames';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Rect } from '../core/layout';
 import type { ControlOverrides, Trigger } from '../core/controls';
 import type { OverlayLayer, OverlayPrefs } from './canvas/overlayPrefs';
+import { settingsTitle, type SettingsTab } from './canvas/settingsPages';
 import { checkAppUpdate, copyToClipboard, openDevtools, rescueWindows } from '../overlay';
 import {
 	appUpdateStore,
+	putUpdateAside,
 	getAppPrefs,
 	getEditHotkey,
 	openReleasePage,
@@ -22,15 +23,15 @@ import {
 } from '../appUpdate';
 import { updateStatusLine } from '../core/updateNotice';
 import { DEFAULT_EDIT_HOTKEY, editHotkeyOptions, type EditHotkeyStatus } from '../core/editHotkey';
+import ActiveTrayItems from './ActiveTrayItems';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import LaunchAtLogin from './LaunchAtLogin';
 import Select from './Select';
-import McpSettingsPanel from './McpSettingsPanel';
 import MenuBarSettings from './MenuBarSettings';
 import mascotUrl from '../../assets/mascot.png';
-import { Action, Actions, Field, Head, Note, Switch } from '../studio/kit';
-import { Fact, PageSection, useOpenSection } from './settingsRows';
+import { Action, Actions, Field, Head, Label, Note, Switch } from '../studio/kit';
+import { Fact } from './settingsRows';
 
 // The overlay's window layer, in the shared vocabulary (never "WorkerW" on screen).
 const OVERLAY_LAYER_LABEL: Record<OverlayLayer, string> = {
@@ -49,8 +50,8 @@ export const OVERLAY_LAYER_OPTIONS: { value: OverlayLayer; label: string; hint?:
 
 const words = desktopWords(onMac);
 
-// About → Updates: the backend's background checker (update.rs) keeps the last result and pushes
-// new ones; `useAppUpdate` mirrors that here so the tab shows "vX available — Open release page"
+// General → Updates: the backend's background checker (update.rs) keeps the last result and pushes
+// new ones; `useAppUpdate` mirrors that here so the page shows "vX available — Open release page"
 // without a click. "Check for updates" still runs an on-demand check (its result is pushed into the
 // same store so the badge / tray agree). There is no auto-installer — opening the release page in
 // the browser is the whole affordance. Local state is only the in-flight / error status.
@@ -59,9 +60,8 @@ type AppUpdateState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'error'; mes
 function AppUpdateCheck() {
 	const known = useAppUpdate();
 	const [state, setState] = useState<AppUpdateState>({ kind: 'idle' });
-	// The background check is opt-in (off by default): a periodic call to GitHub the user never
-	// asked for. Read the persisted pref on mount; the toggle writes through and, when enabling,
-	// the backend runs a check immediately.
+	// Read the persisted pref on mount; the toggle writes through and, when enabling, the backend
+	// runs a check immediately. Turning it off also closes the notice about a version already found.
 	const [autoCheck, setAutoCheck] = useState<boolean | null>(null);
 	useEffect(() => {
 		let alive = true;
@@ -74,6 +74,7 @@ function AppUpdateCheck() {
 	}, []);
 	const onToggleAuto = async (enabled: boolean) => {
 		setAutoCheck(enabled); // optimistic
+		if (!enabled && known) putUpdateAside(known.latest);
 		try {
 			setAutoCheck((await setUpdateCheck(enabled)).update_check);
 		} catch (err) {
@@ -92,7 +93,10 @@ function AppUpdateCheck() {
 	};
 	return (
 		<>
-			<Field label="Check for updates automatically" help="Asks GitHub every 6 hours.">
+			<Field
+				label="Check for updates automatically"
+				help="Asks GitHub every 6 hours, and tells you in Studio when there is a new version."
+			>
 				<Switch
 					checked={autoCheck ?? false}
 					disabled={autoCheck === null}
@@ -193,45 +197,11 @@ function EditHotkeySetting() {
 	);
 }
 
-// Where the page can be opened. 'display', 'overlay' and 'startup' are the everyday settings at the
-// top; every other id is a section that opens. Ids are stable (Studio state + e2e).
-export const SETTINGS_TABS = [
-	{ id: 'display', label: 'Monitor' },
-	{ id: 'overlay', label: 'Overlay' },
-	{ id: 'startup', label: 'Startup' },
-	{ id: 'gpu', label: 'GPU effects' },
-	{ id: 'menubar', label: 'Menu bar' }, // macOS only
-	{ id: 'controls', label: 'Shortcuts' },
-	{ id: 'mcp', label: 'Agent connection (MCP)' },
-	{ id: 'diagnostics', label: 'Diagnostics' },
-	{ id: 'about', label: 'About' },
-	{ id: 'danger', label: 'Danger zone' }
-] as const;
-export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
 const REPO = 'github.com/gyng/widgetsack';
 
 type Props = {
 	tab: SettingsTab;
-	onTab: (tab: SettingsTab) => void;
-	// The monitor this layout drives + the stage view.
-	display: {
-		monName: string;
-		monSize: { w: number; h: number };
-		workArea: Rect;
-		multiMonitor: boolean;
-		zoom: number;
-		fit: () => void;
-	};
-	// Theme: the all-monitors lock + the picker for the locked GLOBAL theme (or, when unlocked, this
-	// monitor's own theme). `options` are pre-built {value,label} entries (default + built-ins + user).
-	theme: {
-		options: { value: string; label: string }[];
-		selected: string;
-		setTheme: (name: string) => void;
-		lock: boolean;
-		setLock: (lock: boolean) => void;
-	};
-	// Overlay: z-order/taskbar/developer prefs + the overlays' last layer-apply status line.
+	// z-order/taskbar/GPU/developer prefs + the overlays' last layer-apply status line.
 	overlay: {
 		prefs: OverlayPrefs;
 		setPrefs: (patch: Partial<OverlayPrefs>) => void;
@@ -245,201 +215,156 @@ type Props = {
 		onResetAll: () => void;
 	};
 	appVersion: string | null;
-	clearMonitor: () => void;
 };
 
-export default function StudioSettingsPanel({
-	tab,
-	onTab,
-	display,
-	theme,
-	overlay,
-	controls,
-	appVersion,
-	clearMonitor
-}: Props) {
-	const { monName, monSize, workArea, multiMonitor, zoom, fit } = display;
-	const { prefs: overlayPrefs, setPrefs: setOverlayPrefs, layerStatus } = overlay;
-	const { root, markClicked } = useOpenSection(tab);
-	const layerFailed = /FAILED/.test(layerStatus);
-	const section = (id: SettingsTab, children: ReactNode) => (
-		<PageSection
-			id={id}
-			title={SETTINGS_TABS.find((t) => t.id === id)!.label}
-			open={tab === id}
-			onToggle={(open) => {
-				markClicked(open ? id : 'display');
-				onTab(open ? id : 'display');
-			}}
-		>
-			{children}
-		</PageSection>
-	);
+export default function StudioSettingsPanel({ tab, overlay, controls, appVersion }: Props) {
+	const pages: Record<SettingsTab, () => ReactNode> = {
+		general: () => <General {...overlay} />,
+		gpu: () => <GpuLimits {...overlay} />,
+		menubar: () => (
+			<>
+				{onMac && <MenuBarSettings />}
+				<ActiveTrayItems />
+			</>
+		),
+		controls: () => <ControlsPanel {...controls} />,
+		help: () => <Help {...overlay} appVersion={appVersion} />,
+		about: () => <About appVersion={appVersion} />
+	};
 	return (
-		<div ref={root} data-panel="settings">
-			<div data-section="display">
-				<Head title="Settings" />
-				<Field label={theme.lock ? 'Theme' : `Theme for ${monName || 'this monitor'}`}>
-					<Select
-						value={theme.selected}
-						options={theme.options}
-						onChange={theme.setTheme}
-						searchable={false}
-						aria-label={theme.lock ? 'Theme for all monitors' : 'Theme for this monitor'}
-					/>
-				</Field>
-				<Field label="One theme for all monitors">
-					<Switch checked={theme.lock} onChange={(e) => theme.setLock(e.currentTarget.checked)} />
-				</Field>
-			</div>
-			<div data-section="overlay">
-				<Field label="Widget layer" help={words.layers[overlayPrefs.overlayLayer]}>
-					<Select
-						value={overlayPrefs.overlayLayer}
-						options={OVERLAY_LAYER_OPTIONS}
-						onChange={(v) => setOverlayPrefs({ overlayLayer: v as OverlayLayer })}
-						aria-label="Widget layer"
-					/>
-				</Field>
-				{layerFailed && <Note tone="error">Couldn’t change the layer: {layerStatus}</Note>}
-				<Field label={words.workArea}>
-					<Switch
-						checked={overlayPrefs.respectWorkArea}
-						onChange={(e) => setOverlayPrefs({ respectWorkArea: e.currentTarget.checked })}
-					/>
-				</Field>
-			</div>
-			<div data-section="startup">
-				<LaunchAtLogin />
-				<EditHotkeySetting />
-			</div>
-			<div data-section="gpu">
-				<Field
-					label="GPU effects frame rate"
-					help="The most any GPU theme draws. Lower uses less power."
-				>
-					<Select
-						value={String(overlayPrefs.gpuFps)}
-						options={GPU_FPS.map((fps) => ({ value: String(fps), label: `${fps} fps` }))}
-						onChange={(v) => setOverlayPrefs({ gpuFps: Number(v) })}
-						aria-label="GPU effects frame rate"
-					/>
-				</Field>
-				<Field
-					label="GPU effects resolution"
-					help="A share of the screen’s own. Lower is softer and uses less power. Text stays sharp, and at 75% so do still effects."
-				>
-					<Select
-						value={String(overlayPrefs.gpuScale)}
-						options={GPU_SCALES.map((k) => ({ value: String(k), label: `${k * 100}%` }))}
-						onChange={(v) => setOverlayPrefs({ gpuScale: Number(v) })}
-						aria-label="GPU effects resolution"
-					/>
-				</Field>
-			</div>
-			<Fact
-				label="Monitor"
-				help={multiMonitor && 'To move a widget to another monitor, right-click it.'}
-			>
-				<span
-					className="st-mute"
-					title={`Work area ${Math.round(workArea.w)}×${Math.round(workArea.h)}`}
-				>
-					{monName || 'Unnamed'}, {monSize.w}×{monSize.h}
-				</span>
-			</Fact>
-			<Fact label="Layout view">
-				<Action onClick={fit}>Fit to window ({Math.round(zoom * 100)}%)</Action>
-			</Fact>
-
-			<div className="st-sections">
-				{isMacWebview(navigator.userAgent) && section('menubar', <MenuBarSettings />)}
-				{section(
-					'controls',
-					<ControlsPanel
-						overrides={controls.overrides}
-						onRebind={controls.onRebind}
-						onReset={controls.onReset}
-						onResetAll={controls.onResetAll}
-					/>
-				)}
-				{section('mcp', <McpSettingsPanel />)}
-				{section(
-					'diagnostics',
-					<>
-						<Field label="Developer mode" help="Shows ids and developer tools in menus.">
-							<Switch
-								checked={overlayPrefs.developerMode}
-								onChange={(e) => setOverlayPrefs({ developerMode: e.currentTarget.checked })}
-							/>
-						</Field>
-						<Field
-							label="Windowed mode"
-							help="Gives widget windows a title bar and a solid background, so you can inspect or reload them."
-						>
-							<Switch
-								checked={overlayPrefs.debugWindowed}
-								onChange={(e) => setOverlayPrefs({ debugWindowed: e.currentTarget.checked })}
-							/>
-						</Field>
-						{layerStatus && !layerFailed && <Fact label="Widget layer">{layerStatus}</Fact>}
-						<Fact
-							label="Widgets don’t respond"
-							help={
-								<>
-									Brings every widget window forward so you can click it.{' '}
-									<code>{anyAppKeys('Ctrl+Alt+Shift+E')}</code> does the same from any app.
-								</>
-							}
-						>
-							<Action onClick={() => void rescueWindows()}>Rescue all windows</Action>
-						</Fact>
-						{overlayPrefs.developerMode && (
-							<Fact label="This window">
-								<Action onClick={() => void openDevtools()}>Open developer tools</Action>
-							</Fact>
-						)}
-						<DiagnosticsPanel appVersion={appVersion} />
-					</>
-				)}
-				{section(
-					'about',
-					<>
-						<img
-							className="about-mascot"
-							src={mascotUrl}
-							alt="widgetsack mascot: a beckoning cat carrying a sack and a little CRT"
-							width={88}
-							height={88}
-						/>
-						<Fact label="Version">{appVersion ?? '…'}</Fact>
-						<Fact label="License">MIT OR Apache-2.0</Fact>
-						<Fact label={REPO}>
-							<Action
-								aria-label="Copy the source link"
-								onClick={() => void copyToClipboard(`https://${REPO}`)}
-							>
-								Copy link
-							</Action>
-						</Fact>
-						<AppUpdateCheck />
-					</>
-				)}
-				{section(
-					'danger',
-					<>
-						<Note>
-							Removes every widget from this monitor. {keys('Ctrl+Z')} brings them back, until you
-							open the widget builder or reload the layout.
-						</Note>
-						<Actions>
-							<Action tone="danger" onClick={clearMonitor}>
-								Clear this monitor
-							</Action>
-						</Actions>
-					</>
-				)}
-			</div>
+		<div data-panel="settings" data-tab={tab}>
+			<Head title={settingsTitle(tab)} />
+			{pages[tab]()}
 		</div>
+	);
+}
+
+const layerFailed = (status: string) => status.includes('FAILED');
+
+function General({ prefs, setPrefs, layerStatus }: Props['overlay']) {
+	return (
+		<>
+			<Label>Desktop</Label>
+			<Field label="Widget layer" help={words.layers[prefs.overlayLayer]}>
+				<Select
+					value={prefs.overlayLayer}
+					options={OVERLAY_LAYER_OPTIONS}
+					onChange={(v) => setPrefs({ overlayLayer: v as OverlayLayer })}
+					aria-label="Widget layer"
+				/>
+			</Field>
+			{layerFailed(layerStatus) && (
+				<Note tone="error">Couldn’t change the layer: {layerStatus}</Note>
+			)}
+			<Field label={words.workArea}>
+				<Switch
+					checked={prefs.respectWorkArea}
+					onChange={(e) => setPrefs({ respectWorkArea: e.currentTarget.checked })}
+				/>
+			</Field>
+			<EditHotkeySetting />
+			<Label>Startup</Label>
+			<LaunchAtLogin />
+			<Label>Updates</Label>
+			<AppUpdateCheck />
+		</>
+	);
+}
+
+function GpuLimits({ prefs, setPrefs }: Props['overlay']) {
+	return (
+		<>
+			<Note>Limits for themes that draw with the graphics card. Lower uses less power.</Note>
+			<Field label="Frame rate" help="The most any theme draws.">
+				<Select
+					value={String(prefs.gpuFps)}
+					options={GPU_FPS.map((fps) => ({ value: String(fps), label: `${fps} fps` }))}
+					onChange={(v) => setPrefs({ gpuFps: Number(v) })}
+					aria-label="GPU effects frame rate"
+				/>
+			</Field>
+			<Field
+				label="Resolution"
+				help="A share of the screen’s own. Lower is softer. Text stays sharp, and at 75% so do still effects."
+			>
+				<Select
+					value={String(prefs.gpuScale)}
+					options={GPU_SCALES.map((k) => ({ value: String(k), label: `${k * 100}%` }))}
+					onChange={(v) => setPrefs({ gpuScale: Number(v) })}
+					aria-label="GPU effects resolution"
+				/>
+			</Field>
+		</>
+	);
+}
+
+function Help({
+	prefs,
+	setPrefs,
+	layerStatus,
+	appVersion
+}: Props['overlay'] & { appVersion: string | null }) {
+	return (
+		<>
+			<Fact
+				label="Widgets don’t respond"
+				help={
+					<>
+						Brings every widget window forward so you can click it.{' '}
+						<code>{anyAppKeys('Ctrl+Alt+Shift+E')}</code> does the same from any app.
+					</>
+				}
+			>
+				<Action onClick={() => void rescueWindows()}>Rescue all windows</Action>
+			</Fact>
+			<Label>Report a problem</Label>
+			<DiagnosticsPanel appVersion={appVersion} />
+			<Label>For developers</Label>
+			<Field label="Developer mode" help="Shows ids and developer tools in menus.">
+				<Switch
+					checked={prefs.developerMode}
+					onChange={(e) => setPrefs({ developerMode: e.currentTarget.checked })}
+				/>
+			</Field>
+			<Field
+				label="Windowed mode"
+				help="Gives widget windows a title bar and a solid background, so you can inspect or reload them."
+			>
+				<Switch
+					checked={prefs.debugWindowed}
+					onChange={(e) => setPrefs({ debugWindowed: e.currentTarget.checked })}
+				/>
+			</Field>
+			{layerStatus && <Fact label="Widget layer">{layerStatus}</Fact>}
+			{prefs.developerMode && (
+				<Fact label="This window">
+					<Action onClick={() => void openDevtools()}>Open developer tools</Action>
+				</Fact>
+			)}
+		</>
+	);
+}
+
+function About({ appVersion }: { appVersion: string | null }) {
+	return (
+		<>
+			<img
+				className="about-mascot"
+				src={mascotUrl}
+				alt="widgetsack mascot: a beckoning cat carrying a sack and a little CRT"
+				width={88}
+				height={88}
+			/>
+			<Fact label="Version">{appVersion ?? '…'}</Fact>
+			<Fact label="License">MIT OR Apache-2.0</Fact>
+			<Fact label={REPO}>
+				<Action
+					aria-label="Copy the source link"
+					onClick={() => void copyToClipboard(`https://${REPO}`)}
+				>
+					Copy link
+				</Action>
+			</Fact>
+		</>
 	);
 }

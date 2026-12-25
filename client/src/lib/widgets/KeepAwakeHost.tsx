@@ -5,6 +5,7 @@ import { keepAwakeStatus, onAwakeChanged, setKeepAwake } from '../bridge/awake';
 import { awakeText, KEEP_AWAKE_ITEM, type AwakeStatus } from '../core/awake';
 import { disposalScope } from '../core/disposalScope';
 import { useTrayItem } from '../tray/useTrayItem';
+import { useTrayPicture } from '../tray/useTrayPicture';
 import KeepAwake from './meters/KeepAwake';
 
 type Props = {
@@ -12,6 +13,9 @@ type Props = {
 	minutes?: number;
 	screen?: boolean;
 	tray?: boolean;
+	trayIcon?: boolean;
+	iconOn?: string;
+	iconOff?: string;
 	color?: string;
 	previewMode?: boolean;
 };
@@ -21,6 +25,9 @@ export default function KeepAwakeHost({
 	minutes = 0,
 	screen = true,
 	tray = true,
+	trayIcon = false,
+	iconOn = '',
+	iconOff = '',
 	color,
 	previewMode = false
 }: Props) {
@@ -60,10 +67,10 @@ export default function KeepAwakeHost({
 			setState('Not available');
 		});
 	};
-	useTrayItem(
-		tray && !previewMode ? { id: KEEP_AWAKE_ITEM, label: name, checked: active } : null,
-		toggle
-	);
+	const item = { id: KEEP_AWAKE_ITEM, label: name, checked: active };
+	useTrayItem(tray && !previewMode ? item : null, toggle);
+	const icon = useTrayPicture(active ? iconOn : iconOff);
+	useTrayItem(trayIcon && !previewMode ? { ...item, icon } : null, toggle);
 
 	return <KeepAwake label={name} on={active} state={state} color={color} onToggle={toggle} />;
 }

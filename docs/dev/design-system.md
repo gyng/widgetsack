@@ -7,8 +7,8 @@ Preserve configurable widget fonts, colors, and themes.
 
 Studio is one frame with three columns, built from text and space.
 
-- The top line holds the wordmark menu, the monitor picker and MCP.
-- The left column shows the layout, the widget catalog or your own widgets, under the navigation. A full page (Themes, Settings…) leaves only the navigation there.
+- The top line holds the wordmark menu and the monitor picker.
+- The left column shows the layout, the widget catalog or your own widgets, under the navigation. A full page (Themes, Settings…) leaves only the navigation there. Settings lists its pages there. **MCP** and **Settings** keep to the bottom.
 - The middle is the canvas, or a full page such as Themes or Settings.
 - The right column shows the selected widget's properties.
 - The bottom line holds the canvas controls and the save state.

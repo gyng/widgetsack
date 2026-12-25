@@ -3,7 +3,7 @@ import { addWidget, leftColumn, openCatalog, openPart, properties } from './help
 
 // UX round 1: the sticky add target, first-free-spot placement + the just-added flash, the Text
 // placeholder, the empty-stage card + monitor hint, per-section error boundaries, the
-// corrupt-layout banner, the inline sack export, the theme-editor dirty check, Ctrl+8 and
+// corrupt-layout banner, the inline sack export, the theme-editor dirty check, Ctrl+9 and
 // zoom-to-content. Geometry / flow behaviour that happy-dom can't prove lives here.
 
 // A v2 widgets.json with an EMPTY primary monitor (the boot seed is the demo layout otherwise).

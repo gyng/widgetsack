@@ -1,21 +1,26 @@
 //! Items that widgets put in the tray menu (on a Mac, the menu bar icon's right-click menu). Each desktop
-//! overlay sends the whole list of its widgets' items (client: lib/tray/). A click goes back to it.
+//! overlay sends the whole list of its widgets' items (client: lib/tray/). A click goes back to it. A
+//! switch can have an icon of its own in the tray or menu bar instead, which a click turns on or off.
 //!
 //! Everything here runs on the main thread, where menus live and where Tauri runs these callers.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Mutex;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use tauri::image::Image;
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuItemBuilder, MenuItemKind, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
+use crate::update;
 use widgetsack_core::{bridge, log};
 
 /// Items go below "Open studio", between lines of their own.
 const POSITION: usize = 1;
 const MAX_ITEMS: usize = 20;
 const MAX_LABEL: usize = 60;
+const MAX_ICONS: usize = 4;
 /// What every widget of a type shares, such as Keep awake, is listed once however many there are.
 const SHARED: &str = "app:";
 /// Between the parts of a menu id. No window label or widget id contains it.
@@ -29,15 +34,19 @@ pub struct TrayItem {
     /// A switch shows whether it is on. A plain item has none.
     #[serde(default)]
     checked: Option<bool>,
+    /// It is an icon of its own, not in the menu: a PNG data URL, or "" for a cup.
+    #[serde(default)]
+    icon: Option<String>,
 }
 
 impl TrayItem {
     #[cfg(target_os = "macos")]
-    pub fn switch(id: &str, label: &str, on: bool) -> Self {
+    pub fn switch(id: &str, label: &str, on: bool, icon: Option<String>) -> Self {
         Self {
             id: id.into(),
             label: label.into(),
             checked: Some(on),
+            icon,
         }
     }
 }
@@ -46,7 +55,11 @@ impl TrayItem {
 struct State {
     menu: Option<Menu<Wry>>,
     windows: BTreeMap<String, Vec<TrayItem>>,
+    /// By `hide_key`; kept in prefs.json.
+    hidden: BTreeSet<String>,
     shown: Vec<MenuItemKind<Wry>>,
+    /// By tray id, with the item each one shows now.
+    icons: BTreeMap<String, (TrayIcon<Wry>, TrayItem)>,
 }
 
 #[derive(Default)]
@@ -57,15 +70,88 @@ fn may_add(window: &str) -> bool {
     window == "main" || window.starts_with("overlay-")
 }
 
-/// PURE SEAM: what the menu lists, in order.
-fn listed(windows: &BTreeMap<String, Vec<TrayItem>>) -> Vec<(&str, &TrayItem)> {
+/// How prefs.json names an item that Settings hides. Its icon and its line in the menu are apart.
+fn hide_key(id: &str, icon: bool) -> String {
+    format!("{}:{id}", if icon { "icon" } else { "menu" })
+}
+
+/// PURE SEAM: what widgets ask to have in the menu, in order, or with `icons` as icons of their own.
+fn listed(windows: &BTreeMap<String, Vec<TrayItem>>, icons: bool) -> Vec<(&str, &TrayItem)> {
     let mut shared = HashSet::new();
     windows
         .iter()
         .flat_map(|(window, items)| items.iter().map(move |item| (window.as_str(), item)))
+        .filter(|(_, item)| item.icon.is_some() == icons)
         .filter(|(_, item)| !item.id.starts_with(SHARED) || shared.insert(item.id.as_str()))
-        .take(MAX_ITEMS)
         .collect()
+}
+
+/// PURE SEAM: those of `listed` to draw.
+fn visible(state: &State, icons: bool) -> Vec<(&str, &TrayItem)> {
+    let mut items = listed(&state.windows, icons);
+    items.retain(|(_, item)| !state.hidden.contains(&hide_key(&item.id, icons)));
+    items.truncate(if icons { MAX_ICONS } else { MAX_ITEMS });
+    items
+}
+
+/// One thing widgets have for the tray now, for Settings. Mirrors `ActiveTrayItem` in
+/// client/src/lib/core/trayItems.ts.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Active {
+    id: String,
+    label: String,
+    /// An icon of its own, not a line of the menu.
+    icon: bool,
+    /// Settings does not hide it.
+    shown: bool,
+}
+
+/// PURE SEAM: what there is now, icons first, with what Settings hides.
+fn active(state: &State) -> Vec<Active> {
+    [true, false]
+        .into_iter()
+        .flat_map(|icon| {
+            listed(&state.windows, icon)
+                .into_iter()
+                .map(move |(_, item)| Active {
+                    id: item.id.clone(),
+                    label: item.label.clone(),
+                    icon,
+                    shown: !state.hidden.contains(&hide_key(&item.id, icon)),
+                })
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn list_tray_items(items: tauri::State<TrayItems>) -> Vec<Active> {
+    active(&items.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// Studio: show or hide one icon or menu item, whatever its widget asks for. Returns the new list.
+#[tauri::command]
+pub fn show_tray_item(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    id: String,
+    icon: bool,
+    shown: bool,
+) -> Result<Vec<Active>, String> {
+    if window.label() != "studio" {
+        return Err("show_tray_item is only allowed from the studio window".into());
+    }
+    let key = hide_key(&id, icon);
+    let prefs = update::with_prefs_lock(|| {
+        update::modify_prefs(&app, |prefs| {
+            if shown {
+                prefs.tray_hidden.remove(&key);
+            } else {
+                prefs.tray_hidden.insert(key);
+            }
+        })
+    })?;
+    with_state(&app, |state| state.hidden = prefs.tray_hidden);
+    Ok(list_tray_items(app.state()))
 }
 
 /// PURE SEAM: a label as menus want it: one short line, with "&" not read as an access key.
@@ -92,14 +178,19 @@ fn target(menu_id: &str) -> Option<(&str, &str)> {
 }
 
 pub fn init(app: &AppHandle, menu: Menu<Wry>) {
-    with_state(app, |state| state.menu = Some(menu));
+    let hidden = update::load_prefs(app).tray_hidden;
+    with_state(app, |state| {
+        state.menu = Some(menu);
+        state.hidden = hidden;
+    });
 }
 
 fn with_state(app: &AppHandle, change: impl FnOnce(&mut State)) {
     let items = app.state::<TrayItems>();
     let mut state = items.0.lock().unwrap_or_else(|e| e.into_inner());
     change(&mut state);
-    if let Err(err) = redraw(app, &mut state) {
+    let _ = app.emit_to("studio", bridge::TRAY_CHANGED_EVENT, active(&state));
+    if let Err(err) = redraw(app, &mut state).and_then(|()| redraw_icons(app, &mut state)) {
         log::warn("tray", "could not show the widgets' items")
             .field("error", err)
             .emit();
@@ -113,7 +204,7 @@ fn redraw(app: &AppHandle, state: &mut State) -> tauri::Result<()> {
     for old in state.shown.drain(..) {
         menu.remove(&old)?;
     }
-    let items = listed(&state.windows);
+    let items = visible(state, false);
     if items.is_empty() {
         return Ok(());
     }
@@ -134,6 +225,112 @@ fn redraw(app: &AppHandle, state: &mut State) -> tauri::Result<()> {
     for (i, item) in new.into_iter().enumerate() {
         menu.insert(&item, POSITION + i)?;
         state.shown.push(item);
+    }
+    Ok(())
+}
+
+/// PURE SEAM: what pointing at an icon says.
+fn icon_tooltip(item: &TrayItem) -> String {
+    let name: String = item.label.trim().chars().take(MAX_LABEL).collect();
+    let on = item.checked == Some(true);
+    format!("{name}: {}", if on { "on" } else { "off" })
+}
+
+/// A cup, filled while on. The menu bar tints a one-colour picture; the Windows tray does not, so there
+/// it is white with a dark edge, for light and dark taskbars.
+fn icon_image(on: bool) -> Image<'static> {
+    #[cfg(target_os = "macos")]
+    return if on {
+        tauri::include_image!("icons/tray/cup-on-mac.png")
+    } else {
+        tauri::include_image!("icons/tray/cup-off-mac.png")
+    };
+    #[cfg(not(target_os = "macos"))]
+    if on {
+        tauri::include_image!("icons/tray/cup-on.png")
+    } else {
+        tauri::include_image!("icons/tray/cup-off.png")
+    }
+}
+
+/// The picture for an item, and whether the menu bar gives it its colour.
+fn picture(item: &TrayItem) -> (Image<'static>, bool) {
+    let own = item.icon.as_deref().filter(|url| !url.is_empty());
+    match own.map(crate::icon_image::decode) {
+        Some(Ok(image)) => {
+            #[cfg(target_os = "macos")]
+            let tint = crate::icon_image::is_glyph(image.rgba());
+            #[cfg(not(target_os = "macos"))]
+            let tint = false;
+            (image, tint)
+        }
+        Some(Err(err)) => {
+            log::warn("tray", "could not read a widget's icon")
+                .field("error", err)
+                .emit();
+            (icon_image(item.checked == Some(true)), true)
+        }
+        None => (icon_image(item.checked == Some(true)), true),
+    }
+}
+
+fn redraw_icons(app: &AppHandle, state: &mut State) -> tauri::Result<()> {
+    let wanted: BTreeMap<String, TrayItem> = visible(state, true)
+        .into_iter()
+        .map(|(window, item)| (menu_id(window, &item.id), item.clone()))
+        .collect();
+    state.icons.retain(|id, _| {
+        let keep = wanted.contains_key(id);
+        if !keep {
+            app.remove_tray_by_id(id.as_str());
+        }
+        keep
+    });
+    for (id, item) in wanted {
+        if state
+            .icons
+            .get(&id)
+            .is_some_and(|(_, shown)| *shown == item)
+        {
+            continue;
+        }
+        let (image, tint) = picture(&item);
+        // Only a Mac tints.
+        let tint = tint && cfg!(target_os = "macos");
+        let tooltip = icon_tooltip(&item);
+        if let Some((icon, shown)) = state.icons.get_mut(&id) {
+            if tint {
+                icon.set_icon_templated(Some(image))?;
+            } else {
+                icon.set_icon(Some(image))?;
+            }
+            icon.set_tooltip(Some(tooltip))?;
+            *shown = item;
+            continue;
+        }
+        let builder = TrayIconBuilder::with_id(id.clone());
+        let builder = if tint {
+            builder.icon_templated(image)
+        } else {
+            builder.icon(image)
+        };
+        let icon = builder
+            .tooltip(tooltip)
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    clicked(tray.app_handle(), tray.id().as_ref());
+                }
+            })
+            .build(app)?;
+        log::info("tray", "icon added")
+            .field("item", &item.id)
+            .emit();
+        state.icons.insert(id, (icon, item));
     }
     Ok(())
 }
@@ -215,6 +412,7 @@ mod tests {
             id: id.into(),
             label: id.into(),
             checked: None,
+            icon: None,
         };
         let windows = BTreeMap::from([
             ("main".to_string(), vec![item("app:awake"), item("button")]),
@@ -223,7 +421,7 @@ mod tests {
                 vec![item("app:awake"), item("button")],
             ),
         ]);
-        let ids: Vec<_> = listed(&windows)
+        let ids: Vec<_> = listed(&windows, false)
             .into_iter()
             .map(|(window, item)| (window, item.id.as_str()))
             .collect();
@@ -233,6 +431,64 @@ mod tests {
                 ("main", "app:awake"),
                 ("main", "button"),
                 ("overlay-1", "button")
+            ]
+        );
+    }
+
+    #[test]
+    fn an_icon_of_its_own_is_not_in_the_menu_and_there_is_one_for_all_widgets() {
+        let item = |icon| TrayItem {
+            id: "app:awake".into(),
+            label: " Coffee ".into(),
+            checked: Some(icon),
+            icon: icon.then(String::new),
+        };
+        let windows = BTreeMap::from([
+            ("main".to_string(), vec![item(false)]),
+            ("overlay-1".to_string(), vec![item(true)]),
+            ("overlay-2".to_string(), vec![item(true)]),
+        ]);
+        assert_eq!(listed(&windows, false), [("main", &item(false))]);
+        assert_eq!(listed(&windows, true), [("overlay-1", &item(true))]);
+        assert_eq!(icon_tooltip(&item(true)), "Coffee: on");
+        assert_eq!(icon_tooltip(&item(false)), "Coffee: off");
+    }
+
+    #[test]
+    fn a_hidden_one_is_not_drawn_but_stays_listed_for_settings() {
+        let item = |id: &str, icon: Option<&str>| TrayItem {
+            id: id.into(),
+            label: id.into(),
+            checked: Some(true),
+            icon: icon.map(Into::into),
+        };
+        let mut state = State {
+            windows: BTreeMap::from([(
+                "main".to_string(),
+                vec![
+                    item("awake", None),
+                    item("awake", Some("")),
+                    item("tea", None),
+                ],
+            )]),
+            ..State::default()
+        };
+        let drawn = |state: &State| {
+            [true, false].map(|icons| {
+                let ids = visible(state, icons).into_iter().map(|(_, i)| i.id.clone());
+                ids.collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(drawn(&state), [vec!["awake"], vec!["awake", "tea"]]);
+        state.hidden.insert(hide_key("awake", true));
+        assert_eq!(drawn(&state), [vec![], vec!["awake", "tea"]]);
+        let told = active(&state).into_iter().map(|a| (a.id, a.icon, a.shown));
+        assert_eq!(
+            told.collect::<Vec<_>>(),
+            [
+                ("awake".into(), true, false),
+                ("awake".into(), false, true),
+                ("tea".into(), false, true)
             ]
         );
     }

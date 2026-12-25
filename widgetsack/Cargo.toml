@@ -41,6 +41,9 @@ tauri = { version = "2", features = ["devtools", "macos-private-api", "protocol-
 tauri-plugin-global-shortcut = "2"
 tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 fontdb = "0.24"
+# Read the user's own menu bar and tray icons (icon_image.rs).
+base64 = "0.23"
+png = "0.18"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-window-state = { git = "https://github.com/tauri-apps/plugins-workspace", branch = "v2" }
@@ -53,9 +56,6 @@ tauri-plugin-autostart = "2"
 # Window levels, Spaces behaviour, cursor and display identity (macos.rs). Same versions as Tauri's.
 block2 = "0.6"
 objc2 = "0.6"
-# Reads the user's own menu bar icon (menubar.rs).
-base64 = "0.23"
-png = "0.18"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSBitmapImageRep", "NSButton", "NSColor", "NSColorSpace", "NSControl", "NSFont", "NSFontDescriptor", "NSGlassEffectView", "NSGraphics", "NSImage", "NSImageRep", "NSResponder", "NSRunningApplication", "NSScreen", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "NSWorkspace", "objc2-core-graphics"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFDictionary", "CFNotificationCenter", "CFString", "CFUUID"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGDirectDisplay", "CGDisplayConfiguration", "CGEvent", "CGEventTypes", "CGImage", "CGWindowLevel"] }

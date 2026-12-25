@@ -272,10 +272,11 @@ describe('DiagnosticsPanel widget render cost', () => {
 		vi.mocked(widgetCosts).mockReturnValue([
 			// A churning widget (perSec ≥ 2 → data-hot) and a calm one (< 2 → not flagged).
 			{ id: 'clock-ab12', type: 'clock', commits: 4, perSec: 3.2, avgMs: 0.8, lastMs: 0.9 },
-			{ id: 'text-cd34', type: 'text', commits: 2, perSec: 0.5, avgMs: 0.2, lastMs: 0.2 }
+			{ id: 'text-cd34', type: 'gone', commits: 2, perSec: 0.5, avgMs: 0.2, lastMs: 0.2 }
 		]);
 		const { getByText, queryByText, container } = render(<DiagnosticsPanel />);
-		expect(getByText('clock')).toBeTruthy();
+		expect(getByText('Clock')).toBeTruthy();
+		expect(getByText('gone')).toBeTruthy(); // a widget type that is no longer there
 		expect(hasText(container, '3.2 per second, 0.80 ms')).toBeTruthy();
 		expect(container.querySelectorAll('[data-hot]').length).toBe(1); // only the hot one
 		// After reset the accumulator is cleared AND the local rows drop to the empty stub.

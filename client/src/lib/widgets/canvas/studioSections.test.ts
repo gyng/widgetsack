@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SECTIONS } from './studioSections';
 
 describe('Studio sections', () => {
-	it('starts at the layout and ends at settings, in the order Ctrl+1..8 uses', () => {
+	it('starts at the layout and ends at settings, in the order Ctrl+1..9 uses', () => {
 		expect(SECTIONS.map((s) => s.id)).toEqual([
 			'layouts',
 			'widget-designer',
@@ -11,6 +11,7 @@ describe('Studio sections', () => {
 			'sensors',
 			'plugins',
 			'sacks',
+			'mcp',
 			'settings'
 		]);
 	});

@@ -9,10 +9,12 @@ import ThemeList, { type ThemeListProps } from '../../widgets/ThemeList';
 import ThemePreview from '../../widgets/ThemePreview';
 import TokenFields from '../../widgets/TokenFields';
 import ThemeOptionFields, { type ThemeOptionFieldsProps } from './ThemeOptionFields';
-import { Action, Actions, Head, Label, Link, Note, Section } from '../kit';
+import { Action, Actions, Field, Head, Label, Link, Note, Section, Switch } from '../kit';
 
 export type ThemesPageProps = {
 	themes: ThemeListProps;
+	/** Whether every monitor has the same theme; null with one monitor, where it makes no difference. */
+	lock: { on: boolean; onChange: (on: boolean) => void; monitor: string } | null;
 	options: ThemeOptionFieldsProps;
 	/** What the current theme draws with the graphics card. */
 	gpu: GpuView | null;
@@ -29,6 +31,7 @@ export type ThemesPageProps = {
 
 export default function ThemesPage({
 	themes,
+	lock,
 	options,
 	gpu,
 	hiddenByLayer,
@@ -69,6 +72,14 @@ export default function ThemesPage({
 				<ThemeOptionFields {...options} />
 			</div>
 			<Label>Theme</Label>
+			{lock && (
+				<Field
+					label="One theme for all monitors"
+					help={!lock.on && `This theme is only for ${lock.monitor || 'this monitor'}.`}
+				>
+					<Switch checked={lock.on} onChange={(e) => lock.onChange(e.currentTarget.checked)} />
+				</Field>
+			)}
 			<ThemeList {...themes} groups={groups.map(withNote)} />
 			<Actions>
 				<Action onClick={onEditCss}>

@@ -374,6 +374,13 @@ export function createStudioTools(
 				...(await studio.menuBar.image(asked.image)),
 				...(asked.tint === undefined ? {} : { tint: asked.tint })
 			};
+		// So are the icons of the panel's widgets, which the backend draws while the panel is closed.
+		for (const widget of edited.widgets)
+			for (const key of ['iconOn', 'iconOff']) {
+				const icon = widget.config[key];
+				if (typeof icon === 'string' && icon && !icon.startsWith('data:image/png'))
+					widget.config = { ...widget.config, [key]: (await studio.menuBar.image(icon)).image };
+			}
 		const next = await studio.menuBar.save(edited);
 		const warnings = [...next.items, ...next.widgets]
 			.flatMap(({ sensor }) => (sensor && !sensorIds.includes(sensor) ? [sensor] : []))

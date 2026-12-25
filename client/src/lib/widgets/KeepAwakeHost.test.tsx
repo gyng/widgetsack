@@ -90,7 +90,10 @@ describe('KeepAwakeHost', () => {
 		expect(listed()).toEqual([{ id: 'app:keepawake', label: 'Keep awake', checked: true }]);
 		rerender(<KeepAwakeHost tray={false} />);
 		expect(listed()).toEqual([]);
-		rerender(<KeepAwakeHost previewMode />);
+		rerender(<KeepAwakeHost trayIcon />);
+		const item = { id: 'app:keepawake', label: 'Keep awake', checked: true };
+		expect(listed()).toEqual([item, { ...item, icon: '' }]);
+		rerender(<KeepAwakeHost previewMode trayIcon />);
 		expect(listed()).toEqual([]);
 	});
 

@@ -49,7 +49,7 @@ export type KeyboardDeps = {
 	overrides: () => ControlOverrides; // live remaps (empty until Phase 4)
 	handlers: Record<string, () => void>; // control id → action (closeMenu, toggleEdit, save, undo, redo, delete)
 	nudge: (dx: number, dy: number) => void; // serviced locally: needs the arrow key + Shift step
-	gotoSection?: (index: number) => void; // serviced locally: needs the pressed digit (Ctrl+1..8)
+	gotoSection?: (index: number) => void; // serviced locally: needs the pressed digit (Ctrl+1..9)
 };
 
 /** Whether keys typed at `target` belong to a text field: form controls, or a contenteditable
@@ -121,7 +121,7 @@ export function useKeyboard(deps: KeyboardDeps): {
 				return;
 			}
 
-			// Section jump (Ctrl+1..8, in the order shown) derives the index from the digit
+			// Section jump (Ctrl+1..9, in the order shown) derives the index from the digit
 			// (like nudge), so it's serviced locally rather than as a fixed id→handler entry.
 			if (hit.id === 'studio.section') {
 				const n = Number(chord.key);

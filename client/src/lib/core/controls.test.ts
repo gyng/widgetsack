@@ -5,6 +5,7 @@ import {
 	deriveHints,
 	detectConflicts,
 	formatTrigger,
+	formatTriggers,
 	getControl,
 	listControls,
 	matchKeyChord,
@@ -388,6 +389,28 @@ describe('formatTrigger', () => {
 	];
 	it.each(cases)('formats %j as %s', (trigger, expected) => {
 		expect(formatTrigger(trigger)).toBe(expected);
+	});
+});
+
+describe('formatTriggers', () => {
+	const keyed = (keys: string[], more: Partial<Trigger> = {}) =>
+		keys.map((key) => ({ type: 'key', key, ...more }) as Trigger);
+	const arrows = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'];
+
+	it('names a full set of arrows or digits once, and leaves the rest', () => {
+		expect(formatTriggers([...keyed(arrows), ...keyed(arrows, { shift: true })])).toBe(
+			'Arrow keys, Shift+Arrow keys'
+		);
+		expect(formatTriggers(keyed([...'123456789'], { ctrl: true }))).toBe('Ctrl+1 to 9');
+		expect(formatTriggers(keyed(['arrowleft', 'arrowright']))).toBe('←, →');
+		expect(formatTriggers(keyed(['delete', 'backspace', 'delete']))).toBe('Del, Backspace');
+		expect(formatTriggers([])).toBe('');
+	});
+
+	it('says Ctrl+Tab on a Mac, where Cmd+Tab switches apps', () => {
+		setCmdAsCtrl(true);
+		expect(formatTriggers(keyed(['tab'], { ctrl: true }))).toBe('Ctrl+Tab');
+		setCmdAsCtrl(false);
 	});
 });
 

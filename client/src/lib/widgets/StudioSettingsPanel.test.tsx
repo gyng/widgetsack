@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { Rect } from '../core/layout';
 import type { OverlayPrefs } from './canvas/overlayPrefs';
 
 // Stub the stateless overlay helpers the panel calls directly (devtools / rescue / clipboard /
@@ -13,17 +12,23 @@ const {
 	rescueWindows,
 	getAppPrefs,
 	setUpdateCheck,
+	putUpdateAside,
 	isAutostartEnabled,
 	setAutostart
 } = vi.hoisted(() => ({
 	checkAppUpdate: vi.fn(),
 	getAppPrefs: vi.fn(async () => ({ update_check: false })),
 	setUpdateCheck: vi.fn(async (enabled: boolean) => ({ update_check: enabled })),
+	putUpdateAside: vi.fn(),
 	copyToClipboard: vi.fn(() => Promise.resolve(true)),
 	openDevtools: vi.fn(() => Promise.resolve()),
 	rescueWindows: vi.fn(() => Promise.resolve()),
 	isAutostartEnabled: vi.fn(async () => ({ enabled: false, error: null as string | null })),
 	setAutostart: vi.fn(async (enabled: boolean) => ({ enabled, error: null as string | null }))
+}));
+vi.mock('../bridge/trayItems', () => ({
+	listTrayItems: async () => [],
+	onTrayChanged: async () => () => undefined
 }));
 vi.mock('../overlay', () => ({
 	checkAppUpdate,
@@ -59,6 +64,7 @@ vi.mock('../appUpdate', async () => {
 		openReleasePage,
 		getAppPrefs,
 		setUpdateCheck,
+		putUpdateAside,
 		getEditHotkey,
 		setEditHotkey
 	};
@@ -88,32 +94,13 @@ vi.mock('../bridge/mcp', () => ({
 	mcpSetPreferences: vi.fn()
 }));
 
-import StudioSettingsPanel, { SETTINGS_TABS, type SettingsTab } from './StudioSettingsPanel';
+import StudioSettingsPanel from './StudioSettingsPanel';
+import type { SettingsTab } from './canvas/settingsPages';
 import { appUpdateStore } from '../appUpdate';
 
 const baseProps = (over: Partial<Parameters<typeof StudioSettingsPanel>[0]> = {}) => {
-	const workArea: Rect = { x: 0, y: 0, w: 1920, h: 1040 };
 	return {
-		tab: 'display' as SettingsTab,
-		onTab: vi.fn(),
-		display: {
-			monName: 'DELL U2720Q',
-			monSize: { w: 3840, h: 2160 },
-			workArea,
-			multiMonitor: false,
-			zoom: 0.5,
-			fit: vi.fn()
-		},
-		theme: {
-			options: [
-				{ value: '', label: 'Default' },
-				{ value: 'neon', label: 'Neon' }
-			],
-			selected: '',
-			setTheme: vi.fn(),
-			lock: true,
-			setLock: vi.fn()
-		},
+		tab: 'general' as SettingsTab,
 		overlay: {
 			prefs: {
 				respectWorkArea: true,
@@ -128,7 +115,6 @@ const baseProps = (over: Partial<Parameters<typeof StudioSettingsPanel>[0]> = {}
 		},
 		controls: { overrides: {}, onRebind: vi.fn(), onReset: vi.fn(), onResetAll: vi.fn() },
 		appVersion: '1.2.3',
-		clearMonitor: vi.fn(),
 		...over
 	};
 };
@@ -177,63 +163,22 @@ beforeEach(() => {
 
 afterEach(() => void vi.restoreAllMocks());
 
-it('keeps the everyday settings on the page and the rest in closed sections', async () => {
-	const { props, unmount } = await openPanel();
-	expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-	for (const name of ['Theme for all monitors', 'Widget layer', 'Keep clear of the taskbar'])
+it('shows one page, under its own name', async () => {
+	const { props, again } = await openPanel();
+	expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('General');
+	for (const name of ['Widget layer', 'Keep clear of the taskbar', 'Edit mode shortcut'])
 		expect(screen.getByLabelText(name)).toBeVisible();
-	const sections = SETTINGS_TABS.slice(4).filter(({ id }) => id !== 'menubar');
-	for (const { label } of sections)
-		expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-expanded', 'false');
-	expect(sections.at(-1)!.id).toBe('danger');
-	fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
-	expect(props.onTab).toHaveBeenLastCalledWith('controls');
-	// Only a Mac has a menu bar to set up.
-	expect(screen.queryByRole('button', { name: 'Menu bar' })).toBeNull();
-	unmount();
-	vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh AppleWebKit');
-	await openPanel();
-	expect(screen.getByRole('button', { name: 'Menu bar' })).toBeVisible();
-});
-
-describe('monitor and theme', () => {
-	it('names the monitor, its size and its work area, and fits it', async () => {
-		const { props, again } = await openPanel({}, (p) => {
-			p.display.workArea = { x: 0, y: 0, w: 1919.6, h: 1040.2 };
-		});
-		expect(screen.getByText('DELL U2720Q, 3840×2160')).toHaveAttribute(
-			'title',
-			'Work area 1920×1040'
-		);
-		expect(screen.queryByText(/To move a widget to another monitor/)).toBeNull();
-		fireEvent.click(screen.getByText('Fit to window (50%)'));
-		expect(props.display.fit).toHaveBeenCalledOnce();
-		Object.assign(props.display, { monName: '', multiMonitor: true });
-		again();
-		expect(screen.getByText('Unnamed, 3840×2160')).toBeVisible();
-		expect(screen.getByText(/To move a widget to another monitor/)).toBeVisible();
-	});
-
-	it('picks one theme for all monitors, or one for this monitor', async () => {
-		const { props, again } = await openPanel();
-		expect(box('One theme for all monitors')).toBeChecked();
-		await toggle('One theme for all monitors');
-		expect(props.theme.setLock).toHaveBeenCalledWith(false);
-		await pick('Theme for all monitors', 'Neon');
-		expect(props.theme.setTheme).toHaveBeenCalledWith('neon');
-		props.theme.lock = false;
-		again();
-		expect(screen.getByText('Theme for DELL U2720Q')).toBeVisible();
-		expect(screen.getByLabelText('Theme for this monitor')).toBeVisible();
-		props.display.monName = '';
-		again();
-		expect(screen.getByText('Theme for this monitor')).toBeVisible();
-	});
+	props.tab = 'menubar';
+	again();
+	await flush();
+	expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tray');
+	expect(screen.getByRole('list', { name: 'Show in the tray' })).toHaveTextContent('main icon');
+	expect(screen.queryByLabelText('Widget layer')).toBeNull();
 });
 
 describe('overlay', () => {
 	it('writes the taskbar, layer and GPU settings', async () => {
-		const { props } = await openPanel();
+		const { props, again } = await openPanel();
 		const { setPrefs } = props.overlay;
 		await toggle('Keep clear of the taskbar');
 		expect(setPrefs).toHaveBeenLastCalledWith({ respectWorkArea: false });
@@ -241,6 +186,8 @@ describe('overlay', () => {
 		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'wallpaper' });
 		await pick('Widget layer', 'On desktop');
 		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'desktop' });
+		props.tab = 'gpu';
+		again();
 		expect(screen.getByLabelText('GPU effects frame rate')).toHaveTextContent('30 fps');
 		await pick('GPU effects frame rate', '10 fps');
 		expect(setPrefs).toHaveBeenLastCalledWith({ gpuFps: 10 });
@@ -352,19 +299,19 @@ it('drops every read that arrives after the panel closed', async () => {
 	getEditHotkey.mockReturnValueOnce(late({ hotkey: 'Off', active: false, error: null }));
 	getAppPrefs.mockReturnValueOnce(late({ update_check: true }));
 	const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-	(await openPanel({ tab: 'about' })).unmount();
+	(await openPanel()).unmount();
 	await act(async () => settle.forEach((done) => done()));
 	expect(settle).toHaveLength(3);
 	expect(errors).not.toHaveBeenCalled();
 });
 
-it('passes the shortcut handlers on to the Shortcuts section', async () => {
+it('passes the shortcut handlers on to the Shortcuts page', async () => {
 	await openPanel({ tab: 'controls' });
 	expect(screen.getByTestId('controls-panel')).toHaveAttribute('data-has-rebind', 'true');
 });
 
-it('Diagnostics rescues windows, and has the developer tools only in developer mode', async () => {
-	const { props, again } = await openPanel({ tab: 'diagnostics' });
+it('Help rescues windows, and has the developer tools only in developer mode', async () => {
+	const { props, again } = await openPanel({ tab: 'help' });
 	expect(screen.getByTestId('diagnostics-panel')).toBeVisible();
 	await press(/Rescue all windows/);
 	expect(rescueWindows).toHaveBeenCalledOnce();
@@ -382,27 +329,24 @@ it('Diagnostics rescues windows, and has the developer tools only in developer m
 	expect(openDevtools).toHaveBeenCalledOnce();
 });
 
-describe('about', () => {
+it('About shows the version and licence, and copies the source link', async () => {
+	const { props, again } = await openPanel({ tab: 'about' });
+	expect(screen.getByText('1.2.3')).toBeVisible();
+	expect(screen.getByText('MIT OR Apache-2.0')).toBeVisible();
+	await press('Copy the source link');
+	expect(copyToClipboard).toHaveBeenCalledWith('https://github.com/gyng/widgetsack');
+	props.appVersion = null as never;
+	again();
+	expect(screen.getByText('Version').parentElement).toHaveTextContent('Version…');
+});
+
+describe('updates', () => {
 	const URL = 'https://github.com/gyng/widgetsack/releases/tag/v1.3.0';
 	const update = { updateAvailable: true, current: '1.2.3', latest: '1.3.0', url: URL };
 
-	it('shows the version and licence, copies the source link, and reports opening and closing', async () => {
-		const { props, again } = await openPanel({ tab: 'about' });
-		expect(screen.getByText('1.2.3')).toBeVisible();
-		expect(screen.getByText('MIT OR Apache-2.0')).toBeVisible();
-		await press('Copy the source link');
-		expect(copyToClipboard).toHaveBeenCalledWith('https://github.com/gyng/widgetsack');
-		props.appVersion = null as never;
-		again();
-		expect(screen.getByText('Version').parentElement).toHaveTextContent('Version…');
-		expect(screen.getByRole('button', { name: 'About' })).toHaveAttribute('aria-expanded', 'true');
-		await press('About');
-		expect(props.onTab).toHaveBeenLastCalledWith('display');
-	});
-
-	it('checks for updates by itself only when asked to, and says when that cannot be saved', async () => {
+	it('checks for updates by itself when that is on, and says when that cannot be saved', async () => {
 		const LABEL = /Check for updates automatically/;
-		await openPanel({ tab: 'about' });
+		await openPanel();
 		expect(box(LABEL)).not.toBeChecked();
 		for (const reason of [new Error('disk full'), 'nope']) {
 			setUpdateCheck.mockRejectedValueOnce(reason);
@@ -415,8 +359,17 @@ describe('about', () => {
 		expect(box(LABEL)).toBeChecked();
 	});
 
+	it('closes the notice about a version already found when the check is turned off', async () => {
+		getAppPrefs.mockResolvedValueOnce({ update_check: true });
+		appUpdateStore.set(update);
+		await openPanel();
+		await toggle(/Check for updates automatically/);
+		expect(setUpdateCheck).toHaveBeenLastCalledWith(false);
+		expect(putUpdateAside).toHaveBeenCalledWith(update.latest);
+	});
+
 	it('checks on request: failed, up to date, then a newer version for the whole app', async () => {
-		await openPanel({ tab: 'about' });
+		await openPanel();
 		expect(screen.getByText('No update check has run yet.')).toBeVisible();
 		for (const [reason, text] of [
 			[new Error('offline'), /Update check failed: offline/],
@@ -441,7 +394,7 @@ describe('about', () => {
 
 	it('shows what the background check found, with its link', async () => {
 		appUpdateStore.set(update);
-		await openPanel({ tab: 'about' });
+		await openPanel();
 		expect(checkAppUpdate).not.toHaveBeenCalled();
 		expect(screen.getByText('v1.3.0 available (you have v1.2.3).')).toBeVisible();
 		fireEvent.click(screen.getByText(/Open release page/));
@@ -454,21 +407,4 @@ describe('about', () => {
 		);
 		expect(copyToClipboard).toHaveBeenCalledWith(URL);
 	});
-});
-
-it('clears this monitor, and says how to undo it', async () => {
-	const { props, container } = await openPanel({ tab: 'danger' });
-	await press(/Clear this monitor/);
-	expect(props.clearMonitor).toHaveBeenCalledOnce();
-	// Matches the clearMonitor confirm: history survives switching sections; it is reset only by a
-	// def edit (widget designer) or a layout reload / revert.
-	expect(container.textContent).toContain(
-		'Ctrl+Z brings them back, until you open the widget builder or reload the layout'
-	);
-});
-
-it('has the MCP settings without an AI provider', async () => {
-	await openPanel({ tab: 'mcp' });
-	await vi.waitFor(() => expect(screen.getByLabelText('Enable MCP')).toBeEnabled());
-	expect(screen.getByLabelText('Enable MCP')).not.toBeChecked();
 });

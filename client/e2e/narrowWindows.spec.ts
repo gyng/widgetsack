@@ -2,9 +2,9 @@ import { expect, test, type Locator } from '@playwright/test';
 import {
 	gotoStudio,
 	leftColumn,
-	openPart,
 	openSection,
 	properties,
+	settingsPage,
 	studioPage,
 	watchConsole
 } from './helpers';
@@ -131,10 +131,9 @@ test('pages share their type and fit from 1024 pixels, also zoomed', async ({ pa
 	await test.step('Settings and shortcuts', async () => {
 		await openSection(page, 'settings');
 		const panel = studioPage(page);
-		await openPart(panel, 'Shortcuts');
+		await settingsPage(page, 'Shortcuts');
 		await expect(panel.getByText('From any app', { exact: true })).toBeVisible();
 		expect(await fitsAcross(panel)).toBe(true);
-		await expect(panel.getByRole('button', { name: /^Danger zone/ })).toBeVisible();
 	});
 	await test.step('a light theme at 125 percent', async () => {
 		await page.setViewportSize({ width: 1280, height: 960 });
@@ -146,7 +145,7 @@ test('pages share their type and fit from 1024 pixels, also zoomed', async ({ pa
 		});
 		const panel = studioPage(page);
 		expect(await fitsAcross(panel)).toBe(true);
-		await openPart(panel, /^Agent connection/);
+		await openSection(page, 'mcp');
 		await expect(panel.getByRole('button', { name: 'Copy setup prompt' })).toBeVisible();
 		await expect(panel.getByLabel('MCP client configuration')).toHaveCount(0);
 		const contrast = await panel.evaluate((el) => {

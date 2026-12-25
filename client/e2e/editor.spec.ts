@@ -9,6 +9,7 @@ import {
 	openSection,
 	properties,
 	rightClickEmptyCanvas,
+	settingsPage,
 	studioPage
 } from './helpers';
 
@@ -95,7 +96,7 @@ test('the menu of the empty stage adds, splits and, for developers, inspects', a
 	await expect(undo(page)).toBeEnabled();
 
 	await openSection(page, 'settings');
-	await openPart(studioPage(page), 'Diagnostics');
+	await settingsPage(page, 'Help');
 	await studioPage(page)
 		.getByLabel(/Developer mode/)
 		.check();

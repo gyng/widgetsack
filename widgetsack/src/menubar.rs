@@ -15,6 +15,7 @@ use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, Rect, WebviewUrl, WindowEvent};
 
 use crate::awake;
+use crate::icon_image::{MAX_IMAGE, decode};
 use crate::tray_items::{self, TrayItem};
 use widgetsack_core::{bridge, log};
 use widgetsack_telemetry::Telemetry;
@@ -85,29 +86,6 @@ impl Look {
     fn panel_width(&self) -> f64 {
         self.width.clamp(240.0, 640.0)
     }
-}
-
-const MAX_IMAGE: usize = 200_000;
-const MAX_IMAGE_SIDE: u32 = 256;
-const PNG_URL: &str = "data:image/png;base64,";
-
-fn decode(url: &str) -> Result<Image<'static>, String> {
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    let data = url.strip_prefix(PNG_URL).ok_or("the icon is not a PNG")?;
-    let bytes = STANDARD.decode(data).map_err(|e| e.to_string())?;
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
-    decoder.set_transformations(png::Transformations::ALPHA | png::Transformations::STRIP_16);
-    let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
-    if reader.info().width.max(reader.info().height) > MAX_IMAGE_SIDE {
-        return Err("the icon is too large".into());
-    }
-    let mut pixels = vec![0; reader.output_buffer_size().ok_or("the icon is too large")?];
-    let info = reader.next_frame(&mut pixels).map_err(|e| e.to_string())?;
-    if info.color_type != png::ColorType::Rgba {
-        return Err("the icon must be an RGBA PNG".into()); // what a browser canvas writes
-    }
-    pixels.truncate(info.buffer_size());
-    Ok(Image::new_owned(pixels, info.width, info.height))
 }
 
 /// One-colour glyphs, drawn from the paths in client/src/lib/widgets/Icon.tsx. The menu bar tints them.
@@ -461,10 +439,13 @@ struct KeepAwake {
     label: String,
     minutes: u32,
     screen: bool,
+    /// In the icon's menu too.
+    menu: bool,
+    /// Has an icon of its own: the pictures while on and off, where "" is a cup.
+    icon: Option<[String; 2]>,
 }
 
-/// PURE SEAM: the settings of the panel's Keep awake widget, if there is a panel and the widget wants to
-/// be in the icon's menu too.
+/// PURE SEAM: the settings of the panel's Keep awake widget, if there is a panel with one.
 /// The defaults follow its meta in client/src/lib/core/widget.ts.
 fn keep_awake(config: &Config) -> Option<KeepAwake> {
     if !config.enabled {
@@ -475,8 +456,8 @@ fn keep_awake(config: &Config) -> Option<KeepAwake> {
         .iter()
         .find(|w| w.r#type == "keepawake")?
         .config;
-    let flag = |key| config.get(key).and_then(|v| v.as_bool()).unwrap_or(true);
-    flag("tray").then(|| KeepAwake {
+    let flag = |key, or| config.get(key).and_then(|v| v.as_bool()).unwrap_or(or);
+    Some(KeepAwake {
         label: config
             .get("label")
             .and_then(|v| v.as_str())
@@ -487,18 +468,32 @@ fn keep_awake(config: &Config) -> Option<KeepAwake> {
             .get("minutes")
             .and_then(|v| v.as_f64())
             .unwrap_or(0.0) as u32,
-        screen: flag("screen"),
+        screen: flag("screen", true),
+        menu: flag("tray", true),
+        icon: flag("trayIcon", false).then(|| {
+            ["iconOn", "iconOff"].map(|key| {
+                let own = config.get(key).and_then(|v| v.as_str());
+                own.unwrap_or_default().to_string()
+            })
+        }),
     })
 }
 
-/// The panel's Keep awake is in the icon's right-click menu as well. The panel's page only runs while it
+/// The panel's Keep awake is in the icon's right-click menu as well, or an icon. The panel's page only runs while it
 /// is open, so this is done here.
 fn show_tray_items(app: &AppHandle) {
     let found = keep_awake(&app.state::<MenuBar>().lock().config);
-    let items = found
-        .map(|widget| TrayItem::switch(KEEP_AWAKE_ITEM, &widget.label, awake::is_on(app)))
-        .into_iter()
-        .collect();
+    let mut items = Vec::new();
+    if let Some(widget) = found {
+        let on = awake::is_on(app);
+        let item = |icon| TrayItem::switch(KEEP_AWAKE_ITEM, &widget.label, on, icon);
+        items.extend(widget.menu.then(|| item(None)));
+        items.extend(
+            widget
+                .icon
+                .map(|[lit, dark]| item(Some(if on { lit } else { dark }))),
+        );
+    }
     tray_items::set_menu_bar_items(app, items);
 }
 
@@ -841,7 +836,9 @@ mod tests {
             Some(KeepAwake {
                 label: "Keep awake".into(),
                 minutes: 0,
-                screen: true
+                screen: true,
+                menu: true,
+                icon: None
             })
         );
         let with = |config: serde_json::Value| -> Config {
@@ -857,12 +854,18 @@ mod tests {
             Some(KeepAwake {
                 label: "Coffee".into(),
                 minutes: 30,
-                screen: false
+                screen: false,
+                menu: true,
+                icon: None
             })
         );
+        let own = keep_awake(&with(
+            serde_json::json!({ "tray": false, "trayIcon": true }),
+        ))
+        .unwrap();
         assert_eq!(
-            keep_awake(&with(serde_json::json!({ "tray": false }))),
-            None
+            (own.menu, own.icon),
+            (false, Some(["", ""].map(String::from)))
         );
         set.enabled = false;
         assert_eq!(keep_awake(&set), None);

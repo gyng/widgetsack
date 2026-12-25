@@ -42,6 +42,7 @@ pub mod display;
 pub mod displaywatch;
 pub mod event;
 pub mod hotkey;
+mod icon_image;
 pub mod keepalive;
 mod layout_grants;
 pub mod listener;
@@ -434,6 +435,8 @@ async fn main() -> Result<(), ()> {
             awake::keep_awake_status,
             awake::set_keep_awake,
             tray_items::set_tray_items,
+            tray_items::list_tray_items,
+            tray_items::show_tray_item,
             command::controls::load_controls,
             command::controls::save_controls,
             windowmgr::list_windows,
@@ -686,7 +689,7 @@ async fn main() -> Result<(), ()> {
             // newer release; clicking opens that release's GitHub page. There is no auto-installer.
             let update_item = MenuItemBuilder::with_id(
                 update::TRAY_ITEM_ID,
-                "Update checks off (Settings → About)",
+                "Update checks off (Settings → General)",
             )
             .enabled(false)
             .build(app)?;

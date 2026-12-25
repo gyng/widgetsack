@@ -243,6 +243,12 @@ describe('field metadata: showWhen / group / help', () => {
 		}
 	];
 
+	it('asks for tray pictures only while Keep awake has its own icon', () => {
+		const icon = getMeta('keepawake')!.configFields!.find((f) => f.key === 'iconOn')!;
+		expect(fieldVisible(icon, { trayIcon: false })).toBe(false);
+		expect(fieldVisible(icon, { trayIcon: true })).toBe(true);
+	});
+
 	it('fieldVisible honours showWhen and defaults to visible', () => {
 		expect(fieldVisible(fields[0], {})).toBe(true);
 		expect(fieldVisible(fields[3], {})).toBe(false);

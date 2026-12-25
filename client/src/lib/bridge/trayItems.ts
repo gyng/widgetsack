@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import type { TrayRegistry } from '../core/trayItems';
+import type { ActiveTrayItem, TrayRegistry } from '../core/trayItems';
 import { COMMANDS, EVENTS } from './contract';
 
 /** Show the registry's items in the tray menu and pass their clicks on. Returns the way to stop. */
@@ -18,3 +19,12 @@ export async function connectTrayItems(registry: TrayRegistry): Promise<() => vo
 		unlisten();
 	};
 }
+
+export const listTrayItems = (): Promise<ActiveTrayItem[]> => invoke(COMMANDS.listTrayItems);
+/** Show or hide one, whatever its widget asks for. Returns the new list. */
+export const showTrayItem = (
+	{ id, icon }: ActiveTrayItem,
+	shown: boolean
+): Promise<ActiveTrayItem[]> => invoke(COMMANDS.showTrayItem, { id, icon, shown });
+export const onTrayChanged = (run: (items: ActiveTrayItem[]) => void): Promise<UnlistenFn> =>
+	listen<ActiveTrayItem[]>(EVENTS.trayChanged, ({ payload }) => run(payload));

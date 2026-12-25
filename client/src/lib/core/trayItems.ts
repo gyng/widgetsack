@@ -8,6 +8,18 @@ export type TrayItem = {
 	label: string;
 	/** A switch says whether it is on. A plain item leaves it out. */
 	checked?: boolean;
+	/** The switch is an icon of its own in the tray or menu bar, not in the menu: a PNG data URL, or '' for
+	 * a cup. */
+	icon?: string;
+};
+
+/** What Settings lists. Mirrors `Active` in widgetsack/src/tray_items.rs. */
+export type ActiveTrayItem = {
+	id: string;
+	label: string;
+	icon: boolean;
+	/** False: hidden in Settings. */
+	shown: boolean;
 };
 
 export type TrayRegistry = {
@@ -17,6 +29,9 @@ export type TrayRegistry = {
 	connect(send: (items: TrayItem[]) => void): () => void;
 	select(id: string): void;
 };
+
+/** A widget can have the same switch in the menu and as an icon. */
+const key = (item: TrayItem) => `${item.id}${item.icon === undefined ? '' : ' icon'}`;
 
 export function createTrayRegistry(): TrayRegistry {
 	const entries = new Map<string, { item: TrayItem; onSelect: () => void }>();
@@ -29,7 +44,7 @@ export function createTrayRegistry(): TrayRegistry {
 		if (!send) return;
 		const seen = new Set<string>();
 		const items = [...entries.values()].flatMap(({ item }) =>
-			seen.has(item.id) ? [] : (seen.add(item.id), [item])
+			seen.has(key(item)) ? [] : (seen.add(key(item)), [item])
 		);
 		const json = JSON.stringify(items);
 		if (json === sent) return;

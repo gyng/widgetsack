@@ -10,9 +10,9 @@ export const trayRegistry = createTrayRegistry();
 export function useTrayItem(item: TrayItem | null, onSelect: () => void): void {
 	const owner = useId();
 	const select = useLatest(onSelect);
-	const { id, label, checked } = item ?? {};
+	const { id, label, checked, icon } = item ?? {};
 	useEffect(() => {
 		if (id === undefined || label === undefined) return;
-		return trayRegistry.add(owner, { id, label, checked }, () => select.current());
-	}, [owner, id, label, checked, select]);
+		return trayRegistry.add(owner, { id, label, checked, icon }, () => select.current());
+	}, [owner, id, label, checked, icon, select]);
 }

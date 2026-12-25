@@ -35,6 +35,7 @@ export const EVENTS = {
 	awakeChanged: 'awake_changed',
 	// a widget's own item in the tray menu was clicked (tray_items.rs); payload = its id
 	trayItem: 'tray_item',
+	trayChanged: 'tray_changed',
 	// foreign-window drag watcher (windowmgr.rs)
 	winDragStart: 'win_drag_start',
 	winDragEnd: 'win_drag_end',
@@ -120,6 +121,8 @@ export const COMMANDS = {
 	keepAwakeStatus: 'keep_awake_status',
 	setKeepAwake: 'set_keep_awake',
 	setTrayItems: 'set_tray_items',
+	listTrayItems: 'list_tray_items',
+	showTrayItem: 'show_tray_item',
 	// macOS's own glass behind widgets (macos.rs; bridge/glass.ts)
 	setGlass: 'set_glass',
 	// the desktop picture as a texture (desktop_picture.rs; bridge/desktopPicture.ts)

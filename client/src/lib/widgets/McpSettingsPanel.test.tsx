@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest';
 import McpSettingsPanel from './McpSettingsPanel';
 import { mcpStatus, mcpSetPreferences, type McpStatus } from '../bridge/mcp';
+import { mcpProblem, mcpStore } from '../mcpState';
 import { copyToClipboard } from '../overlay';
 vi.mock('../bridge/mcp', () => ({ mcpStatus: vi.fn(), mcpSetPreferences: vi.fn() }));
 vi.mock('../overlay', () => ({ copyToClipboard: vi.fn() }));
@@ -29,6 +30,8 @@ it('keeps the configuration out of sight until asked', async () => {
 const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 beforeEach(() => {
 	vi.resetAllMocks();
+	mcpStore.set(null);
+	mcpProblem.set('');
 	vi.mocked(mcpStatus).mockResolvedValue(off);
 });
 it('copies a setup prompt containing the native server configuration and handles clipboard feedback safely', async () => {

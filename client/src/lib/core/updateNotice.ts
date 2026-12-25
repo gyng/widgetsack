@@ -14,12 +14,13 @@ export type AppUpdate = {
 
 /** The serde shape on the wire (`check_app_update` / `get_app_update` / the `app_update` event). */
 /** App-level preferences. Mirrors `AppPrefs` in widgetsack/src/update.rs (prefs.json). */
-export type AppPrefs = { update_check: boolean; edit_hotkey: string };
+export type AppPrefs = { update_check: boolean; edit_hotkey: string; tray_hidden: string[] };
 
-/** Defaults when the backend can't be reached (outside Tauri): the background check is OPT-IN. */
+/** Defaults when the backend can't be reached. The same as in update.rs. */
 export const DEFAULT_APP_PREFS: AppPrefs = {
-	update_check: false,
-	edit_hotkey: DEFAULT_EDIT_HOTKEY
+	update_check: true,
+	edit_hotkey: DEFAULT_EDIT_HOTKEY,
+	tray_hidden: []
 };
 
 export type AppUpdateWire = {
@@ -44,6 +45,10 @@ export function appUpdateFromWire(wire: AppUpdateWire | null | undefined): AppUp
 export function updateBadge(update: AppUpdate | null): string | null {
 	return update?.updateAvailable ? `v${update.latest}` : null;
 }
+
+/** The version Studio should tell the user about: not the one they skipped. */
+export const updateToTell = (update: AppUpdate | null, aside: string | null): string | null =>
+	update?.updateAvailable && update.latest !== aside ? update.latest : null;
 
 /** The About tab's one-line status for a persisted (background or manual) result. */
 export function updateStatusLine(update: AppUpdate | null): string {

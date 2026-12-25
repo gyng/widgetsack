@@ -20,14 +20,11 @@ export type FrameMenu = {
 export function TopBar({
 	menu,
 	monitor,
-	onMcp,
 	dev,
 	window: win
 }: {
 	menu: FrameMenu;
 	monitor: ReactNode;
-	/** Opens the settings that connect an outside agent. */
-	onMcp: () => void;
 	dev: boolean;
 	window: { minimize: () => void; toggleMaximize: () => void; close: () => void };
 }) {
@@ -88,14 +85,6 @@ export function TopBar({
 				</span>
 			)}
 			<span className="st-gap" data-tauri-drag-region />
-			<Action
-				tone="quiet"
-				aria-label="MCP settings"
-				title="Connect your own agent (MCP)"
-				onClick={onMcp}
-			>
-				MCP
-			</Action>
 			<span className="st-window">
 				<button type="button" aria-label="Minimize" onClick={win.minimize}>
 					<svg viewBox="0 0 10 10" aria-hidden="true">
@@ -117,12 +106,16 @@ export function TopBar({
 	);
 }
 
-/** Every place in Studio, always in the same order at the top of the left column. */
+/** Every place in Studio, always in the same order at the top of the left column. MCP and
+ * Settings, which are about the app and not the layout, keep to the bottom. */
 export function StudioNav({
 	active,
+	mcp,
 	onSelect
 }: {
 	active: SectionId;
+	/** The switch on its row. */
+	mcp?: ReactNode;
 	onSelect: (id: SectionId) => void;
 }) {
 	const badge = updateBadge(useAppUpdate());
@@ -136,8 +129,10 @@ export function StudioNav({
 					on={section.id === active}
 					data-section={section.id}
 					data-gap={section.gap}
+					data-foot={section.foot}
 					aria-current={section.id === active ? 'page' : undefined}
 					meta={section.id === 'settings' && badge ? `Update ${badge}` : undefined}
+					thumb={section.id === 'mcp' && mcp}
 					onClick={() => onSelect(section.id)}
 				/>
 			))}

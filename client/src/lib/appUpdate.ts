@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { createStore, useStore } from '../stores/createStore';
+import { readString, writeString } from '../stores/persist';
 import {
 	appUpdateFromWire,
 	DEFAULT_APP_PREFS,
@@ -22,6 +23,14 @@ import { COMMANDS, EVENTS } from './bridge/contract';
 
 /** The last known check result (`null` until one completes). */
 export const appUpdateStore = createStore<AppUpdate | null>(null);
+
+const ASIDE_KEY = 'widgetsack.studio.updateAside';
+/** The version the user skipped. The next one is told again. */
+export const updateAsideStore = createStore<string | null>(readString(ASIDE_KEY));
+export function putUpdateAside(version: string): void {
+	writeString(ASIDE_KEY, version);
+	updateAsideStore.set(version);
+}
 
 let watchStarted = false;
 

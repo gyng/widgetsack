@@ -100,7 +100,7 @@ const CONTROLS: Control[] = [
 		id: 'studio.section',
 		scope: 'studio',
 		group: 'navigation',
-		label: 'Go to section 1–9',
+		label: 'Go to a section',
 		triggers: Array.from({ length: 9 }, (_, i) => ({
 			type: 'key',
 			key: String(i + 1),
@@ -254,7 +254,7 @@ const CONTROLS: Control[] = [
 		id: 'studio.marquee',
 		scope: 'studio',
 		group: 'selection',
-		label: 'marquee',
+		label: 'select an area',
 		// Plain left-drag on empty canvas (spaceHeld up so Space+drag pans instead). Not advertised —
 		// the bar shows the Shift+Drag (additive) variant so it doesn't collide with 'Drag → move'.
 		triggers: [{ type: 'pointer', button: 'left', kind: 'drag', target: 'canvas' }],
@@ -264,7 +264,7 @@ const CONTROLS: Control[] = [
 		id: 'studio.marqueeAdd',
 		scope: 'studio',
 		group: 'selection',
-		label: 'marquee',
+		label: 'add an area',
 		triggers: [{ type: 'pointer', button: 'left', kind: 'drag', target: 'canvas', shift: true }],
 		when: canEdit,
 		hintOrder: 5,

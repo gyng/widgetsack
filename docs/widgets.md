@@ -505,6 +505,9 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 | `minutes` | number | 0 | min 0, max 10080, step 15 | 0 keeps it on until you turn it off or quit widgetsack |
 | `screen` | toggle | true |  | off: the screen may turn off while the computer stays awake |
 | `tray` | toggle | true |  | adds the switch to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
+| `trayIcon` | toggle | false |  | adds a cup to the tray (on a Mac, the menu bar); click it to turn this on or off |
+| `iconOn` | icon | "" |  | your own picture, or SVG code from an agent (blank = a cup); a Mac tints one-color shapes, Windows shows it as it is |
+| `iconOff` | icon | "" |  | your own picture, or SVG code from an agent (blank = a cup); a Mac tints one-color shapes, Windows shows it as it is |
 | `color` | color | "" |  | color while on (blank = theme accent) |
 
 ## Home Assistant

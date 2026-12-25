@@ -147,6 +147,15 @@ describe('panes', () => {
 		render(<Inspector pane="configure" />);
 		expect(panel()).toHaveTextContent(/^Select a widget to edit it, or add one\.$/);
 	});
+
+	it('offers to clear the monitor while nothing is selected', () => {
+		const onClear = vi.fn();
+		const view = render(<Inspector pane="configure" onClear={onClear} />);
+		fireEvent.click(screen.getByRole('button', { name: 'Clear this monitor' }));
+		expect(onClear).toHaveBeenCalledOnce();
+		view.rerender(<Inspector pane="configure" widget={clock} onClear={onClear} />);
+		expect(screen.queryByRole('button', { name: 'Clear this monitor' })).toBeNull();
+	});
 });
 
 describe('without panes, on an overlay', () => {

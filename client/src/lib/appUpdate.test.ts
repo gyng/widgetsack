@@ -1,3 +1,4 @@
+import { DEFAULT_APP_PREFS } from './core/updateNotice';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
@@ -120,9 +121,9 @@ describe('app prefs (background update check opt-in)', () => {
 		expect(await mod.getAppPrefs()).toEqual({ update_check: true });
 		expect(invoke).toHaveBeenLastCalledWith('get_app_prefs');
 		invoke.mockResolvedValueOnce(null); // an older backend with no prefs command payload
-		expect(await mod.getAppPrefs()).toEqual({ update_check: false, edit_hotkey: 'Ctrl+Alt+E' });
+		expect(await mod.getAppPrefs()).toEqual(DEFAULT_APP_PREFS);
 		invoke.mockRejectedValueOnce(new Error('no tauri'));
-		expect(await mod.getAppPrefs()).toEqual({ update_check: false, edit_hotkey: 'Ctrl+Alt+E' });
+		expect(await mod.getAppPrefs()).toEqual(DEFAULT_APP_PREFS);
 	});
 
 	it('setUpdateCheck writes through and returns the saved prefs (defaults on a null reply)', async () => {
@@ -131,10 +132,7 @@ describe('app prefs (background update check opt-in)', () => {
 		expect(await mod.setUpdateCheck(true)).toEqual({ update_check: true });
 		expect(invoke).toHaveBeenLastCalledWith('set_update_check', { enabled: true });
 		invoke.mockResolvedValueOnce(null);
-		expect(await mod.setUpdateCheck(false)).toEqual({
-			update_check: false,
-			edit_hotkey: 'Ctrl+Alt+E'
-		});
+		expect(await mod.setUpdateCheck(false)).toEqual(DEFAULT_APP_PREFS);
 	});
 });
 

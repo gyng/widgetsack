@@ -5,7 +5,8 @@
 // eliminated). It takes the STUDIO role unless told otherwise and answers the boot commands with empty/canned data; the
 // goal is a clean-booting editor to exercise, not real telemetry.
 import { markWelcomed } from './widgets/canvas/firstRun';
-import { ASLEEP } from './core/awake';
+import { ASLEEP, KEEP_AWAKE_ITEM } from './core/awake';
+import { DEFAULT_APP_PREFS } from './core/updateNotice';
 import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
@@ -37,6 +38,10 @@ const MENU_BAR: MenuBarConfig = {
 };
 let menuBar = MENU_BAR;
 let awake = ASLEEP;
+let trayItems = [
+	{ id: KEEP_AWAKE_ITEM, label: 'Keep awake', icon: true, shown: true },
+	{ id: 'button:1', label: 'Movie night', icon: false, shown: true }
+];
 
 type MockOptions = {
 	layout?: string;
@@ -106,6 +111,12 @@ export function installDevMock(opts: MockOptions = {}): void {
 						mcpServers: { widgetsack: { command: 'C:/mock/widgetsack.exe', args: ['--mcp'] } }
 					}
 				};
+			case COMMANDS.listTrayItems:
+				return trayItems;
+			case COMMANDS.showTrayItem: {
+				const { id, shown } = args as { id: string; shown: boolean };
+				return (trayItems = trayItems.map((item) => (item.id === id ? { ...item, shown } : item)));
+			}
 			case COMMANDS.menubarConfig:
 				return menuBar;
 			case COMMANDS.menubarSave:
@@ -262,11 +273,14 @@ export function installDevMock(opts: MockOptions = {}): void {
 					url: 'https://github.com/gyng/widgetsack/releases',
 					update_available: false
 				};
-			case COMMANDS.getAppUpdate:
-				return null;
+			case COMMANDS.getAppUpdate: {
+				const latest = new URLSearchParams(window.location.search).get('mockUpdate');
+				const url = `https://github.com/gyng/widgetsack/releases/tag/v${latest}`;
+				return latest && { current: '0.0.0', latest, url, update_available: true };
+			}
 			case COMMANDS.getAppPrefs:
 			case COMMANDS.setUpdateCheck:
-				return { update_check: false, edit_hotkey: 'Ctrl+Alt+E' };
+				return DEFAULT_APP_PREFS;
 			case COMMANDS.getEditHotkey:
 				return { hotkey: 'Ctrl+Alt+E', active: true, error: null };
 			case COMMANDS.setEditHotkey: {

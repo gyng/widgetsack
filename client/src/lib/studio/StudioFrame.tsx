@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { COMMANDS } from '../bridge/contract';
 import { closeWindow, minimizeWindow, openDevtools, toggleMaximizeWindow } from '../overlay';
 import Select from '../widgets/Select';
-import type { SettingsTab } from '../widgets/StudioSettingsPanel';
+import type { SettingsTab } from '../widgets/canvas/settingsPages';
 import { dismissFirstRun, isFirstRun } from '../widgets/canvas/firstRun';
 import type { SectionId } from '../widgets/canvas/studioSections';
 import type { MonitorOption } from '../widgets/canvas/types';
@@ -77,7 +77,6 @@ export default function StudioFrame(props: Props) {
 						...(props.developer ? [{ label: 'Open DevTools', onSelect: () => openDevtools() }] : [])
 					]
 				}}
-				onMcp={() => openSettings('mcp')}
 				monitor={
 					<div className="st-monitor">
 						<Select

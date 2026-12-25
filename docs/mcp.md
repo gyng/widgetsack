@@ -5,7 +5,7 @@ Let your own AI agent build and set up Widgetsack: widgets, layouts, themes, sav
 ## Connect
 
 1. Open Studio.
-2. Select **MCP** in the top line. It opens **Settings → Agent connection (MCP)**.
+2. Select **MCP** at the bottom of the left column.
 3. Turn on **Enable MCP**.
 4. Select **Copy setup prompt**.
 5. Paste the prompt into your agent's chat.
@@ -84,7 +84,7 @@ The screenshot shows only Studio's canvas, never your other windows. Look at it 
 
 Browser access is off by default. Layout edits, verification, and Studio screenshots work without it.
 
-1. Open **Settings → Agent connection (MCP) → Browser access**.
+1. Open **MCP → Browser access**.
 2. Turn on **Allow browser tools**.
 3. Restart Widgetsack.
 4. Copy the **Port address** from the same section.

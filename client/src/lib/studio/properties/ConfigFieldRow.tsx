@@ -11,6 +11,7 @@ import Select, { type SelectOption } from '../../widgets/Select';
 import UsageProvidersEditor from '../../widgets/UsageProvidersEditor';
 import { Action, Field, Input, Label, Switch, TextArea } from '../kit';
 import { differs } from './dirty';
+import IconField from './IconField';
 import FormulaRow, { type Formula } from './FormulaRow';
 import ReadingsEditor from './ReadingsEditor';
 import SensorsEditor from './SensorsEditor';
@@ -129,6 +130,10 @@ export default function ConfigFieldRow({
 						monitor={textOf(widget.config.monitor)}
 						onChange={(spec) => setConfig(key, spec || undefined)}
 					/>
+				);
+			case 'icon':
+				return row(
+					<IconField label={field.label} value={text} onChange={(next) => setConfig(key, next)} />
 				);
 			case 'toggle':
 				return row(
