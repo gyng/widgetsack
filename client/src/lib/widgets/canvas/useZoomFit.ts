@@ -19,6 +19,7 @@ import {
 	type ControlContext,
 	type ControlOverrides
 } from '../../core/controls';
+import type { Stand } from '../../core/desk';
 import type { Rect } from '../../core/layout';
 import { coast, easeOut, viewBetween, type Pan } from '../../core/cameraPath';
 import { PANEL_SELECTOR } from './stageHit';
@@ -32,21 +33,26 @@ const NOTCH = 160;
 /** How long React waits for more of a pan or zoom before it renders again. */
 const COOLDOWN = 150;
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const NOWHERE = { x: 0, y: 0 };
+const NOWHERE = { x: 0, y: 0, scale: 1 };
 
 /** Where a screen stands among the others. */
 export type Screens = {
 	key: string;
-	at: { x: number; y: number };
+	at: Stand;
 	/** Around all of them. */
 	all: Rect;
 };
 
-/** The same view, seen from a point of the desk (1) or back from there (-1). */
-const shifted = (p: Pan, at: { x: number; y: number }, way: 1 | -1): Pan =>
-	at.x || at.y
-		? { ...p, panX: p.panX + way * at.x * p.zoom, panY: p.panY + way * at.y * p.zoom }
-		: p;
+/** The same view, seen from a screen on the desk and in its px (1), or back from there (-1). */
+const shifted = (p: Pan, { x, y, scale }: Stand, way: 1 | -1): Pan => {
+	if (!x && !y && scale === 1) return p;
+	const zoom = way === 1 ? p.zoom : p.zoom / scale;
+	return {
+		zoom: way === 1 ? zoom * scale : zoom,
+		panX: p.panX + way * x * zoom,
+		panY: p.panY + way * y * zoom
+	};
+};
 
 const NO_OVERRIDES = (): ControlOverrides => ({});
 
@@ -382,7 +388,9 @@ export function useZoomFit(opts: {
 			const p = (notch && goal.current) || now.current;
 			const wx = (cx - p.panX) / p.zoom;
 			const wy = (cy - p.panY) / p.zoom;
-			const next = Math.min(4, Math.max(0.05, p.zoom * wheelZoom(event.deltaY)));
+			const { scale } = sizes.current.origin;
+			const wanted = p.zoom * wheelZoom(event.deltaY);
+			const next = Math.min(4 / scale, Math.max(0.05 / scale, wanted));
 			const to = { zoom: next, panX: cx - wx * next, panY: cy - wy * next };
 			if (notch) return show(to, NOTCH);
 			stop();

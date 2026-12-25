@@ -384,7 +384,7 @@ describe('in grid mode', () => {
 describe('another monitor', () => {
 	const tv = { x: 1100, y: 0, w: 1000, h: 800 };
 	beforeEach(() => {
-		beside = [{ key: 'tv', name: 'LG TV', rect: tv, boxes: () => new Map() }];
+		beside = [{ key: 'tv', name: 'LG TV', rect: tv, scale: 1, boxes: () => new Map() }];
 		setup();
 	});
 	afterEach(() => {
@@ -408,6 +408,19 @@ describe('another monitor', () => {
 		expect(follow).toHaveBeenCalledWith('tv', ['f']);
 		expect(undos()).toBe(1);
 		expect(hook.current.over).toBeNull();
+	});
+
+	it('puts it under the pointer on a screen of another scale', () => {
+		// Its own px are twice as large here: 500 × 400 of them.
+		beside = [{ key: 'tv', name: 'LG TV', rect: tv, scale: 2, boxes: () => new Map() }];
+		setup();
+		const free: MonitorLayout = { mode: 'free', root: container('r', 'col', []), floating: [] };
+		act(() => hook.current.model.dispatch({ type: 'load', patch: { others: { tv: free } } }));
+		change('f', { x: 1300, y: 280, w: 100, h: 40 }, there);
+		expect(hook.current.area).toEqual({ x: 1300, y: 280, w: 200, h: 80 });
+		commit();
+		const [moved] = hook.current.model.state.others!.tv.floating;
+		expect((moved.unit as { rect: unknown }).rect).toEqual({ x: 100, y: 140, w: 100, h: 40 });
 	});
 
 	it('takes a selection together, and none of it when that is cancelled', () => {

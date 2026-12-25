@@ -20,26 +20,30 @@ describe('arrangeScreens', () => {
 				screen('above', 0, -1080, 1920, 1080)
 			)
 		).toEqual({
-			main: { x: 0, y: 0 },
-			right: { x: 1968, y: 0 },
-			left: { x: -1328, y: 100 },
-			below: { x: 200, y: 1300 },
-			above: { x: 0, y: -1300 }
+			main: { x: 0, y: 0, scale: 1 },
+			right: { x: 1968, y: 0, scale: 1 },
+			left: { x: -1328, y: 100, scale: 1 },
+			below: { x: 200, y: 1317, scale: 1 },
+			above: { x: 0, y: -1317, scale: 1 }
 		});
 		expect(place()).toEqual({});
 	});
 
-	it('goes by the size of a layout where that is not the size on the desk', () => {
-		// The second is twice as dense: in layout px it is half as wide, and still right beside.
-		const at = place(screen('main', 0, 0, 1920, 1080), screen('fine', 1920, 540, 3840, 2160, 2));
-		expect(at.fine).toEqual({ x: 1968, y: 540 });
-		const shifted = place(
-			screen('fine', 0, 0, 3840, 2160, 2),
-			screen('tall', -1080, 1080, 1080, 1920)
+	it('keeps the sizes of the desk, whatever the scale of a screen is', () => {
+		// A 4K screen at 150% with a smaller one centred above it, and a low one below.
+		const at = place(
+			screen('main', 0, 0, 3840, 2160, 1.5),
+			screen('above', 652, -1440, 2560, 1440),
+			screen('below', 652, 2160, 2560, 720)
 		);
-		expect(shifted.tall).toEqual({ x: -1128, y: 540 });
-		const up = place(screen('main', 0, 0, 1920, 1080), screen('fine', 1920, -1080, 3840, 2160, 2));
-		expect(up.fine).toEqual({ x: 1968, y: -540 });
+		expect(at.main).toEqual({ x: 0, y: 0, scale: 1.5 });
+		expect(at.above).toEqual({ x: 652, y: -1786, scale: 1 });
+		expect(at.below).toEqual({ x: 652, y: 2506, scale: 1 });
+		// On a Mac the desk is in layout px already.
+		const mac = arrangeScreens([
+			{ key: 'm', w: 1512, h: 982, desk: { x: 0, y: 0, w: 1512, h: 982 } }
+		]);
+		expect(mac.get('m')).toEqual({ x: 0, y: 0, scale: 1 });
 	});
 
 	it('never puts one over another', () => {
@@ -51,7 +55,7 @@ describe('arrangeScreens', () => {
 			screen('under', 0, 2160, 3840, 1080)
 		];
 		const at = arrangeScreens(screens);
-		const boxes = screens.map((s) => ({ ...at.get(s.key)!, w: s.w, h: s.h }));
+		const boxes = screens.map((s) => ({ ...at.get(s.key)!, w: s.desk.w, h: s.desk.h }));
 		for (const [i, p] of boxes.entries())
 			for (const q of boxes.slice(i + 1))
 				expect(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y).toBe(
@@ -98,7 +102,7 @@ describe('arrangeScreens', () => {
 				]
 			]) {
 				const at = arrangeScreens(screens);
-				const boxes = screens.map((s) => ({ ...at.get(s.key)!, w: s.w, h: s.h }));
+				const boxes = screens.map((s) => ({ ...at.get(s.key)!, w: s.desk.w, h: s.desk.h }));
 				for (const [i, p] of boxes.entries())
 					for (const q of boxes.slice(i + 1))
 						expect(

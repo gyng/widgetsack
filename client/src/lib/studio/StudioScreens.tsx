@@ -18,8 +18,10 @@ import MonitorPicker from './MonitorPicker';
 export type OtherScreen = {
 	key: string;
 	name: string;
-	/** Its box, seen from the corner of the open screen. */
+	/** Its box, seen from the corner of the open screen and in the px of that. */
 	rect: Rect;
+	/** How large its own px are there. */
+	scale: number;
 	monitor: MonitorLayout;
 	theme: string;
 };
@@ -129,14 +131,29 @@ export default memo(function StudioScreens({
 	return (
 		<>
 			<div className="screens" inert>
-				{others.map(({ key, rect, monitor, theme }) => (
+				{others.map(({ key, rect: { x, y, w, h }, scale, monitor, theme }) => (
 					<div
 						key={key}
 						className="screen"
 						data-screen={key}
-						style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+						style={
+							{
+								left: x,
+								top: y,
+								width: w / scale,
+								height: h / scale,
+								'--scale': scale
+							} as React.CSSProperties
+						}
 					>
-						<Picture {...shared} id={key} monitor={monitor} w={rect.w} h={rect.h} name={theme} />
+						<Picture
+							{...shared}
+							id={key}
+							monitor={monitor}
+							w={w / scale}
+							h={h / scale}
+							name={theme}
+						/>
 					</div>
 				))}
 			</div>

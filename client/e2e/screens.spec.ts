@@ -11,7 +11,8 @@ const LAYOUT = {
 	themeLock: false,
 	monitors: {
 		default: { root, floating: [text('one', 200, 200)] },
-		'Mock-side': { root, floating: [text('two', 900, 600)], theme: 'builtin:synthwave' }
+		'Mock-side': { root, floating: [text('two', 900, 600)], theme: 'builtin:synthwave' },
+		'Mock-laptop': { mode: 'free', root, floating: [] }
 	}
 };
 async function open(page: Page, monitors = 2) {
@@ -69,6 +70,39 @@ test('shows every screen, and opens the one that is clicked or chosen', async ({
 	await picker(page).click();
 	await page.getByRole('option', { name: /primary/ }).click();
 	await expect(inOpen(page, 'one')).toBeVisible();
+});
+
+test('shows a scaled screen as large as it is on the desk', async ({ page }) => {
+	await open(page, 3);
+	await button(page, 'All screens').click();
+	await settled(page);
+	// 1920 px at 100%, and below it 2560 px at 200%, 200 px further to the right.
+	const laptop = button(page, 'Edit Mock-laptop');
+	const [a, b] = [await lit(page), (await laptop.boundingBox())!];
+	const px = a.width / 1920;
+	expect(b.width / px).toBeCloseTo(2560, -1);
+	expect(b.height / px).toBeCloseTo(1600, -1);
+	expect((b.x - a.x) / px).toBeCloseTo(200, -1);
+	const drawn = (await page.locator('[data-screen="Mock-laptop"] .world').boundingBox())!;
+	expect(drawn.width).toBeCloseTo(b.width, 0);
+
+	// What is dropped there lands under the pointer, and nothing jumps when that screen opens.
+	const from = (await inOpen(page, 'one').boundingBox())!;
+	const grip = { x: from.width / 2, y: from.height / 2 };
+	await page.mouse.move(from.x + grip.x, from.y + grip.y);
+	await page.mouse.down();
+	const to = { x: b.x + b.width / 3, y: b.y + b.height / 2 };
+	await page.mouse.move(to.x, to.y, { steps: 8 });
+	await expect(laptop).toHaveAttribute('data-over', 'true');
+	await page.mouse.up();
+	await expect(picker(page)).toContainText('Mock-laptop');
+	await settled(page);
+	const now = await lit(page);
+	expect(now.x).toBeCloseTo(b.x, 0);
+	expect(now.width).toBeCloseTo(b.width, 0);
+	const landed = (await inOpen(page, 'one').boundingBox())!;
+	expect(Math.abs(landed.x + grip.x - to.x)).toBeLessThan(3);
+	expect(Math.abs(landed.y + grip.y - to.y)).toBeLessThan(3);
 });
 
 test('drags a widget to another screen, as one step to undo', async ({ page }) => {

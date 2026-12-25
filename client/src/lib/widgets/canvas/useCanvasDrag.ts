@@ -75,8 +75,10 @@ export type DragHint = { x: number; y: number; text: string; keys: DropPlan['key
 export type Beside = {
 	key: string;
 	name: string;
-	/** Its box, seen from the corner of the open one. */
+	/** Its box, seen from the corner of the open one and in the px of that. */
 	rect: Rect;
+	/** How large its own px are there. */
+	scale: number;
 	boxes: () => Solved;
 };
 type Feedback = {
@@ -318,11 +320,15 @@ export function useCanvasDrag({
 	/** Show where these land on another monitor. False when nothing can go there. */
 	const cross = useCallback(
 		(to: Beside, going: { id: string; rect: Rect }[], at: { x: number; y: number }): boolean => {
+			const { scale } = to;
 			const { x, y, w, h } = to.rect;
 			const sent = sendToMonitor(
 				stateRef.current,
-				going.map(({ id, rect }) => ({ id, rect: { ...rect, x: rect.x - x, y: rect.y - y } })),
-				{ key: to.key, area: { x: 0, y: 0, w, h }, boxes: to.boxes() }
+				going.map(({ id, rect }) => ({
+					id,
+					rect: { ...rect, x: (rect.x - x) / scale, y: (rect.y - y) / scale }
+				})),
+				{ key: to.key, area: { x: 0, y: 0, w: w / scale, h: h / scale }, boxes: to.boxes() }
 			);
 			if (!sent) return false;
 			part(HERE);
@@ -332,7 +338,12 @@ export function useCanvasDrag({
 			const { area } = sent;
 			setFeedback({
 				...NOTHING,
-				area: area && { ...area, x: area.x + x, y: area.y + y },
+				area: area && {
+					x: area.x * scale + x,
+					y: area.y * scale + y,
+					w: area.w * scale,
+					h: area.h * scale
+				},
 				over: to.key,
 				hint: { ...toCanvas(at.x, at.y), text: `Moves to ${to.name}`, keys: [] }
 			});

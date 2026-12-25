@@ -230,7 +230,9 @@ export default function Studio() {
 	const several = monitors.length > 1 && !!here && !designing;
 	const screens = useMemo(() => {
 		if (!several) return undefined;
-		const all = boundingBox(monitors.map(({ key, w, h }) => ({ ...desk.get(key)!, w, h })))!;
+		const all = boundingBox(
+			monitors.map(({ key, desk: { w, h } }) => ({ ...desk.get(key)!, w, h }))
+		)!;
 		return { key: monitorKey, at: here, all };
 	}, [several, monitors, desk, monitorKey, here]);
 	const others = useMemo((): OtherScreen[] => {
@@ -239,11 +241,18 @@ export default function Studio() {
 			.filter((m) => m.key !== monitorKey)
 			.map((m) => {
 				const at = desk.get(m.key)!;
+				const scale = at.scale / here.scale;
 				const layout = state.others?.[m.key] ?? BARE;
 				return {
 					key: m.key,
 					name: screenName(m, monitors),
-					rect: { x: at.x - here.x, y: at.y - here.y, w: m.w, h: m.h },
+					rect: {
+						x: (at.x - here.x) / here.scale,
+						y: (at.y - here.y) / here.scale,
+						w: m.w * scale,
+						h: m.h * scale
+					},
+					scale,
 					monitor: layout,
 					theme: state.themeLock ? selectedTheme : (layout.theme ?? state.globalTheme ?? '')
 				};
@@ -262,10 +271,11 @@ export default function Studio() {
 	const [boxes] = useState(() => new Map<string, Solved>());
 	const beside = useMemo(
 		() =>
-			others.map(({ key, name, rect }) => ({
+			others.map(({ key, name, rect, scale }) => ({
 				key,
 				name,
 				rect,
+				scale,
 				boxes: () => boxes.get(key) ?? new Map()
 			})),
 		[others, boxes]

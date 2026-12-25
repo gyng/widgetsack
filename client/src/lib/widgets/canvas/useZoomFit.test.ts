@@ -371,8 +371,8 @@ describe('on the way', () => {
 			for (const run of due) run(time);
 		});
 	const all = { x: 0, y: 0, w: 2100, h: 500 };
-	const first = { key: 'a', at: { x: 0, y: 0 }, all };
-	const second = { key: 'b', at: { x: 1100, y: 0 }, all };
+	const first = { key: 'a', at: { x: 0, y: 0, scale: 1 }, all };
+	const second = { key: 'b', at: { x: 1100, y: 0, scale: 1 }, all };
 	const setup = (over: Partial<Opts> = {}) => {
 		const opts = baseOpts({ screens: first, ...over });
 		const view = renderHook((o: Opts) => useZoomFit(o), { initialProps: opts });
@@ -467,6 +467,21 @@ describe('on the way', () => {
 		rerender({ ...opts, screens: first, myMonitor: 'm1' });
 		expect(frames.size).toBe(0);
 		expect(result.current.panX).toBeCloseTo(20);
+	});
+
+	it('shows a scaled screen in its own px, and holds still when it is opened', () => {
+		const { result, rerender, opts } = setup();
+		act(() => result.current.fitAll());
+		const { panX, panY, zoom } = result.current;
+		const dense = { key: 'b', at: { x: 1100, y: 40, scale: 2 }, all };
+		const size = { w: 500, h: 250 };
+		rerender({ ...opts, screens: dense, myMonitor: 'm2', monSize: size });
+		expect(frames.size).toBe(0);
+		expect(result.current.zoom).toBeCloseTo(zoom * 2);
+		expect(result.current.panX).toBeCloseTo(panX + 1100 * zoom);
+		expect(result.current.panY).toBeCloseTo(panY + 40 * zoom);
+		act(() => result.current.setPan({ panX: 7, panY: 8, zoom: 0.5 }));
+		expect(place(result.current.now())).toEqual({ panX: 7, panY: 8, zoom: 0.5 });
 	});
 
 	it('shows them all again when the stage changes', () => {

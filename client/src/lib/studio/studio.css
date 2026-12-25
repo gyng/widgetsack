@@ -1212,7 +1212,9 @@
 .canvas .screen {
 	position: absolute;
 	overflow: hidden;
-	border-radius: calc(8px / var(--zoom, 1));
+	border-radius: calc(8px / var(--zoom, 1) / var(--scale, 1));
+	transform: scale(var(--scale, 1));
+	transform-origin: 0 0;
 }
 .canvas .screen .world.scaled {
 	position: absolute;
