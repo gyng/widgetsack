@@ -906,14 +906,54 @@
 	z-index: 4;
 	display: grid;
 	place-content: center;
-	justify-items: center;
-	gap: 12px;
-	padding: 24px;
+	container-type: size;
 	text-align: center;
 	pointer-events: none;
 }
-.canvas .stage-empty > button {
+.empty-body {
+	display: grid;
+	justify-items: center;
+	width: 280px;
+}
+.canvas .empty-body > .st-mute {
+	margin-top: 4px;
+}
+.canvas .empty-body > button {
+	margin-top: 20px;
+}
+.canvas .empty-body > :is(button, label) {
 	pointer-events: auto;
+}
+.empty-or {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	margin: 20px 0 16px;
+	color: var(--st-mute);
+}
+.empty-or::before,
+.empty-or::after {
+	content: '';
+	flex: 1;
+	height: 1px;
+	background: var(--st-edge);
+}
+.empty-mcp {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+/* A wide, low screen: only the title and the two ways to start. */
+@container (max-height: 250px) {
+	.canvas .empty-body > :is(.st-mute, .empty-or) {
+		display: none;
+	}
+	.canvas .empty-body > :is(button, label) {
+		margin-top: 12px;
+	}
 }
 
 /* A notice over the bottom right that waits to be answered. */

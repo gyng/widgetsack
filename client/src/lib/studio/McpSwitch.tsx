@@ -4,8 +4,13 @@ import { useStore } from '../../stores/createStore';
 import { loadMcp, mcpStore, setMcp } from '../mcpState';
 import { Switch } from './kit';
 
-/** `onFail`: the change didn't work, and the MCP page says why. */
-export default function McpSwitch({ onFail }: { onFail: () => void }) {
+type Props = {
+	/** The change didn't work, and the MCP page says why. */
+	onFail: () => void;
+	label?: string;
+};
+
+export default function McpSwitch({ onFail, label = 'Let agents connect' }: Props) {
 	const status = useStore(mcpStore);
 	const [busy, setBusy] = useState(false);
 	useEffect(() => void loadMcp(), []);
@@ -16,11 +21,26 @@ export default function McpSwitch({ onFail }: { onFail: () => void }) {
 	};
 	return (
 		<Switch
-			aria-label="Let agents connect"
-			title="Let agents connect"
+			aria-label={label}
+			title={label}
 			checked={status?.enabled ?? false}
 			disabled={busy || !status}
 			onChange={(event) => void change(event.target.checked)}
 		/>
+	);
+}
+
+const INVITE = 'Let your AI agent build it with MCP';
+
+/** The other way to fill an empty screen. */
+export function McpInvite({ onFail }: { onFail: () => void }) {
+	return (
+		<>
+			<span className="empty-or">or</span>
+			<label className="empty-mcp">
+				{INVITE}
+				<McpSwitch onFail={onFail} label={INVITE} />
+			</label>
+		</>
 	);
 }

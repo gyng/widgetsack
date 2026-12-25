@@ -70,6 +70,7 @@ import { useStageLook } from '../widgets/stage/useStageLook';
 import { TelemetryHubContext } from '../widgets/telemetryContext';
 import { useWindowDiagnostics } from '../widgets/useWindowDiagnostics';
 import { Action } from './kit';
+import { McpInvite } from './McpSwitch';
 import LeftColumn from './LeftColumn';
 import StudioDialogs from './StudioDialogs';
 import StudioFrame from './StudioFrame';
@@ -641,11 +642,14 @@ export default function Studio() {
 						style={several ? ({ '--w': w, '--h': h } as CSSProperties) : undefined}
 						hidden={several && w * zoom < 360}
 					>
-						<h2 className="st-title">Nothing here yet</h2>
-						<p className="st-mute">Add a widget, drag it into place, then save.</p>
-						<Action tone="primary" onClick={openCatalog}>
-							Add a widget
-						</Action>
+						<div className="empty-body">
+							<h2 className="st-title">Nothing here yet</h2>
+							<p className="st-mute">Add a widget, then drag it into place.</p>
+							<Action tone="primary" onClick={openCatalog}>
+								Add a widget
+							</Action>
+							<McpInvite onFail={() => navigate('mcp')} />
+						</div>
 					</div>
 				)}
 				{marquee && (

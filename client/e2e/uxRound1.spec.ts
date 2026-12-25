@@ -103,6 +103,10 @@ test('empty stage shows the "Nothing here yet" card', async ({ page }) => {
 	const card = page.locator('.stage-empty');
 	await expect(card).toBeVisible();
 	await expect(card).toContainText('Nothing here yet');
+	// The other way to fill it: an agent.
+	const agent = card.getByRole('checkbox', { name: /Let your AI agent build it/ });
+	await agent.click();
+	await expect(agent).toBeChecked();
 	// The card's button opens the catalog on its search field; adding a widget clears the card.
 	await card.getByRole('button', { name: /Add a widget/ }).click();
 	await expect(page.getByLabel('Filter the add palette')).toBeFocused();
