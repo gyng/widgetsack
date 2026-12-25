@@ -28,6 +28,8 @@ export type CanvasPointerDeps = {
 	/** The canvas was let go while it moved this fast, in px/s. */
 	fling?: (vx: number, vy: number) => void;
 	canvasRef: React.RefObject<HTMLDivElement | null>;
+	/** The monitor, in world px. A plain drag that starts outside it pans instead of selecting. */
+	stageSize?: () => { w: number; h: number };
 	renderables: () => Renderable[]; // read latest
 	selectedIds: () => string[]; // read latest
 	// Set the full marquee selection (ids) + the primary. The reducer's setSelectedIds is
@@ -67,6 +69,8 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 	const marqueeStart = useRef<{ x: number; y: number } | null>(null);
 	const marqueeAdditive = useRef(false);
 	const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+	/** Pressed outside the monitor, and not moved yet: let go now, it is a click. */
+	const mayClick = useRef(false);
 	const speed = useRef({ x: 0, y: 0, vx: 0, vy: 0, at: 0 });
 	// The live marquee rect, tracked in a ref (written by the mousedown/mousemove handlers alongside
 	// setMarquee) so onMarqueeUp reads the final rect without touching the ref during render.
@@ -97,6 +101,11 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 		(event: MouseEvent) => {
 			const ps = panStart.current;
 			if (!ps) return;
+			if (mayClick.current) {
+				if (Math.hypot(event.clientX - ps.x, event.clientY - ps.y) < 3) return;
+				mayClick.current = false;
+				setPanning(true);
+			}
 			const last = speed.current;
 			const ms = Math.max(1, event.timeStamp - last.at);
 			const blend = (was: number, d: number) => was + ((d / ms) * 1000 - was) * 0.5;
@@ -123,6 +132,11 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 			window.removeEventListener('mousemove', onPanMove);
 			window.removeEventListener('mouseup', onPanUp);
 			panStart.current = null;
+			if (mayClick.current) {
+				mayClick.current = false;
+				deps.clearSelection();
+				return;
+			}
 			setPanning(false);
 			// Held still before it was let go: it stays.
 			const { vx, vy, at } = speed.current;
@@ -131,11 +145,12 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 		[deps, onPanMove]
 	);
 	const startPan = useCallback(
-		(event: React.MouseEvent) => {
+		(event: React.MouseEvent, orClick = false) => {
 			const p = deps.pan();
+			mayClick.current = orClick;
 			panStart.current = { x: event.clientX, y: event.clientY, panX: p.panX, panY: p.panY };
 			speed.current = { x: event.clientX, y: event.clientY, vx: 0, vy: 0, at: event.timeStamp };
-			setPanning(true);
+			if (!orClick) setPanning(true);
 			window.addEventListener('mousemove', onPanMove);
 			window.addEventListener('mouseup', onPanUp);
 		},
@@ -226,6 +241,12 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 				if (!onCanvas) return; // marquee only rubber-bands on the empty canvas/world
 				const additive = hit.id === 'studio.marqueeAdd';
 				const p = toCanvas(event.clientX, event.clientY);
+				const size = additive ? undefined : deps.stageSize?.();
+				const at = canvasToWorld(p.x, p.y);
+				if (size && (at.x < 0 || at.y < 0 || at.x > size.w || at.y > size.h)) {
+					startPan(event, true);
+					return;
+				}
 				marqueeStart.current = p;
 				const rect: Rect = { x: p.x, y: p.y, w: 0, h: 0 };
 				marqueeCurrent.current = rect; // seed the ref so a click (no move) reads {w:0,h:0}
@@ -236,7 +257,7 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 				window.addEventListener('mouseup', onMarqueeUp);
 			}
 		},
-		[deps, startPan, toCanvas, onMarqueeMove, onMarqueeUp]
+		[deps, startPan, toCanvas, canvasToWorld, onMarqueeMove, onMarqueeUp]
 	);
 
 	return { marquee, panning, onCanvasMouseDown };

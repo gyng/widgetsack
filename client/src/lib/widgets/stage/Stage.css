@@ -28,7 +28,8 @@
 .canvas.studio {
 	--bar-h: 56px;
 	--bar-b: 56px;
-	--rail-l: 264px;
+	--list-l: 264px;
+	--rail-l: var(--list-l);
 	--rail-r: 336px;
 	top: var(--bar-h);
 	right: var(--rail-r);
@@ -296,25 +297,63 @@
 	overflow: visible;
 	pointer-events: none;
 	fill: none;
-	stroke: rgba(var(--ui-accent-rgb), 0.1);
+	stroke: rgba(var(--ui-accent-rgb), 0.25);
 	stroke-width: 1px;
 	transition: stroke var(--motion, 150ms) var(--ease-out, ease-out);
 }
 .canvas .cell-grid[data-busy] {
-	stroke: rgba(var(--ui-accent-rgb), 0.22);
+	stroke: rgba(var(--ui-accent-rgb), 0.5);
 }
-/* The cells around where it goes shine a little too. */
+/* The pluses around where it goes glow. */
 .canvas .cell-grid.near {
-	fill: rgba(var(--ui-accent-rgb), 0.08);
-	stroke: rgba(var(--ui-accent-rgb), 0.7);
+	stroke: rgb(var(--ui-accent-rgb));
+	stroke-width: 2px;
 	mask-image: radial-gradient(circle at var(--near-x) var(--near-y), #000, transparent var(--near));
 	animation: dropzone-in 200ms var(--ease-out, ease-out);
+}
+.canvas .cell-grid:is(.near, .ripple) path {
+	filter: drop-shadow(0 0 calc(var(--glow) / 3) rgb(var(--ui-accent-rgb)))
+		drop-shadow(0 0 var(--glow) rgb(var(--ui-accent-rgb)));
+}
+/* From where something landed, a ring of light runs outward over the pluses. */
+@property --ring {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+.canvas .cell-grid.ripple {
+	stroke: rgb(var(--ui-accent-rgb));
+	stroke-width: 2px;
+	opacity: 0;
+	mask-image: radial-gradient(
+		circle at var(--near-x) var(--near-y),
+		transparent calc(var(--ring) - 200px),
+		#000 var(--ring),
+		transparent calc(var(--ring) + 60px)
+	);
+	animation: cell-ripple 900ms linear;
+}
+@keyframes cell-ripple {
+	from {
+		--ring: 0px;
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.8;
+	}
+	to {
+		--ring: calc(var(--near) * 2.5);
+		opacity: 0;
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.canvas .dropzone,
 	.canvas .cell-grid {
 		animation: none;
 		transition: none;
+	}
+	.canvas .cell-grid.ripple {
+		display: none;
 	}
 }
 

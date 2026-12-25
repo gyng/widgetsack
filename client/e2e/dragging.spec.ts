@@ -205,7 +205,10 @@ test('grid mode: widgets keep to cells, swap, resize by cells, and can go free a
 	await test.step('swap', async () => {
 		await drag(await middle(gauges.nth(0)), await middle(gauges.nth(1)));
 		await expect(hint(page)).toHaveText(/^Swaps with/);
+		await expect(page.locator('.cell-grid.near')).toBeAttached();
 		await page.mouse.up();
+		await expect(page.locator('.cell-grid.ripple')).toBeAttached();
+		await expect(page.locator('.cell-grid.ripple')).toHaveCount(0);
 		await expect.poll(() => place(0)).toBe(second);
 		await expect.poll(() => place(1)).toBe(first);
 	});
@@ -228,4 +231,28 @@ test('grid mode: widgets keep to cells, swap, resize by cells, and can go free a
 		await expect(page.locator('.cell-grid')).toBeHidden();
 		await expect.poll(() => place(0)).toBe(before);
 	});
+});
+
+test('dragging outside the monitor moves the view, and keeps what is selected', async ({
+	page
+}) => {
+	await gotoStudio(page);
+	await addWidget(page, 'Gauge');
+	const chosen = page.locator('.world .widget.selected');
+	await expect(chosen).toHaveCount(1);
+	const canvas = (await page.locator('.canvas.studio').boundingBox())!;
+	const frame = page.locator('.monitor-frame');
+	const before = (await frame.boundingBox())!;
+	const from = { x: canvas.x + canvas.width / 2, y: canvas.y + 30 };
+	expect(from.y).toBeLessThan(before.y);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(from.x + 60, from.y + 40, { steps: 5 });
+	await expect(page.locator('.marquee')).toHaveCount(0);
+	await expect.poll(async () => Math.round((await frame.boundingBox())!.x - before.x)).toBe(60);
+	await page.waitForTimeout(100); // held still, so it isn't thrown
+	await page.mouse.up();
+	await expect(chosen).toHaveCount(1);
+	await page.mouse.click(from.x, from.y);
+	await expect(chosen).toHaveCount(0);
 });

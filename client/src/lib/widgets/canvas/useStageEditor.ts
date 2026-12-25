@@ -291,6 +291,7 @@ export function useStageEditor(options: Options) {
 		setPan: camera.setPan,
 		fling: camera.fling,
 		canvasRef: surfaceRef,
+		stageSize: studio ? () => options.size : undefined,
 		renderables: () => live.current.renderables,
 		selectedIds: () => selectedIdsRef.current,
 		setSelection,

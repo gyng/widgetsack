@@ -148,6 +148,51 @@ describe('useCanvasPointer registry-driven gestures', () => {
 		expect(clearSelection).toHaveBeenCalled();
 	});
 
+	describe('outside the monitor', () => {
+		const outside = { ...deps, stageSize: () => ({ w: 100, h: 100 }) };
+		const press = (over: Over) => {
+			const { result } = renderHook(() => useCanvasPointer(outside));
+			act(() => result.current.onCanvasMouseDown(ev(over)));
+			return result;
+		};
+		const move = (clientX: number, clientY: number) =>
+			act(() => window.dispatchEvent(new MouseEvent('mousemove', { clientX, clientY })));
+
+		it.each([
+			[-20, 50],
+			[50, -20],
+			[150, 50],
+			[50, 150]
+		])('a drag from %i, %i pans, and keeps the selection', (clientX, clientY) => {
+			const result = press({ clientX, clientY });
+			expect(result.current.marquee).toBeNull();
+			move(clientX + 30, clientY + 5);
+			expect(result.current.panning).toBe(true);
+			expect(setPan.mock.lastCall![0]({ panX: 0, panY: 0, zoom: 1 })).toMatchObject({
+				panX: 30,
+				panY: 5
+			});
+			release();
+			expect(result.current.panning).toBe(false);
+			expect(clearSelection).not.toHaveBeenCalled();
+		});
+
+		it('a click there clears the selection and moves nothing', () => {
+			const result = press({ clientX: 150 });
+			move(151, 10);
+			expect(result.current.panning).toBe(false);
+			release();
+			expect(setPan).not.toHaveBeenCalled();
+			expect(clearSelection).toHaveBeenCalledOnce();
+		});
+
+		it('still selects an area from inside it, or with Shift', () => {
+			expect(press({}).current.marquee).not.toBeNull();
+			release();
+			expect(press({ clientX: 150, shiftKey: true }).current.marquee).not.toBeNull();
+		});
+	});
+
 	it('left-drag that did not land on the canvas does nothing', () => {
 		const { result } = renderHook(() => useCanvasPointer(deps));
 		act(() => result.current.onCanvasMouseDown(ev({ button: 0, target: widgetEl })));
