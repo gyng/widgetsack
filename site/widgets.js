@@ -19,17 +19,25 @@ $('system').innerHTML = rows
 	.join('');
 // Text that is glitching: where its letters are, and how to put the text back.
 const glitching = new Map();
-/** Glitch the words, bars and pictures in an element, as the app's title does. */
-function glitch(element) {
-	if (still || glitching.has(element)) return;
+/** Glitch the words, bars and pictures in an element, as the app's title does. With `change`, they go through it from
+ * how they look now to how `change` makes them look, in a wave from top to bottom. */
+function glitch(element, change) {
+	if (still || glitching.has(element)) return change?.();
+	const { top, height } = element.getBoundingClientRect();
 	const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 	const texts = [];
 	while (walker.nextNode()) if (walker.currentNode.data.trim()) texts.push(walker.currentNode);
-	const undo = texts.map((text) => {
+	const places = texts.map((text) => {
+		const range = document.createRange();
+		range.selectNode(text);
+		return { was: getComputedStyle(text.parentElement).fontFamily, down: (range.getBoundingClientRect().top - top) / height };
+	});
+	const undo = texts.map((text, i) => {
 		const letters = [...text.data].map((letter) => {
 			const l = document.createElement('x-l');
 			l.textContent = l.dataset.l = letter;
-			l.style.setProperty('--start', `${Math.round(Math.random() * 380)}ms`);
+			l.style.setProperty('--start', `${Math.round(change ? places[i].down * 420 + Math.random() * 180 : Math.random() * 380)}ms`);
+			l.style.setProperty('--was', places[i].was);
 			l.style.setProperty('--speed', `${Math.round(420 + Math.random() * 360)}ms`);
 			return l;
 		});
@@ -40,12 +48,14 @@ function glitch(element) {
 		};
 	});
 	element.classList.add('glitch');
+	element.classList.toggle('swap', !!change);
+	change?.();
 	glitching.set(element, undo);
 	setTimeout(() => {
 		for (const back of undo) back();
-		element.classList.remove('glitch');
+		element.classList.remove('glitch', 'swap');
 		glitching.delete(element);
-	}, 1200);
+	}, 1420);
 }
 
 const LENGTH = 228;
@@ -76,10 +86,9 @@ const side = document.querySelector('.side');
 const looks = [...document.querySelectorAll('[data-look]:is(button)')];
 const wear = (look) => {
 	if (look === document.body.dataset.look) return;
-	document.body.dataset.look = look;
 	for (const button of looks) button.setAttribute('aria-pressed', button.dataset.look === look);
 	slide();
-	glitch(side);
+	glitch(side, () => (document.body.dataset.look = look));
 };
 /** Move the highlight to the look being worn. */
 const slide = () => {
@@ -98,13 +107,14 @@ const timer = setInterval(() => {
 	if (still || document.hidden || document.querySelector('.held')) return;
 	const now = looks.findIndex((button) => button.dataset.look === document.body.dataset.look);
 	wear(looks[(now + 1) % looks.length].dataset.look);
-}, 6000);
+}, 8000);
 
 const title = document.querySelector('h1');
 title.addEventListener('pointerenter', () => glitch(title));
 document.fonts.ready.then(() => {
 	slide();
-	[title, side].forEach(glitch);
+	glitch(title);
+	glitch(side);
 });
 
 // The sky and the widgets shift a little with the mouse, which gives them depth.

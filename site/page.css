@@ -8,22 +8,35 @@ body {
 	font: 400 14px/1.5 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden;
 	display: grid; gap: 40px clamp(32px, 6vw, 96px); grid-template: 'main side' 1fr 'looks foot' auto / minmax(0, 1fr) 272px;
 }
-body::before, body::after { content: ''; position: fixed; inset: 0; }
-body::before { inset: -16px; will-change: translate; translate: calc(var(--mx, 0) * -14px) calc(var(--my, 0) * -10px); z-index: -3; background: var(--tint, linear-gradient(#0000, #0000)), url(wallpaper.svg) center / cover; background-blend-mode: color; filter: var(--sky, none); transition: filter .8s; }
+/* One sky per look, stacked. The others lie clear over the first and fade in, which costs no repainting. */
+.sky { position: fixed; inset: -16px; z-index: -3; translate: calc(var(--mx, 0) * -14px) calc(var(--my, 0) * -10px); will-change: translate; }
+.sky i { position: absolute; inset: 0; background: var(--tint, linear-gradient(#0000, #0000)), url(wallpaper.svg) center / cover; background-blend-mode: color; }
+.sky i + i { opacity: 0; visibility: hidden; transition: opacity 1s ease-in-out, visibility 1s; }
+.sky .scope { filter: brightness(.42) saturate(.7); }
+.sky .synth { --tint: linear-gradient(#43207a, #7a2a8f 35%, #ff4f8f 60%, #4a2a8a 75%, #2a1a5a); }
+.sky .amber { --tint: linear-gradient(#5a4326, #a8702c 50%, #6b4c22); filter: brightness(.85); }
+[data-look='vectorscope'] .scope, [data-look='synthwave'] .synth, [data-look='amber'] .amber { opacity: 1; visibility: visible; }
 /* Darker behind the words, so they stay readable where the sky is bright. */
-body::after { z-index: -2; background: linear-gradient(90deg, #081016b0, #08101690 35%, #08101640 65%, #08101699 90%); }
+body::after { content: ''; position: fixed; inset: 0; z-index: -2; background: linear-gradient(90deg, #081016b0, #08101690 35%, #08101640 65%, #08101699 90%); }
 
 /* The app's own themes (client/src/lib/core/builtinThemes.ts). Only the widgets and the sky change. */
+@property --fg { syntax: '<color>'; inherits: true; initial-value: #ededed; }
+@property --label { syntax: '<color>'; inherits: true; initial-value: #ffffffb0; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #ededed; }
+@property --track { syntax: '<color>'; inherits: true; initial-value: #ffffff40; }
+body { transition: --fg .9s, --label .9s, --accent .9s, --track .9s; }
 body { --fg: #ededed; --label: #ffffffb0; --accent: #ededed; --track: #ffffff40; --big: Geist, sans-serif; --small: Geist, system-ui, sans-serif; }
 [data-look='pixel'] { --big: Pixel, monospace; --small: Pixel, monospace; }
-[data-look='vectorscope'] { --fg: #e9ebe0; --label: #a9b8b0; --accent: #8df5dc; --track: #6fa89b73; --big: Pixel, monospace; --sky: brightness(.42) saturate(.7); --glow: drop-shadow(0 0 4px #8df5dcb0); }
-[data-look='synthwave'] { --fg: #ffe5ff; --label: #06f0c2; --accent: #ff2e97; --track: #ffffff2e; --big: Bahnschrift, 'Arial Narrow', Geist, sans-serif; --small: Bahnschrift, 'Arial Narrow', Geist, sans-serif; --tint: linear-gradient(#43207a, #7a2a8f 35%, #ff4f8f 60%, #4a2a8a 75%, #2a1a5a); }
-[data-look='amber'] { --fg: #ffe9c8; --label: #ffd27f; --accent: #ffb000; --track: #ffffff2e; --big: Bahnschrift, 'Arial Narrow', Geist, sans-serif; --small: Bahnschrift, 'Arial Narrow', Geist, sans-serif; --tint: linear-gradient(#5a4326, #a8702c 50%, #6b4c22); --sky: brightness(.85); }
+[data-look='vectorscope'] { --fg: #e9ebe0; --label: #a9b8b0; --accent: #8df5dc; --track: #6fa89b73; --big: Pixel, monospace; --glow: drop-shadow(0 0 4px #8df5dcb0); }
+[data-look='synthwave'] { --fg: #ffe5ff; --label: #06f0c2; --accent: #ff2e97; --track: #ffffff2e; --big: Bahnschrift, 'Arial Narrow', Geist, sans-serif; --small: Bahnschrift, 'Arial Narrow', Geist, sans-serif; }
+[data-look='amber'] { --fg: #ffe9c8; --label: #ffd27f; --accent: #ffb000; --track: #ffffff2e; --big: Bahnschrift, 'Arial Narrow', Geist, sans-serif; --small: Bahnschrift, 'Arial Narrow', Geist, sans-serif; }
 [data-look='glass'] { --fg: #fff; --label: #ffffffd6; --accent: #fff; --track: #ffffff57; }
-[data-look='glass'] .w::before {
+.w::before {
+	opacity: 0; visibility: hidden; transition: opacity .9s ease-in-out, visibility .9s;
 	content: ''; position: absolute; inset: -14px -16px; z-index: -1; border-radius: 24px;
 	background: #ffffff14; backdrop-filter: blur(9px) saturate(1.5); box-shadow: inset 0 0 0 1px #ffffff2e, inset 0 1px 1px #ffffff4d;
 }
+[data-look='glass'] .w::before { opacity: 1; visibility: visible; }
 a { color: inherit; text-underline-offset: 4px; }
 a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
@@ -56,7 +69,7 @@ footer a { text-decoration: none; } footer a:hover { color: #fff; text-decoratio
 .looks button:hover { color: #fff; }
 .looks button[aria-pressed='true'] { color: #fff; background: #ffffff24; }
 .looks button:focus-visible { outline: 2px solid #fff; }
-.w { position: relative; color: var(--fg); font-family: var(--small); filter: var(--glow, none); user-select: none; -webkit-user-select: none; transition: translate .55s cubic-bezier(.2, 1.3, .4, 1), rotate .6s cubic-bezier(.3, 1.9, .5, 1), scale .3s cubic-bezier(.2, 1.8, .4, 1); }
+.w { position: relative; color: var(--fg); font-family: var(--small); filter: var(--glow, none); user-select: none; -webkit-user-select: none; transition: translate .55s cubic-bezier(.2, 1.3, .4, 1), rotate .6s cubic-bezier(.3, 1.9, .5, 1), scale .3s cubic-bezier(.2, 1.8, .4, 1), filter .9s; }
 .w span, .w small { color: var(--label); }
 .w b { font-weight: 500; }
 .time { font: 400 56px/1 var(--big); margin-bottom: 6px; }
@@ -97,9 +110,35 @@ x-l::before {
 	font-family: Pixel, monospace; animation: noise var(--speed) step-end var(--start) both;
 }
 x-l:nth-of-type(3n + 2)::before { animation-name: noise-low; }
+/* From one look to the next: a letter keeps its old font until its turn, then turns to dots and into the new one. */
+.swap x-l { animation-name: turn; }
+.swap x-l::before { animation-name: dots; }
+.swap x-l:nth-of-type(3n + 2)::before { animation-name: dots-low; }
 .glitch img { animation: slip .7s step-end both; }
-.glitch .bar i { animation: jump .6s step-end both; transform-origin: 0; }
+.swap img { animation-delay: .25s; animation-fill-mode: none; }
+.glitch:not(.swap) .bar i { animation: jump .6s step-end both; transform-origin: 0; }
 @keyframes settle { 0% { -webkit-text-fill-color: transparent; } 100% { -webkit-text-fill-color: currentColor; } }
+@keyframes turn {
+	0% { font-family: var(--was); -webkit-text-fill-color: currentColor; }
+	1% { font-family: var(--was); -webkit-text-fill-color: transparent; }
+	50% { -webkit-text-fill-color: transparent; }
+	88% { -webkit-text-fill-color: currentColor; }
+}
+@keyframes dots {
+	0% { opacity: 0; }
+	1% { opacity: .9; font-variation-settings: 'ELSH' 20; }
+	25% { opacity: .7; translate: calc(-50% + 1px) -50%; font-variation-settings: 'ELSH' 40; }
+	50% { opacity: .55; translate: calc(-50% - 1px) -50%; font-variation-settings: 'ELSH' 60; }
+	70% { opacity: .8; translate: -50% -50%; font-variation-settings: 'ELSH' 80; }
+	88%, 100% { opacity: 0; }
+}
+@keyframes dots-low {
+	0% { opacity: 0; }
+	1% { opacity: .8; font-variation-settings: 'ELSH' 40; }
+	30% { opacity: .5; translate: -50% calc(-50% + 1px); font-variation-settings: 'ELSH' 80; }
+	60% { opacity: .75; translate: -50% -50%; font-variation-settings: 'ELSH' 20; }
+	88%, 100% { opacity: 0; }
+}
 @keyframes noise {
 	0% { opacity: .45; font-variation-settings: 'ELSH' 80; }
 	14% { opacity: 1; translate: calc(-50% + 3px) -50%; }
