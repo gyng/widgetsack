@@ -3,6 +3,31 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.79
+
+Studio draws your **monitors at their real sizes and places**, and can show your **desktop wallpaper** behind the widgets.
+You can **export a layout** to a file, and choosing a background or a widget layer now comes with pictures and explanations.
+
+### Added
+
+- **Wallpaper**, at the bottom of Studio, shows each monitor's desktop wallpaper behind its widgets, only in Studio.
+- **Export layout**, in **Saved and shared**, writes this monitor's layout to a file in Downloads, with the custom widgets it
+  uses. The file includes the widgets' settings, so check it before you share it.
+
+### Changed
+
+- **Background** and **Widget layer** show every choice with a picture and what it does.
+- Turning on **Yolo mode** asks in Studio's own dialog, and its description is shorter.
+- The **widgetsack** title no longer opens a menu. Sacks are in **Saved and shared**, shortcuts in **Settings**, and the
+  developer tools in **Settings → Help**.
+- Lists show a tooltip only for a name that is cut off.
+
+### Fixed
+
+- The layout no longer flashes when you go from one page or Settings tab to another.
+- With several monitors, Studio drew them all at the same width, so a 4K one looked no larger than the rest and they could
+  be out of place.
+
 ## 0.0.78
 
 Opening widgetsack from the Start menu or desktop shortcut while it is already running **no longer freezes it**. In Studio,

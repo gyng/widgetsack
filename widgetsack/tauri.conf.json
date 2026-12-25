@@ -52,7 +52,7 @@
     "createUpdaterArtifacts": false
   },
   "productName": "widgetsack",
-  "version": "0.0.78",
+  "version": "0.0.79",
   "identifier": "io.github.gyng",
   "plugins": {},
   "app": {
