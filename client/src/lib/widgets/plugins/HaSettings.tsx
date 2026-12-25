@@ -25,6 +25,7 @@ import type { HaEntity } from './ha-types';
 import { Action, Actions, Field, Input, Label, Loading, Note, Switch } from '../../studio/kit';
 import { Line, Lines, SubSection } from '../settingsRows';
 import { ConnectionStatus, Feedback, SaveAction, type TestState } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 export default function HaSettings() {
@@ -57,12 +58,14 @@ export default function HaSettings() {
 	const [refreshing, setRefreshing] = useState(false);
 	const exposed = useStore(haExposedStore);
 
+	const hold = useHold();
 	// On mount: ensure the WS task runs in this (studio) window so the live badge populates even
 	// when no HA widget is on the studio's own layout (idempotent), prefill the form from the
 	// non-secret status, and load the entity catalog. The token field stays blank — never returned.
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		haConnect().catch(() => undefined);
 		haConfigStatus()
 			.then((s) => {
@@ -72,14 +75,15 @@ export default function HaSettings() {
 				setBasePath(s.base_path);
 				setConfigured(s.configured);
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		refreshHaCatalog().then((list) => {
 			if (alive) setEntities(list);
 		});
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	// Area > device > entity grouping (Phase 3): lazily fetched registry snapshot + the pure tree.
 	const [groupByArea, setGroupByArea] = useState(false);

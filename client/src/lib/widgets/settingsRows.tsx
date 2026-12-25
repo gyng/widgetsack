@@ -1,6 +1,13 @@
 // Rows shared by the Settings and Plugins pages, on top of the Studio kit: a fact, a list line with
 // its actions, a sensor id that copies on click, a nested section, and one-at-a-time page sections.
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ComponentProps,
+	type ReactNode
+} from 'react';
 import { copyToClipboard } from '../overlay';
 import { Item, Section } from '../studio/kit';
 import './settingsRows.css';
@@ -99,20 +106,23 @@ export function PageSection({ id, ...rest }: ComponentProps<typeof Section> & { 
 	);
 }
 
-/** Keeps the open section in view. Opened from elsewhere, it moves to the top of the page; opened by a
- *  click, only its heading is kept visible, because another section may have closed above it. */
+/** Moves a section opened from elsewhere to the top of the page. One opened by a click stays put. */
 export function useOpenSection(open: string) {
 	const root = useRef<HTMLDivElement>(null);
-	const clicked = useRef<string | null>(null);
-	useEffect(() => {
-		const byClick = clicked.current === open;
-		clicked.current = null;
-		const section = root.current?.querySelector(`[data-section="${CSS.escape(open)}"]`);
-		if (byClick) section?.querySelector('button')?.scrollIntoView({ block: 'nearest' });
-		else section?.scrollIntoView({ block: 'start' });
-	}, [open]);
-	const markClicked = (id: string) => {
-		clicked.current = id;
+	const clicked = useRef('');
+	const toTop = () => {
+		if (clicked.current !== open)
+			root.current
+				?.querySelector(`[data-section="${CSS.escape(open)}"]`)
+				?.scrollIntoView({ block: 'start' });
 	};
-	return { root, markClicked };
+	useLayoutEffect(toTop, [open]);
+	return {
+		root,
+		markClicked: (id: string) => {
+			clicked.current = id;
+		},
+		/** What it holds came later: there may only now be room to move it up. */
+		onShown: toTop
+	};
 }

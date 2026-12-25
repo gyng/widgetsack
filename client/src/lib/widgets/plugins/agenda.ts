@@ -2,8 +2,8 @@
 // and a self-sourcing Agenda widget. Calling `registerAgendaPlugin()` (via plugins/index.ts) registers
 // the source + the settings panel + the `agenda` widget type.
 
-import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
+import { settingsPane } from '../settingsPane';
 import { agendaSource } from './agenda-source';
 import Agenda from '../meters/Agenda';
 import { asMeter } from '../registry';
@@ -16,7 +16,7 @@ export const registerAgendaPlugin = (): void =>
 			'Upcoming events from a calendar feed (ICS), such as the private address of a Google calendar.',
 		sources: [agendaSource],
 		setup: 'Add calendar',
-		settings: lazy(() => import('./AgendaSettings')),
+		settings: settingsPane(() => import('./AgendaSettings')),
 		statusSensor: 'agenda.status',
 		widgets: [
 			{

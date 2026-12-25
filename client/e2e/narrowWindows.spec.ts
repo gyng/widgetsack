@@ -100,7 +100,7 @@ test('pages share their type and fit from 1024 pixels, also zoomed', async ({ pa
 			await expect(panel.getByText(/^None installed\./)).toBeVisible();
 		}
 	});
-	await test.step('plugin settings open one at a time', async () => {
+	await test.step('plugin settings open, each beside the others', async () => {
 		await page.setViewportSize({ width: 1024, height: 768 });
 		await openSection(page, 'plugins');
 		const panel = studioPage(page);
@@ -118,9 +118,6 @@ test('pages share their type and fit from 1024 pixels, also zoomed', async ({ pa
 			const heading = plugin.getByRole('heading').getByRole('button').first();
 			await heading.click();
 			await expect(heading).toHaveAttribute('aria-expanded', 'true');
-			await expect(
-				panel.locator('[data-section] > section > h2 > [aria-expanded="true"]')
-			).toHaveCount(1);
 			expect(await fitsAcross(panel), id).toBe(true);
 			for (const input of await plugin
 				.locator('input[type="text"], input[type="password"]')

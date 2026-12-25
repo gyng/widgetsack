@@ -1,7 +1,7 @@
 // The Plugins page: one row per plugin (name, live status) that opens in place to its settings, then
-// the installed packages. Which plugin is open stays Studio state (it survives page switches).
+// the installed packages. The plugin opened last is Studio state (it survives page switches).
 // Lazy-loaded like the other studio panels, so the overlay never fetches it.
-import { Suspense, useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useStore } from '../../stores/createStore';
 import type { TelemetryHub } from '../core/telemetry';
 import { statusDotFrom, type Plugin } from './plugin';
@@ -17,9 +17,10 @@ import {
 	type PackageRow
 } from './plugins/packages';
 import ErrorBoundary from './ErrorBoundary';
+import OpensWhole from './OpensWhole';
 import SensorList from './SensorList';
 import { useSensor } from './useSensor';
-import { Action, Field, Head, Input, Label, Loading, Note, Switch } from '../studio/kit';
+import { Action, Field, Head, Input, Label, Note, Switch } from '../studio/kit';
 import { Fact, Line, Lines, PageSection, useOpenSection } from './settingsRows';
 
 type Props = {
@@ -269,7 +270,13 @@ function PluginContents({ hub, plugin }: { hub: TelemetryHub; plugin: Plugin }) 
 }
 
 export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Props) {
-	const { root, markClicked } = useOpenSection(selectedId ?? '');
+	const { root, markClicked, onShown } = useOpenSection(selectedId ?? '');
+	// Opening one leaves the others open: closing one above would move the name under the pointer.
+	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+	if (selectedId && !open.has(selectedId)) setOpen(new Set([...open, selectedId]));
+	useEffect(() => {
+		for (const { settings } of plugins) void settings?.preload?.().catch(() => undefined);
+	}, [plugins]);
 	// Third-party plugin packages (plugins/<id>/plugin.json dirs) + the opt-in enabled allowlist.
 	const packageRows = useStore(packagesStore);
 	const enabledIds = useStore(enabledPackages);
@@ -285,27 +292,25 @@ export default function PluginsPanel({ hub, plugins, selectedId, onSelect }: Pro
 						id={p.id}
 						title={p.name}
 						meta={p.statusSensor && <PluginStatus hub={hub} sensor={p.statusSensor} />}
-						open={p.id === selectedId}
-						onToggle={(open) => {
+						open={open.has(p.id)}
+						onToggle={(opens) => {
 							markClicked(p.id);
-							onSelect(open ? p.id : '');
+							setOpen(new Set([...open].filter((id) => id !== p.id).concat(opens ? p.id : [])));
+							if (opens) onSelect(p.id);
+							else if (p.id === selectedId) onSelect('');
 						}}
 					>
-						{p.description && (
-							<div className="st-intro">
-								<Note>{p.description}</Note>
-							</div>
-						)}
-						{Settings ? (
-							// A throwing panel degrades to an inline error, not a blank page.
-							<ErrorBoundary label={`${p.name} settings`}>
-								<Suspense fallback={<Loading>the settings</Loading>}>
-									<Settings />
-								</Suspense>
-							</ErrorBoundary>
-						) : (
-							<PluginContents hub={hub} plugin={p} />
-						)}
+						{/* A throwing panel degrades to an inline error, not a blank page. */}
+						<ErrorBoundary label={`${p.name} settings`}>
+							<OpensWhole onShown={onShown}>
+								{p.description && (
+									<div className="st-intro">
+										<Note>{p.description}</Note>
+									</div>
+								)}
+								{Settings ? <Settings /> : <PluginContents hub={hub} plugin={p} />}
+							</OpensWhole>
+						</ErrorBoundary>
 					</PageSection>
 				);
 			})}

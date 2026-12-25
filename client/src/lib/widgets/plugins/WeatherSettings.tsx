@@ -16,6 +16,7 @@ import {
 import { Action, Actions, Field, Input, Item, Note } from '../../studio/kit';
 import Select from '../Select';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 const UNITS = [
@@ -38,9 +39,11 @@ export default function WeatherSettings() {
 	const [findError, setFindError] = useState('');
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
+	const hold = useHold();
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		weatherConnect().catch(() => undefined);
 		weatherConfigStatus()
 			.then((s) => {
@@ -50,11 +53,12 @@ export default function WeatherSettings() {
 				setUnit(s.unit || 'celsius');
 				setPoll(Math.round((s.pollSeconds || 900) / 60));
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	const latN = parseFloat(lat);
 	const lonN = parseFloat(lon);

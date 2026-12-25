@@ -26,9 +26,10 @@ describe('CopyLine', () => {
 
 describe('useOpenSection', () => {
 	function Page({ open }: { open: string }) {
-		const { root, markClicked } = useOpenSection(open);
+		const { root, markClicked, onShown } = useOpenSection(open);
 		return (
-			<div ref={root}>
+			<div ref={root} className="st-page">
+				<button onClick={onShown}>shown</button>
 				<PageSection id="a" title="A" open={open === 'a'} onToggle={() => markClicked('a')}>
 					body
 				</PageSection>
@@ -39,19 +40,23 @@ describe('useOpenSection', () => {
 		);
 	}
 
-	it('brings a section opened from elsewhere to the top, and only keeps a clicked one in view', () => {
+	it('brings a section opened from elsewhere to the top, and leaves a clicked one where it is', () => {
 		const scroll = vi
 			.spyOn(Element.prototype, 'scrollIntoView')
 			.mockImplementation(() => undefined);
 		const view = render(<Page open="" />);
+		view.rerender(<Page open="gone" />);
 		expect(scroll).not.toHaveBeenCalled();
 		view.rerender(<Page open="b" />);
 		expect(scroll).toHaveBeenLastCalledWith({ block: 'start' });
 		expect(scroll.mock.contexts.at(-1)).toHaveAttribute('data-section', 'b');
+		// Once more when what it holds is there.
+		fireEvent.click(screen.getByText('shown'));
+		expect(scroll).toHaveBeenCalledTimes(2);
 		fireEvent.click(screen.getByRole('button', { name: 'A' }));
 		view.rerender(<Page open="a" />);
-		expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' });
-		expect(scroll.mock.contexts.at(-1)).toBe(screen.getByRole('button', { name: 'A' }));
+		fireEvent.click(screen.getByText('shown'));
+		expect(scroll).toHaveBeenCalledTimes(2);
 		scroll.mockRestore();
 	});
 });

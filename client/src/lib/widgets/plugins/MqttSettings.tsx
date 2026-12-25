@@ -13,6 +13,7 @@ import TokenListField from './TokenListField';
 import { Action, Actions, Field, Input, Note, Switch } from '../../studio/kit';
 import { CopyLine, Lines, SubSection } from '../settingsRows';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 // Split on newline only — MQTT topic names may legitimately contain commas (unlike stock tickers).
@@ -41,9 +42,11 @@ export default function MqttSettings() {
 	const [entries, setEntries] = useState<MqttCatalogEntry[]>([]);
 	const [refreshing, setRefreshing] = useState(false);
 
+	const hold = useHold();
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		mqttConnect().catch(() => undefined);
 		mqttConfigStatus()
 			.then((s) => {
@@ -58,14 +61,15 @@ export default function MqttSettings() {
 				setDiscovery(s.discovery);
 				setConfigured(s.configured);
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		refreshMqttCatalog().then((list) => {
 			if (alive) setEntries(list);
 		});
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	const dirtied = invalidate;
 	const canSubmit = host.trim().length > 0 && !saving;

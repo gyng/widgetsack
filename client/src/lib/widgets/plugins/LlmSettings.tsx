@@ -41,6 +41,7 @@ import type { LlmModel, LlmStatus } from './llm-types';
 import { Action, Actions, Field, Input, Note, Switch, TextArea } from '../../studio/kit';
 import { SubSection } from '../settingsRows';
 import { Feedback, SaveAction, type TestState } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 // The model-picker's own status, kept SEPARATE from `test` so refresh feedback shows under the
@@ -104,9 +105,11 @@ export default function LlmSettings() {
 		setModelsState({ kind: 'idle' });
 	};
 
+	const hold = useHold();
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		llmConfigStatus()
 			.then((s) => {
 				if (!alive || !current()) return;
@@ -118,11 +121,12 @@ export default function LlmSettings() {
 				setAgentControl(s.agentControl);
 				loadProvider(active, s);
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	// Any field edit marks the form dirty (and clears the Saved tick) so an "Unsaved — click Save" cue can
 	// nudge the user to persist — the #1 confusion was Test working while Chat/widgets need a saved config.

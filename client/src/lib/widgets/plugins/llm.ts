@@ -2,8 +2,8 @@
 // server-side (widgetsack/src/llm.rs, plugins/llm.json) and used ACROSS THE APP — the settings panel's
 // layout assistant + chat tester, and the `assistant` briefing widget. Calling `registerLlmPlugin()`
 // (via plugins/index.ts) registers the settings panel + the status source + the Assistant widget.
-import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
+import { settingsPane } from '../settingsPane';
 import type { SensorSource } from '../../core/plugin';
 import AssistantHost from '../AssistantHost';
 import AiChatHost from '../AiChatHost';
@@ -56,7 +56,7 @@ export const registerLlmPlugin = (): void =>
 		description:
 			'Connect an AI service for AI Chat, scheduled prompts, speech and translation. API keys are stored locally.',
 		setup: 'Set up provider',
-		settings: lazy(() => import('./LlmSettings')),
+		settings: settingsPane(() => import('./LlmSettings')),
 		sources: [llmStatusSource],
 		statusSensor: LLM_STATUS_SENSOR,
 		// Studio capability: stash the editor api so the settings panel's layout assistant can read the

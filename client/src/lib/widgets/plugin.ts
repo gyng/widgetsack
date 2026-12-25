@@ -44,7 +44,7 @@ export type Plugin = {
 	sources?: SensorSource[];
 	// Optional settings panel (a props-less React component); the studio renders it when this
 	// plugin is selected in the Plugins section. A plugin with no settings shows a summary instead.
-	settings?: ComponentType;
+	settings?: ComponentType & { preload?: () => Promise<unknown> };
 	/** What to set up there before its widgets show anything, as a button: "Set location". */
 	setup?: string;
 	// Controls this plugin contributes (e.g. overlay shortcuts). They appear in the hint bar / Settings

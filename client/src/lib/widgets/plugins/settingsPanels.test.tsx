@@ -1,5 +1,4 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { Suspense } from 'react';
 import { expect, it, vi } from 'vitest';
 import { createTelemetryHub } from '../../core/telemetry';
 import { listPlugins } from '../plugin';
@@ -18,13 +17,11 @@ it.each(listPlugins().map((plugin) => [plugin.name, plugin.settings!]))(
 	async (_name, Settings) => {
 		const { container } = render(
 			<TelemetryHubContext.Provider value={createTelemetryHub()}>
-				<Suspense fallback="loading">
-					<Settings />
-				</Suspense>
+				<Settings />
 			</TelemetryHubContext.Provider>
 		);
-		expect(screen.getByText('loading')).toBeTruthy();
-		await waitFor(() => expect(container.textContent).not.toMatch(/^loading/));
+		expect(screen.getByText(/Loading the settings/)).toBeTruthy();
+		await waitFor(() => expect(container.textContent).not.toMatch(/^Loading the settings/));
 		expect(container.childElementCount).toBeGreaterThan(0);
 	}
 );

@@ -3,8 +3,8 @@
 // registers the source + the settings panel + the `weather` widget type. Conditions also bind as
 // `weather.*` sensors on the built-in Text / Gauge meters.
 
-import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
+import { settingsPane } from '../settingsPane';
 import { weatherSource } from './weather-source';
 import Weather from '../meters/Weather';
 import SunMoon from '../meters/SunMoon';
@@ -18,7 +18,7 @@ export const registerWeatherPlugin = (): void =>
 		description: 'The weather where you are, from open-meteo.com. It needs no account.',
 		sources: [weatherSource],
 		setup: 'Set location',
-		settings: lazy(() => import('./WeatherSettings')),
+		settings: settingsPane(() => import('./WeatherSettings')),
 		statusSensor: 'weather.status',
 		widgets: [
 			{

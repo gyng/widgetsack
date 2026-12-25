@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { Plugin } from './plugin';
+import { settingsPane } from './settingsPane';
 import type { PackageRow } from './plugins/packages';
 
 // Keep the real package STORES (the panel subscribes to them via useStore) but spy the action
@@ -137,6 +138,39 @@ describe('PluginsPanel detail pane', () => {
 		expect(getByText('Alpha')).toBeTruthy();
 		expect(getByText('the alpha plugin')).toBeTruthy();
 		expect(getByTestId('custom-settings').textContent).toBe('my settings UI');
+	});
+
+	it('leaves others open, so the name under the pointer never moves', () => {
+		const plugins = [
+			{ id: 'a', name: 'Alpha' },
+			{ id: 'b', name: 'Beta' }
+		];
+		const view = renderPanel({ plugins, selectedId: 'a' });
+		const heading = (name: string) => view.getByRole('button', { name });
+		fireEvent.click(heading('Beta'));
+		expect(view.props.onSelect).toHaveBeenLastCalledWith('b');
+		view.rerender(<PluginsPanel {...view.props} selectedId="b" />);
+		for (const name of ['Alpha', 'Beta'])
+			expect(heading(name)).toHaveAttribute('aria-expanded', 'true');
+		vi.mocked(view.props.onSelect).mockClear();
+		fireEvent.click(heading('Alpha'));
+		expect(heading('Alpha')).toHaveAttribute('aria-expanded', 'false');
+		expect(heading('Beta')).toHaveAttribute('aria-expanded', 'true');
+		expect(view.props.onSelect).not.toHaveBeenCalled();
+	});
+
+	it('fetches the settings before one is opened, and shrugs off a failure', async () => {
+		const settings = settingsPane(() => Promise.resolve({ default: () => <p>its settings</p> }));
+		const broken = settingsPane(() => Promise.reject(new Error('offline')));
+		const load = vi.spyOn(settings, 'preload');
+		const plugins = [
+			{ id: 'a', name: 'Alpha', settings },
+			{ id: 'b', name: 'Beta', settings: broken }
+		];
+		const view = renderPanel({ plugins });
+		expect(load).toHaveBeenCalledOnce();
+		view.rerender(<PluginsPanel {...view.props} selectedId="a" />);
+		await waitFor(() => expect(view.getByText('its settings')).toBeVisible());
 	});
 
 	it('isolates a throwing settings panel behind the ErrorBoundary instead of blanking the rail', () => {

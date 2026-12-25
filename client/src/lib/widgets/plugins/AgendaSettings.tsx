@@ -15,6 +15,7 @@ import {
 } from './agenda-commands';
 import { Actions, Field, Input, Note } from '../../studio/kit';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 /** The hostname of a feed URL for the "saved" placeholder ('' when it doesn't parse). Pure. */
@@ -38,9 +39,11 @@ export default function AgendaSettings() {
 	const [configured, setConfigured] = useState(false);
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
+	const hold = useHold();
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		agendaConnect().catch(() => undefined);
 		agendaConfigStatus()
 			.then((s) => {
@@ -50,11 +53,12 @@ export default function AgendaSettings() {
 				setPoll(Math.round((s.pollSeconds || 1800) / 60));
 				setConfigured(s.configured);
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	// A blank URL is valid only when a feed is already saved (it means "keep it").
 	const valid = url.trim() === '' ? configured : /^(https?|webcal):\/\//i.test(url.trim());

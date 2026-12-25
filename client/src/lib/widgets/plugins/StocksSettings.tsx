@@ -17,6 +17,7 @@ import TokenListField from './TokenListField';
 import { Actions, Field, Input, Note } from '../../studio/kit';
 import { CopyLine, Lines, SubSection } from '../settingsRows';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 export default function StocksSettings() {
@@ -28,9 +29,11 @@ export default function StocksSettings() {
 	const [pollSeconds, setPollSeconds] = useState(60);
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
+	const hold = useHold();
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		stocksConnect().catch(() => undefined);
 		stocksConfigStatus()
 			.then((s) => {
@@ -38,11 +41,12 @@ export default function StocksSettings() {
 				setSymbols(s.symbols);
 				setPollSeconds(s.pollSeconds);
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	const dirtied = invalidate;
 	const canSubmit = !saving;

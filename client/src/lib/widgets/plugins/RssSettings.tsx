@@ -7,6 +7,7 @@ import { useSensor } from '../useSensor';
 import { rssConfigStatus, saveRssConfig, rssConnect, rssReconnect } from './rss-commands';
 import { Actions, Field, Input, Note } from '../../studio/kit';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
+import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
 
 export default function RssSettings() {
@@ -20,9 +21,11 @@ export default function RssSettings() {
 	const [poll, setPoll] = useState(15); // minutes (the backend stores seconds)
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
+	const hold = useHold();
 	useEffect(() => {
 		let alive = true;
 		const current = capture();
+		const ready = hold();
 		rssConnect().catch(() => undefined);
 		rssConfigStatus()
 			.then((s) => {
@@ -32,11 +35,12 @@ export default function RssSettings() {
 				setCount(s.count || 8);
 				setPoll(Math.round((s.pollSeconds || 900) / 60));
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(ready);
 		return () => {
 			alive = false;
 		};
-	}, [capture]);
+	}, [capture, hold]);
 
 	const valid = /^https?:\/\//i.test(url.trim());
 	const dirtied = invalidate;

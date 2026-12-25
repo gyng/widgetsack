@@ -3,8 +3,8 @@
 // registers the source + the settings panel + the `ticker` widget type. Quotes also bind as
 // `stocks.<SYMBOL>.*` sensors on the built-in Text / Gauge / Sparkline meters.
 
-import { lazy } from 'react';
 import { registerPlugin } from '../plugin';
+import { settingsPane } from '../settingsPane';
 import { stocksSource } from './stocks-source';
 import Ticker from '../meters/Ticker';
 import { asMeter } from '../registry';
@@ -16,7 +16,7 @@ export const registerStocksPlugin = (): void =>
 		description:
 			'Prices of stocks, funds and cryptocurrencies, from Yahoo Finance. It needs no account.',
 		sources: [stocksSource],
-		settings: lazy(() => import('./StocksSettings')),
+		settings: settingsPane(() => import('./StocksSettings')),
 		statusSensor: 'stocks.status',
 		widgets: [
 			{
