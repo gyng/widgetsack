@@ -46,8 +46,18 @@
 	<p class="actions">
 		<a class="get" id="download" href="https://github.com/gyng/widgetsack/releases/latest">Download for Windows</a>
 		<!-- macOS blocks an unsigned app until you allow it, so the steps are beside it. -->
-		<span><a id="download-mac" href="https://github.com/gyng/widgetsack/releases/latest">Download for Mac</a> <a class="how" href="https://github.com/gyng/widgetsack/blob/main/docs/getting-started.md#on-a-mac">How to open it</a></span>
+		<a id="download-mac" href="https://github.com/gyng/widgetsack/releases/latest">Download for Mac</a>
+		<a class="how" href="https://github.com/gyng/widgetsack/blob/main/docs/getting-started.md#on-a-mac">How to open it</a>
 	</p>
+	<script>
+		// On a Mac, its download is the main one. An iPad says it is a Mac, but has a touch screen.
+		if (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints < 2) {
+			const windows = document.getElementById('download');
+			document.getElementById('download-mac').className = 'get';
+			windows.className = '';
+			windows.parentElement.append(windows);
+		}
+	</script>
 </main>
 
 <div class="looks" role="group" aria-label="Look of the sample widgets">

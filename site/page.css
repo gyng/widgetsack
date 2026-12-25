@@ -32,7 +32,7 @@ h1 { font: 400 clamp(44px, 6.4vw, 88px)/1 Pixel, monospace; margin-left: -.05em;
 .about { font-size: clamp(17px, 1.5vw, 20px); margin: 20px 0 40px; color: #dfe5e8; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; font-size: 17px; }
 .get { padding: 15px 26px; border-radius: 6px; background: #f2f2f2; color: #0c0c0c; font-weight: 600; text-decoration: none; }
-.how { margin-left: 10px; color: #b9c4ca; font-size: 13px; text-decoration: none; } .how:hover { color: #fff; text-decoration: underline; }
+.how { margin-left: -12px; color: #b9c4ca; font-size: 13px; text-decoration: none; } .how:hover { color: #fff; text-decoration: underline; }
 .get:hover { background: #fff; }
 
 .side { grid-area: side; display: flex; flex-direction: column; gap: 40px; align-self: center; }
