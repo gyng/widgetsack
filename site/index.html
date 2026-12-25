@@ -51,21 +51,22 @@
 		<li>Your AI agent can build widgets for you</li>
 		<li>Free and open source</li>
 	</ul>
+	<!-- stamp.mjs fills in the links, version and date when a release is published. -->
 	<p class="actions">
-		<a class="get" id="download" href="https://github.com/gyng/widgetsack/releases/latest">Download for Windows</a>
-		<!-- macOS blocks an unsigned app until you allow it, so the steps are beside it. -->
-		<a id="download-mac" href="https://github.com/gyng/widgetsack/releases/latest">Download for Mac</a>
-		<a class="how" href="https://github.com/gyng/widgetsack/blob/main/docs/getting-started.md#on-a-mac">How to open it</a>
+		<a class="get" id="download" href="https://github.com/gyng/widgetsack/releases/latest">Download for Windows<small class="version">Latest version</small></a>
+		<a id="download-mac" href="https://github.com/gyng/widgetsack/releases/latest">Download for Mac<small class="version">Latest version</small></a>
 	</p>
 	<script>
 		// On a Mac, its download is the main one. An iPad says it is a Mac, but has a touch screen.
 		if (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints < 2) {
-			const windows = document.getElementById('download');
-			document.getElementById('download-mac').className = 'get';
+			const [windows, mac] = document.querySelectorAll('.actions a');
+			mac.className = 'get';
 			windows.className = '';
-			windows.parentElement.append(windows);
+			mac.after(windows);
 		}
 	</script>
+	<!-- macOS blocks an unsigned app until you allow it, so the steps are close by. -->
+	<p class="more"><a id="changes" href="https://github.com/gyng/widgetsack/blob/main/CHANGELOG.md">What’s new</a><a href="https://github.com/gyng/widgetsack/blob/main/docs/getting-started.md#on-a-mac">How to open it on a Mac</a><a href="https://github.com/gyng/widgetsack">GitHub</a></p>
 </main>
 
 <div class="looks" role="group" aria-label="Look of the sample widgets">
@@ -87,7 +88,5 @@
 	<section class="w system" id="system"></section>
 </div>
 
-<!-- stamp.mjs fills in the version and date when a release is published. -->
-<footer><span id="release">Latest release</span> · <a id="changes" href="https://github.com/gyng/widgetsack/blob/main/CHANGELOG.md">What’s new</a> · <a href="https://github.com/gyng/widgetsack">GitHub</a></footer>
 </body>
 </html>

@@ -6,7 +6,7 @@ html { color-scheme: dark; background: #0c1318; }
 body {
 	min-height: 100vh; min-height: 100svh; position: relative; padding: clamp(24px, 4vw, 56px); color: #f2f2f2;
 	font: 400 14px/1.5 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden;
-	display: grid; gap: 40px clamp(32px, 6vw, 96px); grid-template: 'main side' 1fr 'looks foot' auto / minmax(0, 1fr) 272px;
+	display: grid; gap: 40px clamp(32px, 6vw, 96px); grid-template: 'main side' 1fr 'looks looks' auto / minmax(0, 1fr) 272px;
 }
 /* One sky per look, stacked. The others lie clear over the first and fade in, which costs no repainting. */
 .sky { position: fixed; inset: -16px; z-index: -3; translate: calc(var(--mx, 0) * -14px) calc(var(--my, 0) * -10px); will-change: translate; }
@@ -47,15 +47,16 @@ ul { list-style: none; padding: 0; margin-bottom: 36px; font-size: 15px; color: 
 li { position: relative; padding-left: 20px; } li + li { margin-top: 6px; }
 li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: currentColor; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; font-size: 17px; }
-.get { padding: 15px 26px; border-radius: 6px; background: #f2f2f2; color: #0c0c0c; font-weight: 600; text-decoration: none; }
-.how { margin-left: -12px; color: #b9c4ca; font-size: 13px; text-decoration: none; } .how:hover { color: #fff; text-decoration: underline; }
+.get { padding: 12px 26px; line-height: 1.35; border-radius: 6px; background: #f2f2f2; color: #0c0c0c; font-weight: 600; text-decoration: none; }
 .get { transition: translate .25s cubic-bezier(.2, 1.8, .4, 1), scale .15s, box-shadow .25s; }
+.version { display: none; }
+.get .version { display: block; margin-top: 1px; color: #0c0c0cb0; font-size: 13px; font-weight: 400; }
+.more { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 20px; font-size: 14px; color: #c6d0d5; }
+.more a { text-decoration: none; } .more a:hover { color: #fff; text-decoration: underline; }
 .get:hover { background: #fff; translate: 0 -2px; box-shadow: 0 8px 28px #0006, 0 0 24px #ffffff26; }
 .get:active { translate: 0; scale: .97; }
 
 .side { translate: calc(var(--mx, 0) * 5px) calc(var(--my, 0) * 4px); grid-area: side; display: flex; flex-direction: column; gap: 40px; align-self: center; }
-footer { grid-area: foot; place-self: center end; color: #b9c4ca; font-size: 13px; white-space: nowrap; }
-footer a { text-decoration: none; } footer a:hover { color: #fff; text-decoration: underline; }
 .looks { grid-area: looks; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-left: -12px; }
 .looks { position: relative; isolation: isolate; }
 .looks.slides::before, .looks.slides::after {
@@ -93,13 +94,13 @@ footer a { text-decoration: none; } footer a:hover { color: #fff; text-decoratio
 @media (max-width: 820px) {
 	.looks { margin: 0 -12px 40px; }
 	body { display: block; } body::after { background: #08101690; } main { padding: 4vh 0 56px; }
-	.side { max-width: 340px; } footer { margin-top: 56px; justify-self: start; }
+	.side { max-width: 340px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } }
 @media (prefers-reduced-motion: no-preference) {
 	/* The words arrive one after another, after the name. */
-	.about, li, .actions { animation: rise .6s cubic-bezier(.2, .8, .3, 1) calc(var(--n, 0) * 70ms + 250ms) backwards; }
-	li:nth-child(1) { --n: 1; } li:nth-child(2) { --n: 2; } li:nth-child(3) { --n: 3; } li:nth-child(4) { --n: 4; } li:nth-child(5) { --n: 5; } .actions { --n: 6; }
+	.about, li, .actions, .more { animation: rise .6s cubic-bezier(.2, .8, .3, 1) calc(var(--n, 0) * 70ms + 250ms) backwards; }
+	li:nth-child(1) { --n: 1; } li:nth-child(2) { --n: 2; } li:nth-child(3) { --n: 3; } li:nth-child(4) { --n: 4; } li:nth-child(5) { --n: 5; } .actions { --n: 6; } .more { --n: 7; }
 	li::before { animation: blink .5s step-end calc(var(--n) * 70ms + 450ms) backwards; }
 }
 @keyframes rise { from { opacity: 0; translate: 0 10px; } }

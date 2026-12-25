@@ -18,8 +18,8 @@ const put = (pattern, text) => {
 };
 const repo = 'https://github.com/gyng/widgetsack';
 put(
-	/(<span id="release">).*?(<\/span>)/,
-	`<a href="${repo}/releases/tag/${tagName}">Version ${tagName.slice(1)}</a>, <time datetime="${date.toISOString().slice(0, 10)}">${day}</time>`
+	/(<small class="version">).*?(<\/small>)/g,
+	`${tagName.slice(1)} · <time datetime="${date.toISOString().slice(0, 10)}">${day}</time>`
 );
 put(/(id="changes" href=")[^"]*(")/, `${repo}/blob/${tagName}/CHANGELOG.md`);
 put(/(id="download" href=")[^"]*(")/, installer.url);
