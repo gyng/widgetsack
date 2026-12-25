@@ -12,7 +12,7 @@
 // cleanly under vite-node (nothing touches browser globals at module scope), so the reference covers
 // the COMPLETE registry — the same set the studio's "Copy widget reference" button produces.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fieldsMissingHelp, listMetas } from '../src/lib/core/widget';
 import { pluginLoadErrors, registerBuiltinPlugins } from '../src/lib/widgets/plugins/index';
@@ -92,3 +92,31 @@ for (const doc of docs) {
 }
 
 if (check && stale) process.exit(1);
+
+// Pictures: every one a guide shows exists, and the README's and showcase's are all shown somewhere.
+const repo = fileURLToPath(new URL('../../', import.meta.url));
+const pages = [
+	'README.md',
+	...readdirSync(`${repo}docs`)
+		.filter((name) => name.endsWith('.md'))
+		.map((name) => `docs/${name}`)
+];
+const shown = new Set(
+	pages.flatMap((page) =>
+		[
+			...readFileSync(repo + page, 'utf8').matchAll(
+				/[("\s]([\w./-]+\.(?:png|webp|svg|jpg))(?=[)"\s])/g
+			)
+		].map(([, src]) => normalize(`${dirname(page)}/${src}`).replaceAll('\\', '/'))
+	)
+);
+const missing = [...shown].filter((src) => !existsSync(repo + src));
+const unused = ['docs/img/readme', 'docs/img/showcase'].flatMap((dir) =>
+	readdirSync(repo + dir)
+		.map((name) => `${dir}/${name}`)
+		.filter((src) => !shown.has(src))
+);
+if (missing.length) console.error(`✗ missing pictures: ${missing.join(', ')}`);
+if (unused.length) console.error(`✗ pictures no guide shows: ${unused.join(', ')}`);
+if (check && missing.length + unused.length) process.exit(1);
+console.log(`✓ ${shown.size} pictures`);

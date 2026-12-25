@@ -5,10 +5,12 @@
 //   studio.png        How do I change it?
 // and two clips that say it faster:
 //   hero.webp         The desktop with its readings moving, in one theme after another.
-//   drag.webp         Adding and dragging a widget in Studio.
+//   drag.webp         Arranging in Studio: an even gap, a new widget, and a group opened to edit its parts.
 // docs/showcase.md has its own, in docs/img/showcase: the GPU themes and an effect of one's own.
 // The real overlay and Studio run in a headless browser, with sample data and a frozen clock.
-// `npm run gen:readme`, or `-- --only=studio` for the files whose name starts with that.
+// `npm run gen:readme`, or `-- --only=studio,set` for the files whose names start with those. They are made
+// several at a time; `--jobs=1` is for a busy computer. `npm run check:docs` finds pictures that a guide
+// names and that are missing, or that nothing shows.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +20,11 @@ import { animate } from './webp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = path.resolve(root, '../docs/img/readme');
-const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length) ?? '';
+const option = (name) =>
+	process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const only = option('only')?.split(',') ?? [''];
+const wanted = (file) => only.some((start) => path.basename(file).startsWith(start));
+const jobs = Number(option('jobs')) || 3;
 
 const WOW = {
 	overdrive: 'overdrive',
@@ -151,28 +157,51 @@ const clips = {
 			await page.mouse.up();
 			await film(4);
 		};
-		const canvas = await page.locator('.world').boundingBox();
-		const spot = (x, y) => ({ x: canvas.x + canvas.width * x, y: canvas.y + canvas.height * y });
-		const drag = async (locator, to) => {
+		const drag = async (locator, to, check) => {
 			await glide(await middle(locator), 10);
 			await page.mouse.down();
 			await film(2);
 			await glide(to, 16);
-			await film(4);
+			await film(8);
+			await check();
 			await page.mouse.up();
 			await film(10);
 		};
 		await page.mouse.move(at.x, at.y);
 		await film(4);
-		await drag(page.locator('.world .widget[data-type="weather"]'), spot(0.78, 0.18));
+		const weather = page.locator('.world .widget[data-type="weather"]');
+		const clock = page.locator('.world .widget.floating-group').first();
+		/** Where to hold `size` so that it lands `x` right of or `y` under `box`, a little off. */
+		const near = (box, size, { x, y }) => ({
+			x: box.x + (x ? box.width + x : 0) + size.width / 2 + 5,
+			y: box.y + (y ? box.height + y : 0) + size.height / 2 + 4
+		});
+		const said = async (words) => {
+			const text = await page.locator('.drag-hint').textContent();
+			if (!text.includes(words)) throw new Error(`the clip shows "${text}", not "${words}"`);
+		};
+		await drag(
+			weather,
+			near(await clock.boundingBox(), await weather.boundingBox(), { x: 16 }),
+			() => said('right of Time and date')
+		);
 		await press(page.getByRole('button', { name: 'Add widget', exact: true }));
 		await page.getByLabel('Filter the add palette').fill('gauge');
 		await film(8);
 		await drag(
 			page.locator('.st-left').getByRole('button', { name: /^Gauge —/ }),
-			spot(0.72, 0.62)
+			near(await weather.boundingBox(), { width: 60, height: 60 }, { y: 16 }),
+			() => said('below Weather')
 		);
-		await film(12);
+		// Open the clock's group, move the date above the time, and go back.
+		const date = await middle(clock.locator('.widget').last());
+		await glide(date, 14);
+		await page.mouse.dblclick(date.x, date.y);
+		await film(14);
+		await page.keyboard.press('ArrowUp');
+		await film(14);
+		await press(page.locator('.def-banner').getByRole('button', { name: 'Done' }));
+		await film(14);
 		await page.close();
 		return { frames, size };
 	}
@@ -216,26 +245,45 @@ try {
 		if (clock) await page.clock.pauseAt(Date.now() + 60_000);
 		return page;
 	};
-	for (const [name, make] of Object.entries(clips)) {
-		if (!path.basename(name).startsWith(only)) continue;
-		const { frames, size } = await make((url, viewport, more) =>
-			open(url, viewport, { scale: 1, ...more })
-		);
-		const clip = await animate(browser, frames, size);
-		await writeFile(path.join(out, `${name}.webp`), clip);
-		console.log(`  ${name}.webp, ${frames.length} frames, ${Math.round(clip.length / 1024)} KB`);
-	}
-	for (const { file, url, clip, size = SCREEN, act } of shots) {
-		if (!path.basename(file).startsWith(only)) continue;
-		const page = await open(url, size);
-		if (act) {
-			await act(page);
-			await page.waitForTimeout(500);
+	const kept = [];
+	const save = async (file, data, about = '') => {
+		await writeFile(path.join(out, file), data);
+		kept.push(data.length);
+		console.log(`  ${file}, ${about}${Math.round(data.length / 1024)} KB`);
+	};
+	const clipTasks = Object.entries(clips).map(([name, make]) => ({
+		file: name,
+		async run() {
+			const { frames, size } = await make((url, viewport, more) =>
+				open(url, viewport, { scale: 1, ...more })
+			);
+			await save(`${name}.webp`, await animate(browser, frames, size), `${frames.length} frames, `);
 		}
-		await page.screenshot({ path: path.join(out, `${file}.png`), clip });
-		await page.close();
-		console.log(`  ${file}.png`);
-	}
+	}));
+	const shotTasks = shots.map(({ file, url, clip, size = SCREEN, act }) => ({
+		file,
+		async run() {
+			const page = await open(url, size);
+			if (act) {
+				await act(page);
+				await page.waitForTimeout(500);
+			}
+			await save(`${file}.png`, await page.screenshot({ clip }));
+			await page.close();
+		}
+	}));
+	const tasks = [...clipTasks, ...shotTasks].filter(({ file }) => wanted(file));
+	const total = tasks.length;
+	// One that fails does not stop the others, so a rerun only has to make that one.
+	const worker = async () => {
+		for (let task = tasks.shift(); task; task = tasks.shift()) {
+			const { file, run } = task;
+			await run().catch((error) => errors.push(`${file}: ${error}`));
+		}
+	};
+	await Promise.all(Array.from({ length: jobs }, worker));
+	const size = kept.reduce((sum, n) => sum + n, 0) / 1024 / 1024;
+	console.log(`${kept.length} of ${total} made, ${size.toFixed(1)} MB`);
 } finally {
 	await browser.close();
 	await server.close();

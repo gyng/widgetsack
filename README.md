@@ -30,12 +30,13 @@ There are also **Desktop** and **Home** sets, or start empty. The pictures use s
 
 ## Make it yours
 
-Drag widgets where you want them. Add more from the list. Select one to change what it shows.
+Drag widgets where you want them: they keep an even gap, and Studio says where each will land. Add more from
+the list, select one to change what it shows, or double-click a group to change its parts.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/studio.png">
-    <img src="docs/img/readme/drag.webp" width="900" alt="Studio: a weather widget is dragged to a corner, then a gauge is added from the list">
+    <img src="docs/img/readme/drag.webp" width="900" alt="Studio: a weather widget is dragged beside the clock, a gauge is added under it, then the clock's group is opened and its date moved above the time">
   </picture>
 </p>
 
@@ -62,7 +63,8 @@ See the [showcase](docs/showcase.md) for these and how to turn them on.
 
 ## What it can show
 
-- **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps. GPU readings need an NVIDIA card.
+- **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps, and a switch that keeps it awake.
+  GPU readings need an NVIDIA card.
 - **Your day:** clocks, calendar, weather, agenda, tasks, timers and news.
 - **Your music:** what is playing, with controls, volume and audio outputs.
 - **Your home:** Home Assistant sensors, lights and climate, and MQTT.
