@@ -51,7 +51,7 @@ changing the menu bar are not part of Undo.
 | `studio_verify` | Find missing, collapsed, clipped, hidden, overlapping or failed widgets. |
 | `studio_theme` | Choose a theme, change its font, colors, style, size and settings, save a stylesheet as your own theme, or write a [GPU effect](effects.md) for one. |
 | `studio_menu_bar` | On macOS, read or change the menu bar's icon, readings, text style and panel. An agent can draw the icon as SVG and give the panel its own theme. |
-| `studio_open` | Switch monitor, edit a saved widget, or start a new one. |
+| `studio_open` | Switch monitor, edit a saved widget, or start a new one. Unsaved changes to each monitor are kept. |
 | `studio_layouts` | List, load or save layouts, including the built-in ones. |
 | `studio_history` | Undo, redo or save. |
 | `studio_inbox` | Read what waits for you in the Inbox, and the app's log. |

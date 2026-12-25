@@ -3,17 +3,17 @@ import { loadLayoutRaw, listLayouts, readLayout } from '../../bridge/layouts';
 import { decodeLayoutDocument } from '../../core/layoutDocument';
 import { unpackLayout } from '../../core/savedLayout';
 import { definitionUsage } from '../../core/widgetUsage';
-import { emptyMonitorLayout, type MonitorLayout, type Library } from '../../core/layoutTree';
-import type { Extra } from '../../core/layoutPersistence';
+import type { MonitorLayout, Library } from '../../core/layoutTree';
+import type { Monitors } from '../../core/monitors';
 
 type Sources = { id: string; layouts: Record<string, MonitorLayout>; incomplete: boolean };
-/** Saved sources are a snapshot refreshed when the target changes; live edits and queued moves override it. */
+/** Saved sources are a snapshot refreshed when the target changes; the draft of every monitor overrides it. */
 export function useDefinitionUsage(
 	id: string | null,
 	monitorKey: string,
 	desktop: MonitorLayout,
 	library: Library | undefined,
-	extras: readonly Extra[]
+	others: Monitors | undefined
 ) {
 	const [sources, setSources] = useState<Sources | null>(null);
 	const [revision, setRevision] = useState(0);
@@ -56,14 +56,7 @@ export function useDefinitionUsage(
 		};
 	}, [id, monitorKey, revision]);
 	const ready = sources?.id === id ? sources : null;
-	const layouts = { ...ready?.layouts, [monitorKey]: desktop };
-	for (const extra of extras) {
-		const monitor = layouts[extra.key] ?? emptyMonitorLayout();
-		layouts[extra.key] = {
-			...monitor,
-			floating: [...monitor.floating.filter((item) => item.id !== extra.leaf.id), extra.leaf]
-		};
-	}
+	const layouts = { ...ready?.layouts, ...others, [monitorKey]: desktop };
 	const locations = id ? definitionUsage(id, layouts, library) : [];
 	const placements = locations.reduce((total, location) => total + location.count, 0);
 	const label = !id

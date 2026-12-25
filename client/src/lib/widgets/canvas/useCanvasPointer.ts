@@ -25,6 +25,8 @@ export type CanvasPointerDeps = {
 	spaceDown: () => boolean; // read latest (held in a ref by useKeyboard)
 	pan: () => Pan; // read latest pan/zoom
 	setPan: React.Dispatch<React.SetStateAction<Pan>>;
+	/** The canvas was let go while it moved this fast, in px/s. */
+	fling?: (vx: number, vy: number) => void;
 	canvasRef: React.RefObject<HTMLDivElement | null>;
 	renderables: () => Renderable[]; // read latest
 	selectedIds: () => string[]; // read latest
@@ -65,6 +67,7 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 	const marqueeStart = useRef<{ x: number; y: number } | null>(null);
 	const marqueeAdditive = useRef(false);
 	const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+	const speed = useRef({ x: 0, y: 0, vx: 0, vy: 0, at: 0 });
 	// The live marquee rect, tracked in a ref (written by the mousedown/mousemove handlers alongside
 	// setMarquee) so onMarqueeUp reads the final rect without touching the ref during render.
 	const marqueeCurrent = useRef<Rect | null>(null);
@@ -94,6 +97,16 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 		(event: MouseEvent) => {
 			const ps = panStart.current;
 			if (!ps) return;
+			const last = speed.current;
+			const ms = Math.max(1, event.timeStamp - last.at);
+			const blend = (was: number, d: number) => was + ((d / ms) * 1000 - was) * 0.5;
+			speed.current = {
+				x: event.clientX,
+				y: event.clientY,
+				vx: blend(last.vx, event.clientX - last.x),
+				vy: blend(last.vy, event.clientY - last.y),
+				at: event.timeStamp
+			};
 			deps.setPan((p) => ({
 				...p,
 				panX: ps.panX + (event.clientX - ps.x),
@@ -106,18 +119,22 @@ export function useCanvasPointer(deps: CanvasPointerDeps): CanvasPointer {
 	// in-scope name (the same fn object addEventListener registered) instead of the outer const —
 	// which the compiler would flag as "accessed before it is declared".
 	const onPanUp = useCallback(
-		function onPanUp() {
+		function onPanUp(event: MouseEvent) {
 			window.removeEventListener('mousemove', onPanMove);
 			window.removeEventListener('mouseup', onPanUp);
 			panStart.current = null;
 			setPanning(false);
+			// Held still before it was let go: it stays.
+			const { vx, vy, at } = speed.current;
+			if (event.timeStamp - at < 60) deps.fling?.(vx, vy);
 		},
-		[onPanMove]
+		[deps, onPanMove]
 	);
 	const startPan = useCallback(
 		(event: React.MouseEvent) => {
 			const p = deps.pan();
 			panStart.current = { x: event.clientX, y: event.clientY, panX: p.panX, panY: p.panY };
+			speed.current = { x: event.clientX, y: event.clientY, vx: 0, vy: 0, at: event.timeStamp };
 			setPanning(true);
 			window.addEventListener('mousemove', onPanMove);
 			window.addEventListener('mouseup', onPanUp);

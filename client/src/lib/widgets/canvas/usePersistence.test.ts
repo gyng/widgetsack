@@ -1,6 +1,6 @@
 // usePersistence is the one disk-touching seam, but it's not *just* glue: persistToDisk /
 // writeBaseline assemble the widgets.json object from the live editor state with real branch logic
-// (theme lock placement, the mid-def-edit library fold, the cross-monitor `extras` merge, the
+// (theme lock placement, the mid-def-edit library fold, the drafts of the other monitors, the
 // conditional theme/themeLock/tokens fields) and re-read + merge the OTHER monitors off disk. We
 // mock only the Tauri `invoke` adapter, then assert the exact JSON handed to save_layout and the
 // success/failure boolean contract. The debounce timer is driven with fake timers.
@@ -10,7 +10,7 @@ import { usePersistence } from './usePersistence';
 import { COMMANDS } from '../../bridge/contract';
 import { container, leaf, type Library, type MonitorLayout } from '../../core/layoutTree';
 import { createWidget } from '../../core/widget';
-import type { Baseline, EditorState, Extra } from './types';
+import type { Baseline, EditorState } from './types';
 
 // One mocked Tauri command surface for the whole file. invoke(loadLayout) returns whatever
 // `loadLayoutRaw` is set to (the on-disk file); invoke(saveLayout) records its args and resolves
@@ -88,7 +88,6 @@ function editorState(over: Partial<EditorState> = {}): EditorState {
 		lastSnap: null,
 		historyReady: true,
 		savedBaseline: null,
-		pendingExtras: [],
 		saveSeq: 0,
 		studio: true,
 		...over
@@ -100,7 +99,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		let ok = false;
 		await act(async () => {
-			ok = await result.current.persistToDisk([]);
+			ok = await result.current.persistToDisk();
 		});
 		expect(ok).toBe(true);
 		const out = written();
@@ -136,7 +135,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 			)
 		);
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 		const out = written();
 		expect(out.theme).toBe('builtin:nord');
@@ -150,7 +149,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 			usePersistence(editorState({ themeLock: false, selectedTheme: 'mytheme' }), 'mon-A')
 		);
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 		const out = written();
 		expect(out.themeLock).toBe(false);
@@ -166,7 +165,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 			usePersistence(editorState({ library, tokenOverrides: { '--accent': '#f00' } }), 'mon-A')
 		);
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 		const out = written();
 		expect(out.library).toEqual(library);
@@ -201,7 +200,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 			)
 		);
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 		const out = written();
 		const monitors = out.monitors as Record<string, MonitorLayout>;
@@ -210,40 +209,94 @@ describe('persistToDisk — widgets.json assembly', () => {
 		expect(out.theme).toBe('builtin:dark'); // unlocked → keep the file's global as inherit-default
 	});
 
-	it('appends a cross-monitor `extra` leaf onto its target monitor without clobbering this one', async () => {
-		const extras: Extra[] = [
-			{
-				key: 'mon-B',
-				area: { x: 0, y: 0, w: 1920, h: 1080 },
-				leaf: leaf(createWidget('text', 'moved'))
-			}
-		];
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
+	it('writes the other monitors whose draft changed, and leaves the rest of the file alone', async () => {
+		loadLayoutRaw = JSON.stringify({
+			version: 2,
+			monitors: { 'mon-B': monitorWith('old'), 'mon-C': monitorWith('elsewhere') }
+		});
+		const same = monitorWith('stale');
+		const saved: Baseline = {
+			monitor: monitorWith(),
+			others: { 'mon-B': monitorWith('old'), 'mon-C': same },
+			library: undefined,
+			theme: '',
+			themeLock: true,
+			tokens: {}
+		};
+		const others = { 'mon-B': monitorWith('moved'), 'mon-C': same };
+		const { result } = renderHook(() =>
+			usePersistence(editorState({ others, savedBaseline: saved }), 'mon-A')
+		);
 		await act(async () => {
-			await result.current.persistToDisk(extras);
+			await result.current.persistToDisk();
 		});
 		const monitors = written().monitors as Record<string, MonitorLayout>;
-		expect(monitors['mon-A']).toBeDefined();
-		expect(monitors['mon-B'].floating?.map((l) => l.id)).toEqual(['moved']);
-		// That one was bare: it is a grid now, with the widget in its cells.
-		expect(monitors['mon-B']).toMatchObject({ mode: 'grid', grid: { cols: 12 } });
+		expect(monitors['mon-B'].root.children[0].id).toBe('moved');
+		// Another window wrote this one since; it is not part of the change.
+		expect(monitors['mon-C'].root.children[0].id).toBe('elsewhere');
+		expect(savedTouchedMonitors).toEqual(['mon-A', 'mon-B']);
 	});
 
-	it('an extra whose key === this monitor is skipped (no double-append)', async () => {
-		const extras: Extra[] = [
+	it('writes what a new install starts with on the main monitor, when another one is saved first', async () => {
+		const main = monitorWith('starter');
+		const others = { main, bare: { root: container('root', 'col', []), floating: [] } };
+		const saved = { ...editorState(), theme: '', tokens: {}, others };
+		const { result } = renderHook(() =>
+			usePersistence(editorState({ others, savedBaseline: saved }), 'side')
+		);
+		await act(async () => void (await result.current.persistToDisk()));
+		expect(savedTouchedMonitors).toEqual(['side', 'main']);
+		await act(async () => void (await result.current.writeBaseline(saved, 'side')));
+		expect(savedTouchedMonitors).toEqual(['side', 'main']);
+	});
+
+	it('writes the shared theme as it was when monitors get themes of their own', async () => {
+		loadLayoutRaw = JSON.stringify({ version: 2, theme: 'before', themeLock: true, monitors: {} });
+		const saved = { ...editorState(), theme: 'before', tokens: {} };
+		for (const globalTheme of ['shared', undefined]) {
+			const state = { themeLock: false, globalTheme, selectedTheme: 'own' };
+			const { result } = renderHook(() =>
+				usePersistence(editorState({ ...state, savedBaseline: saved }), 'mon-A')
+			);
+			await act(async () => void (await result.current.persistToDisk()));
+			expect(written().theme).toBe(globalTheme ?? 'before');
+		}
+	});
+
+	it('takes back what a preview wrote for another monitor, once that is undone', async () => {
+		const saved: Baseline = {
+			monitor: monitorWith(),
+			others: {},
+			library: undefined,
+			theme: '',
+			themeLock: true,
+			tokens: {}
+		};
+		const sent = editorState({ others: { 'mon-B': monitorWith('moved') }, savedBaseline: saved });
+		const undone = editorState({ others: saved.others, savedBaseline: saved });
+		const { result, rerender } = renderHook(
+			(state: EditorState) => usePersistence(state, 'mon-A'),
 			{
-				key: 'mon-A',
-				area: { x: 0, y: 0, w: 1920, h: 1080 },
-				leaf: leaf(createWidget('text', 'dup'))
+				initialProps: sent
 			}
-		];
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
-		await act(async () => {
-			await result.current.persistToDisk(extras);
-		});
-		const monitors = written().monitors as Record<string, MonitorLayout>;
-		// mon-A is the editor's own monitor (one widget), NOT the extra'd one.
-		expect(monitors['mon-A'].root.children.map((c) => c.id)).toEqual(['w1']);
+		);
+		const save = () => act(async () => void (await result.current.persistToDisk()));
+		await save();
+		expect(savedTouchedMonitors).toEqual(['mon-A', 'mon-B']);
+		loadLayoutRaw = savedContents;
+		rerender(undone);
+		await save();
+		// It had no layout before: it is named, and gone from what is written.
+		expect(savedTouchedMonitors).toEqual(['mon-A', 'mon-B']);
+		expect(Object.keys(written().monitors as object)).toEqual(['mon-A']);
+		await save();
+		expect(savedTouchedMonitors).toEqual(['mon-A']);
+		// The same goes for a revert.
+		rerender(sent);
+		await save();
+		await act(async () => void (await result.current.writeBaseline(saved, 'mon-A')));
+		expect(Object.keys(written().monitors as object)).toEqual(['mon-A']);
+		expect(savedTouchedMonitors).toEqual(['mon-A', 'mon-B']);
 	});
 
 	it('mid def-edit: folds the in-progress def child back into the library and persists the REAL monitor', async () => {
@@ -269,7 +322,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 			)
 		);
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 		const out = written();
 		const outLib = out.library as Library;
@@ -311,60 +364,11 @@ describe('persistToDisk — widgets.json assembly', () => {
 			)
 		);
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 		const outLib = written().library as Library;
 		expect(outLib.defs[0].child).toEqual(editingChild); // d1 folded
 		expect(outLib.defs[1]).toEqual(sibling); // d2 passed through unchanged
-	});
-
-	it('appends an extra alongside the on-disk monitor’s EXISTING floating leaves', async () => {
-		// mon-B already has a floating leaf on disk → the extra is appended after it (no clobber).
-		loadLayoutRaw = JSON.stringify({
-			version: 2,
-			monitors: {
-				'mon-B': {
-					root: container('root', 'col', []),
-					floating: [leaf(createWidget('text', 'pre'))]
-				}
-			}
-		});
-		const extras: Extra[] = [
-			{
-				key: 'mon-B',
-				area: { x: 0, y: 0, w: 1920, h: 1080 },
-				leaf: leaf(createWidget('text', 'added'))
-			}
-		];
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
-		await act(async () => {
-			await result.current.persistToDisk(extras);
-		});
-		const monitors = written().monitors as Record<string, MonitorLayout>;
-		expect(monitors['mon-B'].floating?.map((l) => l.id)).toEqual(['pre', 'added']);
-	});
-
-	it('appends an extra onto an on-disk monitor that has no `floating` field', async () => {
-		// The on-disk mon-B record omits `floating`, but parseLayoutAny's parseMonitor normalises it
-		// to [] before the extras loop ever sees the record — the `t.floating ?? []` arm in the loop
-		// itself stays defensive-only (no real input reaches it).
-		loadLayoutRaw = JSON.stringify({
-			version: 2,
-			monitors: { 'mon-B': { root: container('root', 'col', []) } }
-		});
-		const extras: Extra[] = [
-			{
-				key: 'mon-B',
-				area: { x: 0, y: 0, w: 1920, h: 1080 },
-				leaf: leaf(createWidget('text', 'late'))
-			}
-		];
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
-		await act(async () => {
-			await result.current.persistToDisk(extras);
-		});
-		const monitors = written().monitors as Record<string, MonitorLayout>;
-		expect(monitors['mon-B'].floating?.map((l) => l.id)).toEqual(['late']);
 	});
 
 	it('returns false when save_layout rejects (the caller must not mark it saved)', async () => {
@@ -373,7 +377,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		let ok = true;
 		await act(async () => {
-			ok = await result.current.persistToDisk([]);
+			ok = await result.current.persistToDisk();
 		});
 		expect(ok).toBe(false);
 		warn.mockRestore();
@@ -391,7 +395,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
 		let ok = true;
 		await act(async () => {
-			ok = await result.current.persistToDisk([]);
+			ok = await result.current.persistToDisk();
 		});
 		expect(ok).toBe(false);
 		expect(savedContents).toBeNull();
@@ -409,7 +413,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		);
 		let ok = true;
 		await act(async () => {
-			ok = await result.current.persistToDisk([]);
+			ok = await result.current.persistToDisk();
 		});
 		expect(ok).toBe(false);
 		expect(savedContents).toBeNull();
@@ -425,7 +429,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		);
 		let ok = false;
 		await act(async () => {
-			ok = await result.current.persistToDisk([]);
+			ok = await result.current.persistToDisk();
 		});
 		expect(ok).toBe(true);
 		const out = written();
@@ -437,25 +441,6 @@ describe('persistToDisk — widgets.json assembly', () => {
 		);
 		expect(warn).toHaveBeenCalledOnce(); // the fallback is logged, not silent
 		warn.mockRestore();
-	});
-
-	it('names every monitor changed by a cross-monitor move in the transaction', async () => {
-		loadLayoutRaw = JSON.stringify({
-			version: 2,
-			monitors: { 'mon-B': monitorWith('keep') }
-		});
-		const extras: Extra[] = [
-			{
-				key: 'mon-B',
-				area: { x: 0, y: 0, w: 1920, h: 1080 },
-				leaf: leaf(createWidget('text', 'moved'))
-			}
-		];
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
-		await act(async () => {
-			await result.current.persistToDisk(extras);
-		});
-		expect(savedTouchedMonitors).toEqual(['mon-A', 'mon-B']);
 	});
 
 	it('does not mark unchanged cached globals as touched during a monitor-only save', async () => {
@@ -493,7 +478,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		);
 
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 
 		expect(savedTouchedGlobals).toEqual([]);
@@ -525,7 +510,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		);
 
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 
 		expect(savedTouchedGlobals).toEqual(['library', 'theme']);
@@ -555,7 +540,7 @@ describe('persistToDisk — widgets.json assembly', () => {
 		);
 
 		await act(async () => {
-			await result.current.persistToDisk([]);
+			await result.current.persistToDisk();
 		});
 
 		expect(savedTouchedGlobals).toEqual(['library', 'theme']);
@@ -889,7 +874,7 @@ describe('persistToDisk is single-flight with a trailing rerun (the last state w
 			({ state }: { state: EditorState }) => usePersistence(state, 'mon-A'),
 			{ initialProps: { state: editorState({ monitor: monitorWith('first') }) } }
 		);
-		const p1 = result.current.persistToDisk([]); // in flight (held at load_layout)
+		const p1 = result.current.persistToDisk(); // in flight (held at load_layout)
 		// Two more commits land while it runs — the editor now holds 'third'.
 		rerender({ state: editorState({ monitor: monitorWith('second') }) });
 		act(() => result.current.schedulePreviewWrite());
@@ -921,8 +906,8 @@ describe('persistToDisk is single-flight with a trailing rerun (the last state w
 			({ key }: { key: string }) => usePersistence(editorState(), key),
 			{ initialProps: { key: 'mon-A' } }
 		);
-		const p1 = result.current.persistToDisk([]); // in flight, for mon-A
-		const p2 = result.current.persistToDisk([]); // queued behind it, also for mon-A
+		const p1 = result.current.persistToDisk(); // in flight, for mon-A
+		const p2 = result.current.persistToDisk(); // queued behind it, also for mon-A
 		rerender({ key: 'mon-B' }); // the studio switches before the trailing rerun starts
 		release();
 		let results: boolean[] = [];
@@ -932,24 +917,6 @@ describe('persistToDisk is single-flight with a trailing rerun (the last state w
 		expect(results).toEqual([true, false]);
 		expect(saveCalls()).toBe(1); // only the in-flight mon-A write; nothing under mon-B
 		expect(Object.keys(written().monitors as object)).toEqual(['mon-A']);
-	});
-
-	it('a trailing rerun merges the extras of the LAST request (a Save queued behind a preview)', async () => {
-		const release = gatedLoad();
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
-		const p1 = result.current.persistToDisk([]);
-		const extra: Extra = {
-			key: 'mon-B',
-			area: { x: 0, y: 0, w: 1920, h: 1080 },
-			leaf: leaf(createWidget('text', 'moved'))
-		};
-		const p2 = result.current.persistToDisk([extra]);
-		release();
-		await act(async () => {
-			await Promise.all([p1, p2]);
-		});
-		const monitors = written().monitors as Record<string, MonitorLayout>;
-		expect(monitors['mon-B'].floating[0].id).toBe('moved');
 	});
 });
 
@@ -963,14 +930,15 @@ describe('ordered persistence', () => {
 					release = resolve;
 				})
 		);
-		const { result } = renderHook(() => usePersistence(editorState(), 'mon-A'));
-		const active = result.current.persistToDisk([]);
-		const extra: Extra = {
-			key: 'mon-B',
-			area: { x: 0, y: 0, w: 1920, h: 1080 },
-			leaf: leaf(createWidget('text', 'moved'))
+		const others = {
+			'mon-B': { ...monitorWith(), floating: [leaf(createWidget('text', 'moved'))] }
 		};
-		const save = result.current.persistToDisk([extra]);
+		const savedBaseline = { ...editorState(), theme: '', tokens: {}, others: {} };
+		const { result } = renderHook(() =>
+			usePersistence(editorState({ others, savedBaseline }), 'mon-A')
+		);
+		const active = result.current.persistToDisk();
+		const save = result.current.persistToDisk();
 		act(() => result.current.schedulePreviewWrite());
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(150);
@@ -1013,8 +981,8 @@ describe('ordered persistence', () => {
 				})
 			}
 		});
-		const first = result.current.persistToDisk([]);
-		const queued = result.current.persistToDisk([]);
+		const first = result.current.persistToDisk();
+		const queued = result.current.persistToDisk();
 		const revert = result.current.writeBaseline(b, 'mon-A');
 		rerender({
 			state: editorState({ monitor: b.monitor, selectedTheme: b.theme, savedBaseline: b })

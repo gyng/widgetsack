@@ -758,7 +758,15 @@ export async function copyToClipboard(text: string): Promise<boolean> {
  * key the overlays use (the primary monitor → `default`, others → their index). Lets the
  * studio edit any monitor's layout from one window (5s multi-monitor). */
 export async function studioMonitorOptions(): Promise<
-	{ key: string; label: string; name: string; friendly?: string; w: number; h: number }[]
+	{
+		key: string;
+		label: string;
+		name: string;
+		friendly?: string;
+		w: number;
+		h: number;
+		desk: Rect;
+	}[]
 > {
 	const [{ monitors: all, ids }, primary] = await displayIdsCache.snapshot(() =>
 		Promise.all([identifiedMonitors(), primaryMonitor()])
@@ -796,7 +804,11 @@ export async function studioMonitorOptions(): Promise<
 			name,
 			friendly,
 			w,
-			h
+			h,
+			// macOS places displays in points; Windows in physical pixels, whatever their scale.
+			desk: inPoints()
+				? { x: m.position.x / m.scaleFactor, y: m.position.y / m.scaleFactor, w, h }
+				: { x: m.position.x, y: m.position.y, w: m.size.width, h: m.size.height }
 		};
 	});
 	// Primary first, then natural device order — the raw enumeration order is arbitrary and can

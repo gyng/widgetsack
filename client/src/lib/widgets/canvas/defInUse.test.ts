@@ -31,7 +31,6 @@ function stub(over: Partial<EditorState>): EditorState {
 		lastSnap: null,
 		historyReady: true,
 		savedBaseline: null,
-		pendingExtras: [],
 		saveSeq: 0,
 		studio: true,
 		...over
@@ -75,13 +74,11 @@ describe('defInUse (guards widget deletion)', () => {
 		expect(defInUse(stub({}), 'def-x', [])).toBe(false);
 	});
 
-	it('counts an instance queued to move to another monitor', () => {
+	it('counts an instance on another monitor of the draft', () => {
 		expect(
 			defInUse(
 				stub({
-					pendingExtras: [
-						{ key: 'm2', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: instanceOf('def-x') }
-					]
+					others: { m2: { root: container('r', 'col', []), floating: [instanceOf('def-x')] } }
 				}),
 				'def-x'
 			)

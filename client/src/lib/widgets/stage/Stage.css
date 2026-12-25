@@ -34,7 +34,8 @@
 	right: var(--rail-r);
 	bottom: var(--bar-b);
 	left: var(--rail-l);
-	overflow: hidden;
+	/* Not even the focus scrolls it: a screen can lie outside. */
+	overflow: clip;
 	background: var(--ui-bg);
 	/* A design surface, not a document: dragging must never paint a text highlight. */
 	user-select: none;
@@ -92,6 +93,26 @@
 	inset: auto;
 	left: 0;
 	top: 0;
+}
+
+/* Where the view is: useZoomFit paints it on the canvas. Only what stands on the canvas itself takes the
+   pan over, or every widget in it would be styled again at each step. */
+@property --pan-x {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+@property --pan-y {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+.canvas.studio > * {
+	--pan-x: inherit;
+	--pan-y: inherit;
+}
+.canvas.studio > .world.scaled {
+	transform: translate(var(--pan-x), var(--pan-y)) scale(var(--zoom, 1));
 }
 
 /* The monitor is a surface, so its edge shows without an outline; the line marks the usable area. */

@@ -47,18 +47,19 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	await expect(meters).toHaveCount(0);
 });
 
-test('Custom editing locks the monitor picker and keeps the definition banner clear', async ({
+test('Custom editing shows no other screens and keeps the definition banner clear', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1024, height: 768 });
-	await gotoStudio(page);
+	await page.goto('/?monitors=2');
 	const picker = page.getByRole('combobox', { name: 'Monitor', exact: true });
-	await expect(picker).toBeEnabled();
+	await expect(picker).toBeVisible();
 	await openSection(page, 'widget-designer');
 	await page.getByRole('button', { name: 'New custom widget', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Create blank widget' }).click();
 	await expect(page.locator('.def-banner')).toContainText('Editing');
-	await expect(picker).toBeDisabled();
+	await expect(picker).toHaveCount(0);
+	await expect(page.locator('.screen')).toHaveCount(0);
 	const banner = (await page.locator('.def-banner').boundingBox())!;
 	const top = (await page.locator('.st-top').boundingBox())!;
 	const left = (await leftColumn(page).boundingBox())!;

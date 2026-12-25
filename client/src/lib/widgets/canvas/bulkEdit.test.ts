@@ -28,7 +28,6 @@ function stub(root: Container, selectedIds: string[]): EditorState {
 		lastSnap: null,
 		historyReady: true,
 		savedBaseline: null,
-		pendingExtras: [],
 		saveSeq: 0,
 		studio: true
 	} as EditorState;

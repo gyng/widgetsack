@@ -146,3 +146,10 @@ it('stretches a widget from one size to the next, unless motion is reduced', () 
 	slide.stretch('a', now, was);
 	expect(animated).toHaveLength(1);
 });
+
+it('slides only what it is told to', () => {
+	const view = render(show(0));
+	slide.slide(['still']);
+	view.rerender(show(100));
+	expect(animated).toEqual([]);
+});

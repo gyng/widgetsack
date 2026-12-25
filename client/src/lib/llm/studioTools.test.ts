@@ -316,7 +316,8 @@ it('opens a monitor, a saved widget or a new one', async () => {
 	expect(studio.openMonitor).toHaveBeenCalledWith('two');
 	await expect(call('studio_open', { monitor: 'six' })).rejects.toThrow('Monitors: one, two');
 	const dirty = setup({ unsaved: true, library: undefined });
-	await expect(dirty.call('studio_open', { monitor: 'two' })).rejects.toThrow('unsaved');
+	await dirty.call('studio_open', { monitor: 'two' }); // the changes to the first are kept
+	expect(dirty.studio.openMonitor).toHaveBeenCalledWith('two');
 	await expect(dirty.call('studio_open', { widget: 'Mine' })).rejects.toThrow('My widgets has no');
 });
 

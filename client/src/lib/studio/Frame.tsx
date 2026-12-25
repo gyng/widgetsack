@@ -20,12 +20,10 @@ export type FrameMenu = {
 
 export function TopBar({
 	menu,
-	monitor,
 	dev,
 	window: win
 }: {
 	menu: FrameMenu;
-	monitor: ReactNode;
 	dev: boolean;
 	window: { minimize: () => void; toggleMaximize: () => void; close: () => void };
 }) {
@@ -75,7 +73,6 @@ export function TopBar({
 					</div>
 				</>
 			)}
-			{monitor}
 			{dev && (
 				<span
 					className="st-mute"
@@ -157,6 +154,8 @@ export type StageControls = {
 	redo: () => void;
 	zoom: number;
 	fit: () => void;
+	/** Absent with one monitor. */
+	fitAll?: () => void;
 	zoomToContent: () => void;
 	/** Something is selected, so zooming to the content means that. */
 	selection: boolean;
@@ -209,6 +208,11 @@ export function BottomBar({
 					<Action tone="quiet" title="Show the whole monitor" onClick={stage.fit}>
 						Fit
 					</Action>
+					{stage.fitAll && (
+						<Action tone="quiet" title="Show every screen side by side" onClick={stage.fitAll}>
+							All screens
+						</Action>
+					)}
 					<Action
 						tone="quiet"
 						title={stage.selection ? 'Zoom to what is selected' : 'Zoom to every widget'}

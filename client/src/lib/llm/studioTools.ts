@@ -322,7 +322,7 @@ export function createStudioTools(
 		signal: AbortSignal,
 		revision: string
 	) => {
-		const { monitors, library, unsaved } = studio.read();
+		const { monitors, library } = studio.read();
 		if (text(args.create)) {
 			const size = args.size as { w: number; h: number } | undefined;
 			if (size && !(size.w >= 1 && size.h >= 1 && size.w <= 10_000 && size.h <= 10_000))
@@ -346,8 +346,6 @@ export function createStudioTools(
 					throw new Error(
 						`There is no monitor "${args.monitor}". Monitors: ${monitors.map((m) => m.key).join(', ')}`
 					);
-				if (unsaved)
-					throw new Error('This monitor has unsaved changes. Save or undo them before switching.');
 				await studio.openMonitor(args.monitor);
 			}
 		}

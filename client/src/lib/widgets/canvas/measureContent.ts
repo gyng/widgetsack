@@ -5,6 +5,7 @@ import { findNode } from '../../core/layoutEdit';
 import { isLeaf, isGroup, type MonitorLayout, type Rect } from '../../core/layoutTree';
 
 export function measureContent(
+	world: Element,
 	monitor: MonitorLayout,
 	ids: readonly string[],
 	current: ReadonlyMap<string, Rect>
@@ -14,9 +15,7 @@ export function measureContent(
 		const node = findNode(monitor.root, id) ?? monitor.floating.find((item) => item.id === id);
 		if (!node || !isLeaf(node) || isGroup(node.unit) || !getMeta(node.unit.type)?.intrinsic)
 			continue;
-		const element = document.querySelector<HTMLElement>(
-			`.canvas .world [data-w="${CSS.escape(id)}"]`
-		);
+		const element = world.querySelector<HTMLElement>(`[data-w="${CSS.escape(id)}"]`);
 		const box = current.get(id);
 		if (!element || !box || box.w <= 0) continue;
 		const scale = element.getBoundingClientRect().width / box.w;

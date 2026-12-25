@@ -409,7 +409,14 @@ describe('DiagnosticsPanel logs pane', () => {
 		vi.mocked(getLogs).mockResolvedValue(backlog);
 		vi.mocked(getLogFilePath).mockResolvedValue('C:/logs/widgetsack.log');
 		vi.mocked(studioMonitorOptions).mockResolvedValue([
-			{ key: 'default', label: 'DISPLAY1 (primary)', name: 'DISPLAY1', w: 1920, h: 1080 }
+			{
+				key: 'default',
+				label: 'DISPLAY1 (primary)',
+				name: 'DISPLAY1',
+				w: 1920,
+				h: 1080,
+				desk: { x: 0, y: 0, w: 1920, h: 1080 }
+			}
 		]);
 		vi.mocked(getProcessDiagnostics).mockResolvedValue({
 			pid: 7,

@@ -16,19 +16,24 @@ import { COMMANDS } from '../../bridge/contract';
 import {
 	planLayoutSave,
 	planLayoutRevert,
+	type GlobalField,
 	type PersistView,
 	type LayoutFile,
 	type LayoutWritePlan
 } from '../../core/layoutPersistence';
+import type { MonitorLayout } from '../../core/layoutTree';
+import { sameContent, sameLayout, type Monitors } from '../../core/monitors';
 import { decodeLayoutDocument } from '../../core/layoutDocument';
 import { writeQueue } from '../../core/writeQueue';
-import type { Baseline, EditorState, Extra } from './types';
+import type { Baseline, EditorState } from './types';
 
 export type Persistence = {
+	/** What other windows wrote, of the monitors in a file. Those are no longer written again from here. */
+	foreign: (monitors: Monitors) => Monitors;
 	// Flush the debounced preview write now (Save): writes incl. queued cross-monitor moves. Resolves
 	// `true` on a successful disk write, `false` if save_layout rejected — the caller (commitSave) must
 	// NOT clear the dirty flag / show "saved" on `false`, else an unwritten layout looks persisted.
-	persistToDisk: (extras: Extra[]) => Promise<boolean>;
+	persistToDisk: () => Promise<boolean>;
 	// Write a specific saved baseline back to disk (revertDraftToDisk / discard-on-switch). Used
 	// instead of persistToDisk because the reducer's revert set lags a render — we write the
 	// baseline values directly so the overlays return to the last-saved state immediately.
@@ -59,7 +64,9 @@ export type PersistenceOptions = {
 // Re-read widgets.json before a write. Resolves `null` (→ the write is refused) when the file can't
 // be read, or when it reads but doesn't parse and has NOT been backed up yet. With a backup in place
 // an unparseable file is read as empty: whatever was recoverable is already in widgets.json.bad-*.
-async function readLayoutFile(backedUp: boolean): Promise<LayoutFile | null> {
+async function readLayoutFile(
+	backedUp: boolean
+): Promise<(LayoutFile & { raw: Record<string, unknown> }) | null> {
 	try {
 		const raw = await invoke<string | null>(COMMANDS.loadLayout);
 		const decoded = decodeLayoutDocument(raw);
@@ -73,6 +80,7 @@ async function readLayoutFile(backedUp: boolean): Promise<LayoutFile | null> {
 			monitors: decoded.kind === 'valid' ? decoded.layout.monitors : {},
 			fileLib: decoded.kind === 'valid' ? decoded.library : undefined,
 			fileTheme: decoded.kind === 'valid' ? decoded.theme : undefined,
+			raw: decoded.kind === 'valid' ? decoded.raw : {},
 			recoverCorrupt: decoded.kind === 'corrupt'
 		};
 	} catch (err) {
@@ -105,6 +113,7 @@ export function usePersistence(
 	const view = useRef<PersistView>({
 		myMonitor,
 		monitor: state.monitor,
+		others: state.others,
 		library: state.library,
 		selectedTheme: state.selectedTheme,
 		themeLock: state.themeLock,
@@ -119,6 +128,7 @@ export function usePersistence(
 		view.current = {
 			myMonitor,
 			monitor: state.monitor,
+			others: state.others,
 			library: state.library,
 			selectedTheme: state.selectedTheme,
 			themeLock: state.themeLock,
@@ -135,25 +145,48 @@ export function usePersistence(
 	// on-disk library stays in sync without mutating reducer state.
 	const queue = useRef<ReturnType<typeof writeQueue> | null>(null);
 	if (!queue.current) queue.current = writeQueue();
+	// What this window last wrote for each monitor: undoing a change to one must reach the file as well.
+	const written = useRef(new Map<string, MonitorLayout | undefined>());
+	const globals = useRef(new Map<GlobalField, unknown>());
+	/** The rest of the file that is still as this window wrote it. */
+	const ownGlobals = ({ raw: now }: { raw: Record<string, unknown> }) =>
+		[...globals.current].flatMap(([field, it]) => (sameContent(it, now[field]) ? [field] : []));
+	const outdated = (now: Monitors | undefined, open: string) =>
+		now
+			? [...written.current].flatMap(([key, it]) =>
+					key === open || !sameLayout(it, now[key]) ? [key] : []
+				)
+			: [];
+	const foreign = useCallback((monitors: Monitors): Monitors => {
+		const theirs = Object.entries(monitors).filter(
+			([key, it]) => !written.current.has(key) || !sameLayout(written.current.get(key), it)
+		);
+		for (const [key] of theirs) written.current.delete(key);
+		return Object.fromEntries(theirs);
+	}, []);
+	const write = useCallback(async (plan: LayoutWritePlan): Promise<boolean> => {
+		if (!(await writePlan(plan))) return false;
+		const { monitors } = plan.document;
+		for (const key of plan.touchedMonitors) written.current.set(key, monitors[key]);
+		for (const field of plan.touchedGlobals) globals.current.set(field, plan.document[field]);
+		return true;
+	}, []);
 	const persistNow = useCallback(
-		async (extras: Extra[], key: string, v = view.current): Promise<boolean> => {
-			if (view.current.myMonitor !== key) return false; // the studio switched monitors since → stale, skip
+		async (key: string, v = view.current): Promise<boolean> => {
+			// This window shows another monitor now, and kept nothing of the one this was about.
+			if (!v.others && view.current.myMonitor !== key) return false;
 			const file = await readLayoutFile(optionsRef.current.layoutBackedUp?.() ?? false);
 			if (!file) return false;
-			return writePlan(planLayoutSave(file, v, extras));
+			return write(planLayoutSave(file, v, outdated(v.others, v.myMonitor), ownGlobals(file)));
 		},
-		[]
+		[write]
 	);
-	const persistToDisk = useCallback(
-		(extras: Extra[]): Promise<boolean> => {
-			const snapshot = view.current;
-			const key = snapshot.myMonitor;
-			// An explicit Save must run even if a newer preview is queued behind it: it may carry
-			// cross-monitor moves which preview writes do not include.
-			return queue.current!.enqueue(() => persistNow(extras, key, snapshot));
-		},
-		[persistNow]
-	);
+	const persistToDisk = useCallback((): Promise<boolean> => {
+		const snapshot = view.current;
+		const key = snapshot.myMonitor;
+		// An explicit Save must run even if a newer preview is queued behind it.
+		return queue.current!.enqueue(() => persistNow(key, snapshot));
+	}, [persistNow]);
 
 	// Write a specific baseline straight to disk (revert path): merge the file's other monitors +
 	// library/theme/tokens with the baseline's values for THIS monitor. Mirrors persistToDisk but
@@ -162,9 +195,11 @@ export function usePersistence(
 		async (b: Baseline, myMonitor: string, v: PersistView): Promise<boolean> => {
 			const file = await readLayoutFile(optionsRef.current.layoutBackedUp?.() ?? false);
 			if (!file) return false;
-			return writePlan(planLayoutRevert(file, b, myMonitor, v));
+			return write(
+				planLayoutRevert(file, b, myMonitor, v, outdated(b.others, myMonitor), ownGlobals(file))
+			);
 		},
-		[]
+		[write]
 	);
 
 	const preview = useRef<{ timer: ReturnType<typeof setTimeout>; key: string } | null>(null);
@@ -183,13 +218,12 @@ export function usePersistence(
 	);
 	const schedulePreviewWrite = useCallback(() => {
 		clearPreviewWrite();
-		// Capture the monitor the edit belongs to NOW: if the timer fires after a monitor switch,
-		// persistNow sees the key mismatch and skips instead of writing under the new key.
+		// The monitor the edit belongs to: an overlay may show another one when the timer fires.
 		const key = view.current.myMonitor;
 		const timer = setTimeout(() => {
 			preview.current = null;
 			void queue
-				.current!.enqueue(() => persistNow([], key), key)
+				.current!.enqueue(() => persistNow(key), key)
 				.then((ok) => optionsRef.current.onPreviewWriteResult?.(ok));
 		}, 150);
 		preview.current = { timer, key };
@@ -198,7 +232,7 @@ export function usePersistence(
 		if (preview.current) {
 			const { key } = preview.current;
 			clearPreviewWrite();
-			await queue.current!.enqueue(() => persistNow([], key), key);
+			await queue.current!.enqueue(() => persistNow(key), key);
 		}
 		return queue.current!.flush();
 	}, [clearPreviewWrite, persistNow]);
@@ -212,6 +246,7 @@ export function usePersistence(
 	useEffect(() => () => void flushPreviewWrite(), [flushPreviewWrite]);
 
 	return {
+		foreign,
 		persistToDisk,
 		writeBaseline,
 		schedulePreviewWrite,

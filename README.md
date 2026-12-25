@@ -41,7 +41,7 @@ or switch to **Grid** or **Flow** to have them line up. Add more from the list, 
 </p>
 
 Changes show on your desktop as you make them. **Save** keeps them and **Revert** goes back. Each monitor has
-its own layout. To edit right on the desktop, press **Ctrl+Alt+E**, or **Ctrl+Option+W** on a Mac.
+its own layout: Studio shows them side by side, and you can drag widgets from one to another. To edit right on the desktop, press **Ctrl+Alt+E**, or **Ctrl+Option+W** on a Mac.
 
 ## Change the look
 

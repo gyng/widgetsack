@@ -4,7 +4,7 @@
 // the wheel/auto-fit paths are exercised by stubbing getBoundingClientRect and dispatching a real
 // WheelEvent on a happy-dom element (importing the hook also registers the controls defaults, so the
 // studio.zoom gate resolves). See useCanvasPointer.test.ts for the native-listener-on-a-ref pattern.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { boundingBox, useZoomFit, wheelZoom } from './useZoomFit';
 import type { ControlOverrides } from '../../core/controls';
@@ -60,6 +60,11 @@ function wheel(deltaY: number, at: { x: number; y: number }, mods: Partial<Wheel
 	return ev;
 }
 
+let reduced = true;
+beforeEach(() => {
+	reduced = true; // everything is where it goes at once, except in the tests of the way there
+	vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: reduced }) as MediaQueryList);
+});
 afterEach(() => {
 	document.body.innerHTML = '';
 	vi.restoreAllMocks();
@@ -344,5 +349,165 @@ describe('setPan passthrough', () => {
 		const { result } = renderHook(() => useZoomFit(baseOpts({ studio: false })));
 		act(() => result.current.setPan({ zoom: 3, panX: 5, panY: 7 }));
 		expect(result.current).toMatchObject({ zoom: 3, panX: 5, panY: 7 });
+	});
+});
+
+describe('on the way', () => {
+	let frames: Map<number, FrameRequestCallback>;
+	beforeEach(() => {
+		reduced = false;
+		frames = new Map();
+		let id = 0;
+		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+			frames.set(++id, run);
+			return id;
+		});
+		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((n) => void frames.delete(n));
+	});
+	const frame = (time: number) =>
+		act(() => {
+			const due = [...frames.values()];
+			frames.clear();
+			for (const run of due) run(time);
+		});
+	const all = { x: 0, y: 0, w: 2100, h: 500 };
+	const first = { key: 'a', at: { x: 0, y: 0 }, all };
+	const second = { key: 'b', at: { x: 1100, y: 0 }, all };
+	const setup = (over: Partial<Opts> = {}) => {
+		const opts = baseOpts({ screens: first, ...over });
+		const view = renderHook((o: Opts) => useZoomFit(o), { initialProps: opts });
+		return { ...view, opts };
+	};
+	const place = ({ panX, panY, zoom }: { panX: number; panY: number; zoom: number }) => ({
+		panX,
+		panY,
+		zoom
+	});
+
+	it('glides, and stops where it is when it is held', () => {
+		const { result, opts } = setup();
+		const { style } = opts.canvasRef.current!;
+		const fitted = place(result.current);
+		act(() => result.current.fitAll(400));
+		expect(place(result.current)).toEqual(fitted);
+		frame(1000);
+		frame(1200);
+		// Painted, and only that: rendering waits for the end.
+		const zoom = Number(style.getPropertyValue('--zoom'));
+		expect(zoom).toBeLessThan(fitted.zoom);
+		expect(result.current.now().zoom).toBe(zoom);
+		expect(place(result.current)).toEqual(fitted);
+		act(() => result.current.hold());
+		frame(1300);
+		expect(result.current.zoom).toBe(zoom);
+		expect(style.getPropertyValue('--pan-x')).toBe(`${result.current.panX}px`);
+		act(() => result.current.fit(400));
+		frame(2000);
+		frame(2400);
+		expect(place(result.current)).toEqual(fitted);
+		expect(frames.size).toBe(0);
+	});
+
+	it('does not coast when motion is reduced', () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		const { result } = setup();
+		const at = place(result.current);
+		act(() => result.current.fling(3000, 0));
+		expect(place(result.current)).toEqual(at);
+		vi.unstubAllGlobals();
+	});
+
+	it('paints every step of a pan, and renders now and then', () => {
+		vi.useFakeTimers();
+		const { result, opts, unmount } = setup();
+		const { style } = opts.canvasRef.current!;
+		const to = (panX: number) => act(() => result.current.setPan((p) => ({ ...p, panX })));
+		for (const x of [1, 2, 3]) to(x);
+		expect(style.getPropertyValue('--pan-x')).toBe('3px');
+		expect(result.current.panX).toBeCloseTo(1);
+		act(() => vi.advanceTimersByTime(150));
+		expect(result.current.panX).toBeCloseTo(3);
+		to(4);
+		act(() => result.current.hold()); // what is grabbed now is where it looks to be
+		expect(result.current.panX).toBeCloseTo(4);
+		act(() => result.current.hold()); // nothing moves
+		expect(result.current.panX).toBeCloseTo(4);
+		act(() => vi.advanceTimersByTime(500));
+		to(5);
+		act(() => vi.advanceTimersByTime(500));
+		to(6);
+		expect(result.current.panX).toBeCloseTo(6);
+		unmount();
+		expect(vi.getTimerCount()).toBe(0);
+		vi.useRealTimers();
+	});
+
+	it('goes to another screen that is opened, and stays if all of it shows', () => {
+		const { result, rerender, opts } = setup();
+		const { zoom } = result.current;
+		rerender({ ...opts, screens: second, myMonitor: 'm2' });
+		// Nothing jumps: the second one is where it was, to the right.
+		expect(result.current.panX).toBeCloseTo(20 + 1100 * zoom);
+		frame(0);
+		frame(1000);
+		expect(result.current.panX).toBeCloseTo(20);
+		act(() => result.current.fitAll());
+		const seen = result.current.panX;
+		rerender({ ...opts, screens: first, myMonitor: 'm1' });
+		expect(frames.size).toBe(0);
+		expect(result.current.panX).toBeCloseTo(seen - 1100 * result.current.zoom);
+		// Asked for, it fills the stage anyway.
+		act(() => result.current.enterNext());
+		rerender({ ...opts, screens: second, myMonitor: 'm2' });
+		frame(0);
+		frame(1000);
+		expect(result.current.zoom).toBeCloseTo(zoom);
+		// An agent goes there at once.
+		act(() => result.current.enterNext(0));
+		rerender({ ...opts, screens: first, myMonitor: 'm1' });
+		expect(frames.size).toBe(0);
+		expect(result.current.panX).toBeCloseTo(20);
+	});
+
+	it('shows them all again when the stage changes', () => {
+		const { result, rerender, opts } = setup();
+		act(() => result.current.fitAll());
+		rerender({ ...opts, stageW: 1600 });
+		expect(result.current.zoom).toBeCloseTo((1600 - 48) / 2100);
+	});
+
+	it('has nothing to show at once with one screen or no room', () => {
+		for (const over of [{ screens: undefined }, { stageW: 0 }, { stageH: 60 }]) {
+			const { result } = setup(over);
+			const before = place(result.current);
+			act(() => result.current.fitAll());
+			expect(place(result.current)).toEqual(before);
+		}
+	});
+
+	it('slides on after a throw', () => {
+		const { result } = setup();
+		const { panX } = result.current;
+		act(() => result.current.fling(100, 0));
+		expect(frames.size).toBe(0);
+		act(() => result.current.fling(1000, 0));
+		frame(0);
+		frame(1000);
+		expect(result.current.panX).toBeCloseTo(panX + 180);
+	});
+
+	it('follows a mouse wheel, notch upon notch, and a trackpad at once', () => {
+		const canvas = makeCanvas();
+		const { result } = setup({ canvasRef: { current: canvas } });
+		const { zoom } = result.current;
+		act(() => void canvas.dispatchEvent(wheel(-10, { x: 0, y: 0 })));
+		const pinched = result.current.zoom;
+		expect(pinched).toBeGreaterThan(zoom);
+		act(() => void canvas.dispatchEvent(wheel(-120, { x: 0, y: 0 })));
+		act(() => void canvas.dispatchEvent(wheel(-120, { x: 0, y: 0 })));
+		expect(result.current.zoom).toBe(pinched);
+		frame(0);
+		frame(1000);
+		expect(result.current.zoom).toBeCloseTo(pinched * wheelZoom(-120) ** 2);
 	});
 });

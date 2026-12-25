@@ -998,7 +998,7 @@ export function defInUse(
 	scan(desktopMonitor(s));
 	if (s.mode.kind !== 'layout') scan(s.monitor);
 	otherMonitors.forEach(scan);
-	s.pendingExtras.forEach((extra) => visit(extra.leaf));
+	Object.values(s.others ?? {}).forEach(scan);
 	// The open definition's in-progress tree counts as its child (editedLibrary).
 	const library = editedLibrary(s);
 	return (

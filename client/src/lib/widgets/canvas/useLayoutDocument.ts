@@ -7,6 +7,7 @@ import { logClient } from '../../bridge/logging';
 import type { Action } from '../../core/editorReducer';
 import { decodeLayoutDocument } from '../../core/layoutDocument';
 import { emptyRoot, type MonitorLayout } from '../../core/layoutTree';
+import type { Monitors } from '../../core/monitors';
 import { usedEarlier } from './install';
 import type { EditorState } from './types';
 
@@ -29,8 +30,10 @@ export type LayoutDocument = {
 	layoutReadFailed: boolean;
 	/** There was no widgets.json when this window opened: a new install. */
 	isNew: boolean;
-	/** The monitor that was last read, if the file has nothing for it yet. */
+	/** This monitor, if the file has nothing for it yet. */
 	unsavedMonitor: string | null;
+	/** They all have a layout in the file now. */
+	noteSaved: (keys: readonly string[]) => void;
 	/** Resolves `false` when widgets.json could not be read. */
 	reloadLayout: () => Promise<boolean>;
 	/** Try again after a failed read, without ever replacing edits. */
@@ -47,6 +50,16 @@ export type LayoutDocument = {
 	monitorRef: RefObject<MonitorLayout>;
 	myMonitorRef: RefObject<string>;
 };
+
+/** Every monitor's layout in the file, or null when it cannot be read. */
+export async function readMonitors(): Promise<Monitors | null> {
+	try {
+		const decoded = decodeLayoutDocument(await invoke<string | null>(COMMANDS.loadLayout));
+		return decoded.kind === 'valid' ? decoded.layout.monitors : null;
+	} catch {
+		return null; // the next read says what is wrong
+	}
+}
 
 export function useLayoutDocument({
 	state,
@@ -65,7 +78,11 @@ export function useLayoutDocument({
 	});
 	const [layoutReadFailed, setLayoutReadFailed] = useState(false);
 	const [isNew, setIsNew] = useState(false);
-	const [unsavedMonitor, setUnsavedMonitor] = useState<string | null>(null);
+	const [inFile, setInFile] = useState<ReadonlySet<string> | null>(null);
+	const noteSaved = useCallback(
+		(keys: readonly string[]) => setInFile((now) => new Set([...(now ?? []), ...keys])),
+		[]
+	);
 
 	// Set once backupLayoutFile (below) has copied an unparseable widgets.json aside: from then on
 	// persistence may write a fresh file over it, so a rebuilt layout can actually be saved.
@@ -104,18 +121,22 @@ export function useLayoutDocument({
 	);
 	const reloadLayout = useCallback(async () => {
 		const revision = ++loadRevision.current;
-		const myMon = myMonitorRef.current;
-		const isCurrent = () => revision === loadRevision.current && myMon === myMonitorRef.current;
+		const isCurrent = () => revision === loadRevision.current;
 		// Keep editing/history live while reading. Only a successful load replaces the baseline.
 		const patch: Partial<EditorState> = {};
 		let nextTheme: string | null = null;
-		let inFile = false;
+		let saved: string[] = [];
 		try {
 			const raw = await invoke<string | null>(COMMANDS.loadLayout);
 			if (!isCurrent()) return true;
+			// The one that is open by now: another may have been opened while the file was read.
+			const myMon = myMonitorRef.current;
 			const decoded = decodeLayoutDocument(raw);
 			const valid = decoded.kind === 'valid' ? decoded : null;
-			inFile = !!valid?.layout.monitors[myMon];
+			const { [myMon]: mine, ...others } = valid?.layout.monitors ?? {};
+			saved = Object.keys(valid?.layout.monitors ?? {});
+			patch.monitorKey = myMon;
+			if (stateRef.current.studio) patch.others = others;
 			if (
 				decoded.kind === 'corrupt' ||
 				valid?.droppedMonitors.length ||
@@ -128,14 +149,14 @@ export function useLayoutDocument({
 			// Preserve the first-run demo only when no file exists. An existing document with no
 			// entry for this monitor represents an empty desktop, not the previous editor's tree.
 			if (decoded.kind !== 'missing' || stateRef.current.savedBaseline) {
-				patch.monitor = valid?.layout.monitors[myMon] ?? { root: emptyRoot(), floating: [] };
+				patch.monitor = mine ?? { root: emptyRoot(), floating: [] };
 			}
 			patch.mode = { kind: 'layout' };
 			patch.library = valid?.library;
 			patch.themeLock = valid?.themeLock ?? true;
 			patch.globalTheme = valid?.theme ?? '';
 			patch.selectedTheme = !patch.themeLock
-				? (valid?.layout.monitors[myMon]?.theme ?? patch.globalTheme)
+				? (mine?.theme ?? patch.globalTheme)
 				: patch.globalTheme;
 			if (patch.selectedTheme !== stateThemeRef.current) nextTheme = patch.selectedTheme;
 			patch.tokenOverrides = valid?.tokens ?? {};
@@ -146,11 +167,11 @@ export function useLayoutDocument({
 			setLayoutReadFailed(true);
 			return false;
 		}
-		// historyReady=false during the load + interim awaits; clear pendingExtras; reset history;
+		// historyReady=false during the load + interim awaits; reset history;
 		// set baseline — all folded into one dispatch so the loaded layout is the committed baseline.
 		setLayoutReadFailed(false);
-		setUnsavedMonitor(inFile ? null : myMon);
-		dispatch({ type: 'load', patch: { ...patch, historyReady: false, pendingExtras: [] } });
+		setInFile(new Set(saved));
+		dispatch({ type: 'load', patch: { ...patch, historyReady: false } });
 		// Write the loaded monitor into the ref synchronously so syncPrimaryOverlays (called right after
 		// reloadLayout during init, before React commits the dispatch) decides primary-window
 		// visibility from the post-load monitor — deterministic, like Svelte's synchronous `monitor = mon`.
@@ -185,7 +206,8 @@ export function useLayoutDocument({
 
 	return {
 		isNew,
-		unsavedMonitor,
+		unsavedMonitor: inFile && !inFile.has(myMonitor) ? myMonitor : null,
+		noteSaved,
 		layoutReadFailed,
 		reloadLayout,
 		retryLayout,

@@ -15,7 +15,7 @@ Weather, agenda, Home Assistant and other services need setting up once, under *
 
 ## Change your widgets
 
-1. Open **Layout** and choose a monitor in the top line.
+1. Open **Layout**. With more than one monitor, click the screen you want.
 2. Select **Add**, then drag a widget onto the monitor.
 3. Drag it to move it. Drag its handles to resize it.
 4. Change its settings in the right column.

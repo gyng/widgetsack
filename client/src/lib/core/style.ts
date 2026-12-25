@@ -86,6 +86,11 @@ export function scopeCss(
 	return `${selector} {\n${c}\n}`;
 }
 
+/** A whole stylesheet for one part of the page, or for all but the inside of `except`: what it says of the
+ * root is for that part. */
+export const scopeSheet = (css: string, selector: string, except?: string): string =>
+	`@scope (${selector})${except ? ` to (${except})` : ''} {\n${css.replace(/:root\b/g, ':scope').replace(/(^|[{},\s])html(?=[\s{,:.[>#])/g, '$1:scope')}\n}`;
+
 /**
  * Assemble a monitor's full stylesheet. Order encodes the cascade:
  *   0. (opt-in) the DEFAULT_TOKENS base at `:root`, so the token vocabulary is the actual runtime

@@ -13,7 +13,8 @@ const fitsAcross = (el: Locator) => el.evaluate((node) => node.scrollWidth <= no
 
 test('the frame fits a narrow window', async ({ page }) => {
 	await page.setViewportSize({ width: 980, height: 680 });
-	await gotoStudio(page);
+	await page.goto('/?monitors=2');
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 	await test.step('top line controls', async () => {
 		const shell = page.locator('.st-top');
 		await expect(shell.getByRole('button', { name: 'Menu', exact: true })).toHaveCSS(

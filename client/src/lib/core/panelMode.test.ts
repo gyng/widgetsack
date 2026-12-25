@@ -138,24 +138,18 @@ describe('an open group', () => {
 		expect(monitorChanged(looking, saved)).toBe(false);
 	});
 
-	it('counts as saved after the two steps of a real save, with or without a queued move', () => {
-		const queue = edit((m) => ({ ...m }));
-		const extra = { key: 'other', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: text('X') };
+	it('counts as saved after the two steps of a real save, with or without a move to another monitor', () => {
+		const other = { root: container('root', 'col', []), floating: [text('X')] };
 		for (const before of [
 			start(),
-			run(start(), { type: 'op', run: () => ({ pendingExtras: [extra] }), commit: true }, queue)
+			run(start(), { type: 'op', run: () => ({ others: { other } }), commit: true })
 		]) {
 			const edited = run(open(before, 'two'), swap);
-			const saved = run(
-				edited,
-				{ type: 'extrasFlushed' },
-				{ type: 'setBaseline', snapshot: edited }
-			);
+			const saved = run(edited, { type: 'setBaseline', snapshot: edited });
 			expect(monitorChanged(saved, saved.savedBaseline!.monitor)).toBe(false);
 			const closed = run(saved, done);
 			expect(closed.monitor).toBe(saved.savedBaseline!.monitor);
-			const steps = [...closed.undoStack, ...closed.redoStack, closed];
-			expect(steps.flatMap((s) => s.pendingExtras)).toEqual([]);
+			expect(closed.others).toBe(saved.savedBaseline!.others);
 		}
 	});
 
@@ -209,22 +203,9 @@ describe('an open group', () => {
 		expect(styledMonitor(gone, monitor)).toBe(monitor);
 	});
 
-	it('never queues a move to another monitor again after a save', () => {
-		const extra = { key: 'other', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: text('X') };
-		const queue: Action = {
-			type: 'op',
-			run: () => ({ pendingExtras: [extra] }),
-			commit: true
-		};
-		const queued = run(start(), queue, queue);
-		const flushed = run(open(queued, 'two'), { type: 'extrasFlushed' }, swap, done);
-		const all = [...flushed.undoStack, ...flushed.redoStack, flushed];
-		expect(all.flatMap((s) => s.pendingExtras)).toEqual([]);
-		const early = { ...open(start(), 'two') };
-		const { mode } = early;
-		if (mode.kind !== 'panel') throw new Error('closed');
-		const fresh = { ...early, mode: { ...mode, history: { ...mode.history, lastSnap: null } } };
-		expect(run(fresh, { type: 'extrasFlushed' }).pendingExtras).toEqual([]);
+	it('stays on its own monitor', () => {
+		const inside = open({ ...start(), monitorKey: 'a' }, 'two');
+		expect(run(inside, { type: 'switchMonitor', key: 'b' })).toBe(inside);
 	});
 });
 

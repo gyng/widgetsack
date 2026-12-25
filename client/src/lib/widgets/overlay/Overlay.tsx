@@ -138,7 +138,6 @@ export default function Overlay() {
 		monitor,
 		library,
 		worldRef,
-		zoom: 1,
 		workArea,
 		conditionsActive: !editMode
 	});

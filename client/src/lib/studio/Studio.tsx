@@ -14,9 +14,10 @@ import {
 } from '../core/editorMode';
 import { drawSize, effectScale } from '../core/gpuLimits';
 import { DEFAULT_MONITOR, type Rect } from '../core/layout';
-import { emptyRoot } from '../core/layoutTree';
 import { keys } from '../keyNames';
 import {
+	emptyMonitorLayout,
+	emptyRoot,
 	isGroup,
 	isLeaf,
 	monitorHasWidgets,
@@ -24,7 +25,9 @@ import {
 	type Leaf,
 	type MonitorLayout
 } from '../core/layoutTree';
-import { collectContainerRects } from '../core/solve';
+import { arrangeScreens } from '../core/desk';
+import { scopeSheet } from '../core/style';
+import { collectContainerRects, type Solved } from '../core/solve';
 import { firstWidgets } from '../widgets/canvas/install';
 import { createTelemetryHub } from '../core/telemetry';
 import { copyToClipboard, monitorParam } from '../overlay';
@@ -35,7 +38,8 @@ import { buildDebugInfo } from '../widgets/canvas/debugInfo';
 import DefBanner from '../widgets/canvas/DefBanner';
 import { decideDesignerLeave } from '../widgets/canvas/designerLeave';
 import DragHint from '../widgets/canvas/DragHint';
-import { floatingLeafFrom, lookup, removeById } from '../widgets/canvas/editorOps';
+import { lookup } from '../widgets/canvas/editorOps';
+import { sendToMonitor } from '../widgets/canvas/sendToMonitor';
 import { focusCatalogSearch } from '../widgets/canvas/focusCatalog';
 import LayoutReadStatus from '../widgets/canvas/LayoutReadStatus';
 import { measureContent } from '../widgets/canvas/measureContent';
@@ -55,7 +59,7 @@ import { useStageEditor } from '../widgets/canvas/useStageEditor';
 import { useStageSize } from '../widgets/canvas/useStageSize';
 import { useStudioInit } from '../widgets/canvas/useStudioInit';
 import { useThemes } from '../widgets/canvas/useThemes';
-import { boundingBox, useZoomFit } from '../widgets/canvas/useZoomFit';
+import { boundingBox, GLIDE, useZoomFit } from '../widgets/canvas/useZoomFit';
 import type { LayoutOp } from '../widgets/ops';
 import { listPlugins } from '../widgets/plugin';
 import { initPackages } from '../widgets/plugins/packages';
@@ -70,6 +74,7 @@ import LeftColumn from './LeftColumn';
 import StudioDialogs from './StudioDialogs';
 import StudioFrame from './StudioFrame';
 import StudioPages from './StudioPages';
+import StudioScreens, { type OtherScreen } from './StudioScreens';
 import StudioStageLayer from './StudioStageLayer';
 import { useAgentStudio } from './useAgentStudio';
 import { useCatalogDrop } from './useCatalogDrop';
@@ -98,6 +103,17 @@ const warmUp = () =>
 	]);
 /** What the banner over a custom widget covers. */
 const BANNER_HEIGHT = 48;
+/** ...and the list of monitors above the open screen. */
+const NAME_HEIGHT = 48;
+/** A monitor that has nothing yet. */
+const BARE = emptyMonitorLayout();
+const screenName = (m: MonitorOption, all: readonly MonitorOption[]) => {
+	const name = m.friendly || m.name;
+	// Two of one model: say which.
+	return all.some((other) => other !== m && (other.friendly || other.name) === name)
+		? m.label
+		: name;
+};
 
 export default function Studio() {
 	const [hub] = useState(createTelemetryHub);
@@ -113,14 +129,13 @@ export default function Studio() {
 	useEffect(() => void warmUp().catch(() => undefined), []);
 
 	// --- the document --------------------------------------------------------------------------------
-	const [monitorKey, setMonitorKey] = useState(
-		() => monitorParam() ?? readStudioMonitor() ?? DEFAULT_MONITOR
-	);
+	const [firstMonitor] = useState(() => monitorParam() ?? readStudioMonitor() ?? DEFAULT_MONITOR);
 	const [monitors, setMonitors] = useState<MonitorOption[]>([]);
 	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : firstWidgets()), []);
 	const readSensor = useCallback((id: string) => hub.sensor(id).getSnapshot().value, [hub]);
 	const { state, ...ops } = useEditorModel(true, seed, readSensor);
 	const { dispatch, commitOp } = ops;
+	const monitorKey = state.monitorKey ?? firstMonitor;
 	const { monitor, library, selectedId, selectedTheme, tokenOverrides, savedBaseline } = state;
 	const themes = useThemes({ selectedTheme, dispatch, commitOp });
 	const { applyTheme, themeEditorOpen } = themes;
@@ -128,7 +143,6 @@ export default function Studio() {
 	const session = useLayoutSession({
 		state,
 		myMonitor: monitorKey,
-		setMyMonitor: setMonitorKey,
 		dispatch,
 		stateThemeRef: themes.themeRef,
 		adoptTheme: themes.adoptTheme,
@@ -151,13 +165,15 @@ export default function Studio() {
 		flushPreviewWrite: session.flushPreviewWrite,
 		onForeignLayoutChange: () => session.onForeignLayoutChangeRef.current()
 	});
-	// The monitor picked last time may be gone. Checked once, with the first list.
-	const checked = useRef(false);
+	// The monitor picked last time may be gone, or is unplugged now. Its layout stays in the draft.
+	const gone =
+		state.mode.kind === 'layout' &&
+		state.monitorKey !== undefined &&
+		monitors.length > 0 &&
+		!monitors.some((m) => m.key === state.monitorKey);
 	useEffect(() => {
-		if (!monitors.length || checked.current) return;
-		checked.current = true;
-		if (!monitors.some((m) => m.key === myMonitorRef.current)) void switchMonitor(DEFAULT_MONITOR);
-	}, [monitors, switchMonitor, myMonitorRef]);
+		if (gone) switchMonitor(DEFAULT_MONITOR);
+	}, [gone, switchMonitor]);
 
 	// --- the canvas: a monitor, or a custom widget at its own size --------------------------------------
 	const preview = previewDefinition(state.mode);
@@ -207,9 +223,56 @@ export default function Studio() {
 	const onStage = section === 'layouts' || section === 'widget-designer' || designing;
 	const editable = !previewing && (section === 'layouts' || designing);
 
+	// The other monitors stand around the open one, as on the desk.
+	const desk = useMemo(() => arrangeScreens(monitors), [monitors]);
+	const here = desk.get(monitorKey);
+	const several = monitors.length > 1 && !!here && !designing;
+	const screens = useMemo(() => {
+		if (!several) return undefined;
+		const all = boundingBox(monitors.map(({ key, w, h }) => ({ ...desk.get(key)!, w, h })))!;
+		return { key: monitorKey, at: here, all };
+	}, [several, monitors, desk, monitorKey, here]);
+	const others = useMemo((): OtherScreen[] => {
+		if (!several) return [];
+		return monitors
+			.filter((m) => m.key !== monitorKey)
+			.map((m) => {
+				const at = desk.get(m.key)!;
+				const layout = state.others?.[m.key] ?? BARE;
+				return {
+					key: m.key,
+					name: screenName(m, monitors),
+					rect: { x: at.x - here.x, y: at.y - here.y, w: m.w, h: m.h },
+					monitor: layout,
+					theme: state.themeLock ? selectedTheme : (layout.theme ?? state.globalTheme ?? '')
+				};
+			});
+	}, [
+		several,
+		monitors,
+		monitorKey,
+		desk,
+		here,
+		state.others,
+		state.themeLock,
+		state.globalTheme,
+		selectedTheme
+	]);
+	const [boxes] = useState(() => new Map<string, Solved>());
+	const beside = useMemo(
+		() =>
+			others.map(({ key, name, rect }) => ({
+				key,
+				name,
+				rect,
+				boxes: () => boxes.get(key) ?? new Map()
+			})),
+		[others, boxes]
+	);
+
 	const { ref: surfaceRef, stageW, stageH } = useStageSize();
 	const worldRef = useRef<HTMLDivElement | null>(null);
-	const { fit, fitRect, ...camera } = useZoomFit({
+	const { fit, fitAll, fitRect, enterNext, ...camera } = useZoomFit({
 		studio: true,
 		// Fits again when a custom widget opens or closes.
 		myMonitor: designing ? `def:${panel?.id ?? openDefId}` : monitorKey,
@@ -217,26 +280,26 @@ export default function Studio() {
 		stageW,
 		stageH,
 		canvasRef: surfaceRef,
-		coveredTop: designing ? BANNER_HEIGHT : 0,
+		coveredTop: designing ? BANNER_HEIGHT : several ? NAME_HEIGHT : 0,
+		screens,
+		// The edges of its neighbours stay in view.
+		margin: several ? 0.88 : undefined,
 		overrides
 	});
-	const { panX, panY, zoom, setPan } = camera;
+	const { zoom, setPan, now: viewNow, hold } = camera;
 	const view = useMemo(
 		() =>
 			({
-				'--zoom': zoom,
 				width: `${w}px`,
-				height: `${h}px`,
-				transform: `translate(${panX}px,${panY}px) scale(${zoom})`
+				height: `${h}px`
 			}) as CSSProperties,
-		[w, h, panX, panY, zoom]
+		[w, h]
 	);
 	const layout = useStageLayout({
 		hub,
 		monitor,
 		library,
 		worldRef,
-		zoom,
 		workArea,
 		// What a condition hides must still be there to edit.
 		conditionsActive: !ready
@@ -258,6 +321,14 @@ export default function Studio() {
 		showBackground: true,
 		trial: themeEditorOpen ? { effect: effectDraft } : undefined
 	});
+	// This one's rules must not reach the pictures of the others: a saved layout can be on two of them.
+	const ownCss = useMemo(
+		() =>
+			several && 'CSSScopeRule' in window
+				? scopeSheet(look.styleCss, ':root', '.screen')
+				: look.styleCss,
+		[several, look.styleCss]
+	);
 	const tryEffect = async (effect: Effect) => {
 		const { tryEffect: run } = await import('../widgets/shader/tryEffect');
 		const scale = effectScale(prefs.gpuScale, effect.still);
@@ -282,10 +353,9 @@ export default function Studio() {
 		[showProperties]
 	);
 	const stageRef = useLatest({ stageW, stageH });
-	const cameraRef = useLatest({ panX, panY, zoom });
 	const reveal = useCallback(
 		(rect: Rect) => {
-			const at = cameraRef.current;
+			const at = viewNow();
 			const { stageW: sw, stageH: sh } = stageRef.current;
 			const left = rect.x * at.zoom + at.panX;
 			const top = rect.y * at.zoom + at.panY;
@@ -298,7 +368,7 @@ export default function Studio() {
 				panY: sh / 2 - (rect.y + rect.h / 2) * cur.zoom
 			}));
 		},
-		[cameraRef, stageRef, setPan]
+		[viewNow, stageRef, setPan]
 	);
 	const editor = useStageEditor({
 		studio: true,
@@ -317,7 +387,9 @@ export default function Studio() {
 		worldRef,
 		size,
 		workArea,
-		camera: { panX, panY, zoom, setPan },
+		camera,
+		beside,
+		openMonitor: switchMonitor,
 		overrides,
 		intercept,
 		onSelect: showProperties,
@@ -338,7 +410,14 @@ export default function Studio() {
 	useEffect(() => {
 		closeMenuRef.current = () => setMenu(null);
 	}, [setMenu]);
-	const drop = useCatalogDrop(editor.live, drag, handleOp);
+	const drop = useCatalogDrop(editor.live, drag, handleOp, switchMonitor);
+	const enter = useCallback(
+		(key: string) => {
+			enterNext();
+			switchMonitor(key);
+		},
+		[enterNext, switchMonitor]
+	);
 
 	// Where to go back to from a custom widget: the section, and the copy it was opened from.
 	const origin = useRef<{ section: SectionId; selectedId: string | null }>({
@@ -386,16 +465,18 @@ export default function Studio() {
 	/** The natural sizes of what is being arranged, while that dialog is open. */
 	const [arranging, setArranging] = useState<ReadonlyMap<string, Rect> | null>(null);
 	const moveToMonitor = (id: string, key: string) => {
-		const node = lookup(id, stateRef.current.monitor);
 		const to = monitors.find((m) => m.key === key);
-		if (!node || !isLeaf(node) || !to) return;
 		const rect = solved.get(id);
-		const leaf = floatingLeafFrom(node, rect?.x ?? 24, rect?.y ?? 24, rect);
-		commitOp((s) => ({
-			...removeById(s, id),
-			selectedId: null,
-			pendingExtras: [...s.pendingExtras, { key, leaf, area: { x: 0, y: 0, w: to.w, h: to.h } }]
-		}));
+		if (!to || !rect) return;
+		const area = { x: 0, y: 0, w: to.w, h: to.h };
+		const sent = sendToMonitor(stateRef.current, [{ id, rect }], {
+			key,
+			area,
+			boxes: boxes.get(key) ?? new Map()
+		});
+		if (!sent) return;
+		commitOp(() => ({ monitor: sent.monitor, others: sent.others }));
+		if (switchMonitor(key)) editor.select(sent.ids);
 	};
 
 	const selected = selectedId ? lookup(selectedId, monitor) : null;
@@ -405,7 +486,7 @@ export default function Studio() {
 		monitorKey,
 		desktopMonitor(state),
 		editedLibrary(state),
-		state.pendingExtras
+		state.others
 	);
 
 	// --- what plugins and agents do ----------------------------------------------------------------------
@@ -442,7 +523,10 @@ export default function Studio() {
 		themes,
 		effectHidden: prefs.overlayLayer === 'top',
 		tryEffect,
-		openMonitor: switchMonitor,
+		openMonitor: (key) => {
+			enterNext(0);
+			return switchMonitor(key);
+		},
 		save: session.commitSave
 	});
 
@@ -464,9 +548,7 @@ export default function Studio() {
 			monitorKey,
 			workArea,
 			stageSize: size,
-			zoom,
-			panX,
-			panY,
+			...viewNow(),
 			monitor,
 			solved,
 			selectedId,
@@ -500,10 +582,27 @@ export default function Studio() {
 				ref={surfaceRef}
 				style={vars}
 				onContextMenu={editor.onSurfaceContextMenu}
+				onPointerDownCapture={hold}
 				onMouseDown={pointer.onCanvasMouseDown}
 				{...drop}
 			>
-				<StyleLayer css={look.styleCss} />
+				<StyleLayer css={ownCss} />
+				{ready && several && onStage && (
+					<StudioScreens
+						open={monitorKey}
+						monitors={monitors}
+						others={others}
+						over={drag.over}
+						onOpen={enter}
+						hub={hub}
+						library={library}
+						theme={selectedTheme}
+						themeCss={themes.themeCss}
+						tokenOverrides={tokenOverrides}
+						prefs={prefs}
+						boxes={boxes}
+					/>
+				)}
 				{session.layoutReadFailed && (
 					<LayoutReadStatus loaded={!!savedBaseline} onRetry={() => void session.retryLayout()} />
 				)}
@@ -536,7 +635,12 @@ export default function Studio() {
 					/>
 				</Stage>
 				{section === 'layouts' && !designing && !monitorHasWidgets(monitor) && (
-					<div className="st stage-empty" role="note">
+					<div
+						className={`st stage-empty ${several ? 'on-screen' : ''}`}
+						role="note"
+						style={several ? ({ '--w': w, '--h': h } as CSSProperties) : undefined}
+						hidden={several && w * zoom < 360}
+					>
 						<h2 className="st-title">Nothing here yet</h2>
 						<p className="st-mute">Add a widget, drag it into place, then save.</p>
 						<Action tone="primary" onClick={openCatalog}>
@@ -554,11 +658,7 @@ export default function Studio() {
 					<>
 						<StudioFrame
 							session={session}
-							monitorKey={monitorKey}
-							monitors={monitors}
-							designing={designing}
 							welcoming={editable && welcoming}
-							showTips={section === 'layouts' && !designing && !welcome.open}
 							developer={developer}
 							stage={
 								onStage && !previewing
@@ -568,7 +668,8 @@ export default function Studio() {
 											undo,
 											redo,
 											zoom,
-											fit,
+											fit: () => fit(GLIDE),
+											fitAll: several ? () => fitAll(GLIDE) : undefined,
 											zoomToContent,
 											selection: targets.length > 0,
 											arrange:
@@ -664,6 +765,7 @@ export default function Studio() {
 								monitorRef={monitorRef}
 								monitor={{ key: monitorKey, name: monitorName, size: monitorSize }}
 								monitors={monitors}
+								onMonitor={switchMonitor}
 								look={look}
 								themes={themes}
 								prefs={prefs}
@@ -702,7 +804,8 @@ export default function Studio() {
 									usage,
 									devices,
 									onEditDefinition: setSharedEdit,
-									onArrange: () => setArranging(measureContent(monitor, targets, solved)),
+									onArrange: () =>
+										setArranging(measureContent(worldRef.current!, monitor, targets, solved)),
 									onClear: clearMonitor,
 									onDeleteDef: defs.deleteWidget,
 									onPreviewTemplate: defs.previewTemplate,

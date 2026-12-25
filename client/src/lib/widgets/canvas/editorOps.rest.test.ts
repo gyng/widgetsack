@@ -57,7 +57,6 @@ function minimalState(): EditorState {
 		lastSnap: null,
 		historyReady: false,
 		savedBaseline: null,
-		pendingExtras: [],
 		saveSeq: 0,
 		studio: false
 	};

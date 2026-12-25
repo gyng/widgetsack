@@ -97,10 +97,19 @@ export const sceneSize = (name: string) =>
 	name === 'small' ? { width: 960, height: 600 } : { width: 1440, height: 810 };
 
 export const isScene = (name: string) => name in SCENES;
-export function sceneLayout(name: string, theme = '', forEffects = false): string {
+export function sceneLayout(
+	name: string,
+	theme = '',
+	forEffects = false,
+	/** Scenes for more monitors, by key. */
+	others: Record<string, string> = {}
+): string {
 	const monitor = onWallpaper(SCENES[name]());
 	if (forEffects) monitor.background = picture;
-	return JSON.stringify({ version: 2, theme, monitors: { default: monitor } });
+	const more = Object.fromEntries(
+		Object.entries(others).map(([key, scene]) => [key, onWallpaper(SCENES[scene]())])
+	);
+	return JSON.stringify({ version: 2, theme, monitors: { default: monitor, ...more } });
 }
 
 export function sackMonitor(name: string): MonitorLayout {

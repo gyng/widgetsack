@@ -1,14 +1,11 @@
-// Around the canvas: the top line with its menu and the monitor picker, the bottom line, what the layout
+// Around the canvas: the top line with its menu, the bottom line, what the layout
 // file has to say, and the edges that resize the columns.
 import { invoke } from '@tauri-apps/api/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COMMANDS } from '../bridge/contract';
 import { closeWindow, minimizeWindow, openDevtools, toggleMaximizeWindow } from '../overlay';
-import Select from '../widgets/Select';
 import type { SettingsTab } from '../widgets/canvas/settingsPages';
-import { dismissFirstRun, isFirstRun } from '../widgets/canvas/firstRun';
 import type { SectionId } from '../widgets/canvas/studioSections';
-import type { MonitorOption } from '../widgets/canvas/types';
 import type { useLayoutSession } from '../widgets/canvas/useLayoutSession';
 import { useMenuFocus } from '../widgets/canvas/useMenuFocus';
 import type { PaneSizing } from '../widgets/canvas/usePaneSizes';
@@ -17,11 +14,6 @@ import { Action } from './kit';
 
 type Props = {
 	session: ReturnType<typeof useLayoutSession>;
-	monitorKey: string;
-	monitors: MonitorOption[];
-	designing: boolean;
-	/** The canvas shows a layout and nothing else is being explained. */
-	showTips: boolean;
 	/** The welcome has its own Save. */
 	welcoming: boolean;
 	developer: boolean;
@@ -52,16 +44,13 @@ const nativeWindow = {
 };
 
 export default function StudioFrame(props: Props) {
-	const { session, monitorKey, monitors, designing, openSettings } = props;
+	const { session, openSettings } = props;
 	const { externalChange, layoutBackup } = session;
 	const dev = useDevInstance();
 	const [menuOpen, setMenuOpen] = useState(false);
 	const menuRef = useRef<HTMLDivElement | null>(null);
 	const closeMenu = useCallback(() => setMenuOpen(false), []);
 	const { onKeyDown } = useMenuFocus(menuRef, menuOpen, closeMenu);
-	const [firstRun, setFirstRun] = useState(isFirstRun);
-	const showTip = firstRun && monitors.length > 1 && !menuOpen && props.showTips;
-	const current = monitors.find((m) => m.key === monitorKey);
 
 	return (
 		<div className="st">
@@ -77,40 +66,6 @@ export default function StudioFrame(props: Props) {
 						...(props.developer ? [{ label: 'Open DevTools', onSelect: () => openDevtools() }] : [])
 					]
 				}}
-				monitor={
-					<div className="st-monitor">
-						<Select
-							menuMinWidth={320}
-							wrapOptions
-							value={monitorKey}
-							placeholder="Current monitor"
-							options={monitors.map((m) => ({ value: m.key, label: m.label }))}
-							disabled={designing}
-							title={
-								designing
-									? 'Finish the widget to switch monitor'
-									: current?.label || 'Choose which monitor you are editing'
-							}
-							onChange={session.switchMonitor}
-							aria-label="Monitor"
-						/>
-						{showTip && (
-							<div className="st-tip" role="note" aria-label="Monitor tip">
-								<p>Choose which screen’s widgets you’re editing.</p>
-								<Action
-									tone="quiet"
-									aria-label="Dismiss monitor tip"
-									onClick={() => {
-										dismissFirstRun();
-										setFirstRun(false);
-									}}
-								>
-									Got it
-								</Action>
-							</div>
-						)}
-					</div>
-				}
 				dev={dev}
 				window={nativeWindow}
 			/>

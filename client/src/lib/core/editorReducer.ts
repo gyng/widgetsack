@@ -1,6 +1,7 @@
 import { desktopMonitor, editedLibrary, panelRootId, wrapPart } from './editorMode';
 import {
 	container,
+	emptyMonitorLayout,
 	isContainer,
 	isGroup,
 	isLeaf,
@@ -15,7 +16,8 @@ import { findNode } from './layoutEdit';
 import { settlePairs } from './pairs';
 import { nodeName } from './nodeName';
 import { clampTreeSpacing } from './spacingGuard';
-import type { EditorState, Snap } from './editorState';
+import type { Baseline, EditorState, Snap } from './editorState';
+import { followSaved, openAnother, themeOf, type Monitors } from './monitors';
 export type Patch = Partial<EditorState>;
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -28,10 +30,12 @@ function snap(s: EditorState): Snap {
 	return {
 		monitor: s.monitor,
 		library: s.library,
-		pendingExtras: s.pendingExtras,
+		monitorKey: s.monitorKey,
+		others: s.others,
 		tokenOverrides: s.tokenOverrides,
 		selectedTheme: s.selectedTheme,
-		themeLock: s.themeLock
+		themeLock: s.themeLock,
+		globalTheme: s.globalTheme
 	};
 }
 
@@ -40,10 +44,12 @@ function sameSnap(s: EditorState, t: Snap): boolean {
 	return (
 		s.monitor === t.monitor &&
 		s.library === t.library &&
-		s.pendingExtras === t.pendingExtras &&
+		s.monitorKey === t.monitorKey &&
+		s.others === t.others &&
 		s.tokenOverrides === t.tokenOverrides &&
 		s.selectedTheme === t.selectedTheme &&
-		s.themeLock === t.themeLock
+		s.themeLock === t.themeLock &&
+		s.globalTheme === t.globalTheme
 	);
 }
 
@@ -56,16 +62,25 @@ function keepSelectable(s: EditorState): EditorState {
 	return { ...s, selectedIds, selectedId, lastPrimary: selectedId };
 }
 
+/** What was saved, seen from the monitor that is open or is about to be. */
+function savedAt({ savedBaseline: saved, monitorKey: from }: EditorState, to = from) {
+	if (!saved || from === undefined || to === undefined || from === to) return saved;
+	return { ...saved, ...openAnother(saved, from, to, saved) };
+}
+
 // Restore a snapshot's fields onto the state (undo/redo).
 function applySnap(s: EditorState, t: Snap): EditorState {
 	return keepSelectable({
 		...s,
+		savedBaseline: savedAt(s, t.monitorKey),
 		monitor: t.monitor,
 		library: t.library,
-		pendingExtras: t.pendingExtras,
+		monitorKey: t.monitorKey,
+		others: t.others,
 		tokenOverrides: t.tokenOverrides,
 		selectedTheme: t.selectedTheme,
-		themeLock: t.themeLock
+		themeLock: t.themeLock,
+		globalTheme: t.globalTheme
 	});
 }
 
@@ -108,16 +123,19 @@ function setBaselinePatch(s: EditorState, current: EditorState = s): Patch {
 	const closed = s.mode.kind === 'panel' && current.mode.kind === 'layout';
 	const desktop =
 		closed && JSON.stringify(current.monitor) === JSON.stringify(saved) ? current.monitor : saved;
+	const savedBaseline: Baseline = {
+		monitor: desktop,
+		others: s.others,
+		library,
+		theme: s.selectedTheme,
+		themeLock: s.themeLock,
+		/* v8 ignore next -- globalTheme is initialized for unlocked editor states; fallback is migration hardening. */
+		globalTheme: s.themeLock ? s.selectedTheme : (s.globalTheme ?? ''),
+		tokens: s.tokenOverrides
+	};
 	return {
-		savedBaseline: {
-			monitor: desktop,
-			library,
-			theme: s.selectedTheme,
-			themeLock: s.themeLock,
-			/* v8 ignore next -- globalTheme is initialized for unlocked editor states; fallback is migration hardening. */
-			globalTheme: s.themeLock ? s.selectedTheme : (s.globalTheme ?? ''),
-			tokens: s.tokenOverrides
-		},
+		// Another monitor may have been opened while the save ran.
+		savedBaseline: savedAt({ ...s, savedBaseline }, current.monitorKey),
 		// A completed Save advances the saved snapshot without undoing newer mode transitions or edits.
 		...(current.library === s.library ? { library } : {}),
 		...(s.mode.kind === 'definition' && current.mode === s.mode
@@ -166,11 +184,10 @@ export type Action =
 	| { type: 'setBaseline'; snapshot?: EditorState }
 	| { type: 'load'; patch: Patch } // bulk set after reloadLayout (then resetHistory + setBaseline)
 	| { type: 'setTheme'; name: string } // mirror selectedTheme (applyTheme is a side-effect)
-	| { type: 'replaceMonitor'; monitor: MonitorLayout } // raw set (switchMonitor placeholder)
-	// After a Save wrote the queued cross-monitor moves: clear them from the state AND from every
-	// history entry, so an undo can't re-queue an extra that already landed on the other monitor.
-	| { type: 'extrasFlushed'; extras?: EditorState['pendingExtras'] }
-	| { type: 'revertToBaseline' } // Cancel / discard-on-switch: restore the saved baseline
+	| { type: 'replaceMonitor'; monitor: MonitorLayout } // raw set
+	| { type: 'switchMonitor'; key: string } // open another monitor; the draft keeps this one's edits
+	| { type: 'followSaved'; monitors: Monitors } // another window saved: take what is unchanged here
+	| { type: 'revertToBaseline' } // Cancel: restore the saved baseline
 	| { type: 'patch'; patch: Patch }; // a plain non-committing patch (selectedIds, etc.)
 
 function commitPatch(next: EditorState, coalesceKey?: string, at?: number): Patch {
@@ -501,7 +518,15 @@ function reduceDefEdit(state: EditorState, action: DefEditAction): EditorState {
 
 type LoadAction = Extract<
 	Action,
-	{ type: 'load' | 'setTheme' | 'replaceMonitor' | 'revertToBaseline' | 'extrasFlushed' }
+	{
+		type:
+			| 'load'
+			| 'setTheme'
+			| 'replaceMonitor'
+			| 'revertToBaseline'
+			| 'switchMonitor'
+			| 'followSaved';
+	}
 >;
 
 function reduceLoad(state: EditorState, action: LoadAction): EditorState {
@@ -524,38 +549,82 @@ function reduceLoad(state: EditorState, action: LoadAction): EditorState {
 				themeLock: b.themeLock,
 				globalTheme: b.globalTheme,
 				tokenOverrides: b.tokens,
-				pendingExtras: []
+				others: b.others
 			};
 		}
-		case 'extrasFlushed': {
-			// The extras are on disk now (other monitors' records). Strip them from the live state and
-			// from every snapshot: an undo that restored a stale queue would re-append the same leaf
-			// to the other monitor on the next Save (a duplicate).
-			const flushed = new Set(action.extras ?? state.pendingExtras);
-			const remaining = (extras: EditorState['pendingExtras']) =>
-				extras.filter((extra) => !flushed.has(extra));
-			const strip = (t: Snap): Snap =>
-				t.pendingExtras.some((extra) => flushed.has(extra))
-					? { ...t, pendingExtras: remaining(t.pendingExtras) }
-					: t;
-			const { mode } = state;
-			return {
-				...state,
-				...(mode.kind === 'panel' && {
-					mode: {
-						...mode,
-						history: {
-							undoStack: mode.history.undoStack.map(strip),
-							redoStack: mode.history.redoStack.map(strip),
-							lastSnap: mode.history.lastSnap && strip(mode.history.lastSnap)
-						}
-					}
-				}),
-				pendingExtras: remaining(state.pendingExtras),
-				undoStack: state.undoStack.map(strip),
-				redoStack: state.redoStack.map(strip),
-				lastSnap: state.lastSnap ? strip(state.lastSnap) : null
+		case 'followSaved': {
+			const { savedBaseline: saved, others, monitorKey, mode, selectedTheme } = state;
+			if (!saved?.others || !others || monitorKey === undefined) return state;
+			// The open one too, unless it was given another theme. While one of its groups is open, it is
+			// this editor's: planLayoutSave writes it.
+			const free = mode.kind !== 'panel' && (state.themeLock || selectedTheme === saved.theme);
+			const desktop = desktopMonitor(state);
+			const { layout, set } = followSaved(
+				{ ...others, [monitorKey]: desktop },
+				{ ...saved.others, [monitorKey]: free ? saved.monitor : emptyMonitorLayout() },
+				free ? action.monitors : { ...action.monitors, [monitorKey]: emptyMonitorLayout() }
+			);
+			const monitor = layout(saved.monitor);
+			const moved = monitor !== saved.monitor && !saved.themeLock;
+			const theme = moved ? themeOf(monitor, saved.globalTheme) : saved.theme;
+			const step = <T extends Snap>(t: T): T => {
+				const now = layout(t.monitor);
+				let shown = t.selectedTheme;
+				if (!t.themeLock && now !== t.monitor) shown = themeOf(now, t.globalTheme);
+				// A definition is open: the desktop is behind it.
+				else if (t.monitorKey === monitorKey && shown === saved.theme) shown = theme;
+				return { ...t, monitor: now, others: t.others && set(t.others), selectedTheme: shown };
 			};
+			const steps = (t: Pick<EditorState, 'undoStack' | 'redoStack' | 'lastSnap'>) => ({
+				lastSnap: t.lastSnap && step(t.lastSnap),
+				undoStack: t.undoStack.map(step),
+				redoStack: t.redoStack.map(step)
+			});
+			return keepSelectable({
+				...step(state),
+				...steps(state),
+				savedBaseline: { ...saved, monitor, theme, others: set(saved.others) },
+				mode:
+					mode.kind === 'layout'
+						? mode
+						: mode.kind === 'panel'
+							? { ...mode, history: steps(mode.history) }
+							: { ...mode, desktop: layout(mode.desktop) }
+			});
+		}
+		case 'switchMonitor': {
+			const { monitorKey: from, savedBaseline: saved } = state;
+			const { key } = action;
+			// What is open belongs to its own monitor.
+			if (from === undefined || from === key || state.mode.kind !== 'layout') return state;
+			const bare = emptyMonitorLayout();
+			const { theme, ...open } = openAnother(
+				{ ...state, theme: state.selectedTheme },
+				from,
+				key,
+				state,
+				bare
+			);
+			let savedBaseline = saved && { ...saved, ...openAnother(saved, from, key, saved, bare) };
+			// Unchanged on the way there, so unchanged on the way back.
+			if (savedBaseline && saved!.monitor === state.monitor && saved!.theme === state.selectedTheme)
+				savedBaseline = {
+					...savedBaseline,
+					others: { ...savedBaseline.others, [from]: open.others[from] }
+				};
+			const next: EditorState = {
+				...state,
+				...open,
+				monitorKey: key,
+				selectedTheme: theme,
+				savedBaseline,
+				selectedId: null,
+				selectedIds: [],
+				lastPrimary: null,
+				justAdded: null
+			};
+			// Looking at another monitor is not a step to undo.
+			return { ...next, lastSnap: snap(next), lastCommit: null };
 		}
 	}
 }
@@ -634,7 +703,8 @@ function reduce(state: EditorState, action: Action): EditorState {
 		case 'setTheme':
 		case 'replaceMonitor':
 		case 'revertToBaseline':
-		case 'extrasFlushed':
+		case 'switchMonitor':
+		case 'followSaved':
 			return reduceLoad(state, action);
 		default:
 			return state;
@@ -658,7 +728,6 @@ export const initialEditorState = (studio: boolean, seedMonitor: MonitorLayout):
 	historyReady: false,
 	lastCommit: null,
 	savedBaseline: null,
-	pendingExtras: [],
 	saveSeq: 0,
 	studio
 });

@@ -48,9 +48,6 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 	await catalog.getByRole('button', { name: /^Calendar —/ }).hover();
 	await expect(tooltip.locator('.calendar')).toBeVisible();
 	expect((await tooltip.locator('.cal-grid').boundingBox())!.height).toBeGreaterThan(40);
-	const monitor = page.getByRole('combobox', { name: 'Monitor', exact: true });
-	expect((await monitor.boundingBox())!.width).toBeGreaterThanOrEqual(150);
-	await expect(monitor).toContainText(/Current monitor|Mock/);
 	await openSection(page, 'sensors');
 	// Digits of equal width: a ticking value does not shift.
 	const value = page.locator('.st-sensor-value').first();

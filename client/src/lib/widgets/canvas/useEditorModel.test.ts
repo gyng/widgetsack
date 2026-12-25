@@ -236,29 +236,21 @@ describe('history sub-reducer (undo / redo)', () => {
 });
 
 describe('undo snapshots cover every commit-able field', () => {
-	it('undo after a cross-monitor move restores the widget AND drops the queued extra', () => {
+	it('undo takes a widget back from another monitor', () => {
 		const { result, ids } = modelWith(1);
-		const extra = {
-			key: 'other',
-			area: { x: 0, y: 0, w: 1920, h: 1080 },
-			leaf: leaf(createWidget('text', 'moved'))
-		};
+		const other = oneWidgetMonitor('moved');
 		act(() =>
 			result.current.commitOp((s) => ({
 				monitor: { ...s.monitor, root: { ...s.monitor.root, children: [] } },
-				pendingExtras: [...s.pendingExtras, extra]
+				others: { ...s.others, other }
 			}))
 		);
-		expect(result.current.state.pendingExtras).toEqual([extra]);
-		// Before the fix pendingExtras sat outside the snapshot: undo put the widget back on THIS
-		// monitor while the extra stayed queued, so Save then duplicated it onto the other monitor.
 		act(() => result.current.dispatch({ type: 'undo' }));
-		expect(result.current.state.monitor.root.children).toHaveLength(1);
-		expect(result.current.state.monitor.root.children[0].id).toBe(ids[0]);
-		expect(result.current.state.pendingExtras).toEqual([]);
+		expect(result.current.state.monitor.root.children.map((c) => c.id)).toEqual(ids);
+		expect(result.current.state.others).toBeUndefined();
 		act(() => result.current.dispatch({ type: 'redo' }));
 		expect(result.current.state.monitor.root.children).toHaveLength(0);
-		expect(result.current.state.pendingExtras).toEqual([extra]);
+		expect(result.current.state.others).toEqual({ other });
 	});
 
 	it('a theme switch is its own undo step (Ctrl+Z undoes the most recent change of any kind)', () => {
@@ -500,42 +492,26 @@ describe('def-edit sub-reducer', () => {
 });
 
 describe('load / theme / monitor sub-reducer', () => {
-	it('extrasFlushed clears the queued extras from the state AND every history snapshot', () => {
-		// Before any load (no lastSnap yet) it is a plain clear.
-		const fresh = renderHook(() => useEditorModel(true, []));
-		act(() => fresh.result.current.dispatch({ type: 'extrasFlushed' }));
-		expect(fresh.result.current.state.lastSnap).toBeNull();
-		expect(fresh.result.current.state.pendingExtras).toEqual([]);
-
+	it('undo brings back the theme that monitors without one of their own show', () => {
 		const { result } = modelWith(1);
-		const extra = {
-			key: 'other',
-			area: { x: 0, y: 0, w: 1920, h: 1080 },
-			leaf: leaf(createWidget('text', 'moved'))
-		};
-		// A cross-monitor move: the leaf leaves this monitor and is queued for the other one.
-		act(() =>
-			result.current.commitOp((s) => ({
-				monitor: { ...s.monitor, root: { ...s.monitor.root, children: [] } },
-				pendingExtras: [...s.pendingExtras, extra]
-			}))
-		);
-		expect(result.current.state.pendingExtras).toEqual([extra]);
-		expect(result.current.state.lastSnap?.pendingExtras).toEqual([extra]);
-		// Save wrote the extra to the other monitor's record → flush it everywhere.
-		act(() => result.current.dispatch({ type: 'extrasFlushed' }));
-		expect(result.current.state.pendingExtras).toEqual([]);
-		expect(result.current.state.lastSnap?.pendingExtras).toEqual([]);
-		// Undoing the move brings the widget back here but must NOT re-queue the (already written)
-		// extra — otherwise the next Save appends it to the other monitor a second time.
+		const set = (patch: Partial<typeof result.current.state>) =>
+			act(() => result.current.commitOp(() => patch));
+		act(() => result.current.dispatch({ type: 'resetHistory' }));
+		set({ themeLock: false, globalTheme: 'shared' });
+		set({ themeLock: false, globalTheme: 'other' });
 		act(() => result.current.dispatch({ type: 'undo' }));
-		expect(result.current.state.monitor.root.children).toHaveLength(1);
-		expect(result.current.state.pendingExtras).toEqual([]);
-		act(() => result.current.dispatch({ type: 'redo' }));
-		expect(result.current.state.pendingExtras).toEqual([]);
+		expect(result.current.state.globalTheme).toBe('shared');
 	});
 
-	it('revertToBaseline restores the saved baseline and clears pendingExtras', () => {
+	it('has nothing to follow or switch before a layout has loaded', () => {
+		const { result } = modelWith(1);
+		const { state } = result.current;
+		act(() => result.current.dispatch({ type: 'followSaved', monitors: {} }));
+		act(() => result.current.dispatch({ type: 'switchMonitor', key: 'b' }));
+		expect(result.current.state).toBe(state);
+	});
+
+	it('revertToBaseline restores the saved baseline of every monitor', () => {
 		const { result } = renderHook(() => useEditorModel(true, []));
 		const baselineMon = oneWidgetMonitor('base');
 		const baselineLib: Library = { version: 1, defs: [] };
@@ -552,21 +528,13 @@ describe('load / theme / monitor sub-reducer', () => {
 			})
 		);
 		act(() => result.current.dispatch({ type: 'setBaseline' }));
-		// Drift: change theme + add a widget + queue an extra.
+		// Drift: change theme + add a widget + change another monitor.
 		act(() => result.current.dispatch({ type: 'setTheme', name: 'changed' }));
 		act(() => result.current.handleOp({ op: 'addWidget', widgetType: 'text' }));
 		act(() =>
 			result.current.dispatch({
 				type: 'patch',
-				patch: {
-					pendingExtras: [
-						{
-							key: 'k',
-							area: { x: 0, y: 0, w: 1920, h: 1080 },
-							leaf: leaf(createWidget('text', 'extra'))
-						}
-					]
-				}
+				patch: { others: { other: oneWidgetMonitor('extra') } }
 			})
 		);
 
@@ -576,7 +544,7 @@ describe('load / theme / monitor sub-reducer', () => {
 		expect(s.library).toBe(baselineLib);
 		expect(s.selectedTheme).toBe('builtin:dark');
 		expect(s.tokenOverrides).toEqual({ '--accent': '#abc' });
-		expect(s.pendingExtras).toEqual([]);
+		expect(s.others).toBeUndefined();
 	});
 
 	it('revertToBaseline is a no-op when no baseline was ever captured', () => {

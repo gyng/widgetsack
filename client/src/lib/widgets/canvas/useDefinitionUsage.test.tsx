@@ -23,7 +23,7 @@ beforeEach(() => {
 	vi.mocked(readLayout).mockResolvedValue(JSON.stringify(packLayout(mon())));
 });
 it('uses the live desktop instead of its saved snapshot and counts other monitors and saved layouts', async () => {
-	const view = renderHook(() => useDefinitionUsage('def', 'main', mon(), undefined, []));
+	const view = renderHook(() => useDefinitionUsage('def', 'main', mon(), undefined, undefined));
 	await waitFor(() => expect(view.result.current.label).toBe('Used in 3 layouts · 3 placements'));
 	expect(view.result.current.locations).toEqual([
 		{ key: 'main', count: 1 },
@@ -39,7 +39,7 @@ it('reports incomplete sources, supports refreshing and ignores a stale read aft
 				finish = resolve;
 			})
 	);
-	const view = renderHook(({ id }) => useDefinitionUsage(id, 'main', mon(), undefined, []), {
+	const view = renderHook(({ id }) => useDefinitionUsage(id, 'main', mon(), undefined, undefined), {
 		initialProps: { id: 'old' as string | null }
 	});
 	view.rerender({ id: 'def' });
@@ -52,17 +52,11 @@ it('reports incomplete sources, supports refreshing and ignores a stale read aft
 	view.rerender({ id: null });
 	expect(view.result.current.label).toBe('');
 });
-it('handles absent/corrupt documents, failed profile reads and pending moves without hiding known usage', async () => {
+it('handles absent/corrupt documents, failed profile reads and unsaved monitors without hiding known usage', async () => {
 	vi.mocked(loadLayoutRaw).mockResolvedValueOnce('broken').mockResolvedValueOnce(null);
 	vi.mocked(readLayout).mockResolvedValue(null);
 	const view = renderHook(() =>
-		useDefinitionUsage('def', 'main', emptyMonitorLayout(), undefined, [
-			{
-				key: 'next',
-				area: { x: 0, y: 0, w: 1920, h: 1080 },
-				leaf: mon().root.children[0] as ReturnType<typeof leaf>
-			}
-		])
+		useDefinitionUsage('def', 'main', emptyMonitorLayout(), undefined, { next: mon() })
 	);
 	await waitFor(() => expect(view.result.current.label).toContain('Usage partly unavailable'));
 	expect(view.result.current.locations).toEqual([{ key: 'next', count: 1 }]);
@@ -77,39 +71,23 @@ it('continues counting known locations after a profile read fails or yields inva
 	vi.mocked(readLayout)
 		.mockResolvedValueOnce('broken')
 		.mockRejectedValueOnce(Error('permission denied'));
-	const view = renderHook(() => useDefinitionUsage('def', 'main', mon(), undefined, []));
+	const view = renderHook(() => useDefinitionUsage('def', 'main', mon(), undefined, undefined));
 	await waitFor(() => expect(view.result.current.loading).toBe(false));
 	expect(view.result.current.label).toContain('Usage partly unavailable');
 	expect(view.result.current.locations.map((location) => location.key)).toEqual(['main', 'other']);
 });
-it('deduplicates queued placements already present in a saved destination and retains other placements', async () => {
-	const target = mon();
-	const placed = target.root.children[0] as ReturnType<typeof leaf>;
-	vi.mocked(loadLayoutRaw).mockResolvedValue(
-		JSON.stringify({
-			version: 2,
-			monitors: {
-				other: {
-					...target,
-					root: container('root', 'col', []),
-					floating: [placed, { ...placed, id: 'keep', unit: { ...placed.unit, id: 'keep' } }]
-				}
-			}
-		})
-	);
+it('goes by the draft of another monitor, not by what the file has for it', async () => {
 	vi.mocked(listLayouts).mockResolvedValue([]);
+	const others = { other: emptyMonitorLayout() };
 	const view = renderHook(() =>
-		useDefinitionUsage('def', 'main', emptyMonitorLayout(), undefined, [
-			{ key: 'other', area: { x: 0, y: 0, w: 1920, h: 1080 }, leaf: placed }
-		])
+		useDefinitionUsage('def', 'main', emptyMonitorLayout(), undefined, others)
 	);
-	await waitFor(() => expect(view.result.current.loading).toBe(false));
-	expect(view.result.current.locations).toEqual([{ key: 'other', count: 2 }]);
+	await waitFor(() => expect(view.result.current.label).toBe('Not in a layout yet'));
 });
 it('says so when no layout has it', async () => {
 	vi.mocked(loadLayoutRaw).mockResolvedValue(null);
 	vi.mocked(listLayouts).mockResolvedValue([]);
 	const empty = emptyMonitorLayout();
-	const view = renderHook(() => useDefinitionUsage('def', 'main', empty, undefined, []));
+	const view = renderHook(() => useDefinitionUsage('def', 'main', empty, undefined, undefined));
 	await waitFor(() => expect(view.result.current.label).toBe('Not in a layout yet'));
 });

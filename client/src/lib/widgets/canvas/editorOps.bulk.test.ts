@@ -46,7 +46,6 @@ function stateWith(selectedId: string | null, selectedIds: string[]): EditorStat
 		lastSnap: null,
 		historyReady: false,
 		savedBaseline: null,
-		pendingExtras: [],
 		saveSeq: 0,
 		studio: false
 	};

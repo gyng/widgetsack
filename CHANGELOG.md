@@ -5,8 +5,9 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ## 0.0.77
 
-Studio has an **Inbox** for what needs your approval and what went wrong. AI usage, sound, Keep awake and your own
-commands now work as sensors, and you can put widgets in the tray without having them on your desktop.
+Studio shows **all your screens** side by side, and has an **Inbox** for what needs your approval and what went wrong.
+AI usage, sound, Keep awake and your own commands now work as sensors, and you can put widgets in the tray without having
+them on your desktop.
 
 ### Added
 
@@ -31,6 +32,10 @@ commands now work as sensors, and you can put widgets in the tray without having
 
 ### Changed
 
+- **All your screens:** Studio shows your monitors side by side, as they stand on your desk. Click one to edit it, or
+  choose it from the list above the open screen, which replaces the one in the top line. Drag widgets from one screen to
+  another, and use **All screens** to see everything. Unsaved changes to every monitor are kept until you save or revert.
+- Zooming and moving around the canvas is smooth.
 - The **MCP** page is shorter: one switch, one button to connect your agent, and two options.
 
 ### Fixed
@@ -40,6 +45,8 @@ commands now work as sensors, and you can put widgets in the tray without having
 - On a Mac, questions and error messages appear. Before, **Revert**, deleting a layout or theme, and anything else that
   asks first did nothing.
 - The tray's own widgets keep working when the main monitor has none.
+- Undoing a theme change, right after making it, reaches your desktop too. **Keep mine** and **Save** no longer replace
+  what another window changed on a monitor you didn't touch.
 - **Sensors** says why one has no value, such as an expired login, instead of a dash. Pages keep their title while they
   load, and widgets say what they are waiting for or what went wrong.
 - Long names in **Add** take a second line instead of being cut off, and going back to its search selects the last one.

@@ -25,9 +25,12 @@ installDevMock({
 	sessions: demoSessions(),
 	monitorName: 'Desk monitor',
 	monitorSize: scene ? sceneSize(scene) : undefined,
-	layout: scene ? sceneLayout(scene, 'builtin:hairline') : starter ? undefined : studioShotLayout()
+	layout: scene
+		? sceneLayout(scene, 'builtin:hairline', false, { 'Mock-side': 'themes' })
+		: starter
+			? undefined
+			: studioShotLayout()
 });
-localStorage.setItem('widgetsack.studio.firstRunDismissed', '1');
 freezeClock();
 
 // useStudioInit calls startAllSources(hub) on mount → this source's start(hub) runs and fills the hub

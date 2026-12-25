@@ -24,11 +24,6 @@ test('Studio controls look like controls and keep their own type under any widge
 			// Drawn, not a transparent placeholder.
 			await expect(trigger).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
 		};
-		// The monitor picker names the whole window: a chevron at rest, the outline once it is pointed at.
-		const monitor = page.getByRole('combobox', { name: 'Monitor', exact: true });
-		await expect(monitor.locator('.np-select-caret svg')).toBeVisible();
-		await monitor.hover();
-		await looksLikeSelect('Monitor');
 		await addWidget(page, 'Bar');
 		await openPart(properties(page), 'Appearance');
 		await looksLikeSelect('orientation'); // a column

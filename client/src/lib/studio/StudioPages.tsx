@@ -31,6 +31,7 @@ import { refreshPackages } from '../widgets/plugins/packages';
 import type { StageLook } from '../widgets/stage/useStageLook';
 import { SECTIONS } from '../widgets/canvas/studioSections';
 import { Head, Loading } from './kit';
+import MonitorPicker from './MonitorPicker';
 import type { StudioNav } from './useStudioNav';
 
 const ThemesPage = lazy(() => import('./pages/ThemesPage'));
@@ -55,6 +56,7 @@ type Props = {
 	monitorRef: RefObject<MonitorLayout>;
 	monitor: { key: string; name: string; size: { w: number; h: number } };
 	monitors: MonitorOption[];
+	onMonitor: (key: string) => void;
 	look: StageLook;
 	themes: Themes;
 	prefs: OverlayPrefs;
@@ -130,10 +132,15 @@ export default function StudioPages(props: Props) {
 	);
 
 	const setThemeLock = (themeLock: boolean) => {
-		dispatch({ type: 'patch', patch: { themeLock } });
+		// What every monitor showed so far is what the others go on showing.
+		const patch = themeLock ? { themeLock } : { themeLock, globalTheme: state.selectedTheme };
+		dispatch({ type: 'patch', patch });
 		commitOp(() => ({})); // the theme isn't part of the layout: this only writes it
 	};
 	if (!open) return null;
+	const picker = (
+		<MonitorPicker value={props.monitor.key} monitors={props.monitors} onChange={props.onMonitor} />
+	);
 	const clearTokens = () => onOp({ op: 'clearTokens' });
 	const pages: Partial<Record<typeof section, () => React.ReactNode>> = {
 		themes: () => (
@@ -166,6 +173,7 @@ export default function StudioPages(props: Props) {
 						? { on: state.themeLock, onChange: setThemeLock, monitor: props.monitor.name }
 						: null
 				}
+				picker={state.themeLock ? null : picker}
 				gpu={look.gpu}
 				hiddenByLayer={props.prefs.overlayLayer === 'top' && look.gpu?.kind === 'custom'}
 				onWidgetLayer={() => props.openSettings('general')}
@@ -195,7 +203,12 @@ export default function StudioPages(props: Props) {
 			/>
 		),
 		background: () => (
-			<BackgroundPanel {...background} autoTheme={autoTheme} onClearTokens={clearTokens} />
+			<BackgroundPanel
+				{...background}
+				picker={picker}
+				autoTheme={autoTheme}
+				onClearTokens={clearTokens}
+			/>
 		),
 		sensors: () => (
 			<SensorsPage

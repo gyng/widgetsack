@@ -1,4 +1,5 @@
-export type { EditorState, Snap, Baseline, Extra } from '../../core/editorState';
+export type { EditorState, Snap, Baseline } from '../../core/editorState';
+import type { Rect } from '../../core/layout';
 /** Studio monitor-switcher option (device name + logical size per monitor). */
 export type MonitorOption = {
 	key: string;
@@ -7,4 +8,6 @@ export type MonitorOption = {
 	friendly?: string;
 	w: number;
 	h: number;
+	/** Where it is on the desk, in the system's own coordinates and size. */
+	desk: Rect;
 };

@@ -118,6 +118,28 @@ describe('useCanvasPointer registry-driven gestures', () => {
 		expect(result.current.panning).toBe(false);
 	});
 
+	it('tells how fast the canvas was let go, unless it was held still first', () => {
+		const fling = vi.fn();
+		const { result } = renderHook(() => useCanvasPointer({ ...deps, fling }));
+		const event = (type: string, clientX: number, timeStamp: number) => {
+			const e = new MouseEvent(type, { clientX, clientY: 0 });
+			Object.defineProperty(e, 'timeStamp', { value: timeStamp });
+			act(() => window.dispatchEvent(e));
+		};
+		const drag = (upAt: number) => {
+			const down = { ...ev({ button: 1, clientX: 0, clientY: 0 }), timeStamp: 0 };
+			act(() => result.current.onCanvasMouseDown(down));
+			for (const step of [1, 2, 3, 4, 5, 6]) event('mousemove', step * 20, step * 10);
+			event('mouseup', 120, upAt);
+		};
+		drag(65);
+		const [vx, vy] = fling.mock.calls[0];
+		expect(vx).toBeGreaterThan(1900); // 20 px in 10 ms
+		expect(vy).toBeCloseTo(0);
+		drag(400);
+		expect(fling).toHaveBeenCalledOnce();
+	});
+
 	it('left-drag on the empty canvas starts a marquee', () => {
 		const { result } = renderHook(() => useCanvasPointer(deps));
 		act(() => result.current.onCanvasMouseDown(ev({ button: 0, target: canvasEl })));

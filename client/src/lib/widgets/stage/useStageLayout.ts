@@ -23,7 +23,6 @@ type Options = {
 	library: Library | undefined;
 	/** Holds every widget's element. */
 	worldRef: RefObject<HTMLElement | null>;
-	zoom: number;
 	/** The box the flow tree fills. */
 	workArea: Rect;
 	/** Hide what a condition hides. Off while editing: hidden content must stay editable. */
@@ -46,7 +45,6 @@ export function useStageLayout({
 	monitor,
 	library,
 	worldRef,
-	zoom,
 	workArea,
 	conditionsActive
 }: Options): StageLayout {
@@ -57,7 +55,7 @@ export function useStageLayout({
 	useEffect(() => (watchWindows ? startWindowSource(hub) : undefined), [watchWindows, hub]);
 
 	// `monitor` is deliberately NOT a dep: tree edits reach the hook as DOM mutations (see the hook).
-	const { measured, measuredRef } = useMeasuredRects({ worldRef, zoom, deps: [workArea] });
+	const { measured, measuredRef } = useMeasuredRects({ worldRef, deps: [workArea] });
 	const floatingGroupBox = useCallback(
 		(leaf: Leaf): Rect => {
 			const group = leaf.unit as Group;

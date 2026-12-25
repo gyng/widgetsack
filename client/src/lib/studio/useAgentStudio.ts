@@ -66,7 +66,7 @@ type Options = {
 	/** An effect is left out on the desktop: the widgets are above other windows. */
 	effectHidden: boolean;
 	tryEffect: (effect: Effect) => ReturnType<StudioActions['tryEffect']>;
-	openMonitor: (key: string) => Promise<void>;
+	openMonitor: (key: string) => boolean;
 	save: () => Promise<boolean>;
 	inbox: InboxItem[];
 };
@@ -183,7 +183,9 @@ function actions(live: RefObject<Options>): StudioActions {
 		tryEffect: (effect) => live.current.tryEffect(effect),
 		effectProblem,
 		effectHiddenByLayer: () => live.current.effectHidden,
-		openMonitor: (key) => live.current.openMonitor(key),
+		async openMonitor(key) {
+			live.current.openMonitor(key);
+		},
 		openWidget: (id) => live.current.defs.openExistingDef(id),
 		async newWidget(name, size) {
 			const state = () => live.current.stateRef.current;
@@ -221,7 +223,9 @@ function actions(live: RefObject<Options>): StudioActions {
 			holdStills(); // this is asked right before the picture is taken
 			const name = id && CSS.escape(id);
 			const element = name
-				? document.querySelector(`.world :is([data-id="${name}"], [data-w="${name}"])`)
+				? live.current.worldRef.current?.querySelector(
+						`:is([data-id="${name}"], [data-w="${name}"])`
+					)
 				: live.current.worldRef.current;
 			const box = element?.getBoundingClientRect();
 			return box?.width && box.height ? { x: box.x, y: box.y, w: box.width, h: box.height } : null;

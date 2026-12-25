@@ -90,16 +90,25 @@ export function useSlide(world: RefObject<HTMLElement | null>, zoom: number) {
 		[world]
 	);
 
-	/** Call right before a change: after the next render, everything slides from where it was. */
-	const slide = useCallback(() => {
-		// A widget in a slot has the slot's id. It comes later, so its place counts: it is what was dragged.
-		if (!calm()) from.current = new Map(things().map((el) => [idOf(el), centre(el)]));
-		for (const { style } of parted.current.values()) {
-			style.transition = '';
-			style.translate = '';
-		}
-		parted.current.clear();
-	}, [things]);
+	/** Call right before a change: after the next render, everything slides from where it was, or only
+	 * `ids`. */
+	const slide = useCallback(
+		(ids?: readonly string[]) => {
+			// A widget in a slot has the slot's id. It comes later, so its place counts: it is what was dragged.
+			if (!calm())
+				from.current = new Map(
+					things()
+						.map((el) => [idOf(el), centre(el)] as const)
+						.filter(([id]) => !ids || ids.includes(id))
+				);
+			for (const { style } of parted.current.values()) {
+				style.transition = '';
+				style.translate = '';
+			}
+			parted.current.clear();
+		},
+		[things]
+	);
 
 	// Every render, as any of them can be the one that applies the change.
 	useLayoutEffect(() => {

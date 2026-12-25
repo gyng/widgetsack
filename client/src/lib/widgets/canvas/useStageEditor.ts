@@ -22,7 +22,7 @@ import { contextMenuAnchor } from './menuPosition';
 import { PANEL_SELECTOR } from './stageHit';
 import { focusInTextField } from './textFocus';
 import type { EditorState } from './types';
-import { useCanvasDrag } from './useCanvasDrag';
+import { useCanvasDrag, type Beside } from './useCanvasDrag';
 import { useCanvasPointer } from './useCanvasPointer';
 import { useDefEditor } from './useDefEditor';
 import type { EditorOps } from './useEditorModel';
@@ -32,7 +32,13 @@ import { useLatest } from './useLatest';
 import type { Pan } from './useZoomFit';
 
 /** How the stage is panned and zoomed in its window. An overlay's never is. */
-export type Camera = Pan & { setPan: React.Dispatch<React.SetStateAction<Pan>> };
+export type Camera = Pan & {
+	setPan: React.Dispatch<React.SetStateAction<Pan>>;
+	/** The view as it is painted, which React can be a moment behind. */
+	now?: () => Pan;
+	/** Let go of the canvas at this speed. */
+	fling?: (vx: number, vy: number) => void;
+};
 export const FIXED_CAMERA: Camera = { panX: 0, panY: 0, zoom: 1, setPan: () => undefined };
 
 type Options = {
@@ -60,6 +66,10 @@ type Options = {
 	size: { w: number; h: number };
 	workArea: Rect;
 	camera?: Camera;
+	/** The other monitors, to drag widgets to. */
+	beside?: readonly Beside[];
+	/** Open another monitor. False when it cannot be now. */
+	openMonitor?: (key: string) => boolean;
 	overrides: () => ControlOverrides;
 	/** Handle an operation in another way. Return true when it was. */
 	intercept?: (op: LayoutOp) => boolean;
@@ -228,7 +238,7 @@ export function useStageEditor(options: Options) {
 		(x: number, y: number) => {
 			if (!surfaceRef.current) return { x, y };
 			const at = toCanvas(x, y);
-			const { panX, panY, zoom } = cameraRef.current;
+			const { panX, panY, zoom } = cameraRef.current.now?.() ?? cameraRef.current;
 			return { x: (at.x - panX) / zoom, y: (at.y - panY) / zoom };
 		},
 		[surfaceRef, toCanvas, cameraRef]
@@ -241,7 +251,17 @@ export function useStageEditor(options: Options) {
 			}),
 		[mutateNoSave]
 	);
+	const { openMonitor } = options;
+	const follow = useCallback(
+		(key: string, ids: string[]) => {
+			if (openMonitor?.(key)) setSelection(ids, ids[ids.length - 1]);
+		},
+		[openMonitor, setSelection]
+	);
 	const drag = useCanvasDrag({
+		stateRef,
+		beside: state.mode.kind === 'layout' ? options.beside : undefined,
+		follow,
 		solvedRef,
 		monitorForDragRef,
 		selectedIdsRef,
@@ -267,8 +287,9 @@ export function useStageEditor(options: Options) {
 		studio,
 		overrides: options.overrides,
 		spaceDown: () => spaceDownRef.current,
-		pan: () => cameraRef.current,
+		pan: () => cameraRef.current.now?.() ?? cameraRef.current,
 		setPan: camera.setPan,
+		fling: camera.fling,
 		canvasRef: surfaceRef,
 		renderables: () => live.current.renderables,
 		selectedIds: () => selectedIdsRef.current,
@@ -457,6 +478,7 @@ export function useStageEditor(options: Options) {
 		selected,
 		targets,
 		floatingIds,
+		select: (ids: string[]) => setSelection(ids, ids[ids.length - 1]),
 		clearSelection,
 		deleteSelected,
 		copy,

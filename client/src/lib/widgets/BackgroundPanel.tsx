@@ -2,6 +2,7 @@
 // page), with its fit, sound, loop, opacity and dim. Purely a view: the spec + handlers live in
 // canvas/useBackground and arrive as props; the only module call it makes itself is the stateless
 // open-folder helper. The folder on disk is still `wallpapers/`; the UI says Background.
+import type { ReactNode } from 'react';
 import { BACKGROUND_FITS, BACKGROUND_KINDS, isMediaKind } from '../core/background';
 import type { BackgroundFit, BackgroundKind, BackgroundSpec } from '../core/layoutTree';
 import type { AutoTheme } from './canvas/useAutoTheme';
@@ -20,6 +21,8 @@ type Props = {
 	// "reset colors" callback (clears the token overrides).
 	autoTheme?: AutoTheme;
 	onClearTokens?: () => void;
+	/** Chooses the monitor. */
+	picker?: ReactNode;
 };
 
 const KIND_LABELS: Record<BackgroundKind, string> = {
@@ -72,14 +75,15 @@ export default function BackgroundPanel({
 	setBgKind,
 	clearBg,
 	autoTheme,
-	onClearTokens
+	onClearTokens,
+	picker
 }: Props) {
 	const files = wallpaperFiles.map((f) => ({ value: f, label: f }));
 	// A file that has since left the folder is still the current choice, so it stays visible.
 	if (bg?.src && !wallpaperFiles.includes(bg.src)) files.unshift({ value: bg.src, label: bg.src });
 	return (
 		<>
-			<Head title="Background" />
+			<Head title="Background">{picker}</Head>
 			<Note>
 				Shown behind this monitor’s widgets when the widget layer sits below windows (Settings).
 			</Note>

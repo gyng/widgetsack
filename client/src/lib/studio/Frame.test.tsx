@@ -22,7 +22,6 @@ const top = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 		onKeyDown: vi.fn(),
 		items: [{ label: 'Keyboard shortcuts', onSelect: vi.fn() }]
 	},
-	monitor: <span>Display 1</span>,
 	dev: false,
 	window: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn() },
 	...over
@@ -135,7 +134,10 @@ describe('BottomBar', () => {
 			<BottomBar dirty={false} {...save} stage={{ ...controls, selection: true }} />
 		);
 		expect(screen.getByRole('button', { name: 'Zoom to selection' })).toBeVisible();
+		view.rerender(<BottomBar dirty={false} {...save} stage={{ ...controls, fitAll: vi.fn() }} />);
+		expect(screen.getByRole('button', { name: 'All screens' })).toBeVisible();
 		view.rerender(<BottomBar dirty={false} {...save} stage={controls} />);
+		expect(screen.queryByRole('button', { name: 'All screens' })).toBeNull(); // only one
 		expect(screen.getByLabelText('Zoom level')).toHaveTextContent('42%');
 		expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
 		for (const name of ['Undo', 'Fit', 'Zoom to widgets'])

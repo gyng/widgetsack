@@ -1,7 +1,12 @@
 // How a stage looks: one stylesheet from the theme, the token overrides and every widget's own CSS, the
 // fonts it names, the wallpaper, and the GPU layer behind the widgets.
 import { useEffect, useMemo } from 'react';
-import type { BackgroundSpec, Library, MonitorLayout } from '../../core/layoutTree';
+import {
+	emptyMonitorLayout,
+	type BackgroundSpec,
+	type Library,
+	type MonitorLayout
+} from '../../core/layoutTree';
 import { DEFAULT_THEME_CSS } from '../../core/builtinThemes';
 import { readEffect, type Effect } from '../../core/effect';
 import { glassEffect, glassIn, type GlassStyle } from '../../core/glass';
@@ -49,6 +54,10 @@ export type StageLook = {
 	picture: Picture | null | undefined;
 };
 
+const NO_WIDGETS = emptyMonitorLayout();
+const warnRejected = (selector: string, reason: string) =>
+	console.warn(`[style] dropped css for ${selector}: ${reason}`);
+
 export function useStageLook({
 	monitor,
 	library,
@@ -68,24 +77,27 @@ export function useStageLook({
 		() => composeTheme(selectedTheme, selectedTheme ? themeCss : DEFAULT_THEME_CSS, tokenOverrides),
 		[selectedTheme, themeCss, tokenOverrides]
 	);
-	const styleCss = useMemo(
+	// In two parts, so that moving a widget does not read the whole theme again. Widget CSS that would
+	// escape its scope wrapper (unbalanced braces) is dropped by assembleStyles; say so, or a sack's CSS
+	// silently does nothing.
+	const sharedCss = useMemo(
 		() =>
 			assembleStyles({
-				// Inject the DEFAULT_TOKENS :root base so the token vocabulary is the real runtime source
-				// of truth — meters resolve bare var(--np-*) to a defined value, and the theme + overrides
-				// (appended after) still win via the cascade.
+				// The DEFAULT_TOKENS :root base makes the token vocabulary the real runtime source of truth:
+				// meters resolve bare var(--np-*) to a defined value, and the theme + overrides (appended
+				// after) still win via the cascade.
 				// The token overrides go separately so a broken theme (dropped) can't take them with it.
 				themeCss: composedTheme,
 				tokenCss,
 				library,
-				monitor,
+				monitor: NO_WIDGETS,
 				includeDefaults: true,
-				// Widget/def CSS that would escape its scope wrapper (unbalanced braces) is dropped by
-				// assembleStyles; say so, or a sack's CSS silently does nothing.
-				onRejectCss: (sel, reason) => console.warn(`[style] dropped css for ${sel}: ${reason}`)
+				onRejectCss: warnRejected
 			}),
-		[composedTheme, tokenCss, library, monitor]
+		[composedTheme, tokenCss, library]
 	);
+	const ownCss = useMemo(() => assembleStyles({ monitor, onRejectCss: warnRejected }), [monitor]);
+	const styleCss = ownCss ? `${sharedCss}\n${ownCss}` : sharedCss;
 	// Load every font family named ANYWHERE in the assembled stylesheet — the font tokens AND any
 	// font-family set by raw theme/def/instance CSS — so a themed font actually @font-faces instead of
 	// silently rendering as a fallback. ensureFont is idempotent, so re-scanning on each change is cheap.

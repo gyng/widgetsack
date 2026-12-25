@@ -16,8 +16,8 @@
 //    Attribute churn INSIDE a widget (a meter's own class/style animation) is ignored: it can't move
 //    a slot, and if it resizes one the RO reports it. Only childList records re-run observeAll —
 //    an attribute write never changes the observed element set.
-//  • `deps` (the caller's) cover what neither observer can see: the work area / stage size and the
-//    zoom (measure converts screen px → layout px by zoom). The monitor tree itself is NOT a dep —
+//  • `deps` (the caller's) cover what neither observer can see: the work area. Zooming needs no
+//    measure: the scale is read from how the world is drawn. The monitor tree itself is NOT a dep —
 //    every tree edit lands in the DOM as a childList or [data-id] attribute mutation, which the
 //    observer already turns into a measure; keying the effect on it too tore down + rebuilt both
 //    observers and re-measured synchronously on every commit (twice per edit).
@@ -36,7 +36,6 @@ import { screenRectToLayout, translateOf } from '../../core/measureMath';
 
 type Args = {
 	worldRef: RefObject<HTMLElement | null>;
-	zoom: number;
 	// Re-measure (and re-arm the observers) when any of these change identity: the work area /
 	// stage box. Tree edits are NOT needed here — the MutationObserver covers them (see above).
 	deps: unknown[];
@@ -54,7 +53,7 @@ function sameMap(a: Solved, b: Solved): boolean {
 	return true;
 }
 
-export function useMeasuredRects({ worldRef, zoom, deps }: Args): {
+export function useMeasuredRects({ worldRef, deps }: Args): {
 	measured: Solved;
 	measuredRef: RefObject<Solved>;
 } {
@@ -65,6 +64,7 @@ export function useMeasuredRects({ worldRef, zoom, deps }: Args): {
 		const world = worldRef.current;
 		if (!world) return;
 		const w0 = world.getBoundingClientRect();
+		const scale = w0.width / (world.offsetWidth || 1);
 		const next: Solved = new Map();
 		// Something that slides, or makes room, still counts as being in its place.
 		const shifts = new Map<Element, { x: number; y: number }>();
@@ -82,14 +82,14 @@ export function useMeasuredRects({ worldRef, zoom, deps }: Args): {
 		world.querySelectorAll<HTMLElement>('[data-id]').forEach((el) => {
 			const id = el.getAttribute('data-id');
 			if (!id) return;
-			const rect = screenRectToLayout(el.getBoundingClientRect(), w0, zoom);
+			const rect = screenRectToLayout(el.getBoundingClientRect(), w0, scale);
 			const { x, y } = shiftOf(el);
 			next.set(id, { ...rect, x: rect.x - x, y: rect.y - y });
 		});
 		if (sameMap(measuredRef.current, next)) return; // no geometry change → no churn
 		measuredRef.current = next;
 		setMeasured(next);
-	}, [worldRef, zoom]);
+	}, [worldRef]);
 
 	useLayoutEffect(() => {
 		const world = worldRef.current;

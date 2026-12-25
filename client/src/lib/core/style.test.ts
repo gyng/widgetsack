@@ -3,7 +3,7 @@ import type { WidgetInstance } from './layout';
 import { container, emptyRoot, group, leaf, type Library, type MonitorLayout } from './layoutTree';
 import { BUILTIN_THEMES } from './builtinThemes';
 import { safeTokenEntry, tokensToCss } from './tokens';
-import { assembleStyles, cssAttrValue, cssBraceImbalance, scopeCss } from './style';
+import { assembleStyles, cssAttrValue, cssBraceImbalance, scopeCss, scopeSheet } from './style';
 
 const prim = (id: string, css?: string): WidgetInstance => ({
 	id,
@@ -314,4 +314,14 @@ describe('selector escaping', () => {
 			})
 		).not.toContain('<');
 	});
+});
+
+it('keeps a whole stylesheet to one part of the page', () => {
+	expect(scopeSheet(':root { --a: 1 } .x { color: red }', '.part')).toBe(
+		'@scope (.part) {\n:scope { --a: 1 } .x { color: red }\n}'
+	);
+	expect(scopeSheet('html { a: b } html.x .y, html > p {} .html {}', '.p')).toBe(
+		'@scope (.p) {\n:scope { a: b } :scope.x .y, :scope > p {} .html {}\n}'
+	);
+	expect(scopeSheet('.x {}', ':root', '.part')).toBe('@scope (:root) to (.part) {\n.x {}\n}');
 });

@@ -5,29 +5,35 @@
 // it was never part of an undo snapshot or a disk write.
 
 import type { Library, MonitorLayout } from './layoutTree';
+import type { Monitors } from './monitors';
 
 /** An undo/redo snapshot of the editable state: the {monitor, library} pair plus everything else a
- * commit can change — the queued cross-monitor moves, the token overrides, the selected theme and
+ * commit can change — the other monitors, the token overrides, the selected theme and
  * the theme lock — so Ctrl+Z always undoes the MOST RECENT change regardless of its kind. Immutable
  * ops reassign these to NEW objects, so a snapshot is just the current references — no deep clone. */
 export type Snap = {
 	monitor: MonitorLayout;
 	library: Library | undefined;
-	pendingExtras: Extra[];
+	monitorKey?: string;
+	others?: Monitors;
 	tokenOverrides: Record<string, string>;
 	selectedTheme: string;
 	themeLock: boolean;
+	globalTheme?: string;
 };
 
 /** The last-persisted snapshot (studio manual-save): `dirty` compares the live editor state to
  * it; Cancel reverts to it. Captured on load and after every Save. */
-export type { Baseline, Extra } from './layoutPersistence';
-import type { Baseline, Extra } from './layoutPersistence';
+export type { Baseline } from './layoutPersistence';
+import type { Baseline } from './layoutPersistence';
 
 /** The full editor model — the reducer's state. Mirrors the Svelte component locals that
  * participated in undo/baseline/persistence. */
 export type EditorState = {
 	monitor: MonitorLayout;
+	/** Which monitor that is, and all the others. Only Studio has them. */
+	monitorKey?: string;
+	others?: Monitors;
 	library: Library | undefined;
 	selectedId: string | null;
 	selectedIds: string[];
@@ -55,7 +61,6 @@ export type EditorState = {
 	lastCommit?: { key: string; at: number } | null;
 	// Manual-save baseline (studio).
 	savedBaseline: Baseline | null;
-	pendingExtras: Extra[];
 	// Sticky add target: the container the LAST palette add went into. While set, further palette
 	// adds (widgets / templates / My widgets) keep landing there even though the new widget — not
 	// the container — is what's selected, until the user selects something outside it (or nothing).

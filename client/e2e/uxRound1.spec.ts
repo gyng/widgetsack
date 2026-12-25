@@ -98,31 +98,11 @@ test('new floating widgets take the first free spot (never stacked) and flash in
 	await expect(a).not.toHaveAttribute('data-just-added', '');
 });
 
-test('empty stage shows the "Nothing here yet" card; monitor hint is dismissible once', async ({
-	page
-}) => {
+test('empty stage shows the "Nothing here yet" card', async ({ page }) => {
 	await gotoStudioWithLayout(page, EMPTY_LAYOUT);
 	const card = page.locator('.stage-empty');
 	await expect(card).toBeVisible();
 	await expect(card).toContainText('Nothing here yet');
-	const strip = page.getByRole('note', { name: 'Monitor tip' });
-	// With one monitor there is nothing to choose.
-	await expect(strip).toHaveCount(0);
-	await page.goto(`${page.url()}&monitors=2`);
-	await expect(strip).toBeVisible();
-	await expect(strip).toContainText('Choose which screen');
-	const picker = await page.getByRole('combobox', { name: 'Monitor', exact: true }).boundingBox();
-	const hint = await strip.boundingBox();
-	expect(picker && hint).toBeTruthy();
-	// Beside the picker, inside the top line: it covers neither the picker nor the columns.
-	expect(hint!.x).toBeGreaterThanOrEqual(picker!.x + picker!.width);
-	expect(hint!.y + hint!.height).toBeLessThanOrEqual(56);
-	await strip.getByRole('button', { name: 'Dismiss monitor tip' }).click();
-	await expect(strip).toHaveCount(0);
-	// Dismissal persists across a reload.
-	await page.reload();
-	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
-	await expect(strip).toHaveCount(0);
 	// The card's button opens the catalog on its search field; adding a widget clears the card.
 	await card.getByRole('button', { name: /Add a widget/ }).click();
 	await expect(page.getByLabel('Filter the add palette')).toBeFocused();

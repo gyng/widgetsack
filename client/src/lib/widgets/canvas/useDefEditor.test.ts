@@ -33,7 +33,6 @@ function makeState(monitor: MonitorLayout, over: Partial<EditorState> = {}): Edi
 		lastSnap: null,
 		historyReady: false,
 		savedBaseline: null,
-		pendingExtras: [],
 		saveSeq: 0,
 		studio: true,
 		...over

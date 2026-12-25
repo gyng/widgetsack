@@ -35,6 +35,7 @@ import { closestSlot, planDrop, type DragKeys, type DropPlan } from '../../core/
 import { snap } from '../../core/geometry';
 import { dropPlacement } from './dropPlacement';
 import { useSlide } from './dragMotion';
+import { sendToMonitor, type Sent } from './sendToMonitor';
 import type { EditorState } from './types';
 import type { EditorModel } from './useEditorModel';
 import type { DragChange, FlowDrag } from './useWidgetDrag';
@@ -70,6 +71,14 @@ const sizeInCells = (rect: Rect, cells: Cells) => {
 };
 
 export type DragHint = { x: number; y: number; text: string; keys: DropPlan['keys'] };
+/** Another monitor beside this one. */
+export type Beside = {
+	key: string;
+	name: string;
+	/** Its box, seen from the corner of the open one. */
+	rect: Rect;
+	boxes: () => Solved;
+};
 type Feedback = {
 	guideXs: number[];
 	guideYs: number[];
@@ -77,6 +86,8 @@ type Feedback = {
 	area: Rect | null;
 	/** In grid mode: the cells around this light up. */
 	near: Rect | null;
+	/** The other monitor that this goes to. */
+	over: string | null;
 	hint: DragHint | null;
 };
 const NOTHING: Feedback = {
@@ -85,8 +96,11 @@ const NOTHING: Feedback = {
 	line: null,
 	area: null,
 	near: null,
+	over: null,
 	hint: null
 };
+const NONE: readonly Beside[] = [];
+const HERE = new Map<string, { x: number; y: number }>();
 
 type Options = {
 	solvedRef: RefObject<Solved>;
@@ -106,6 +120,10 @@ type Options = {
 	toCanvas: (x: number, y: number) => { x: number; y: number };
 	floatingGroupBox: (leaf: Leaf) => Rect;
 	translateSelectedFloating: (dx: number, dy: number) => void;
+	stateRef: RefObject<EditorState>;
+	beside?: readonly Beside[];
+	/** Open another monitor, and select these there. */
+	follow?: (key: string, ids: string[]) => void;
 	commitOp: EditorModel['commitOp'];
 	mutateNoSave: EditorModel['mutateNoSave'];
 };
@@ -125,6 +143,9 @@ export function useCanvasDrag({
 	toCanvas,
 	floatingGroupBox,
 	translateSelectedFloating,
+	stateRef,
+	beside = NONE,
+	follow,
 	commitOp,
 	mutateNoSave
 }: Options) {
@@ -134,17 +155,23 @@ export function useCanvasDrag({
 	const before = useRef<MonitorLayout | null>(null);
 	/** In grid mode, where letting go now puts things. */
 	const moves = useRef<Move[] | null>(null);
+	/** Over another monitor: what letting go now does. */
+	const crossing = useRef<{ key: string; sent: Sent; moved: string[] } | null>(null);
 	const { w: stageW, h: stageH } = stage;
 	const { part, slide, stretch } = useSlide(worldRef, zoom);
 
-	const clear = useCallback(() => {
-		slide();
-		pending.current = null;
-		before.current = null;
-		moves.current = null;
-		// A new object, so this always renders: the slide starts in that render.
-		setFeedback({ ...NOTHING });
-	}, [slide]);
+	const clear = useCallback(
+		(ids?: readonly string[]) => {
+			slide(ids);
+			crossing.current = null;
+			pending.current = null;
+			before.current = null;
+			moves.current = null;
+			// A new object, so this always renders: the slide starts in that render.
+			setFeedback({ ...NOTHING });
+		},
+		[slide]
+	);
 
 	const boxOf = useCallback(
 		(lf: Leaf): Rect => (isGroup(lf.unit) ? floatingGroupBox(lf) : lf.unit.rect),
@@ -278,6 +305,51 @@ export function useCanvasDrag({
 		[boxOf, solvedRef, library, toCanvas, selectedIdsRef, mutateNoSave, part, stretch]
 	);
 
+	const besideAt = useCallback(
+		(x: number, y: number): Beside | null => {
+			const p = toWorld(x, y);
+			const within = ({ x: left, y: top, w, h }: Rect) =>
+				p.x >= left && p.y >= top && p.x < left + w && p.y < top + h;
+			if (within({ x: 0, y: 0, w: stageW, h: stageH })) return null;
+			return beside.find(({ rect }) => within(rect)) ?? null;
+		},
+		[beside, toWorld, stageW, stageH]
+	);
+	/** Show where these land on another monitor. False when nothing can go there. */
+	const cross = useCallback(
+		(to: Beside, going: { id: string; rect: Rect }[], at: { x: number; y: number }): boolean => {
+			const { x, y, w, h } = to.rect;
+			const sent = sendToMonitor(
+				stateRef.current,
+				going.map(({ id, rect }) => ({ id, rect: { ...rect, x: rect.x - x, y: rect.y - y } })),
+				{ key: to.key, area: { x: 0, y: 0, w, h }, boxes: to.boxes() }
+			);
+			if (!sent) return false;
+			part(HERE);
+			pending.current = null;
+			moves.current = null;
+			crossing.current = { key: to.key, sent, moved: going.map(({ id }) => id) };
+			const { area } = sent;
+			setFeedback({
+				...NOTHING,
+				area: area && { ...area, x: area.x + x, y: area.y + y },
+				over: to.key,
+				hint: { ...toCanvas(at.x, at.y), text: `Moves to ${to.name}`, keys: [] }
+			});
+			return true;
+		},
+		[stateRef, part, toCanvas]
+	);
+	const land = useCallback((): boolean => {
+		const to = crossing.current;
+		if (!to) return false;
+		clear(to.moved);
+		const { monitor, others, ids } = to.sent;
+		commitOp(() => ({ monitor, others }));
+		follow?.(to.key, ids);
+		return true;
+	}, [clear, commitOp, follow]);
+
 	// Something on the floating layer moved or resized.
 	const onChange = useCallback(
 		(change: DragChange) => {
@@ -289,6 +361,24 @@ export function useCanvasDrag({
 			const selected = selectedIdsRef.current;
 			const together = !handle && selected.length > 1 && selected.includes(id);
 			const zone = isZone(lf) && !together;
+			const start = before.current;
+			const to = at && !handle ? besideAt(at.x, at.y) : null;
+			crossing.current = null;
+			if (to) {
+				// It follows the pointer there; what it would snap to is on this side.
+				const from = boxOf(start.floating.find((l) => l.id === id)!);
+				const dx = rect.x - from.x;
+				const dy = rect.y - from.y;
+				const going = start.floating
+					.filter((l) => (together ? selected.includes(l.id) : l.id === id))
+					.map((l) => ({ id: l.id, rect: boxOf(l) }))
+					.map((move) => ({
+						...move,
+						rect: { ...move.rect, x: move.rect.x + dx, y: move.rect.y + dy }
+					}));
+				mutateNoSave(() => ({ monitor: withMoves(start, going) }));
+				if (cross(to, going, at!)) return;
+			}
 			if (cells && !zone) {
 				onCells(change, before.current, cells);
 				return;
@@ -365,11 +455,14 @@ export function useCanvasDrag({
 			mutateNoSave,
 			cells,
 			docksOnly,
-			onCells
+			onCells,
+			besideAt,
+			cross
 		]
 	);
 
 	const onCommit = useCallback(() => {
+		if (land()) return;
 		const landing = pending.current;
 		const start = before.current;
 		const landed = moves.current;
@@ -401,7 +494,7 @@ export function useCanvasDrag({
 				selectedId: lf.id
 			};
 		});
-	}, [commitOp, mutateNoSave, clear, slide, boxOf]);
+	}, [commitOp, mutateNoSave, clear, slide, boxOf, land]);
 
 	const onCancel = useCallback(
 		({ commit }: { commit: boolean }) => {
@@ -426,9 +519,12 @@ export function useCanvasDrag({
 	// Something in a row, column or grid moved. It keeps its place until it is dropped.
 	const onDragOver = useCallback(
 		(e: FlowDrag) => {
-			const next = plan(e.id, e.x, e.y, e);
 			const to = floatAt(e);
 			const box = solvedRef.current.get(e.id);
+			const there = box && besideAt(e.x, e.y);
+			crossing.current = null;
+			if (there && cross(there, [{ id: e.id, rect: { ...box, ...to } }], e)) return;
+			const next = plan(e.id, e.x, e.y, e);
 			if (cells && box && !next.label) {
 				const target = cellsNear({ ...box, ...to }, cells, e.id);
 				const text = placeInCells(target, cells);
@@ -451,11 +547,12 @@ export function useCanvasDrag({
 				}
 			});
 		},
-		[plan, floatAt, toCanvas, inWords, keysFor, solvedRef, cells, cellsNear]
+		[plan, floatAt, toCanvas, inWords, keysFor, solvedRef, cells, cellsNear, besideAt, cross]
 	);
 
 	const onDrop = useCallback(
 		(e: FlowDrag) => {
+			if (land()) return;
 			const { id } = e;
 			const { drop, stays } = plan(id, e.x, e.y, e);
 			const at = floatAt(e);
@@ -481,7 +578,7 @@ export function useCanvasDrag({
 				};
 			});
 		},
-		[plan, floatAt, solvedRef, commitOp, clear]
+		[plan, floatAt, solvedRef, commitOp, clear, land]
 	);
 
 	// Something new, dragged in from the catalog. Returns where it would land.
@@ -491,6 +588,11 @@ export function useCanvasDrag({
 			if (next.drop) return { to: next.drop as NewAt, next, at: null };
 			const point = toWorld(x, y);
 			const placed = { ...dropPlacement(size, point.x, point.y, keys.free ? 1 : 8), ...size };
+			// Dropped beside the screen, it goes to the edge of it.
+			if (point.x < 0 || point.x > stageW)
+				placed.x = point.x < 0 ? 0 : Math.max(0, stageW - size.w);
+			if (point.y < 0 || point.y > stageH)
+				placed.y = point.y < 0 ? 0 : Math.max(0, stageH - size.h);
 			if (cells) {
 				const rect = cellsNear(placed, cells);
 				return { to: rect as NewAt, next, at: { rect, guideXs: [], guideYs: [], beside: null } };
@@ -500,7 +602,7 @@ export function useCanvasDrag({
 				: settle(placed, []);
 			return { to: at.rect as NewAt, next, at };
 		},
-		[plan, toWorld, settle, cells, cellsNear]
+		[plan, toWorld, settle, cells, cellsNear, stageW, stageH]
 	);
 	const onNewOver = useCallback(
 		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys) => {
@@ -538,6 +640,7 @@ export function useCanvasDrag({
 		onDrop,
 		onNewOver,
 		newAt,
+		besideAt,
 		slide,
 		clearDrag: clear
 	};

@@ -2,7 +2,7 @@ import { withMoves } from '../../core/layoutMode';
 import { cellsOf, rectOf as cellRect, type Cells } from '../../core/cells';
 import { act, renderHook } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Rect } from '../../core/layout';
 import {
 	container,
@@ -15,8 +15,9 @@ import {
 } from '../../core/layoutTree';
 import type { Solved } from '../../core/solve';
 import { createWidget } from '../../core/widget';
-import { useCanvasDrag } from './useCanvasDrag';
+import { useCanvasDrag, type Beside } from './useCanvasDrag';
 import { useEditorModel } from './useEditorModel';
+import { useLatest } from './useLatest';
 
 const widget = (id: string, x = 0, y = 0) =>
 	leaf({ ...createWidget('text', id), config: { label: id }, rect: { x, y, w: 100, h: 40 } });
@@ -44,6 +45,8 @@ const start = (): MonitorLayout => ({
 	]
 });
 
+let beside: Beside[] | undefined;
+const follow = vi.fn();
 function useDrag(selected: string[], docksOnly = false, cells: Cells | null = null) {
 	const model = useEditorModel(true, []);
 	const { monitor } = model.state;
@@ -52,6 +55,9 @@ function useDrag(selected: string[], docksOnly = false, cells: Cells | null = nu
 		live.current = monitor;
 	}, [monitor]);
 	const drag = useCanvasDrag({
+		stateRef: useLatest(model.state),
+		beside,
+		follow,
 		monitorForDragRef: live,
 		solvedRef: useRef(solved),
 		selectedIdsRef: useRef(selected),
@@ -288,6 +294,10 @@ describe('something new', () => {
 		const free = over(800, 600);
 		expect(free.area).toEqual(free.to);
 		expect(free.area).toMatchObject(size);
+		// Beside the screen: at the edge of it.
+		const free1 = { free: true, share: false };
+		expect(over(-300, -300, free1).to).toEqual({ x: 0, y: 0, ...size });
+		expect(over(9000, 9000, free1).to).toEqual(over(9999, 9999, free1).to);
 		expect(over(801, 601, { free: true, share: false }).to).toEqual({ x: 751, y: 581, ...size });
 	});
 });
@@ -368,5 +378,54 @@ describe('in grid mode', () => {
 		commit();
 		expect(undos()).toBe(steps);
 		expect([rectOf('f'), rectOf('g')]).toMatchObject([cell(5, 3), cell(6, 3)]);
+	});
+});
+
+describe('another monitor', () => {
+	const tv = { x: 1100, y: 0, w: 1000, h: 800 };
+	beforeEach(() => {
+		beside = [{ key: 'tv', name: 'LG TV', rect: tv, boxes: () => new Map() }];
+		setup();
+	});
+	afterEach(() => {
+		beside = undefined;
+		follow.mockClear();
+	});
+
+	const there = at(1200, 300);
+
+	it('takes a widget that is dropped on it', () => {
+		change('f', { x: 1150, y: 280, w: 100, h: 40 }, there);
+		expect(hook.current).toMatchObject({ over: 'tv', hint: { text: 'Moves to LG TV' } });
+		expect(rectOf('f')).toMatchObject({ x: 1150, y: 280 });
+		// Back over its own monitor it goes nowhere.
+		change('f', { x: 500, y: 280, w: 100, h: 40 }, at(550, 300));
+		expect(hook.current.over).toBeNull();
+		change('f', { x: 1150, y: 280, w: 100, h: 40 }, there);
+		commit();
+		expect(layout().floating.map((l) => l.id)).toEqual(['g', 'grp']);
+		expect(hook.current.model.state.others!.tv.floating.map((l) => l.id)).toEqual(['f']);
+		expect(follow).toHaveBeenCalledWith('tv', ['f']);
+		expect(undos()).toBe(1);
+		expect(hook.current.over).toBeNull();
+	});
+
+	it('takes a selection together, and none of it when that is cancelled', () => {
+		setup(['f', 'g']);
+		change('f', { x: 1124, y: 304, w: 100, h: 40 }, there);
+		act(() => hook.current.onCancel({ commit: false }));
+		expect(hook.current.model.state.others).toBeUndefined();
+		change('f', { x: 1124, y: 304, w: 100, h: 40 }, there);
+		commit();
+		expect(follow).toHaveBeenCalledWith('tv', ['f', 'g']);
+	});
+
+	it('takes a widget out of rows and columns, but not a whole column', () => {
+		act(() => hook.current.onDragOver(flow('A', 1400, 200)));
+		expect(hook.current.over).toBe('tv');
+		act(() => hook.current.onDrop(flow('A', 1400, 200)));
+		expect(hook.current.model.state.others!.tv.floating.map((l) => l.id)).toEqual(['A']);
+		act(() => hook.current.onDragOver(flow('col', 1400, 200)));
+		expect(hook.current.over).toBeNull();
 	});
 });

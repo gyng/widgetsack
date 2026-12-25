@@ -129,7 +129,7 @@ export default defineConfig({
 				'src/lib/widgets/overlay/{Overlay,OverlayEditor}.tsx',
 				'src/lib/widgets/overlay/{useOverlayInit,useOverlayWindow}.ts',
 				'src/lib/widgets/stage/{Stage.tsx,useStageLayout.ts,useStageLook.ts}',
-				'src/lib/studio/{Studio,StudioFrame,StudioPages,StudioStageLayer,StudioDialogs,LeftColumn}.tsx',
+				'src/lib/studio/{Studio,StudioFrame,StudioPages,StudioScreens,StudioStageLayer,StudioDialogs,LeftColumn}.tsx',
 				'src/lib/studio/{useAgentStudio,useCatalogDrop}.ts',
 				// What the two editors share, behind the same Playwright coverage boundary.
 				'src/lib/widgets/canvas/{ContextMenu,PropertiesPanel,DefBanner,LayoutReadStatus}.tsx',

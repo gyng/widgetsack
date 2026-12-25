@@ -30,8 +30,7 @@ export function useLayoutDraft(
 
 	// --- the save chokepoint bridge (saveLayout): the reducer bumps saveSeq on each commit; here we
 	// schedule the debounced preview write — the SAME path for the studio and an overlay's edit mode.
-	// Cross-monitor extras are queued in the reducer's pendingExtras (set by moveNodeToMonitor before
-	// the commit), so the preview write omits them. ---
+	// ---
 	const firstSave = useRef(true);
 	// While the "Layout changed on disk" banner is up, edits stay in memory: a preview write would
 	// overwrite the external change before the user chose Reload or Keep mine.

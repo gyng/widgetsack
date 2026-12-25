@@ -12,13 +12,13 @@ Both are in the list at the top of Studio's left column. Both show the same widg
   and messages about connections and new versions. **Logs** there shows the app's log.
   A notice at the bottom of Studio tells you when something new needs your approval.
 - **MCP** and **Settings**, below it. **MCP** [connects your own agent](mcp.md).
-- **Top line:** the monitor picker. Select **widgetsack** to open a small menu.
+- **Top line:** select **widgetsack** to open a small menu.
 - **Bottom line:** **Undo**, **Redo**, and zoom controls. **Revert** and **Save** appear on the right when you have unsaved changes.
 
 ## Find and add a widget
 
 1. Open **Layout**.
-2. Select the monitor in the top line.
+2. With more than one monitor, click the one you want, or choose it from the list above the screen.
 3. Select **Add** in the left column.
 4. Select a widget to add it, or drag it onto the canvas.
 5. Select **Done** to return to the list of widgets on this monitor.
@@ -73,6 +73,16 @@ The words beside the pointer say which it will be, and next to what.
 To change one part of a group, such as the clock in **Time and date**, double-click it. The group opens with that part selected.
 Select **Done**, or press Escape with nothing selected, to go back. **Undo** then reverses all of it in one step.
 Double-clicking a linked copy asks what to edit first, as in [Choose what an edit affects](#choose-what-an-edit-affects).
+
+## Work with several monitors
+
+Studio shows your screens side by side, as they stand on your desk.
+
+- **Click a screen** to edit it, or choose it from the list above the open one. The others dim, and changes to all of
+  them are kept until you select **Save** or **Revert**.
+- **Drag a widget onto another screen** to move it there. The widget's menu also has **Move to monitor**.
+- **All screens** in the bottom line shows everything. **Fit** goes back to the screen you are editing.
+- **Scroll** to zoom. **Hold Space and drag**, or drag with the middle button, to move the view.
 
 ## Choose Free, Grid or Flow
 

@@ -228,10 +228,18 @@ export function installDevMock(opts: MockOptions = {}): void {
 
 			// --- window / monitor plugin: one fake 1920×1080 monitor (empty list → no multi-monitor UI) ---
 			case 'plugin:window|available_monitors':
-				// `?monitors=2` adds a second one, to the right.
-				return new URLSearchParams(window.location.search).get('monitors') === '2'
-					? [MONITOR, { ...MONITOR, name: 'Mock-side', position: { x: 1920, y: 0 } }]
-					: [MONITOR];
+				// `?monitors=2` adds a second one, to the right; 3, a laptop below as well.
+				return [
+					MONITOR,
+					{ ...MONITOR, name: 'Mock-side', position: { x: 1920, y: 0 } },
+					{
+						...MONITOR,
+						name: 'Mock-laptop',
+						scaleFactor: 2,
+						position: { x: 200, y: 1080 },
+						size: { ...MONITOR.size, width: 2560, height: 1600 }
+					}
+				].slice(0, Number(new URLSearchParams(window.location.search).get('monitors')) || 1);
 			case 'plugin:window|current_monitor':
 			case 'plugin:window|primary_monitor':
 				return MONITOR;

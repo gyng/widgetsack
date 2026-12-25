@@ -1,7 +1,7 @@
 // Themes page: change a few options on the current theme, pick another one, or go further with single
 // values and CSS. Options and values stay when the theme changes, until they are cleared. The preview shows real meters under the same global
 // token CSS the overlay gets, so it restyles as you edit.
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { AutoTheme } from '../../widgets/canvas/useAutoTheme';
 import type { GpuView } from '../../widgets/shader/GpuLayer';
 import EffectNote from './EffectNote';
@@ -15,6 +15,8 @@ export type ThemesPageProps = {
 	themes: ThemeListProps;
 	/** Whether every monitor has the same theme; null with one monitor, where it makes no difference. */
 	lock: { on: boolean; onChange: (on: boolean) => void; monitor: string } | null;
+	/** Chooses the monitor, when each has a theme of its own. */
+	picker?: ReactNode;
 	options: ThemeOptionFieldsProps;
 	/** What the current theme draws with the graphics card. */
 	gpu: GpuView | null;
@@ -32,6 +34,7 @@ export type ThemesPageProps = {
 export default function ThemesPage({
 	themes,
 	lock,
+	picker,
 	options,
 	gpu,
 	hiddenByLayer,
@@ -57,7 +60,7 @@ export default function ThemesPage({
 			: group;
 	return (
 		<>
-			<Head title="Themes" />
+			<Head title="Themes">{picker}</Head>
 			<ThemePreview gpu={gpu} />
 			{gpu && <EffectNote view={gpu} />}
 			{hiddenByLayer && (
