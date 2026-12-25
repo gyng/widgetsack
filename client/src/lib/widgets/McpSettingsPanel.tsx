@@ -4,16 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../stores/createStore';
 import { loadMcp, mcpProblem, mcpStore, setMcp } from '../mcpState';
 import { copyToClipboard } from '../overlay';
+import Dialog from '../studio/Dialog';
 import { Action, Actions, Field, Note, Switch, TextArea } from '../studio/kit';
 import { SubSection } from './settingsRows';
-
-const YOLO =
-	'Turn on yolo mode?\n\nConnected agents can then allow commands to run on this computer without asking you. A command can do anything you can, such as delete files. macOS still asks you about the Keychain, and the log in the Inbox shows what was allowed.';
 
 export default function McpSettingsPanel() {
 	const status = useStore(mcpStore);
 	const problem = useStore(mcpProblem);
 	const [busy, setBusy] = useState(false);
+	const [asking, setAsking] = useState(false);
 	const [message, setMessage] = useState('');
 	const [error, setError] = useState('');
 	const [copied, setCopied] = useState(false);
@@ -107,19 +106,37 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 			</div>
 			<Field
 				label="Yolo mode"
-				help="Agents can allow commands and Claude usage in the Inbox without asking you. You still review packages."
+				help="Allow potentially risky commands without asking you. New plugin packages still wait in the Inbox for your review."
 			>
 				<Switch
 					aria-label="Yolo mode"
 					checked={status?.yolo ?? false}
 					disabled={busy || !status}
 					onChange={(event) => {
-						const yolo = event.target.checked;
-						if (!yolo || window.confirm(YOLO))
-							void change(status!.enabled, status!.browserAccess, yolo);
+						if (event.target.checked) setAsking(true);
+						else void change(status!.enabled, status!.browserAccess, false);
 					}}
 				/>
 			</Field>
+			{asking && (
+				<Dialog title="Turn on yolo mode?" onClose={() => setAsking(false)}>
+					<Note>Are you sure?</Note>
+					<Actions>
+						<Action tone="quiet" onClick={() => setAsking(false)}>
+							Cancel
+						</Action>
+						<Action
+							tone="primary"
+							onClick={() => {
+								setAsking(false);
+								void change(status!.enabled, status!.browserAccess, true);
+							}}
+						>
+							Turn on
+						</Action>
+					</Actions>
+				</Dialog>
+			)}
 			<Field
 				label="Allow browser tools"
 				help="Opens a debugging port to Widgetsack’s windows, which other programs on this computer can use too. Needs a restart."

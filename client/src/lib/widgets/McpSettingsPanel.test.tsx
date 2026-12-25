@@ -177,29 +177,34 @@ it('ignores late error and clipboard feedback after unmount', async () => {
 	await act(async () => copied(true));
 });
 
-it('turns yolo mode on only after a warning, and off without one', async () => {
-	const confirm = vi.fn(() => false);
-	vi.stubGlobal('confirm', confirm);
+it('turns yolo mode on only after asking, and off without that', async () => {
 	render(<McpSettingsPanel />);
 	const yolo = screen.getByRole('checkbox', { name: 'Yolo mode' });
+	const dialog = () => screen.queryByRole('dialog', { name: 'Turn on yolo mode?' });
+	const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 	await waitFor(() => expect(yolo).toBeEnabled());
 	fireEvent.click(yolo);
-	expect(confirm).toHaveBeenCalledWith(expect.stringContaining('without asking you'));
+	expect(dialog()).toHaveTextContent('Are you sure?');
+	press('Cancel');
+	expect(dialog()).toBeNull();
+	fireEvent.click(yolo);
+	fireEvent.keyDown(dialog()!, { key: 'Escape' });
+	expect(dialog()).toBeNull();
 	expect(mcpSetPreferences).not.toHaveBeenCalled();
 	expect(yolo).not.toBeChecked();
 
-	confirm.mockReturnValue(true);
 	vi.mocked(mcpSetPreferences).mockResolvedValueOnce({ ...off, yolo: true });
 	fireEvent.click(yolo);
+	press('Turn on');
+	expect(dialog()).toBeNull();
 	await waitFor(() => expect(yolo).toBeChecked());
 	expect(mcpSetPreferences).toHaveBeenLastCalledWith(false, false, true);
 
 	vi.mocked(mcpSetPreferences).mockResolvedValueOnce(off);
 	fireEvent.click(yolo);
+	expect(dialog()).toBeNull();
 	await waitFor(() => expect(yolo).not.toBeChecked());
 	expect(mcpSetPreferences).toHaveBeenLastCalledWith(false, false, false);
-	expect(confirm).toHaveBeenCalledTimes(2);
-	vi.unstubAllGlobals();
 });
 
 it('says when MCP is on but could not start', async () => {
