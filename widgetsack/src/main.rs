@@ -121,6 +121,22 @@ fn open_or_focus_studio(app: &tauri::AppHandle) {
     build_studio_window(app);
 }
 
+/// Open the studio for a second launch, once the plugin's callback has returned. On Windows the callback
+/// runs inside the `WM_COPYDATA` message the second process is waiting on, and creating a WebView2
+/// there can hang the main thread for good. `run_on_main_thread` runs at once when it is called on
+/// the main thread, so another thread has to queue it.
+fn open_studio_after_second_launch(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let handle = app.clone();
+        if let Err(err) = app.run_on_main_thread(move || open_or_focus_studio(&handle)) {
+            log::warn("studio", "failed to open studio for a second launch")
+                .field("error", err)
+                .emit();
+        }
+    });
+}
+
 /// Build the studio webview window (mirrors studioWindow.ts `openStudio`). Split out of
 /// `open_or_focus_studio` so the `--studio` startup launch can build it without the focus/restore
 /// handling or the overlay diagnostics.
@@ -271,7 +287,7 @@ async fn main() -> Result<(), ()> {
         builder
     } else {
         builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            open_or_focus_studio(app);
+            open_studio_after_second_launch(app);
         }))
     };
     // WebKit reports a dead renderer through this app-wide hook; WebView2 needs a per-webview
