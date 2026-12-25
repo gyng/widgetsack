@@ -79,7 +79,7 @@ test('pages share their type and fit from 1024 pixels, also zoomed', async ({ pa
 					await expect(panel.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
 				}
 				if (['background', 'sacks'].includes(section)) {
-					const form = panel.locator('form, .st-field').first();
+					const form = panel.locator('form, .st-radios').first();
 					expect((await form.boundingBox())!.width).toBeLessThanOrEqual(600);
 				}
 			}

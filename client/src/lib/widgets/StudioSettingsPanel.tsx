@@ -32,7 +32,17 @@ import LaunchAtLogin from './LaunchAtLogin';
 import Select from './Select';
 import MenuBarSettings from './MenuBarSettings';
 import mascotUrl from '../../assets/mascot.png';
-import { Action, Actions, Field, Head, Label, Note, Switch } from '../studio/kit';
+import {
+	Action,
+	Actions,
+	Field,
+	Head,
+	Label,
+	Note,
+	Radios,
+	ScreenPicture,
+	Switch
+} from '../studio/kit';
 import { Fact } from './settingsRows';
 
 // The overlay's window layer, in the shared vocabulary (never "WorkerW" on screen).
@@ -43,14 +53,65 @@ const OVERLAY_LAYER_LABEL: Record<OverlayLayer, string> = {
 	wallpaper: 'Behind desktop icons (experimental)'
 };
 
-export const OVERLAY_LAYER_OPTIONS: { value: OverlayLayer; label: string; hint?: string }[] = [
-	{ value: 'bottom', label: OVERLAY_LAYER_LABEL.bottom, hint: 'default' },
-	{ value: 'desktop', label: OVERLAY_LAYER_LABEL.desktop },
-	{ value: 'top', label: OVERLAY_LAYER_LABEL.top },
-	{ value: 'wallpaper', label: OVERLAY_LAYER_LABEL.wallpaper }
-];
-
 const words = desktopWords(onMac);
+
+const WIDGET = <rect x="8" y="10" width="26" height="16" rx="2" />;
+/** An app window, hiding what is behind it. */
+const APP = (
+	<g stroke="currentColor">
+		<rect x="22.5" y="15.5" width="34" height="19" rx="2" fill="var(--ui-bg)" />
+		<path d="M22.5 20.5H56.5" />
+	</g>
+);
+/** Desktop icons, with a gap around each. */
+const ICONS = (
+	<g stroke="var(--ui-bg)" strokeWidth="2">
+		<rect x="13" y="6" width="9" height="9" rx="2" />
+		<rect x="13" y="19" width="9" height="9" rx="2" />
+	</g>
+);
+const LAYER_PICTURE: Record<OverlayLayer, ReactNode> = {
+	bottom: (
+		<>
+			<g opacity="0.5">{WIDGET}</g>
+			{APP}
+		</>
+	),
+	// Show Desktop has put the window away.
+	desktop: (
+		<>
+			<rect
+				x="22.5"
+				y="15.5"
+				width="34"
+				height="19"
+				rx="2"
+				fill="none"
+				stroke="currentColor"
+				strokeDasharray="2 3"
+			/>
+			<g opacity="0.5">{WIDGET}</g>
+		</>
+	),
+	top: (
+		<>
+			{APP}
+			<g color="var(--st-mute)">{WIDGET}</g>
+		</>
+	),
+	wallpaper: (
+		<>
+			<g opacity="0.5">{WIDGET}</g>
+			{ICONS}
+		</>
+	)
+};
+const LAYERS = (['bottom', 'desktop', 'top', 'wallpaper'] as const).map((value) => ({
+	value,
+	label: OVERLAY_LAYER_LABEL[value],
+	help: words.layers[value],
+	picture: <ScreenPicture>{LAYER_PICTURE[value]}</ScreenPicture>
+}));
 
 // General → Updates: the backend's background checker (update.rs) keeps the last result and pushes
 // new ones; `useAppUpdate` mirrors that here so the page shows "vX available — Open release page"
@@ -251,14 +312,12 @@ function General({ prefs, setPrefs, layerStatus }: Props['overlay']) {
 	return (
 		<>
 			<Label>Desktop</Label>
-			<Field label="Widget layer" help={words.layers[prefs.overlayLayer]}>
-				<Select
-					value={prefs.overlayLayer}
-					options={OVERLAY_LAYER_OPTIONS}
-					onChange={(v) => setPrefs({ overlayLayer: v as OverlayLayer })}
-					aria-label="Widget layer"
-				/>
-			</Field>
+			<Radios
+				label="Widget layer"
+				value={prefs.overlayLayer}
+				options={LAYERS}
+				onChange={(overlayLayer) => setPrefs({ overlayLayer })}
+			/>
 			{layerFailed(layerStatus) && (
 				<Note tone="error">Couldn’t change the layer: {layerStatus}</Note>
 			)}

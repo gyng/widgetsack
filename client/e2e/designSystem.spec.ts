@@ -28,7 +28,8 @@ test('Studio controls look like controls and keep their own type under any widge
 		await openPart(properties(page), 'Appearance');
 		await looksLikeSelect('orientation'); // a column
 		await openSection(page, 'background');
-		await looksLikeSelect('Type'); // a page
+		await studioPage(page).getByRole('radio', { name: 'Image', exact: true }).check();
+		await looksLikeSelect('Fit'); // a page
 	});
 	await test.step('typography', async () => {
 		const widget = await addWidget(page, 'Bar');

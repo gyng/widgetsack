@@ -143,7 +143,6 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await page.getByRole('button', { name: 'Limit them in Settings.' }).click();
 	const panel = studioPage(page);
 	const pages = [
-		['General', [['Widget layer', 'Below windows', 'On desktop']]],
 		[
 			'GPU effects',
 			[
@@ -162,6 +161,9 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await login.click();
 	await expect(login).not.toBeChecked();
 
+	const layer = (name: string) => panel.getByRole('radio', { name, exact: true });
+	await expect(layer('Below windows')).toBeChecked();
+	await layer('On desktop').check();
 	for (const [title, choices] of pages) {
 		await settingsPage(page, title);
 		for (const [name, before, option] of choices) {
@@ -174,6 +176,7 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await page.reload();
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 	await openSection(page, 'settings');
+	await expect(layer('On desktop')).toBeChecked();
 	for (const [title, choices] of pages) {
 		await settingsPage(page, title);
 		for (const [name, , option] of choices) await expect(panel.getByLabel(name)).toHaveText(option);
@@ -197,9 +200,8 @@ test('Background: a colour paints behind the widgets until it is removed', async
 	const layer = page.locator('.canvas .world .bg-layer');
 	await expect(panel.getByRole('heading', { name: 'Background', exact: true })).toBeVisible();
 	await expect(layer).toHaveCount(0);
-	await panel.getByRole('combobox', { name: 'Type', exact: true }).click();
-	await page.getByRole('option', { name: 'Color', exact: true }).click();
-	await panel.getByLabel('Color', { exact: true }).fill('#123456');
+	await panel.getByRole('radio', { name: 'Color', exact: true }).check();
+	await panel.locator('input[type="color"]').fill('#123456');
 	await expect(layer.locator('.bg-fill')).toHaveCSS('background-color', 'rgb(18, 52, 86)');
 	await panel.getByRole('button', { name: 'Remove background', exact: true }).click();
 	await expect(layer).toHaveCount(0);

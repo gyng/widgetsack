@@ -703,6 +703,58 @@
 	justify-self: end;
 }
 
+.st-radios {
+	max-width: 600px;
+	margin: 0 0 8px;
+	padding: 0;
+	border: 0;
+}
+.st-radios > legend {
+	padding: 12px 0 4px;
+}
+.st-radios > label {
+	display: grid;
+	grid-template-columns: 16px 64px minmax(0, 1fr);
+	gap: 0 16px;
+	padding: 6px 0;
+	color: var(--st-mute);
+	cursor: pointer;
+}
+.st-radios > label:is(:hover, :has(:checked)) {
+	color: var(--st-fg);
+}
+.st-radios > label > :is(input, .st-radio-picture) {
+	grid-row: 1 / 3;
+	align-self: center;
+}
+.st-radios > label > span:not(.st-help, .st-radio-picture) {
+	align-self: end;
+}
+.st-radio-picture > svg {
+	display: block;
+	width: 64px;
+	height: 40px;
+}
+.st-radios .st-help {
+	grid-column: 3;
+	color: var(--st-mute);
+	font-size: 12px;
+	line-height: 16px;
+}
+.st .st-radios input {
+	appearance: none;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border: 1px solid var(--st-mute);
+	border-radius: 50%;
+	cursor: pointer;
+}
+.st .st-radios input:checked {
+	border: 5px solid rgb(var(--ui-accent-rgb));
+}
+
 /* Short settings in as many columns as fit, so what follows stays in view. */
 .st-effect-off {
 	display: flex;

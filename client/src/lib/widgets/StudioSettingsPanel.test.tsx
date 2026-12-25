@@ -167,14 +167,15 @@ afterEach(() => void vi.restoreAllMocks());
 it('shows one page, under its own name', async () => {
 	const { props, again } = await openPanel();
 	expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('General');
-	for (const name of ['Widget layer', 'Keep clear of the taskbar', 'Edit mode shortcut'])
+	expect(screen.getByRole('group', { name: 'Widget layer' })).toBeVisible();
+	for (const name of ['Keep clear of the taskbar', 'Edit mode shortcut'])
 		expect(screen.getByLabelText(name)).toBeVisible();
 	props.tab = 'menubar';
 	again();
 	await flush();
 	expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tray');
 	expect(screen.getByRole('list', { name: 'Show in the tray' })).toHaveTextContent('main icon');
-	expect(screen.queryByLabelText('Widget layer')).toBeNull();
+	expect(screen.queryByRole('group', { name: 'Widget layer' })).toBeNull();
 });
 
 describe('overlay', () => {
@@ -183,9 +184,9 @@ describe('overlay', () => {
 		const { setPrefs } = props.overlay;
 		await toggle('Keep clear of the taskbar');
 		expect(setPrefs).toHaveBeenLastCalledWith({ respectWorkArea: false });
-		await pick('Widget layer', 'Behind desktop icons (experimental)');
+		await toggle('Behind desktop icons (experimental)');
 		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'wallpaper' });
-		await pick('Widget layer', 'On desktop');
+		await toggle('On desktop');
 		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'desktop' });
 		props.tab = 'gpu';
 		again();
@@ -201,19 +202,18 @@ describe('overlay', () => {
 		for (const [layer, name, help] of [
 			['bottom', 'Below windows', /Show Desktop hides the widgets/],
 			['desktop', 'On desktop', /Show Desktop keeps the widgets visible/],
-			['top', /./, /Above every other window/],
-			['wallpaper', 'Behind desktop icons', /This Windows feature is experimental/]
+			['top', 'Always on top', /Above every other window/],
+			['wallpaper', 'Behind desktop icons (experimental)', /This Windows feature is experimental/]
 		] as const) {
 			props.overlay.prefs = { ...props.overlay.prefs, overlayLayer: layer };
 			again();
-			expect(screen.getByLabelText('Widget layer')).toHaveTextContent(name);
-			expect(screen.getByText(help)).toBeVisible();
+			expect(screen.getByRole('radio', { name })).toBeChecked();
+			expect(screen.getByRole('radio', { name })).toHaveAccessibleDescription(help);
 		}
 		expect(screen.queryByRole('alert')).toBeNull();
 		props.overlay.layerStatus = 'main: wallpaper — FAILED (no desktop host window)';
 		again();
 		expect(screen.getByRole('alert')).toHaveTextContent('FAILED (no desktop host window)');
-		fireEvent.click(screen.getByLabelText('Widget layer'));
 		expect(document.body.textContent).not.toMatch(/WorkerW|Wallpaper layer/);
 	});
 });

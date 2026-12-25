@@ -412,6 +412,59 @@ export function Switch(props: Omit<ComponentProps<'input'>, 'type'>) {
 	return <input {...props} type="checkbox" className="st-switch" />;
 }
 
+/** A small monitor, for the picture of a choice. Draw on 64 by 40. */
+export function ScreenPicture({ children }: { children?: ReactNode }) {
+	const clip = useId();
+	return (
+		<svg viewBox="0 0 64 40" fill="currentColor">
+			<clipPath id={clip}>
+				<rect width="64" height="40" rx="4" />
+			</clipPath>
+			<g clipPath={`url(#${clip})`}>{children}</g>
+			<rect x="0.5" y="0.5" width="63" height="39" rx="3.5" fill="none" stroke="currentColor" />
+		</svg>
+	);
+}
+
+/** One of a few that each need a picture and a line of explanation. */
+export function Radios<T extends string>({
+	label,
+	options,
+	value,
+	onChange
+}: {
+	label: string;
+	options: readonly { value: T; label: string; help: string; picture: ReactNode }[];
+	value: T;
+	onChange: (value: T) => void;
+}) {
+	const name = useId();
+	return (
+		<fieldset className="st-radios">
+			<legend>{label}</legend>
+			{options.map((option) => (
+				<label key={option.value}>
+					<input
+						type="radio"
+						name={name}
+						aria-label={option.label}
+						aria-describedby={`${name}-${option.value}`}
+						checked={option.value === value}
+						onChange={() => onChange(option.value)}
+					/>
+					<span className="st-radio-picture" aria-hidden="true">
+						{option.picture}
+					</span>
+					<span>{option.label}</span>
+					<span className="st-help" id={`${name}-${option.value}`}>
+						{option.help}
+					</span>
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
 /** A slider with its value beside it. */
 export function Range({ readout, ...rest }: ComponentProps<'input'> & { readout: ReactNode }) {
 	return (

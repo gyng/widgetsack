@@ -51,6 +51,7 @@ function renderPanel(
 }
 
 const box = (name: string) => screen.getByRole('combobox', { name });
+const kind = (name: string) => screen.getByRole('radio', { name });
 const pick = (name: string, option: string) => {
 	fireEvent.click(box(name));
 	fireEvent.click(screen.getByRole('option', { name: option }));
@@ -63,9 +64,10 @@ beforeEach(() => {
 describe('BackgroundPanel — type picker', () => {
 	it('offers every kind and shows None with no background', () => {
 		renderPanel(undefined);
-		expect(box('Type')).toHaveTextContent('None');
-		fireEvent.click(box('Type'));
-		expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+		expect(kind('None')).toBeChecked();
+		expect(kind('None')).toHaveAccessibleDescription(/desktop wallpaper shows/);
+		expect(screen.getByRole('group', { name: 'Type' })).toBeVisible();
+		expect(screen.getAllByRole('radio').map((o) => o.getAttribute('aria-label'))).toEqual([
 			'None',
 			'Color',
 			'Image',
@@ -76,15 +78,15 @@ describe('BackgroundPanel — type picker', () => {
 
 	it('picking a kind emits setBgKind, not clearBg', () => {
 		const { h } = renderPanel(undefined);
-		pick('Type', 'Color');
+		fireEvent.click(kind('Color'));
 		expect(h.setBgKind).toHaveBeenCalledWith('color');
 		expect(h.clearBg).not.toHaveBeenCalled();
 	});
 
 	it('picking "None" emits clearBg', () => {
 		const { h } = renderPanel({ kind: 'color', src: '#102030' });
-		expect(box('Type')).toHaveTextContent('Color');
-		pick('Type', 'None');
+		expect(kind('Color')).toBeChecked();
+		fireEvent.click(kind('None'));
 		expect(h.clearBg).toHaveBeenCalledTimes(1);
 		expect(h.setBgKind).not.toHaveBeenCalled();
 	});

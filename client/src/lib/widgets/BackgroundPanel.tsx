@@ -7,7 +7,19 @@ import { BACKGROUND_FITS, BACKGROUND_KINDS, isMediaKind } from '../core/backgrou
 import type { BackgroundFit, BackgroundKind, BackgroundSpec } from '../core/layoutTree';
 import type { AutoTheme } from './canvas/useAutoTheme';
 import { openWallpapersDir } from '../overlay';
-import { Action, Actions, Field, Head, Input, Note, Range, Section, Switch } from '../studio/kit';
+import {
+	Action,
+	Actions,
+	Field,
+	Head,
+	Input,
+	Note,
+	Radios,
+	Range,
+	ScreenPicture,
+	Section,
+	Switch
+} from '../studio/kit';
 import Select from './Select';
 
 type Props = {
@@ -38,10 +50,51 @@ const FIT_LABELS: Record<BackgroundFit, string> = {
 	center: 'Center',
 	tile: 'Tile'
 };
-const KINDS = [
-	{ value: 'none', label: 'None' },
-	...BACKGROUND_KINDS.map((value) => ({ value, label: KIND_LABELS[value] }))
-];
+const KIND_HELP: Record<BackgroundKind, string> = {
+	color: 'One color over the whole screen.',
+	image: 'A picture from your wallpapers folder.',
+	video: 'A video from your wallpapers folder, played behind the widgets.',
+	web: 'A live web page. You can look at it, but not click in it.'
+};
+/** What each one puts on a screen, behind two lines that stand for a widget. */
+const BEHIND: Record<BackgroundKind | 'none', ReactNode> = {
+	none: null,
+	color: <rect width="64" height="40" opacity="0.4" />,
+	image: (
+		<g opacity="0.4">
+			<circle cx="47" cy="12" r="4" />
+			<path d="M0 34 18 18 32 30 44 22 64 36V40H0Z" />
+		</g>
+	),
+	video: <path d="M27 12 41 20 27 28Z" opacity="0.6" />,
+	web: (
+		<g opacity="0.4">
+			<path d="M0 0H64V8H0Z" />
+			<path d="M34 16H56V18H34ZM34 22H56V24H34ZM34 28H48V30H34Z" />
+		</g>
+	)
+};
+const picture = (kind: BackgroundKind | 'none') => (
+	<ScreenPicture>
+		{BEHIND[kind]}
+		<path d="M6 12H20V15H6ZM6 18H14V20H6Z" />
+	</ScreenPicture>
+);
+const KINDS: { value: BackgroundKind | 'none'; label: string; help: string; picture: ReactNode }[] =
+	[
+		{
+			value: 'none',
+			label: 'None',
+			help: 'Your desktop wallpaper shows behind the widgets.',
+			picture: picture('none')
+		},
+		...BACKGROUND_KINDS.map((value) => ({
+			value,
+			label: KIND_LABELS[value],
+			help: KIND_HELP[value],
+			picture: picture(value)
+		}))
+	];
 const FITS = BACKGROUND_FITS.map((value) => ({ value, label: FIT_LABELS[value] }));
 
 function Percent({
@@ -87,14 +140,12 @@ export default function BackgroundPanel({
 			<Note>
 				Shown behind this monitor’s widgets when the widget layer sits below windows (Settings).
 			</Note>
-			<Field label="Type">
-				<Select
-					aria-label="Type"
-					value={bg?.kind ?? 'none'}
-					options={KINDS}
-					onChange={(v) => (v === 'none' ? clearBg() : setBgKind(v as BackgroundKind))}
-				/>
-			</Field>
+			<Radios
+				label="Type"
+				value={bg?.kind ?? 'none'}
+				options={KINDS}
+				onChange={(kind) => (kind === 'none' ? clearBg() : setBgKind(kind))}
+			/>
 
 			{bg?.kind === 'color' && (
 				<Field label="Color">
