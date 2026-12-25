@@ -292,7 +292,8 @@
 .st-loading {
 	animation: st-appear 0.2s 0.3s backwards;
 }
-.st-page {
+/* What is on it, and not the page: the layout behind would show through. */
+.st-page > :not(.st-loading) {
 	animation: st-appear 0.18s;
 }
 @keyframes st-appear {
@@ -301,7 +302,7 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.st-page,
+	.st-page > :not(.st-loading),
 	.st-pixels > i {
 		animation: none;
 	}
