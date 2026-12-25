@@ -46,7 +46,7 @@ h1 { font: 400 clamp(44px, 6.4vw, 88px)/1 Pixel, monospace; margin-left: -.05em;
 ul { list-style: none; padding: 0; margin-bottom: 36px; font-size: 15px; color: #c6d0d5; }
 li { position: relative; padding-left: 20px; } li + li { margin-top: 6px; }
 li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: currentColor; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; font-size: 17px; }
+.actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px 24px; font-size: 17px; }
 .get { padding: 12px 26px; line-height: 1.35; border-radius: 6px; background: #f2f2f2; color: #0c0c0c; font-weight: 600; text-decoration: none; }
 .get { transition: translate .25s cubic-bezier(.2, 1.8, .4, 1), scale .15s, box-shadow .25s; }
 .version { display: none; }
