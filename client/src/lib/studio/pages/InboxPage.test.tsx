@@ -63,10 +63,10 @@ it('shows a command, and activates it only after it worked', async () => {
 	mocks.read.mockRejectedValueOnce(new Error('not JSON'));
 	show({ kind: 'command', id: 'c', provider, timeout: 45 });
 	expect(screen.getByText('usage.ps1')).toBeVisible();
-	await click('Test and activate');
+	await click('Allow');
 	expect(screen.getByRole('alert')).toHaveTextContent('not JSON');
 	expect(mocks.approve).not.toHaveBeenCalled();
-	await click('Test and activate');
+	await click('Allow');
 	expect(mocks.read).toHaveBeenLastCalledWith(provider, 45);
 	expect(mocks.approve).toHaveBeenCalledWith(provider);
 });

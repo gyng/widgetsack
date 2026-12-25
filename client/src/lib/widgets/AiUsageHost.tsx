@@ -87,7 +87,7 @@ export default function AiUsageHost({
 							undefined,
 							undefined,
 							p.command.trim()
-								? 'Activate this command in Studio, Inbox.'
+								? 'Allow this command in Studio, Inbox.'
 								: 'Set a command in this widget’s settings.',
 							false
 						);

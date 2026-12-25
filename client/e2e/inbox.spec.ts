@@ -17,7 +17,7 @@ test('a usage command waits in the Inbox until it is activated there', async ({ 
 	await openSection(page, 'inbox');
 	const inbox = studioPage(page);
 	await expect(inbox.getByText('team-usage.ps1')).toBeVisible();
-	await inbox.getByRole('button', { name: 'Test and activate' }).click();
+	await inbox.getByRole('button', { name: 'Allow' }).click();
 	await expect(inbox.getByText('team-usage.ps1')).toHaveCount(0);
 	await inbox.getByRole('button', { name: 'Dismiss' }).click();
 	await expect(inbox.getByText('Nothing is waiting for you.')).toBeVisible();

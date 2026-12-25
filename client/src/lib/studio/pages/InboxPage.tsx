@@ -36,12 +36,12 @@ function entryOf(item: InboxItem, onOpen: (place: ProblemPlace) => void): Entry 
 				title: `${item.provider.label} usage command`,
 				text: (
 					<>
-						An AI Usage widget wants to run this on your computer, now and every time it refreshes.
-						Activate it only if you know what it does.
+						An AI Usage widget wants to run this on your computer every time it refreshes. Allow it
+						only if you know what it does. It is run once first, and allowed if that works.
 						<code>{visibleCommand(item.provider.command)}</code>
 					</>
 				),
-				action: 'Test and activate',
+				action: 'Allow',
 				busy: 'Testing…',
 				run: async () => {
 					await readAiUsage(item.provider, item.timeout);

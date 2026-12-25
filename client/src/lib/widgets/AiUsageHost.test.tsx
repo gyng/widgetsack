@@ -155,7 +155,7 @@ describe('AI usage refresh lifetime', () => {
 		expect(screen.getByRole('status')).toHaveTextContent('No reading');
 		expect(screen.getByRole('status')).toHaveAttribute(
 			'title',
-			'Activate this command in Studio, Inbox.'
+			'Allow this command in Studio, Inbox.'
 		);
 		await act(async () => approveUsageCommand(providers[0]));
 		expect(readAiUsage).toHaveBeenCalledTimes(1);
