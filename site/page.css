@@ -29,7 +29,10 @@ a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
 main { grid-area: main; align-self: center; max-width: 680px; }
 h1 { font: 400 clamp(44px, 6.4vw, 88px)/1 Pixel, monospace; margin-left: -.05em; }
-.about { font-size: clamp(17px, 1.5vw, 20px); margin: 20px 0 40px; color: #dfe5e8; }
+.about { font-size: clamp(17px, 1.5vw, 20px); margin: 20px 0 24px; color: #dfe5e8; }
+ul { list-style: none; padding: 0; margin-bottom: 36px; font-size: 15px; color: #c6d0d5; }
+li { position: relative; padding-left: 20px; } li + li { margin-top: 6px; }
+li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: currentColor; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; font-size: 17px; }
 .get { padding: 15px 26px; border-radius: 6px; background: #f2f2f2; color: #0c0c0c; font-weight: 600; text-decoration: none; }
 .how { margin-left: -12px; color: #b9c4ca; font-size: 13px; text-decoration: none; } .how:hover { color: #fff; text-decoration: underline; }
