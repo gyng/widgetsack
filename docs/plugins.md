@@ -55,7 +55,8 @@ Package sensors appear in **Sensors** with IDs that start with `pkg.`.
 Select **Check for updates** on a package installed from a URL.
 Select **Update** if a different version is available.
 Updates are checked only when you request them.
-Review any new permissions before you enable an updated source or theme.
+If an update adds something that needs your approval, that part stays off, and the package waits in Studio's **Inbox**.
+Select **Review** there to see what it can do.
 
 Turn off a package to stop its source and remove its templates and theme from the catalog.
 Select **Remove** to delete the installed package.

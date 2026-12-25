@@ -20,6 +20,7 @@ Studio runs them:
 | `lib/core/studioCatalog.ts` | Search over widgets, templates, sensors and themes. |
 | `lib/core/studioTheme.ts` | Theme choices as token edits, and what an agent hears about its effect. |
 | `lib/core/effect.ts` | A theme's GPU effect: its place in the CSS, the checks before compiling and the program around it. |
+| `lib/studio/inboxActions.ts` | Allowing what waits in the Inbox, for its page and for `studio_allow`. |
 | `lib/widgets/shader/tryEffect.ts` | Compiles and times an effect before its theme is saved. |
 
 To add an edit, add it to `OP_FIELDS` and `tools.json`; a test fails while the two differ.
@@ -31,6 +32,16 @@ To add an edit, add it to `OP_FIELDS` and `tools.json`; a test fails while the t
 - Inside a batch, `ref` names a new node and `$ref` uses it in later edits.
 - Placing a container on the canvas wraps it in a group; its ref then means the group.
 - Editing inside a copy of a saved widget gives that copy its own definition. `studio_open` edits the definition for all copies.
+
+## The Inbox and yolo mode
+
+- `studio_allow` works only while MCP and yolo mode are both on. Studio asks the backend each time, and again after a command was tried.
+- Agents never allow a package: only the user sees its consent message.
+- It answers `running` after 12 seconds, because macOS may be asking the user. `studio_inbox` then shows how it ended.
+- What an agent asked for and the outcome are logged as warnings, without the command.
+- No tool changes the MCP settings. Keep it that way.
+
+## Studio and screenshots
 
 If Studio is closed, a tool call opens it and waits up to 40 seconds for it to claim the request.
 On macOS a screenshot works while other windows cover Studio.

@@ -30,8 +30,8 @@ There are also **Desktop** and **Home** sets, or start empty. The pictures use s
 
 ## Make it yours
 
-Drag widgets where you want them: they keep an even gap, and Studio says where each will land. Add more from
-the list, select one to change what it shows, or double-click a group to change its parts.
+Drag widgets where you want them: they keep an even gap, and Studio says where each will land. Place them freely,
+or switch to **Grid** or **Flow** to have them line up. Add more from the list, select one to change what it shows, or double-click a group to change its parts.
 
 <p align="center">
   <picture>
@@ -79,7 +79,8 @@ Describe what you want, and your own agent builds it in Studio while you watch:
 > Put a system panel in the top right: CPU, memory and GPU, with a small clock above it.
 
 Select **MCP** in Studio, turn on **Enable MCP**, then **Copy setup prompt** and paste it into your agent's chat.
-You can undo what it does to your layout, and it is kept only when you save. See [MCP](docs/mcp.md).
+You can undo what it does to your layout, and it is kept only when you save. Anything that runs a command on your
+computer waits in Studio's **Inbox** until you allow it. See [MCP](docs/mcp.md).
 
 ## Help
 

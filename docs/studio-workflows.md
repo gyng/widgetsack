@@ -10,6 +10,7 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 - **Right column:** the settings of the selected widget.
 - **Inbox**, near the bottom of the left column: what needs your approval, such as a command an AI Usage widget wants to run,
   and messages about connections and new versions. **Logs** there shows the app's log.
+  A notice at the bottom of Studio tells you when something new needs your approval.
 - **MCP** and **Settings**, below it. **MCP** [connects your own agent](mcp.md).
 - **Top line:** the monitor picker. Select **widgetsack** to open a small menu.
 - **Bottom line:** **Undo**, **Redo**, and zoom controls. **Revert** and **Save** appear on the right when you have unsaved changes.
