@@ -10,9 +10,10 @@ import { readJson, writeJson } from '../../../stores/persist';
 
 const KEY = 'widgetsack.overlay.prefs';
 
-// The overlay's window z-order:
-//   'bottom'    — always-on-bottom (the DEFAULT): widgets sit BELOW application windows (but above
-//                 the desktop icons; Show Desktop / Win+D hides them). Frontend-only (setAlwaysOnBottom).
+// The overlay's window z-order. A new install gets 'desktop' (install.ts); without a stored choice it
+// is 'bottom', which every version before 0.0.80 used:
+//   'bottom'    — always-on-bottom: widgets sit BELOW application windows (but above the desktop icons;
+//                 Show Desktop / Win+D hides them). Frontend-only (setAlwaysOnBottom).
 //   'desktop'   — like 'bottom', but Show Desktop / Win+D does NOT hide them: while the desktop is
 //                 shown the backend lifts the overlay above the desktop icons (Rainmeter's "On
 //                 desktop"), so widgets stay visible AND clickable (desktop_layer.rs; macos.rs on macOS).
@@ -25,7 +26,7 @@ export type OverlayPrefs = {
 	// true (default): the flow layout fills the monitor WORK AREA (excludes the taskbar);
 	// false: it fills the whole monitor (draws over the taskbar).
 	respectWorkArea: boolean;
-	// Where the overlay sits in the window z-order (see OverlayLayer). Default 'bottom'.
+	// Where the overlay sits in the window z-order (see OverlayLayer).
 	overlayLayer: OverlayLayer;
 	// DEBUG: render overlays as ordinary decorated, interactive, alt-tab-able windows (opaque
 	// background, taskbar-present, not topmost, not click-through). Off by default. Makes a crashing
