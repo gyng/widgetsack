@@ -157,7 +157,7 @@ const WORDS: Record<string, string> = {
 export const sensorWords = (id: string): string => WORDS[id.split('.')[0]] ?? '';
 
 const unitOf = (id: string): string =>
-	guessSensorFormat(id) === 'percent' ? '%' : (guessSensorUnit(id) ?? '');
+	guessSensorFormat(id) === 'percent' ? '%' : guessSensorUnit(id);
 
 type Labelled = { sensor?: string; config?: Record<string, unknown> };
 /** The label and unit to change when a widget shows another sensor. Only ones it came with, or that

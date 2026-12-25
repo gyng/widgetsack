@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	actionHandlerFor,
 	listPlugins,
+	pluginOf,
 	pluginSensorNames,
 	pluginSensorNamesFrom,
 	registerPlugin,
@@ -149,4 +150,9 @@ describe('pluginSensorNames (live registry)', () => {
 		});
 		expect(pluginSensorNames().get('live.sensor.one')).toBe('Live Sensor Plugin');
 	});
+});
+
+it('knows which plugin a widget type comes from', () => {
+	expect(pluginOf('test.widget')?.id).toBe('test.plugin');
+	expect(pluginOf('clock')).toBeUndefined();
 });

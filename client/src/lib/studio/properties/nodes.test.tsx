@@ -216,6 +216,22 @@ describe('sensor', () => {
 		expect(last().patch).toEqual({ sensor: undefined });
 	});
 
+	it('names the widget after the sensor, unless it has a name of its own', () => {
+		const sensors = ['ha.temp', 'mem.used', 'my.thing', 'gpu.util'];
+		const sensorMeta = { 'ha.temp': { label: 'Temp' } };
+		const named = (option: string, config = { label: 'CPU', unit: '%' }) => {
+			const widget = { ...gauge, sensor: 'cpu.total', config };
+			const view = render(<Column widget={widget} sensors={sensors} sensorMeta={sensorMeta} />);
+			pick('sensor', option);
+			view.unmount();
+			return last().patch.config?.label;
+		};
+		expect(named('Temp')).toBe('Temp');
+		expect(named('Memory')).toBe('Memory');
+		expect(named('my.thing')).toBe('my.thing');
+		expect(named('Temp', { label: 'Mine', unit: 'pts' })).toBeUndefined();
+	});
+
 	it('is absent for a widget with its own source', () => {
 		render(<Column widget={clock} />);
 		expect(screen.queryByRole('combobox', { name: 'sensor' })).toBeNull();
