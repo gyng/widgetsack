@@ -207,6 +207,38 @@ test('Background: a colour paints behind the widgets until it is removed', async
 	await expect(layer).toHaveCount(0);
 });
 
+test('a page covers the layout from the start, also from one Settings tab to the next', async ({
+	page
+}) => {
+	await gotoStudio(page);
+	await openSection(page, 'settings');
+	const seen = await page.evaluate(async () => {
+		const tab = [...document.querySelectorAll<HTMLElement>('.st-left button')].find(
+			(button) => button.textContent === 'Shortcuts'
+		)!;
+		tab.click();
+		const opacity: string[] = [];
+		for (let frame = 0; frame < 6; frame++) {
+			await new Promise(requestAnimationFrame);
+			opacity.push(getComputedStyle(document.querySelector('.st-page')!).opacity);
+		}
+		return opacity;
+	});
+	await expect(page.getByRole('heading', { name: 'Shortcuts', level: 1 })).toBeVisible();
+	expect(new Set(seen)).toEqual(new Set(['1']));
+});
+
+test('Saved and shared exports the layout, and says where the file is', async ({ page }) => {
+	await gotoStudio(page);
+	await openSection(page, 'sacks');
+	const panel = studioPage(page);
+	await panel.getByLabel('Layout name').fill('My desk');
+	await panel.getByRole('button', { name: 'Export layout', exact: true }).click();
+	await expect(panel.getByRole('status')).toHaveText(
+		'Exported to C:/mock/Downloads/My desk.layout.json'
+	);
+});
+
 test('the wheel scrolls a page and zooms only the stage', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 500 });
 	await gotoStudio(page);

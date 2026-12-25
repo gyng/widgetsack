@@ -6,9 +6,11 @@
 // committed tree, not a stale closure.
 import { keys } from '../../keyNames';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MonitorLayout } from '../../core/layoutTree';
+import { safeFileStem } from '../../core/fileNames';
+import type { Library, MonitorLayout } from '../../core/layoutTree';
 import { packLayout, unpackLayout } from '../../core/savedLayout';
-import { deleteLayout, listLayouts, readLayout, saveLayoutAs } from '../../overlay';
+import { standalone } from '../../core/standaloneLayout';
+import { deleteLayout, exportLayout, listLayouts, readLayout, saveLayoutAs } from '../../overlay';
 import type { SectionId } from './studioSections';
 import type { EditorModel } from './useEditorModel';
 
@@ -16,6 +18,7 @@ type Deps = {
 	navSection: SectionId;
 	editingDefId: string | null;
 	monitorRef: React.RefObject<MonitorLayout>;
+	library: Library | undefined;
 	openLayout: EditorModel['openLayout'];
 };
 
@@ -29,6 +32,8 @@ export type SavedLayouts = {
 	status: PresetStatus;
 	/** Save this monitor's arrangement under `name` (from the panel's inline field). */
 	saveCurrentLayout: (name: string) => Promise<void>;
+	/** Write this monitor's arrangement to a file in Downloads, with the custom widgets it uses. */
+	exportCurrentLayout: (name: string) => Promise<void>;
 	loadSavedLayout: (name: string) => Promise<void>;
 	deleteSavedLayout: (name: string) => Promise<void>;
 };
@@ -39,6 +44,7 @@ export function useSavedLayouts({
 	navSection,
 	editingDefId,
 	monitorRef,
+	library,
 	openLayout
 }: Deps): SavedLayouts {
 	const [layoutNames, setLayoutNames] = useState<string[]>([]);
@@ -97,6 +103,24 @@ export function useSavedLayouts({
 		[editingDefId, monitorRef]
 	);
 
+	const exportCurrentLayout = useCallback(
+		async (rawName: string) => {
+			if (editingDefId != null) {
+				setStatus({ kind: 'error', message: `${FINISH_EDITING}exporting a layout.` });
+				return;
+			}
+			const name = safeFileStem(rawName.trim(), 'my-layout');
+			const layout = packLayout(standalone(monitorRef.current, library), name);
+			try {
+				const path = await exportLayout(name, JSON.stringify(layout, null, '\t'));
+				setStatus({ kind: 'ok', message: `Exported to ${path}` });
+			} catch (error) {
+				setStatus({ kind: 'error', message: `Could not export the layout: ${String(error)}` });
+			}
+		},
+		[editingDefId, monitorRef, library]
+	);
+
 	const loadSavedLayout = useCallback(
 		async (name: string) => {
 			if (editingDefId != null) {
@@ -152,5 +176,12 @@ export function useSavedLayouts({
 		});
 	}, []);
 
-	return { layoutNames, status, saveCurrentLayout, loadSavedLayout, deleteSavedLayout };
+	return {
+		layoutNames,
+		status,
+		saveCurrentLayout,
+		exportCurrentLayout,
+		loadSavedLayout,
+		deleteSavedLayout
+	};
 }

@@ -8,7 +8,7 @@ use std::{
     collections::VecDeque,
     fs,
     hash::{Hash, Hasher},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 use tauri::{Emitter, Manager};
 use widgetsack_core::{
@@ -462,6 +462,38 @@ pub fn save_layout_as(
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Write a layout file to the Downloads folder and show it there. Returns its path.
+#[tauri::command(async)]
+pub fn export_layout(
+    app: tauri::AppHandle,
+    name: String,
+    contents: String,
+) -> Result<String, String> {
+    if !valid_name(&name) {
+        return Err("invalid layout name".to_string());
+    }
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let path = write_beside(&dir, &name, &contents)?;
+    if let Err(err) = crate::diag::open_folder(&dir) {
+        eprintln!("could not open {}: {err}", dir.display());
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// A new `<name>.layout.json` in `dir`, numbered if that is taken: an earlier file is never replaced.
+fn write_beside(dir: &Path, name: &str, contents: &str) -> Result<PathBuf, String> {
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let path = (1..)
+        .map(|n| match n {
+            1 => dir.join(format!("{name}.layout.json")),
+            _ => dir.join(format!("{name} ({n}).layout.json")),
+        })
+        .find(|path| !path.exists())
+        .expect("a number is free");
+    atomic_write_new(&path, contents)?;
+    Ok(path)
+}
+
 /// Delete saved layout `name`. Ok even if it's already gone (idempotent).
 #[tauri::command(async)]
 pub fn delete_layout(app: tauri::AppHandle, name: String) -> Result<(), String> {
@@ -531,6 +563,18 @@ pub fn watch_layout(app: tauri::AppHandle) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_export_never_replaces_an_earlier_one() {
+        let dir = std::env::temp_dir().join(format!("widgetsack-export-{}", std::process::id()));
+        let first = write_beside(&dir, "Desk", "1").unwrap();
+        let second = write_beside(&dir, "Desk", "2").unwrap();
+        assert_eq!(first.file_name().unwrap(), "Desk.layout.json");
+        assert_eq!(second.file_name().unwrap(), "Desk (2).layout.json");
+        assert_eq!(fs::read_to_string(&first).unwrap(), "1");
+        assert_eq!(fs::read_to_string(&second).unwrap(), "2");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn recovery_requires_the_exact_backed_up_contents() {

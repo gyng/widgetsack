@@ -169,6 +169,8 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.processDiagnostics:
 				// Shape mirrors diag.ts ProcessDiag (the Diagnostics tab's host-process row).
 				return { pid: 4242, cpuPercent: 0, memBytes: 0, virtualBytes: 0, uptimeSecs: 0, cpus: 1 };
+			case COMMANDS.exportLayout:
+				return `C:/mock/Downloads/${(args as { name: string }).name}.layout.json`;
 			case COMMANDS.revealSacksDir:
 				return undefined;
 			case COMMANDS.loadControls:

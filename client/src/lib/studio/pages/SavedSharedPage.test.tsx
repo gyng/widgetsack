@@ -20,6 +20,7 @@ const page = (over: Partial<SavedSharedPageProps['sacks']> = {}) => {
 				layoutNames: [],
 				status: null,
 				onSave: vi.fn(),
+				onExport: vi.fn(),
 				onLoad: vi.fn(),
 				onDelete: vi.fn()
 			}}

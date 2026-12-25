@@ -115,7 +115,13 @@ export default function StudioPages(props: Props) {
 		commitOp,
 		themes
 	});
-	const saved = useSavedLayouts({ navSection: section, editingDefId, monitorRef, openLayout });
+	const saved = useSavedLayouts({
+		navSection: section,
+		editingDefId,
+		monitorRef,
+		library,
+		openLayout
+	});
 
 	// Which plugin each sensor comes from, and which widgets keep it running with Studio closed. Worked out
 	// while the page is open, so a plugin connected since launch is named too.
@@ -232,6 +238,7 @@ export default function StudioPages(props: Props) {
 					layoutNames: saved.layoutNames,
 					status: saved.status,
 					onSave: (name) => void saved.saveCurrentLayout(name),
+					onExport: (name) => void saved.exportCurrentLayout(name),
 					onLoad: (name) => void saved.loadSavedLayout(name),
 					onDelete: (name) => void saved.deleteSavedLayout(name)
 				}}

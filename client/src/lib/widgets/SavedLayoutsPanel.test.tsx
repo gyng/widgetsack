@@ -8,6 +8,7 @@ const props = () => ({
 	layoutNames: [] as string[],
 	status: null,
 	onSave: vi.fn(),
+	onExport: vi.fn(),
 	onLoad: vi.fn(),
 	onDelete: vi.fn()
 });
@@ -22,6 +23,17 @@ describe('SavedLayoutsPanel', () => {
 		expect(save.disabled).toBe(false);
 		fireEvent.click(save);
 		expect(p.onSave).toHaveBeenCalledWith('Gaming');
+	});
+
+	it('exports under the typed name, or without one', () => {
+		const p = props();
+		const { getByLabelText, getByRole } = render(<SavedLayoutsPanel {...p} />);
+		const button = getByRole('button', { name: 'Export layout' });
+		fireEvent.click(button);
+		expect(p.onExport).toHaveBeenLastCalledWith('');
+		fireEvent.change(getByLabelText('Layout name'), { target: { value: 'Gaming' } });
+		fireEvent.click(button);
+		expect(p.onExport).toHaveBeenLastCalledWith('Gaming');
 	});
 
 	it('shows the hook’s outcome line as a status (ok) or an alert (error)', () => {

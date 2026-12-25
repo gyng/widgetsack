@@ -72,6 +72,11 @@ export async function saveLayoutAs(
 	}
 }
 
+/** Write a layout file to Downloads, under `name` or the next free one, and show it there. Returns its path. */
+export function exportLayout(name: string, contents: string): Promise<string> {
+	return invoke<string>(COMMANDS.exportLayout, { name, contents });
+}
+
 /** Delete saved layout `name` (idempotent). Returns true on success. */
 export async function deleteLayout(name: string): Promise<boolean> {
 	if (isBuiltinLayout(name)) return false;

@@ -8,7 +8,7 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useSavedLayouts } from './useSavedLayouts';
-import { container, leaf, type MonitorLayout } from '../../core/layoutTree';
+import { container, group, leaf, type Library, type MonitorLayout } from '../../core/layoutTree';
 import { createWidget } from '../../core/widget';
 import { packLayout } from '../../core/savedLayout';
 
@@ -16,11 +16,13 @@ const listLayouts = vi.fn<() => Promise<string[]>>();
 const readLayout = vi.fn<(name: string) => Promise<string | null>>();
 const saveLayoutAs =
 	vi.fn<(name: string, json: string, overwrite?: boolean) => Promise<string | null>>();
+const exportLayout = vi.fn<(name: string, json: string) => Promise<string>>();
 const deleteLayout = vi.fn<(name: string) => Promise<boolean>>();
 vi.mock('../../overlay', () => ({
 	listLayouts: (...a: []) => listLayouts(...a),
 	readLayout: (...a: [string]) => readLayout(...a),
 	saveLayoutAs: (...a: [string, string, boolean?]) => saveLayoutAs(...a),
+	exportLayout: (...a: [string, string]) => exportLayout(...a),
 	deleteLayout: (...a: [string]) => deleteLayout(...a)
 }));
 
@@ -33,6 +35,7 @@ type Opts = {
 	navSection?: 'sacks' | 'settings';
 	editingDefId?: string | null;
 	monitor?: MonitorLayout;
+	library?: Library;
 };
 function setup(opts: Opts = {}) {
 	const openLayout = vi.fn<(monitor: MonitorLayout) => void>();
@@ -42,6 +45,7 @@ function setup(opts: Opts = {}) {
 			navSection: opts.navSection ?? 'sacks',
 			editingDefId: opts.editingDefId ?? null,
 			monitorRef,
+			library: opts.library,
 			openLayout
 		})
 	);
@@ -63,6 +67,43 @@ afterEach(() => {
 	// No native dialog but confirm() may ever fire from this hook.
 	expect(promptSpy).not.toHaveBeenCalled();
 	expect(alertSpy).not.toHaveBeenCalled();
+});
+
+describe('exporting', () => {
+	it('writes a file that has the custom widgets in it', async () => {
+		exportLayout.mockResolvedValue('C:/Downloads/Cafe.layout.json');
+		const child = leaf(createWidget('text', 'inner'));
+		const size = { w: 10, h: 10 };
+		const { result } = setup({
+			monitor: {
+				...monitorWith(),
+				floating: [leaf(group('g', size, leaf(createWidget('text', 'stale')), { def: 'd' }))]
+			},
+			library: { version: 1, defs: [{ id: 'd', name: 'Mine', size, child }] }
+		});
+		await act(() => result.current.exportCurrentLayout(' Café '));
+		const [name, json] = exportLayout.mock.calls[0];
+		expect(name).toBe('Cafe');
+		const { unit } = JSON.parse(json).monitor.floating[0];
+		expect(unit).toMatchObject({ name: 'Mine', child: { unit: { id: 'inner' } } });
+		expect(unit).not.toHaveProperty('def');
+		expect(result.current.status).toEqual({
+			kind: 'ok',
+			message: 'Exported to C:/Downloads/Cafe.layout.json'
+		});
+	});
+
+	it('says why it could not, and waits until a widget is finished', async () => {
+		exportLayout.mockReset().mockRejectedValue('disk full');
+		const { result } = setup();
+		await act(() => result.current.exportCurrentLayout(''));
+		expect(exportLayout).toHaveBeenCalledWith('my-layout', expect.any(String));
+		expect(result.current.status?.message).toBe('Could not export the layout: disk full');
+		const editing = setup({ editingDefId: 'd' });
+		await act(() => editing.result.current.exportCurrentLayout('x'));
+		expect(editing.result.current.status?.message).toMatch(/before exporting a layout/);
+		expect(exportLayout).toHaveBeenCalledOnce();
+	});
 });
 
 describe('section load', () => {

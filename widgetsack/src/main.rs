@@ -493,6 +493,7 @@ async fn main() -> Result<(), ()> {
             command::layouts::list_layouts,
             command::layouts::read_layout,
             command::layouts::save_layout_as,
+            command::layouts::export_layout,
             command::layouts::delete_layout,
             command::windows::open_devtools,
             command::windows::list_window_labels,

@@ -1117,6 +1117,7 @@ export {
 	listLayouts,
 	readLayout,
 	saveLayoutAs,
+	exportLayout,
 	deleteLayout
 } from './bridge/layouts';
 export { loadControls, saveControls } from './bridge/controls';

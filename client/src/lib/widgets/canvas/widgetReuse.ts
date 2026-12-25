@@ -1,5 +1,5 @@
-import { isGroup, isLeaf, type Group, type WidgetDef } from '../../core/layoutTree';
-import { groupContents, updateNode } from '../../core/layoutEdit';
+import { isGroup, isLeaf, type WidgetDef } from '../../core/layoutTree';
+import { unlinked, updateNode } from '../../core/layoutEdit';
 import { lookup, clone, type Patch } from './editorOps';
 import type { EditorState } from './types';
 
@@ -31,22 +31,8 @@ export function makeIndependentCopy(state: EditorState, id: string, newId: strin
 export function unlinkGroup(state: EditorState, id: string): Patch {
 	const node = lookup(id, state.monitor);
 	if (!node || !isLeaf(node) || !isGroup(node.unit)) return {};
-	const { def: defId, params: _params, css, config, tokens, ...rest } = node.unit;
-	const def = state.library?.defs.find((d) => d.id === defId);
-	// Its overrides stay on the group, so they are not carried onto the parts as well.
-	const child = def && groupContents({ ...node.unit, tokens: undefined }, state.library);
-	if (!child) return {};
-	const { presentation: _presentation, ...place } = config ?? {};
-	const styles = [def.css, css].filter(Boolean).join('\n');
-	const unit: Group = {
-		...rest,
-		name: rest.name ?? def.name,
-		size: { ...def.size },
-		child,
-		config: place,
-		...(tokens ? { tokens } : {}),
-		...(styles ? { css: styles } : {})
-	};
+	const unit = unlinked(node.unit, state.library);
+	if (!unit) return {};
 	const replacement = { ...node, unit };
 	return {
 		monitor: {

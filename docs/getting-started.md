@@ -43,6 +43,15 @@ Press **Ctrl+Alt+E** (**Ctrl+Option+W** on a Mac) to turn desktop edit mode on o
 open **Settings** and change **Edit shortcut**. On some keyboard layouts AltGr is the same as Ctrl+Alt, so the default can
 block characters such as ę or €.
 
+## Export a layout
+
+Open **Saved and shared** and select **Export layout**. The file goes to your Downloads folder, with this monitor's widgets and
+the custom widgets they use. It includes their settings, such as web addresses, so check it before you share it. Pictures and
+videos of a background are not in it.
+
+To use it on another computer, put it in the `layouts` folder beside widgetsack's `widgets.json`
+(`%APPDATA%\io.github.gyng\layouts` on Windows). It is then listed in **Saved and shared**.
+
 ## Settings worth knowing
 
 - **Widget layer** puts widgets below windows, above them, or behind the desktop icons. **On desktop** keeps

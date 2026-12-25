@@ -11,6 +11,7 @@ export type SavedLayoutsProps = {
 	layoutNames: string[];
 	status: PresetStatus;
 	onSave: (name: string) => void;
+	onExport: (name: string) => void;
 	onLoad: (name: string) => void;
 	onDelete: (name: string) => void;
 };
@@ -19,6 +20,7 @@ export default function SavedLayoutsPanel({
 	layoutNames,
 	status,
 	onSave,
+	onExport,
 	onLoad,
 	onDelete
 }: SavedLayoutsProps) {
@@ -44,6 +46,11 @@ export default function SavedLayoutsPanel({
 					Save
 				</Action>
 			</form>
+			<Action onClick={() => onExport(name)}>Export layout</Action>
+			<Note>
+				Exporting puts a file in Downloads, with this monitor’s widgets and their settings, such as
+				web addresses. Check it before you share it.
+			</Note>
 			{status && (
 				<p
 					className="st-note"

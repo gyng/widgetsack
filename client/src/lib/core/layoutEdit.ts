@@ -223,6 +223,36 @@ export function groupContents(g: Group, library?: Library): LayoutNode | null {
 	return carry(child);
 }
 
+/** A linked group as a plain one: it looks the same without the library. Null when it is not linked, or its
+ * widget is missing. */
+export function unlinked(g: Group, library?: Library): Group | null {
+	const { def: defId, params: _params, css, config, tokens, ...rest } = g;
+	const def = library?.defs.find((d) => d.id === defId);
+	// Its overrides stay on the group, so they are not carried onto the parts as well.
+	const child = def && groupContents({ ...g, tokens: undefined }, library);
+	if (!child) return null;
+	const { presentation: _presentation, ...place } = config ?? {};
+	const styles = [def.css, css].filter(Boolean).join('\n');
+	return {
+		...rest,
+		name: rest.name ?? def.name,
+		size: { ...def.size },
+		child,
+		config: place,
+		...(tokens ? { tokens } : {}),
+		...(styles ? { css: styles } : {})
+	};
+}
+
+/** `node` with every linked widget in it, at any depth, made a plain group. */
+export function withoutLinks<T extends LayoutNode>(node: T, library?: Library): T {
+	if (isContainer(node))
+		return { ...node, children: node.children.map((child) => withoutLinks(child, library)) };
+	if (!isGroup(node.unit)) return node;
+	const unit = unlinked(node.unit, library) ?? node.unit;
+	return { ...node, unit: { ...unit, child: withoutLinks(unit.child, library) } };
+}
+
 /**
  * Ungroup the flow group leaf `groupId`: replace it with a fresh-id clone of its concrete child
  * (the def's child when `groupId` references one, else the inline child). A no-op clone

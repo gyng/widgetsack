@@ -173,6 +173,7 @@ export const COMMANDS = {
 	// log file location / reveal (diag.rs) for the Diagnostics tab
 	logFilePath: 'log_file_path',
 	revealLogDir: 'reveal_log_dir',
+	exportLayout: 'export_layout',
 	revealSacksDir: 'reveal_sacks_dir',
 	// fonts (command/)
 	systemFonts: 'system_fonts',
