@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addWidget, gotoStudio, openSection, properties, studioPage } from './helpers';
+import { gotoStudio, openSection, properties, studioPage } from './helpers';
 
 async function delayModule(page: Page, name: string) {
 	let release!: () => void;
@@ -55,7 +55,7 @@ test('slow properties cannot hide navigation or the canvas', async ({ page }) =>
 	const loading = properties(page).getByText('Loading the settings…', { exact: true });
 	try {
 		await gotoStudio(page);
-		await addWidget(page, 'Clock');
+		await page.getByRole('treeitem').first().click();
 		await expect(loading).toBeVisible();
 		await expect(page.locator('.st-top')).toBeVisible();
 		await expect(page.locator('.st-bottom')).toBeVisible();

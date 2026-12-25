@@ -81,12 +81,12 @@ export async function openGroup(catalog: Locator, name: string): Promise<void> {
 	if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
 }
 
-/** Open the widget catalog in the left column (Layout section) and return the column. */
+/** Open the widget catalog in the right column (Layout section) and return the column. */
 export async function openCatalog(page: Page): Promise<Locator> {
 	await openSection(page, 'layouts');
 	await page.getByRole('button', { name: 'Add widget', exact: true }).click();
-	await expect(page.getByLabel('Filter the add palette')).toBeVisible();
-	return leftColumn(page);
+	await page.getByLabel('Filter the add palette').fill('');
+	return properties(page);
 }
 
 /** Open the designer and read-only-preview a built-in template by its exact name. */
@@ -113,14 +113,15 @@ export async function addWidget(page: Page, type: string): Promise<Locator> {
 	const selected = page.locator('.widget.selected');
 	const before = (await selected.count()) ? await selected.first().getAttribute('data-w') : null;
 	const entry = catalog.getByRole('button', { name: new RegExp(`^${label}( — |$)`) });
-	await clickEntry(page, type, entry);
+	// Its group may be closed, so search for it. Desktop, the first group, can have one of the same name.
+	await catalog.getByRole('searchbox').fill(type);
+	await entry.last().click();
 	await expect(selected.first()).toBeVisible();
 	await expect(selected.first()).not.toHaveAttribute('data-w', before ?? '');
 	const id = await selected.first().getAttribute('data-w');
 	expect(id, 'the added widget host carries its id').toBeTruthy();
 	// A stable handle on THIS widget, not on "whatever is selected now", so a later add or a deselect
 	// can't silently retarget the caller's locator.
-	await catalog.getByRole('button', { name: 'Done', exact: true }).click();
 	return page.locator(`.widget[data-w="${id}"]`);
 }
 

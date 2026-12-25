@@ -281,8 +281,8 @@ test('a small window aims the catalog at a row, and still announces the save sta
 	await openPart(leftColumn(page), 'Rows and columns');
 	await page.getByRole('button', { name: 'Add row', exact: true }).click();
 	await properties(page).getByRole('button', { name: 'Add inside', exact: true }).click();
-	await expect(leftColumn(page).getByLabel('Filter the add palette')).toBeFocused();
-	await expect(leftColumn(page)).toContainText(/Adding (in)?to/i);
+	await expect(properties(page).getByLabel('Filter the add palette')).toBeFocused();
+	await expect(properties(page)).toContainText(/Adding (in)?to/i);
 	await expect(page.locator('.st-bottom').getByRole('status')).toContainText('until you save');
 });
 

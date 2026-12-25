@@ -7,7 +7,7 @@ It shows an outline in Studio and stays hidden on the overlay.
 
 1. Open **Layout** in Studio.
 2. Select the monitor for the zone in the top line.
-3. Select **Add** in the left column.
+3. Select **Add**.
 4. Select **Zone**.
 5. Move and resize it to cover the target area.
 6. Select **Save**.

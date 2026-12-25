@@ -29,7 +29,6 @@ const ui = (
 	extra: Extra = {}
 ) => (
 	<Inspector
-		pane="configure"
 		widget={{ id: 'w1', type: 'gauge', rect: { x: 0, y: 0, w: 1, h: 1 }, config }}
 		configFields={[field].flat()}
 		onOp={onOp}

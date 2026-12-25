@@ -65,7 +65,8 @@ export default function PaletteThumb({
 		if (!visible) return;
 		// A moment later, when meters that size themselves have done so.
 		const timer = setTimeout(() => {
-			const content = drawnBox(drawnParts(sample.current!));
+			// Gone already when it left the view just now.
+			const content = sample.current && drawnBox(drawnParts(sample.current));
 			if (content) setFit(thumbFit(content, W, H));
 		}, 150);
 		return () => clearTimeout(timer);

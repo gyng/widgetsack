@@ -132,7 +132,7 @@ test('a widget dragged in from Add stops on the first screen it opens', async ({
 	await open(page, 3);
 	await button(page, 'Add widget').click();
 	await page.getByRole('searchbox').fill('clock');
-	const from = page.locator('[draggable="true"]').first();
+	const from = page.locator('.st-right [draggable="true"]').first();
 	await expect(from).toBeVisible();
 	const canvas = (await page.locator('.canvas').boundingBox())!;
 	const side = (await button(page, 'Edit Mock-side').boundingBox())!;

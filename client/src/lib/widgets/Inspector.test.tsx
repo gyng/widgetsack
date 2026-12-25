@@ -19,7 +19,7 @@ beforeEach(() => {
 
 describe('Edit readings', () => {
 	const system = createWidget('system', 's1');
-	const props = { pane: 'configure' as const, docked: true, workspace: true, widget: system };
+	const props = { docked: true, workspace: true, widget: system };
 	const button = () => screen.queryByRole('button', { name: 'Edit readings' });
 
 	it('turns only a System monitor into Readings, in one change', () => {
@@ -53,7 +53,7 @@ describe('Edit readings', () => {
 
 describe('in grid mode', () => {
 	const cells = cellsOf({ cols: 8, gap: 20 }, { x: 0, y: 0, w: 980, h: 500 });
-	const props = { pane: 'configure' as const, docked: true, workspace: true, cells };
+	const props = { docked: true, workspace: true, cells };
 	const type = (label: string, value: string) =>
 		fireEvent.input(screen.getByLabelText(label), { target: { value } });
 
@@ -129,36 +129,30 @@ describe('in grid mode', () => {
 	});
 });
 
-describe('panes', () => {
-	it('shows only the catalog in the Add pane, and only the properties in Configure', () => {
-		const view = render(<Inspector docked workspace pane="add" widget={clock} />);
+describe('in Studio', () => {
+	it('is the catalog with nothing selected, and the properties of what is', () => {
+		const view = render(<Inspector docked workspace />);
 		const add = screen.getByRole('region', { name: 'Add' });
 		expect(add).toHaveClass('inspector', 'docked');
 		expect(within(add).getByRole('searchbox')).toBeVisible();
-		expect(screen.queryByRole('heading', { name: 'Clock' })).toBeNull();
-		view.rerender(<Inspector docked workspace pane="configure" widget={clock} />);
+		view.rerender(<Inspector docked workspace widget={clock} />);
 		expect(within(panel()).getByRole('heading', { name: 'Clock' })).toBeVisible();
 		expect(screen.queryByRole('searchbox')).toBeNull();
-		view.rerender(<Inspector docked workspace pane="hidden" />);
-		expect(document.querySelector('.inspector')).not.toBeVisible();
-	});
-
-	it('says what to do when nothing is selected', () => {
-		render(<Inspector pane="configure" />);
-		expect(panel()).toHaveTextContent(/^Select a widget to edit it, or add one\.$/);
+		// Its Add is in the left column.
+		expect(screen.queryByRole('button', { name: 'Add widget' })).toBeNull();
 	});
 
 	it('offers to clear the monitor while nothing is selected', () => {
 		const onClear = vi.fn();
-		const view = render(<Inspector pane="configure" onClear={onClear} />);
+		const view = render(<Inspector onClear={onClear} />);
 		fireEvent.click(screen.getByRole('button', { name: 'Clear this monitor' }));
 		expect(onClear).toHaveBeenCalledOnce();
-		view.rerender(<Inspector pane="configure" widget={clock} onClear={onClear} />);
+		view.rerender(<Inspector widget={clock} onClear={onClear} />);
 		expect(screen.queryByRole('button', { name: 'Clear this monitor' })).toBeNull();
 	});
 });
 
-describe('without panes, on an overlay', () => {
+describe('on an overlay', () => {
 	it('opens the catalog when nothing is selected and closes it on a selection', () => {
 		const view = render(<Inspector />);
 		expect(catalog()).toBeVisible();
@@ -209,26 +203,26 @@ describe('title', () => {
 	const heading = () => within(panel()).getByRole('heading', { level: 1 });
 
 	it('is the type of a widget or container, with the id only in the tooltip', () => {
-		const view = render(<Inspector pane="configure" widget={clock} />);
+		const view = render(<Inspector widget={clock} />);
 		expect(heading()).toHaveTextContent(/^Clock$/);
 		expect(screen.getByTitle('Clock (clock) · w1')).toBeVisible();
-		view.rerender(<Inspector pane="configure" widget={{ ...clock, type: 'mystery' }} />);
+		view.rerender(<Inspector widget={{ ...clock, type: 'mystery' }} />);
 		expect(heading()).toHaveTextContent(/^mystery$/);
-		view.rerender(<Inspector pane="configure" container={container('c1', 'col', [])} />);
+		view.rerender(<Inspector container={container('c1', 'col', [])} />);
 		expect(heading()).toHaveTextContent(/^Column$/);
 		expect(screen.getByTitle('Container · c1')).toBeVisible();
 	});
 
 	it('shows the id in developer mode', () => {
 		localStorage.setItem('widgetsack.overlay.prefs', JSON.stringify({ developerMode: true }));
-		render(<Inspector pane="configure" widget={clock} />);
+		render(<Inspector widget={clock} />);
 		expect(within(panel()).getByText('w1')).toBeVisible();
 	});
 
 	it('is the name of a group, edited in place on one line', () => {
 		const onOp = vi.fn();
 		const unit = group('g1', { w: 1, h: 1 }, leaf(clock), { name: 'Desk' });
-		const view = render(<Inspector pane="configure" groupUnit={unit} onOp={onOp} />);
+		const view = render(<Inspector groupUnit={unit} onOp={onOp} />);
 		const name = screen.getByRole('textbox', { name: 'Name' });
 		expect(name).toHaveValue('Desk');
 		expect(name).toHaveAttribute('title', 'Group · g1');
@@ -244,11 +238,9 @@ describe('title', () => {
 		fireEvent.keyDown(name, { key: 'Enter' });
 		expect(name).not.toHaveFocus();
 		const def: WidgetDef = { id: 'd', name: 'Shared', size: { w: 1, h: 1 }, child: leaf(clock) };
-		view.rerender(
-			<Inspector pane="configure" groupUnit={{ ...unit, name: undefined }} def={def} onOp={onOp} />
-		);
+		view.rerender(<Inspector groupUnit={{ ...unit, name: undefined }} def={def} onOp={onOp} />);
 		expect(screen.getByPlaceholderText('Shared')).toHaveAttribute('title', 'Custom widget · g1');
-		view.rerender(<Inspector pane="configure" groupUnit={{ ...unit, name: undefined }} />);
+		view.rerender(<Inspector groupUnit={{ ...unit, name: undefined }} />);
 		expect(screen.getByPlaceholderText('Group')).toHaveValue('');
 	});
 
@@ -263,32 +255,30 @@ describe('title', () => {
 			],
 			onOp
 		};
-		const view = render(<Inspector workspace pane="configure" {...props} />);
+		const view = render(<Inspector workspace {...props} />);
 		const path = screen.getByRole('navigation', { name: 'Editing context' });
 		expect(within(path).getAllByRole('button')).toHaveLength(1);
 		fireEvent.click(within(path).getByRole('button', { name: 'Panel' }));
 		expect(onOp).toHaveBeenCalledWith({ op: 'select', id: 'parent' });
-		view.rerender(<Inspector pane="configure" {...props} />);
+		view.rerender(<Inspector {...props} />);
 		expect(screen.queryByRole('navigation')).toBeNull();
 	});
 });
 
 it('opens Position first, and keeps each section as it was left for the next selection', () => {
-	const view = render(<Inspector pane="configure" widget={clock} placement="floating" />);
+	const view = render(<Inspector widget={clock} placement="floating" />);
 	const section = (name: string) => screen.getByRole('button', { name });
 	expect(section('Position')).toHaveAttribute('aria-expanded', 'true');
 	expect(section('Appearance')).toHaveAttribute('aria-expanded', 'false');
 	fireEvent.click(section('Position'));
 	fireEvent.click(section('Appearance'));
-	view.rerender(
-		<Inspector pane="configure" widget={createWidget('gauge', 'w2')} placement="floating" />
-	);
+	view.rerender(<Inspector widget={createWidget('gauge', 'w2')} placement="floating" />);
 	expect(section('Position')).toHaveAttribute('aria-expanded', 'false');
 	expect(section('Appearance')).toHaveAttribute('aria-expanded', 'true');
 });
 
 it('ignores edits when nothing listens', () => {
-	render(<Inspector pane="configure" widget={clock} />);
+	render(<Inspector widget={clock} />);
 	fireEvent.click(screen.getByRole('button', { name: 'More' }));
 	fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
 	expect(panel()).toBeVisible();
@@ -298,7 +288,7 @@ it('changes the label with the sensor, and offers setup for what needs it', () =
 	const onOp = vi.fn();
 	const onOpen = vi.fn();
 	const gauge = createWidget('gauge', 'g1');
-	const props = { pane: 'configure' as const, docked: true, workspace: true, onOp };
+	const props = { docked: true, workspace: true, onOp };
 	const view = render(<Inspector {...props} widget={gauge} node={leaf(gauge)} />);
 	expect(view.container.querySelector('[title^="Gauge (gauge)"]')).toHaveTextContent('CPU · Gauge');
 	view.rerender(

@@ -1,4 +1,5 @@
-// The properties of what is selected: one node, or what several have in common. Works out what the
+// The properties of what is selected: one node, or what several have in common. With nothing selected,
+// the catalog to add from. Works out what the
 // inspectors show from the editor state; they only render it. Studio docks it as the right column, an
 // overlay's edit mode floats it over the desktop.
 import { lazy, Suspense, useCallback, useMemo, type ReactNode } from 'react';
@@ -22,6 +23,7 @@ import { selectionBreadcrumb } from '../../core/widgetContext';
 import type { Solved } from '../../core/solve';
 import { copyToClipboard } from '../../overlay';
 import { Loading } from '../../studio/kit';
+import { paletteSetup } from '../../studio/paletteSetup';
 import ErrorBoundary from '../ErrorBoundary';
 import type { LayoutOp } from '../ops';
 import { bulkPatchConfig, bulkSetBasis, lookup } from './editorOps';
@@ -29,7 +31,7 @@ import { nodeName } from '../../core/nodeName';
 import type { Cells } from '../../core/cells';
 import { modeOf } from '../../core/layoutMode';
 import type { GridSpec } from '../../core/layoutTree';
-import { pluginOf } from '../plugin';
+import { pluginOf, type Plugin } from '../plugin';
 import { disambiguate } from './menuStack';
 import { commonBasisMode, commonConfigFields } from './multiSelect';
 import { canSaveSelectionWidget } from './selectionWidget';
@@ -47,6 +49,8 @@ export type StudioProperties = {
 	editingName: string | null;
 	usage: { label: string; locations: { key: string; count: number }[]; refresh: () => void };
 	devices: { audioOutputs: Named[]; microphones: Named[]; displayNames: Named[] };
+	/** Those to set up first say so in the catalog. */
+	plugins: Plugin[];
 	onEditDefinition: (id: string) => void;
 	onArrange: () => void;
 	/** Remove every widget from the monitor. */
@@ -153,7 +157,6 @@ function One(props: PropertiesProps): ReactNode {
 		<Inspector
 			docked={!!studio}
 			workspace={!!studio}
-			pane={studio ? 'configure' : undefined}
 			contextLabels={[
 				{ id: '', label: props.monitorName },
 				...(studio?.editingName ? [{ id: '', label: studio.editingName }] : []),
@@ -182,6 +185,7 @@ function One(props: PropertiesProps): ReactNode {
 			widgetHalign={leaf?.halign}
 			widgetValign={leaf?.valign}
 			widgetTypes={props.paletteTypes}
+			paletteSetup={studio && paletteSetup(studio.plugins, hub, studio.onSetUp)}
 			configFields={(widget && getMeta(widget.type)?.configFields) ?? NO_FIELDS}
 			{...choices}
 			{...studio?.devices}

@@ -213,7 +213,7 @@ const clips = {
 		await page.getByLabel('Filter the add palette').fill('gauge');
 		await film(8);
 		await drag(
-			page.locator('.st-left').getByRole('button', { name: /^Gauge —/ }),
+			page.locator('.st-right').getByRole('button', { name: /^Gauge —/ }),
 			near(await weather.boundingBox(), { width: 60, height: 60 }, { y: 16 }),
 			() => said('below Weather')
 		);
@@ -263,7 +263,6 @@ try {
 			// Loaded on demand, which a stopped clock would hold up.
 			await page.getByRole('button', { name: 'Add widget', exact: true }).click();
 			await page.getByLabel('Filter the add palette').waitFor();
-			await page.getByRole('button', { name: 'Done', exact: true }).click();
 			await page.waitForTimeout(500);
 		}
 		if (clock) await page.clock.pauseAt(Date.now() + 60_000);

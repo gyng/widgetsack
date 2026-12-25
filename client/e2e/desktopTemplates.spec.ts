@@ -10,6 +10,7 @@ test('Desktop groups are ready to add, split where they are, and unlink', async 
 	await catalog.getByRole('button', { name: 'Desktop section', exact: true }).click();
 	await catalog.getByRole('button', { name: /^System readings — / }).click();
 	await expect(readings).toHaveCount(count + 1);
+	await openCatalog(page);
 	await catalog.getByRole('button', { name: /^Whole desktop — / }).click();
 	await expect(readings).toHaveCount(count + 2);
 	await expect(page.locator('.world [data-type="monitorswitch"]')).toHaveCount(1);

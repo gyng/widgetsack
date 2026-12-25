@@ -1,21 +1,14 @@
-// Studio's left column: the navigation, and under it what belongs to the canvas: what is on the monitor,
-// the catalog to add from, or the list of custom widgets.
+// Studio's left column: the navigation, and beside it (under it in a small window) what belongs to the canvas: what is on the monitor,
+// or the list of custom widgets.
 import { modeOf } from '../core/layoutMode';
 import { lazy, Suspense, type ReactNode } from 'react';
-import { isContainer } from '../core/layoutTree';
-import type { TelemetryHub } from '../core/telemetry';
 import { copyToClipboard } from '../overlay';
 import ErrorBoundary from '../widgets/ErrorBoundary';
-import PalettePluginSetup from '../widgets/PalettePluginSetup';
-import { lookup } from '../widgets/canvas/editorOps';
 import type { EditorState } from '../widgets/canvas/types';
-import type { EditorOps } from '../widgets/canvas/useEditorModel';
 import type { StageEditor } from '../widgets/canvas/useStageEditor';
 import { SETTINGS_PAGES } from '../widgets/canvas/settingsPages';
 import type { SectionId } from '../widgets/canvas/studioSections';
 import { onMac } from '../keyNames';
-import type { Plugin } from '../widgets/plugin';
-import type { PaletteEntry } from '../core/catalogGroups';
 import { StudioNav as Navigation } from './Frame';
 import InlineName from './InlineName';
 import McpSwitch from './McpSwitch';
@@ -23,7 +16,6 @@ import { Action, Head, Item, Loading, Note } from './kit';
 import type { StudioNav } from './useStudioNav';
 
 const Outline = lazy(() => import('../widgets/Outline'));
-const WidgetCatalog = lazy(() => import('../widgets/WidgetCatalog'));
 const DesignerListPanel = lazy(() => import('../widgets/DesignerListPanel'));
 
 type Props = {
@@ -31,11 +23,7 @@ type Props = {
 	inbox: number;
 	onNavigate: (id: SectionId) => void;
 	onStage: boolean;
-	hub: TelemetryHub;
-	plugins: Plugin[];
-	paletteTypes: PaletteEntry[];
 	state: EditorState;
-	dispatch: EditorOps['dispatch'];
 	editor: StageEditor;
 	/** The custom widget on the stage, and whether it is only being looked at. */
 	widget: { name: string; previewing: boolean } | null;
@@ -44,13 +32,6 @@ type Props = {
 	/** Asks first: every copy changes. */
 	onEditWidget: (defId: string) => void;
 };
-
-/** Plugins with widgets that show nothing until they are set up. */
-const NEED_SETUP: Record<string, { group: string; action?: string }> = {
-	'home-assistant': { group: 'Home Assistant' },
-	'ai-provider': { group: 'AI', action: 'Set up provider' }
-};
-const INTO = { row: 'this row', col: 'this column', grid: 'this grid' } as const;
 
 const AppleMark = () => (
 	<svg className="st-apple" viewBox="0 0 16 16" aria-hidden="true">
@@ -69,32 +50,34 @@ export default function LeftColumn(props: Props) {
 				mcp={<McpSwitch onFail={() => props.onNavigate('mcp')} />}
 				onSelect={props.onNavigate}
 			/>
-			{nav.section === 'settings' && (
-				<nav className="st-scroll" aria-label="Settings pages">
-					<Head title="Settings" />
-					{SETTINGS_PAGES.map((page) => (
-						<Item
-							key={page.id}
-							name={
-								<>
-									{page.label}
-									{page.id === 'menubar' && onMac && <AppleMark />}
-								</>
-							}
-							quiet
-							on={page.id === nav.settingsTab}
-							aria-current={page.id === nav.settingsTab ? 'page' : undefined}
-							onClick={() => nav.setSettingsTab(page.id)}
-						/>
-					))}
-				</nav>
-			)}
-			{/* A full page has the column to itself. */}
-			{onStage && (
-				<ErrorBoundary label="Left column" resetKey={nav.section} onCopy={copyToClipboard}>
-					<Suspense fallback={<Loading>the list</Loading>}>{list(props)}</Suspense>
-				</ErrorBoundary>
-			)}
+			<div className="st-list">
+				{nav.section === 'settings' && (
+					<nav className="st-scroll" aria-label="Settings pages">
+						<Head title="Settings" />
+						{SETTINGS_PAGES.map((page) => (
+							<Item
+								key={page.id}
+								name={
+									<>
+										{page.label}
+										{page.id === 'menubar' && onMac && <AppleMark />}
+									</>
+								}
+								quiet
+								on={page.id === nav.settingsTab}
+								aria-current={page.id === nav.settingsTab ? 'page' : undefined}
+								onClick={() => nav.setSettingsTab(page.id)}
+							/>
+						))}
+					</nav>
+				)}
+				{/* A full page has the column to itself. */}
+				{onStage && (
+					<ErrorBoundary label="Left column" resetKey={nav.section} onCopy={copyToClipboard}>
+						<Suspense fallback={<Loading>the list</Loading>}>{list(props)}</Suspense>
+					</ErrorBoundary>
+				)}
+			</div>
 		</aside>
 	);
 }
@@ -119,7 +102,6 @@ function list(props: Props): ReactNode {
 				<Note>Read-only. Clone it to make changes.</Note>
 			</>
 		);
-	if (nav.adding) return <Catalog {...props} />;
 	return (
 		<Outline
 			showIds={props.developer}
@@ -153,52 +135,5 @@ function list(props: Props): ReactNode {
 			onOp={handleOp}
 			onNodeContextMenu={({ id, x, y }) => editor.openMenu(id, { x, y })}
 		/>
-	);
-}
-
-function Catalog(props: Props) {
-	const { nav, onNavigate, hub, plugins, paletteTypes, state, dispatch, editor } = props;
-	const { addTarget, defs } = editor;
-	const selected = state.selectedId ? lookup(state.selectedId, state.monitor) : null;
-	const container = selected && isContainer(selected) ? selected : null;
-	const into = container ? INTO[container.kind] : (addTarget?.label ?? null);
-	const setup = plugins
-		.filter((plugin) => plugin.id in NEED_SETUP)
-		.map((plugin) => [
-			NEED_SETUP[plugin.id].group,
-			<PalettePluginSetup
-				key={plugin.id}
-				hub={hub}
-				id={plugin.id}
-				name={plugin.name}
-				sensor={plugin.statusSensor ?? ''}
-				action={NEED_SETUP[plugin.id].action}
-				onConfigure={(id) => {
-					nav.setPluginId(id);
-					onNavigate('plugins');
-				}}
-			/>
-		]);
-	return (
-		<>
-			<Head title="Add">
-				<Action tone="quiet" onClick={() => nav.setAdding(false)}>
-					Done
-				</Action>
-			</Head>
-			<WidgetCatalog
-				widgetTypes={paletteTypes}
-				defs={state.library?.defs ?? []}
-				editingDefId={editor.editingDefId}
-				paletteSetup={Object.fromEntries(setup)}
-				addInto={into}
-				addTargetName={addTarget?.label ?? null}
-				addDest={into ? `into ${into}` : 'floating'}
-				onClearAddTarget={() => dispatch({ type: 'patch', patch: { addTarget: null } })}
-				onOp={editor.handleOp}
-				onDeleteDef={defs.deleteWidget}
-				onPreviewTemplate={defs.previewTemplate}
-			/>
-		</>
 	);
 }

@@ -38,7 +38,7 @@ import { buildDebugInfo } from '../widgets/canvas/debugInfo';
 import DefBanner from '../widgets/canvas/DefBanner';
 import { decideDesignerLeave } from '../widgets/canvas/designerLeave';
 import DragHint from '../widgets/canvas/DragHint';
-import { lookup } from '../widgets/canvas/editorOps';
+import { currentContainer, lookup } from '../widgets/canvas/editorOps';
 import { sendToMonitor } from '../widgets/canvas/sendToMonitor';
 import { focusCatalogSearch } from '../widgets/canvas/focusCatalog';
 import LayoutReadStatus from '../widgets/canvas/LayoutReadStatus';
@@ -220,7 +220,7 @@ export default function Studio() {
 	);
 	const nav = useStudioNav(designing);
 	const inbox = useInbox(hub, plugins, nav.section === 'inbox');
-	const { section, setSection, setAdding } = nav;
+	const { section, setSection } = nav;
 	const onStage = section === 'layouts' || section === 'widget-designer' || designing;
 	const editable = !previewing && (section === 'layouts' || designing);
 
@@ -440,11 +440,15 @@ export default function Studio() {
 			if (decideDesignerLeave(open, (question) => window.confirm(question)) === 'stay') return;
 			foldOpenDef();
 		}
-		nav.show(id);
+		setSection(id);
 	};
 	const openSettings = (tab: SettingsTab) => {
 		nav.setSettingsTab(tab);
 		navigate('settings');
+	};
+	const setUpPlugin = (id: string) => {
+		nav.setPluginId(id);
+		navigate('plugins');
 	};
 	const clearMonitor = () => {
 		if (
@@ -458,8 +462,13 @@ export default function Studio() {
 				selectedIds: []
 			}));
 	};
+	/** With nothing selected the right column is the catalog. What it adds goes where it would have gone:
+	 * into the selected container, or the last one added to. */
 	const openCatalog = () => {
-		setAdding(true);
+		const addTarget = currentContainer(stateRef.current)?.id ?? null;
+		editor.clearSelection();
+		dispatch({ type: 'patch', patch: { addTarget } });
+		if (welcoming) welcome.close();
 		if (!designing) setSection('layouts');
 		focusCatalogSearch();
 	};
@@ -569,6 +578,7 @@ export default function Studio() {
 		pointer.panning && 'panning',
 		editor.spaceDown && 'panmode',
 		designing && 'designing',
+		(onStage || section === 'settings') && 'listed',
 		!editable && 'no-right'
 	];
 	const { marquee } = pointer;
@@ -746,11 +756,7 @@ export default function Studio() {
 								inbox={inbox.length}
 								onNavigate={navigate}
 								onStage={onStage}
-								hub={hub}
-								plugins={plugins}
-								paletteTypes={paletteTypes}
 								state={state}
-								dispatch={dispatch}
 								editor={editor}
 								widget={opened && { name: opened.name, previewing }}
 								developer={developer}
@@ -807,16 +813,14 @@ export default function Studio() {
 									editingName: opened?.name ?? null,
 									usage,
 									devices,
+									plugins,
 									onEditDefinition: setSharedEdit,
 									onArrange: () =>
 										setArranging(measureContent(worldRef.current!, monitor, targets, solved)),
 									onClear: clearMonitor,
 									onDeleteDef: defs.deleteWidget,
 									onPreviewTemplate: defs.previewTemplate,
-									onSetUp: (id) => {
-										nav.setPluginId(id);
-										navigate('plugins');
-									}
+									onSetUp: setUpPlugin
 								}}
 							/>
 						)}

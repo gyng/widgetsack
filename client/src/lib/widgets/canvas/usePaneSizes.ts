@@ -1,4 +1,4 @@
-// Resizable Studio columns. Their widths live as CSS custom properties on the `.canvas` root (--rail-l,
+// Resizable Studio columns. Their widths live as CSS custom properties on the `.canvas` root (--list-l,
 // --rail-r) and the stage fills what is left. This hook holds them in state, seeds from localStorage,
 // exposes them as inline vars (overriding the CSS defaults), and drives a divider drag. Persisted per-machine (a UI pref, not part of the portable widgets.json). The drag math is
 // pure (clampPane / applyDelta) and unit-tested in usePaneSizes.test.ts.
@@ -93,7 +93,7 @@ export function usePaneSizes(): PaneSizing {
 	}, []);
 
 	const vars = {
-		'--rail-l': `${sizes.railL}px`,
+		'--list-l': `${sizes.railL}px`, // --rail-l follows it (studio.css): it can have the navigation beside it
 		'--rail-r': `min(${sizes.railR}px, max(280px, calc(100vw - var(--rail-l) - 400px)))`
 	} as CSSProperties;
 

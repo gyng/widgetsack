@@ -1133,7 +1133,7 @@
 }
 
 /* Too short to keep a row at the bottom and still show a list: the whole column scrolls. */
-@media (max-height: 600px) {
+@media (max-height: 600px) and (max-width: 1399px) {
 	.st-left {
 		padding-bottom: 8px;
 		overflow-y: auto;
@@ -1146,6 +1146,41 @@
 		flex: none;
 		overflow: visible;
 		mask: none;
+	}
+}
+
+/* --- Wide windows ----------------------------------------------------------------------------------- */
+.st-list {
+	display: contents;
+}
+/* The list has a column of its own, beside the navigation. */
+@media (min-width: 1400px) {
+	.canvas.studio {
+		--nav-l: 152px;
+		--rail-l: calc(var(--nav-l) + 2 * 24px);
+	}
+	.canvas.studio.listed {
+		--rail-l: calc(var(--nav-l) + 24px + var(--list-l));
+	}
+	.st-left {
+		display: grid;
+		grid-template: minmax(0, 1fr) / var(--nav-l) minmax(0, 1fr);
+		gap: 24px;
+		padding-bottom: 0;
+		overflow: visible;
+	}
+	.st-nav > .st-item:has(> [data-foot]) {
+		right: auto;
+		width: calc(var(--nav-l) + 16px);
+	}
+	.st-list {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	/* The navigation alone keeps its width. */
+	.canvas.studio:not(.listed) .pane-resize.left {
+		display: none;
 	}
 }
 
@@ -1244,7 +1279,7 @@
 	left: clamp(0px, var(--pan-x), calc(100% - 280px));
 	z-index: 3;
 }
-.canvas.studio.panmode .screen-open {
+.canvas.studio:is(.panmode, .panning) .screen-open {
 	pointer-events: none;
 }
 @keyframes screen-dim {

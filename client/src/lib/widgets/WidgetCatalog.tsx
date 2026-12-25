@@ -168,7 +168,6 @@ export default function WidgetCatalog({
 	footer
 }: WidgetCatalogProps) {
 	const build = context === 'build';
-	const op = (value: LayoutOp) => onOp?.(value);
 	const { favourites, toggle } = useCatalogFavourites();
 	const [tiles, setTiles] = useState(() => {
 		try {
@@ -179,6 +178,10 @@ export default function WidgetCatalog({
 	});
 	const { palettePreview, showPreview, hidePreview } = usePalettePreview();
 	const hover = { showPreview, hidePreview };
+	const op = (value: LayoutOp) => {
+		hidePreview(); // the row can go from under the pointer, which then never leaves it
+		onOp?.(value);
+	};
 	const templateGroups = useTemplateGroups();
 	const [filter, setFilter] = useState('');
 

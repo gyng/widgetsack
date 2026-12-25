@@ -29,14 +29,13 @@ test('sticky add target: Structure "Add row" → Gauge, Bar, Text all land in th
 	const row = page.locator('[data-kind="row"]');
 	await expect(row).toHaveCount(1);
 
-	const target = leftColumn(page).getByText(/^Adding into row/i);
+	const target = properties(page).getByText(/^Adding into row/i);
 	for (const type of ['Gauge', 'Bar', 'Text']) {
 		await addWidget(page, type);
 		// The catalog says where the next add goes — and stays while the new widget (not the row) is
 		// what's selected.
 		await openCatalog(page);
 		await expect(target).toBeVisible();
-		await page.getByRole('button', { name: 'Done', exact: true }).click();
 	}
 	await expect(row.locator('.widget[data-type="gauge"]')).toHaveCount(1);
 	await expect(row.locator('.widget[data-type="bar"]')).toHaveCount(1);
@@ -44,6 +43,7 @@ test('sticky add target: Structure "Add row" → Gauge, Bar, Text all land in th
 
 	// Clearing the Text widget's label leaves it with no content → the dashed "Text" placeholder.
 	const textHost = row.locator('.widget[data-type="text"]');
+	await textHost.click();
 	await properties(page).getByRole('textbox', { name: 'label' }).fill('');
 	await expect(textHost.locator('.np-text.empty .placeholder')).toHaveCount(1);
 

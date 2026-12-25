@@ -5,9 +5,10 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 
 ## Find your way around
 
-- **Left column:** the widgets on this monitor, the widget catalog, or your own widgets. The list of Studio sections is at the top.
+- **Left column:** the list of Studio sections, and the widgets on this monitor or your own widgets. In a wide window they
+  are side by side.
 - **Middle:** the canvas, or a page such as **Themes** or **Settings**.
-- **Right column:** the settings of the selected widget.
+- **Right column:** the settings of the selected widget, or the widgets you can add when nothing is selected.
 - **Inbox**, near the bottom of the left column: what needs your approval, such as a command an AI Usage widget wants to run,
   and messages about connections and new versions. **Logs** there shows the app's log.
   A notice at the bottom of Studio tells you when something new needs your approval.
@@ -19,9 +20,9 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 
 1. Open **Layout**.
 2. With more than one monitor, click the one you want, or choose it from the list above the screen.
-3. Select **Add** in the left column.
+3. Select **Add**, or click an empty part of the monitor. The widgets you can add show in the right column.
 4. Select a widget to add it, or drag it onto the canvas.
-5. Select **Done** to return to the list of widgets on this monitor.
+5. Its settings show in the right column. Select **Add** again for another.
 
 ## Move widgets by dragging
 
@@ -33,6 +34,7 @@ Drag a widget on the canvas. A line or a filled area shows where it will land, a
 - **Press Escape** to put it back.
 
 You can also drag rows in the left column, and drag widgets, saved widgets and templates from the list you add from.
+To move the view, drag the empty space outside the monitor.
 
 ## Change a widget's settings
 

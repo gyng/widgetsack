@@ -6,12 +6,10 @@ import { useStudioNav } from './useStudioNav';
 const setup = (designing = false) =>
 	renderHook((open: boolean) => useStudioNav(open), { initialProps: designing });
 
-it('jumps to a section by its place in the list, and closes the catalog', () => {
+it('jumps to a section by its place in the list', () => {
 	const { result } = setup();
-	act(() => result.current.setAdding(true));
 	act(() => result.current.gotoSection(2));
 	expect(result.current.section).toBe(SECTIONS[2].id);
-	expect(result.current.adding).toBe(false);
 	act(() => result.current.gotoSection(SECTIONS.length));
 	expect(result.current.section).toBe(SECTIONS[2].id);
 	act(() => result.current.gotoSection(8)); // Ctrl+9: the last, however many there are

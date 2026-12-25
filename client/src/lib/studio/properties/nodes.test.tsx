@@ -22,7 +22,7 @@ vi.mock('../../widgets/CssEditor', () => ({
 const onOp = vi.fn();
 const last = () => onOp.mock.lastCall?.[0];
 const Column = (props: React.ComponentProps<typeof Inspector>) => (
-	<Inspector pane="configure" onOp={onOp} {...props} />
+	<Inspector onOp={onOp} {...props} />
 );
 const type = (name: string | RegExp, value: string) =>
 	fireEvent.input(screen.getByLabelText(name), { target: { value } });

@@ -1,6 +1,6 @@
 # Dashboard widgets
 
-Open **Layout** in Studio. Select **Add** in the left column, then select a widget.
+Open **Layout** in Studio. Select **Add**, then select a widget.
 Select the widget on the canvas to change its settings in the right column.
 See the [widget reference](widgets.md) for all settings.
 

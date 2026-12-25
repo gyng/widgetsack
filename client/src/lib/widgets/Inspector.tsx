@@ -1,6 +1,6 @@
 // The properties column: the selected widget, group or container, its own settings first and everything
-// else in sections. Emits `LayoutOp`s; all state and persistence live in the editor. The parts are in
-// lib/studio/properties/. With `pane="add"` it shows the widget catalog instead.
+// else in sections. With nothing selected it is the widget catalog. Emits `LayoutOp`s; all state and persistence live in the editor. The parts are in
+// lib/studio/properties/.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
 	AlignH,
@@ -75,7 +75,6 @@ type Props = {
 	// In the studio this docks as the full-height right rail (vs a floating box on an overlay).
 	docked?: boolean;
 	workspace?: boolean;
-	pane?: 'add' | 'configure' | 'hidden';
 	addRequest?: number;
 	widgetTypes?: { type: string; label: string; category?: string }[]; // palette (8a)
 	paletteSetup?: Record<string, ReactNode>;
@@ -155,7 +154,6 @@ export default function Inspector({
 	widgetValign,
 	docked = false,
 	workspace = false,
-	pane,
 	addRequest = 0,
 	widgetTypes = [],
 	paletteSetup = {},
@@ -183,8 +181,7 @@ export default function Inspector({
 	const addTargetName = addTarget ? (addTargetLabel ?? addTarget) : null;
 	const addInto = container ? `this ${KIND_LABEL[container.kind].toLowerCase()}` : addTargetName;
 
-	// Without panes (on an overlay) the panel shows the catalog or the properties: the catalog when
-	// nothing is selected, the properties on a selection.
+	// The catalog when nothing is selected, the properties on a selection.
 	const [addOpen, setAddOpen] = useState(!selected);
 	const [hadSelection, setHadSelection] = useState(!!selected);
 	if (!!selected !== hadSelection) {
@@ -194,7 +191,6 @@ export default function Inspector({
 	useEffect(() => {
 		if (addRequest) setAddOpen(true);
 	}, [addRequest]);
-	const catalogShown = pane ? pane === 'add' : addOpen;
 
 	const [showHelp, setShowHelp] = useState(() => isOpen('Help'));
 	const dirty = useMemo(
@@ -316,40 +312,55 @@ export default function Inspector({
 
 	return (
 		<section
-			data-pane={pane}
-			aria-label={pane === 'add' ? 'Add' : 'Properties'}
-			hidden={pane === 'hidden'}
+			aria-label={addOpen ? 'Add' : 'Properties'}
 			// `inspector` and `docked` carry no style here. Canvas and the browser tests look for them.
 			className={['st', 'st-props', 'inspector', docked && 'docked'].filter(Boolean).join(' ')}
 		>
 			{/* Stays mounted while closed, so a search or a half-filled setup is still there later. */}
-			{(!pane || pane === 'add') && (
-				<div className="st-props-add" hidden={!catalogShown}>
-					{!pane && (
-						<Head title="Add">
-							{selected && (
-								<Action tone="quiet" onClick={() => setAddOpen(false)}>
-									Done
-								</Action>
-							)}
-						</Head>
+			<div className="st-props-add" hidden={!addOpen}>
+				<Head title="Add">
+					{selected && (
+						<Action tone="quiet" onClick={() => setAddOpen(false)}>
+							Done
+						</Action>
 					)}
-					<WidgetCatalog
-						widgetTypes={widgetTypes}
-						defs={defs}
-						editingDefId={editingDefId}
-						paletteSetup={paletteSetup}
-						addInto={addInto}
-						addTargetName={addTargetName}
-						addDest={addInto ? `into ${addInto}` : 'floating'}
-						onClearAddTarget={onClearAddTarget}
-						onOp={onOp}
-						onDeleteDef={onDeleteDef}
-						onPreviewTemplate={onPreviewTemplate}
-					/>
-				</div>
-			)}
-			{!catalogShown && (
+				</Head>
+				<WidgetCatalog
+					widgetTypes={widgetTypes}
+					defs={defs}
+					editingDefId={editingDefId}
+					paletteSetup={paletteSetup}
+					addInto={addInto}
+					addTargetName={addTargetName}
+					addDest={addInto ? `into ${addInto}` : 'floating'}
+					onClearAddTarget={onClearAddTarget}
+					onOp={onOp}
+					onDeleteDef={onDeleteDef}
+					onPreviewTemplate={onPreviewTemplate}
+					footer={
+						!selected && (
+							<>
+								{grid && (
+									<Part title="Grid" startOpen>
+										<GridFields
+											grid={grid}
+											onChange={(next) => op({ op: 'setGrid', grid: next })}
+										/>
+									</Part>
+								)}
+								{onClear && (
+									<Actions>
+										<Action tone="quiet" onClick={onClear}>
+											Clear this monitor
+										</Action>
+									</Actions>
+								)}
+							</>
+						)
+					}
+				/>
+			</div>
+			{!addOpen && (
 				<>
 					{selected && parents.length > 0 && (
 						<nav className="st-props-path" aria-label="Editing context">
@@ -439,27 +450,8 @@ export default function Inspector({
 								code={code}
 								onOp={op}
 							/>
-						) : (
-							<>
-								<Note>Select a widget to edit it, or add one.</Note>
-								{grid && (
-									<Part title="Grid" startOpen>
-										<GridFields
-											grid={grid}
-											onChange={(next) => op({ op: 'setGrid', grid: next })}
-										/>
-									</Part>
-								)}
-								{onClear && (
-									<Actions>
-										<Action tone="quiet" onClick={onClear}>
-											Clear this monitor
-										</Action>
-									</Actions>
-								)}
-							</>
-						)}
-						{!pane && <Action onClick={() => setAddOpen(true)}>Add widget</Action>}
+						) : null}
+						{!workspace && <Action onClick={() => setAddOpen(true)}>Add widget</Action>}
 					</div>
 				</>
 			)}

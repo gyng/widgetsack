@@ -69,9 +69,7 @@ test('Custom editing shows no other screens and keeps the definition banner clea
 	expect(banner.x + banner.width).toBeLessThanOrEqual(right.x);
 });
 
-test('catalog stays docked, remembers collapsed sections and keeps search visible', async ({
-	page
-}) => {
+test('the catalog remembers collapsed sections and keeps search visible', async ({ page }) => {
 	await gotoStudio(page);
 	const catalog = await openCatalog(page);
 	const gauge = catalog.getByRole('button', { name: /^Gauge —/ });
@@ -100,9 +98,13 @@ test('catalog stays docked, remembers collapsed sections and keeps search visibl
 	await expect(whole).toHaveCount(0);
 	await catalog.getByRole('button', { name: 'Desktop section', exact: true }).click();
 	await expect(whole).toBeVisible();
-	await catalog.locator('.st-scroll').evaluate((el) => {
-		el.scrollTop = 250;
-	});
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await catalog
+		.locator('.st-scroll')
+		.first()
+		.evaluate((el) => {
+			el.scrollTop = 250;
+		});
 	expect(await catalog.locator('.st-scroll').evaluate((el) => el.scrollTop)).toBe(250);
 	await expect(search).toBeInViewport({ ratio: 1 });
 });
@@ -144,8 +146,7 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	for (const name of ['Time and tasks section', 'AI section', '3 more like AI Usage'])
 		await pane.getByRole('button', { name, exact: true }).click();
 	const grid = pane
-		.getByRole('region')
-		.filter({ has: page.getByRole('button', { name: /^Clock —/ }) })
+		.getByRole('region', { name: 'Time and tasks', exact: true })
 		.locator('.st-tiles');
 	const columns = () =>
 		grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
@@ -153,10 +154,10 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	await clock.scrollIntoViewIfNeeded();
 	await expect(grid.locator('.st-specimen [data-preview]').first()).toBeVisible();
 	expect(await columns()).toBe(1);
-	const divider = (await page.locator('.pane-resize.left').boundingBox())!;
+	const divider = (await page.locator('.pane-resize.right').boundingBox())!;
 	await page.mouse.move(divider.x + divider.width / 2, divider.y + 100);
 	await page.mouse.down();
-	await page.mouse.move(700, divider.y + 100, { steps: 8 });
+	await page.mouse.move(900, divider.y + 100, { steps: 8 });
 	await page.mouse.up();
 	await expect.poll(columns).toBeGreaterThan(1);
 	const tiles = grid.locator('> .st-tile');
@@ -164,10 +165,8 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	const second = (await tiles.nth(1).boundingBox())!;
 	expect(second.y).toBe(first.y);
 	expect(Math.abs(first.width - second.width)).toBeLessThan(1);
-	const left = (await pane.boundingBox())!;
-	expect((await properties(page).boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(
-		400
-	);
+	const left = (await leftColumn(page).boundingBox())!;
+	expect((await pane.boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(400);
 	await page.reload();
 	await openCatalog(page);
 	await expect(previews).toHaveAttribute('aria-pressed', 'true');
@@ -183,11 +182,13 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	expect(widths[0]).toBeLessThan((await templates.boundingBox())!.width * 0.6);
 	const chat = templates.locator('.st-tile').filter({ hasText: 'AI Chat' });
 	expect((await chat.boundingBox())!.height).toBeLessThan(230);
-	// Adding keeps the catalog open, so the same widget can be added again.
+	// Adding shows the new widget's settings. The catalog comes back as it was left.
 	const clocks = page.locator('.world .widget[data-type="clock"]');
 	const before = await clocks.count();
 	await clock.click();
 	await expect(clocks).toHaveCount(before + 1);
+	await expect(pane.getByRole('heading', { level: 1 })).toHaveText('Clock');
+	await page.keyboard.press('Escape');
 	await clock.click();
 	await expect(clocks).toHaveCount(before + 2);
 	await expect(properties(page).getByRole('heading', { level: 1 })).toHaveText('Clock');

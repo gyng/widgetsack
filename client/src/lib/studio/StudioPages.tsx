@@ -253,7 +253,7 @@ export default function StudioPages(props: Props) {
 				onOpen={(place) => {
 					if (place === 'general') return props.openSettings('general');
 					nav.setPluginId(place === 'plugins' ? null : place.plugin);
-					nav.show('plugins');
+					nav.setSection('plugins');
 				}}
 			/>
 		),

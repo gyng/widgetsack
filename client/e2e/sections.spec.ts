@@ -94,23 +94,25 @@ test('studio boots clean and every section opens inside a frame that does not mo
 	expect(log.mockWarns, `unmocked Tauri commands:\n${log.mockWarns.join('\n')}`).toEqual([]);
 });
 
-test('a section change leaves the catalog and a read-only preview', async ({ page }) => {
+test('Add shows the catalog beside the list, and a section change leaves a read-only preview', async ({
+	page
+}) => {
 	await gotoStudio(page);
-	const left = await openCatalog(page);
+	const catalog = await openCatalog(page);
+	const left = leftColumn(page);
 	const tree = left.getByRole('tree', { name: 'Layout outline' });
 	// Section shortcuts are for the page, not for a text field.
-	await left.getByLabel('Filter the add palette').blur();
+	await expect(tree).toBeVisible();
+	await catalog.getByLabel('Filter the add palette').blur();
 	await page.keyboard.press('Control+3');
 	await expect(page.getByRole('heading', { name: 'Themes', level: 1 })).toBeVisible();
 	await page.keyboard.press('Control+1');
-	// Back on the canvas it is the widget list, not the catalog.
 	await expect(tree).toBeVisible();
-	await expect(left.getByLabel('Filter the add palette')).toHaveCount(0);
 
 	// A template preview from the catalog offers nothing that edits it.
 	await openCatalog(page);
-	await left.getByRole('button', { name: 'Network section', exact: true }).click();
-	await left.getByRole('button', { name: '1 more like Network speed', exact: true }).click();
+	await catalog.getByRole('button', { name: 'Network section', exact: true }).click();
+	await catalog.getByRole('button', { name: '1 more like Network speed', exact: true }).click();
 	await page
 		.getByRole('button', { name: /Preview/ })
 		.last()
@@ -270,4 +272,22 @@ test('clearing the monitor is offered where its widgets are, and can be undone',
 	await expect(clear).toHaveCount(0);
 	await page.getByRole('button', { name: 'Undo', exact: true }).click();
 	await expect(widgets).toHaveCount(before);
+});
+
+test('a wide window lists the widgets beside the navigation, a small one under it', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await gotoStudio(page);
+	const nav = page.getByRole('navigation', { name: 'Studio sections' });
+	const title = leftColumn(page).getByRole('heading', { name: 'Widgets' });
+	const box = async (of: typeof nav) => (await of.boundingBox())!;
+	const last = nav.getByRole('button', { name: 'Saved and shared' });
+	await expect.poll(async () => (await box(title)).y < (await box(last)).y).toBe(true);
+	expect((await box(title)).x).toBeGreaterThan((await box(last)).x + (await box(last)).width);
+	const stage = async () => (await box(page.locator('.canvas.studio'))).x;
+	expect(await stage()).toBeGreaterThan((await box(title)).x + 200);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect.poll(async () => (await box(title)).y > (await box(last)).y).toBe(true);
+	expect(await stage()).toBe(264);
 });

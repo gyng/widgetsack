@@ -1,7 +1,7 @@
 # AI widgets
 
 1. Open **Plugins → AI Provider** and configure your provider.
-2. Open **Layout** and select **Add** in the left column.
+2. Open **Layout** and select **Add**.
 3. Select **AI Prompt** or **AI Chat**.
 
 They are in the **AI** group, with the AI usage widgets. **Transcribe / Translate** is under **Extras**.

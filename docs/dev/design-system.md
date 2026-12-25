@@ -9,9 +9,10 @@ Studio is one frame with three columns, built from text and space.
 
 - The top line holds the wordmark menu. The monitor picker is above the open screen, and beside the title of a page that
   is about one monitor.
-- The left column shows the layout, the widget catalog or your own widgets, under the navigation. A full page (Themes, Settings…) leaves only the navigation there. Settings lists its pages there. **MCP** and **Settings** keep to the bottom.
+- The left column has the navigation, and what is on the monitor or your own widgets: beside it from 1400px wide, else under it. A full page (Themes, Settings…) leaves only the navigation there. Settings lists its pages there. **MCP** and **Settings** keep to the bottom.
 - The middle is the canvas, or a full page such as Themes or Settings.
-- The right column shows the selected widget's properties.
+- The right column shows the selected widget's properties. With nothing selected it is the widget catalog, so adding has
+  no mode of its own.
 - The bottom line holds the canvas controls and the save state.
 
 The stylesheet is [studio.css](../../client/src/lib/studio/studio.css) and the components are in
@@ -77,7 +78,7 @@ check text alignment separately.
 | Outer margin   | 24px                                                |
 | Row and field  | 32px high in columns, 44px on pages                 |
 | Corners        | 5px for controls, 8px for menus                     |
-| Columns        | 264px left, 336px right; both can be dragged        |
+| Columns        | 264px left, 336px right; both can be dragged. From 1400px wide, the navigation has 152px of its own beside the list |
 | Page forms     | 600px at most; browsing grids can use the full page |
 
 Forms must wrap inside the space they have. Navigation must not move

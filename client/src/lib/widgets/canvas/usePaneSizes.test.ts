@@ -47,7 +47,7 @@ describe('usePaneSizes', () => {
 	it('seeds from defaults and exposes inline CSS vars', () => {
 		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
-			'--rail-l': '264px',
+			'--list-l': '264px',
 			'--rail-r': 'min(336px, max(280px, calc(100vw - var(--rail-l) - 400px)))'
 		});
 	});
@@ -59,7 +59,7 @@ describe('usePaneSizes', () => {
 		);
 		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
-			'--rail-l': '520px', // clamped to max
+			'--list-l': '520px', // clamped to max
 			'--rail-r': 'min(336px, max(280px, calc(100vw - var(--rail-l) - 400px)))' // non-number → default
 		});
 	});
@@ -68,7 +68,7 @@ describe('usePaneSizes', () => {
 		localStorage.setItem(KEY, JSON.stringify({ railL: 300, railR: 320 }));
 		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
-			'--rail-l': '300px',
+			'--list-l': '300px',
 			'--rail-r': 'min(320px, max(280px, calc(100vw - var(--rail-l) - 400px)))'
 		});
 	});
@@ -77,7 +77,7 @@ describe('usePaneSizes', () => {
 		localStorage.setItem(KEY, JSON.stringify({ railR: 300 })); // railL absent → default
 		const { result } = renderHook(() => usePaneSizes());
 		expect(result.current.vars).toEqual({
-			'--rail-l': '264px',
+			'--list-l': '264px',
 			'--rail-r': 'min(300px, max(280px, calc(100vw - var(--rail-l) - 400px)))'
 		});
 	});
@@ -90,7 +90,7 @@ describe('usePaneSizes', () => {
 			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 140 }));
 		});
 		// 264 (start) + 40 (dx) = 304.
-		expect(result.current.vars['--rail-l' as keyof typeof result.current.vars]).toBe('304px');
+		expect(result.current.vars['--list-l' as keyof typeof result.current.vars]).toBe('304px');
 
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointerup'));
@@ -102,7 +102,7 @@ describe('usePaneSizes', () => {
 		act(() => {
 			window.dispatchEvent(new MouseEvent('pointermove', { clientX: 999 }));
 		});
-		expect(result.current.vars['--rail-l' as keyof typeof result.current.vars]).toBe('304px');
+		expect(result.current.vars['--list-l' as keyof typeof result.current.vars]).toBe('304px');
 	});
 
 	it('the right rail grows as its divider moves left (-dx)', () => {
