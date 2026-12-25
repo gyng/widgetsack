@@ -63,7 +63,9 @@ describe('tray registry', () => {
 	});
 });
 
-it('gives an added widget an id of its own, also after one was removed', () => {
-	const two = addTrayWidget(addTrayWidget([], 'button'), 'button');
-	expect(addTrayWidget(two.slice(1), 'keepawake').map(({ id }) => id)).toEqual(['tray2', 'tray3']);
+it('gives an added widget an id that was never used, so it cannot start hidden', () => {
+	const [first] = addTrayWidget([], 'button');
+	const [again] = addTrayWidget([], 'button');
+	expect(again.id).not.toBe(first.id);
+	expect(addTrayWidget([first], 'keepawake')[0]).toBe(first);
 });

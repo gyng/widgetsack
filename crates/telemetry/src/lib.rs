@@ -22,6 +22,7 @@ mod recyclebin;
 pub mod rss;
 pub mod samples;
 pub mod sensors;
+mod shared;
 pub mod stocks;
 pub mod timings;
 pub mod weather;
@@ -38,6 +39,7 @@ pub use netconn::process_names;
 use demand::Demand;
 use feed::Feed;
 use samples::{SampleCache, SensorSample};
+use shared::Shared;
 
 /// Delivers one batch to the windows as a `telemetry` event.
 pub type Emit = Box<dyn Fn(&[SensorSample], Audience) -> Result<(), String> + Send + Sync>;
@@ -63,8 +65,9 @@ pub struct Sources {
     pub rss: Feed,
     pub agenda: Feed,
     ai_usage: SampleCache,
+    shared: Shared,
     /// A usage source may be readable now that was not: try again.
-    pub ai_usage_changed: tokio::sync::Notify,
+    pub ai_usage_changed: tokio::sync::watch::Sender<()>,
     config_root: Result<PathBuf, String>,
     emit: Emit,
 }
@@ -89,6 +92,7 @@ impl Telemetry {
             rss: Feed::new("rss"),
             agenda: Feed::new("agenda"),
             ai_usage: Default::default(),
+            shared: Default::default(),
             ai_usage_changed: Default::default(),
             config_root,
             emit,
@@ -116,6 +120,7 @@ impl Telemetry {
         }
         batch.extend(self.stocks.primed(&added));
         batch.extend(self.ai_usage.primed(&added));
+        batch.extend(self.shared.primed(&added));
         batch
     }
 

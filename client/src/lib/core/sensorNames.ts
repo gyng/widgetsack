@@ -80,6 +80,8 @@ const NAMES: Record<string, string> = {
 	'battery.rate': 'Battery power',
 	'battery.capacity.full': 'Battery size, full',
 	'battery.capacity.remaining': 'Battery charge left',
+	'ai.claude.status': 'Claude usage status',
+	'ai.codex.status': 'Codex usage status',
 	'ai.claude.session': 'Claude session',
 	'ai.claude.week': 'Claude week',
 	'ai.codex.session': 'Codex session',
@@ -117,6 +119,7 @@ const SUBJECTS: Record<string, string> = {
 	ai: 'AI usage',
 	audio: 'Sound',
 	awake: 'Computer',
+	widget: 'Widgets',
 	weather: 'Weather',
 	agenda: 'Calendar',
 	rss: 'News',
@@ -137,6 +140,9 @@ export function sensorName(id: string): string | undefined {
 		const drive = disk[1].length === 1 ? `Disk ${disk[1].toUpperCase()}` : `Disk ${disk[1]}`;
 		return `${drive} ${DISK[disk[2]]}`;
 	}
+	// One a widget shares (sharedSensors.ts), by the name the user gave it.
+	const shared = /^widget\.(\w+)(?:\.(\w+))?$/.exec(id);
+	if (shared) return [shared[1].replaceAll('_', ' '), shared[2]].filter(Boolean).join(' ');
 	return undefined;
 }
 

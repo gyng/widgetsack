@@ -301,6 +301,27 @@ pub fn reload_window(app: tauri::AppHandle, label: String) -> Result<(), String>
     Ok(())
 }
 
+/// Whether `main` is needed with no widget on the primary monitor: it also runs the tray's widgets, and
+/// makes some readings for the Mac menu bar. It then stays, hidden.
+#[tauri::command]
+pub fn main_has_work(app: tauri::AppHandle) -> bool {
+    #[cfg(target_os = "macos")]
+    if crate::menubar::needs_a_window(&app) {
+        return true;
+    }
+    !crate::update::load_prefs(&app).tray_widgets.is_empty()
+}
+
+/// Bring `main` back for that work, if it was closed because its monitor is empty.
+pub(crate) fn ensure_main(app: &tauri::AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if handle.get_webview_window("main").is_none() && main_has_work(handle.clone()) {
+            respawn_main_hidden(&handle, "tray or menu bar");
+        }
+    });
+}
+
 /// Re-create the primary `main` overlay window (born hidden) after it was torn down to reclaim its
 /// renderer (overlay.ts `setMainWindowVisible(false)`). Mirrors the static `main` config in
 /// tauri.conf.json; the frontend reveals it — or re-destroys it if the primary is still empty — once

@@ -1,3 +1,4 @@
+import { sharedNameField } from './sharedSensors';
 import type { WidgetMeta } from './widget';
 import { sensorList } from './sensorList';
 import { alertRules, boundedNumber } from './dashboard';
@@ -73,7 +74,7 @@ export const dashboardMetas: WidgetMeta[] = [
 		binds: 'none',
 		defaultSize: { w: 260, h: 85 },
 		description:
-			'HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden.',
+			'HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden, unless shared as a sensor.',
 		defaultConfig: { label: 'Service health', url: '', interval: 60, slowMs: 1000, warnDays: 14 },
 		configFields: [
 			{
@@ -83,6 +84,7 @@ export const dashboardMetas: WidgetMeta[] = [
 				group: 'Data',
 				help: 'Name of the service being monitored.'
 			},
+			sharedNameField,
 			{
 				key: 'url',
 				label: 'endpoint URL',

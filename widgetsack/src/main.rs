@@ -337,6 +337,8 @@ async fn main() -> Result<(), ()> {
                 // The page that asked for changes is gone.
                 let pictures = webview.state::<desktop_picture::DesktopPictures>();
                 pictures.forget_window(webview.label());
+                let telemetry = webview.state::<Telemetry>();
+                telemetry.forget_shared(webview.label());
             }
         })
         // The window-state plugin only flushes geometry to disk on a clean RunEvent::Exit. An app
@@ -352,6 +354,7 @@ async fn main() -> Result<(), ()> {
                 macos::window_destroyed(window.app_handle(), window.label());
                 let telemetry = window.app_handle().state::<Telemetry>();
                 telemetry.demand.remove(window.label());
+                telemetry.forget_shared(window.label());
                 // Its interactive rects die with it, or the cursor watcher never idles again.
                 let rects = window
                     .app_handle()
@@ -445,6 +448,8 @@ async fn main() -> Result<(), ()> {
             tray_items::list_tray_items,
             tray_items::show_tray_item,
             tray_items::set_tray_widgets,
+            command::windows::main_has_work,
+            app_sensors::share_widget_sensors,
             command::controls::load_controls,
             command::controls::save_controls,
             windowmgr::list_windows,

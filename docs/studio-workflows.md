@@ -37,6 +37,7 @@ Select a widget to see its settings in the right column.
 - **More** beside the widget's name has the other actions, such as **Duplicate**, **Place freely**, **Reset** and **Remove**. Right-click the widget for most of them.
 - **fx** beside a setting uses a [formula](templating.md) for it.
 - **Sensor** lists sensors by subject, with their current values. Type a name or a word such as *ram* to find one, or an ID.
+- **CLI Command**, **Service Health** and **Monitor Switch** can be sensors for other widgets. Give one a **sensor name**, such as *build*, and save: its result is then `widget.build`, under **Widgets** in the list. A service also has `widget.build.up`, `.ms` and `.cert` (days left), and a command has `.exit`.
 - A widget that needs an account or a place has a button for it, such as **Set location**.
 - To change a number, type it or drag its name sideways. Hold Shift to change it faster.
 

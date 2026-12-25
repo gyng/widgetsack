@@ -77,6 +77,8 @@ export const KNOWN_SENSORS = [
 	'proc.gpu.top.name',
 	'proc.gpu.top.bytes',
 	// AI plans: percent used, read only while shown (crates/telemetry/src/ai_usage.rs)
+	'ai.claude.status',
+	'ai.codex.status',
 	'ai.claude.session',
 	'ai.claude.week',
 	'ai.codex.session',

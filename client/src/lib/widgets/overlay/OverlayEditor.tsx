@@ -20,6 +20,7 @@ import type { Action as EditorAction } from '../../core/editorReducer';
 import type { Rect } from '../../core/layout';
 import type { TelemetryHub } from '../../core/telemetry';
 import { Action } from '../../studio/kit';
+import ModeChoice from '../../studio/ModeChoice';
 import ContextMenu from '../canvas/ContextMenu';
 import DefBanner from '../canvas/DefBanner';
 import CellGrid from '../canvas/CellGrid';
@@ -192,6 +193,12 @@ export default function OverlayEditor(props: Props) {
 			)}
 			<div className="st overlay-powerbar" aria-label="Edit mode shortcuts">
 				<span>Editing {monitorKey}</span>
+				{state.mode.kind === 'layout' && !panel && (
+					<ModeChoice
+						mode={modeOf(monitor)}
+						onChange={(mode) => handleOp({ op: 'setMode', mode })}
+					/>
+				)}
 				<span className="st-mute">{UNDO_KEYS} undo</span>
 				<span className="st-mute">Del remove</span>
 				<span className="st-mute">

@@ -85,6 +85,7 @@ export const COMMANDS = {
 	windowStateHints: 'window_state_hints',
 	// main → keepalive: why `main` is destroying itself (empty everywhere vs. secondaries populated)
 	mainReclaimed: 'main_reclaimed',
+	mainHasWork: 'main_has_work',
 	listLayouts: 'list_layouts',
 	readLayout: 'read_layout',
 	saveLayoutAs: 'save_layout_as',
@@ -129,6 +130,7 @@ export const COMMANDS = {
 	listTrayItems: 'list_tray_items',
 	showTrayItem: 'show_tray_item',
 	setTrayWidgets: 'set_tray_widgets',
+	shareWidgetSensors: 'share_widget_sensors',
 	// macOS's own glass behind widgets (macos.rs; bridge/glass.ts)
 	setGlass: 'set_glass',
 	// the desktop picture as a texture (desktop_picture.rs; bridge/desktopPicture.ts)

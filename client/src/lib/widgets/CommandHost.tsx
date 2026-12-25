@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { runWidgetCommand, type CommandResult } from './plugins/command-commands';
+import { commandValues } from '../core/sharedSensors';
 import Command from './meters/Command';
+import { useSharedSensor } from './useSharedSensor';
 export default function CommandHost({
 	command = '',
-	label = 'CLI Command'
+	label = 'CLI Command',
+	sensorName
 }: {
 	command?: string;
 	label?: string;
+	sensorName?: string;
 }) {
 	const [result, setResult] = useState<CommandResult | null>(null);
 	const [error, setError] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [executed, setExecuted] = useState('');
+	useSharedSensor(sensorName, commandValues(result, error));
 	const running = useRef(false);
 	const mounted = useRef(true);
 	useEffect(() => {

@@ -12,15 +12,24 @@ Notable changes per release. Older releases are described by their auto-generate
     starts again. It is read every 15 minutes, and only while something shows it.
   - **Sound:** volume, muted and the current output.
   - **Keep awake:** whether it is on, and the time left.
+  - **Your own:** give **CLI Command**, **Service Health** or **Monitor Switch** a **sensor name**, and its result works
+    as a sensor on every monitor.
 - **Claude usage on a Mac:** turn on **Settings**, **General**, **Claude usage** to let widgetsack read Claude Code's
   login from the Keychain. It is off to start with, macOS asks you first, and the login is never changed.
 - **Add to the tray** in **Settings**, **Tray** (on a Mac, **Menu bar**) puts **Keep awake** or a **Button** there without
   a widget on your desktop.
+- **Free, Grid and Flow** can also be switched in desktop edit mode.
 
 ### Fixed
 
 - **AI Usage** in the Mac menu bar panel works without the same widget on your desktop.
 - Now playing and package readings beside the Mac menu bar icon show their value instead of a dash.
+- On a Mac, questions and error messages appear. Before, **Revert**, deleting a layout or theme, and anything else that
+  asks first did nothing.
+- The tray's own widgets keep working when the main monitor has none.
+- **Sensors** says why one has no value, such as an expired login, instead of a dash. Pages keep their title while they
+  load, and widgets say what they are waiting for or what went wrong.
+- Long names in **Add** take a second line instead of being cut off, and going back to its search selects the last one.
 
 ## 0.0.76
 

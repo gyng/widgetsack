@@ -10,6 +10,8 @@ it('has a plain name for every built-in sensor', () => {
 	expect(sensorName('disk.data.pct')).toBe('Disk data used');
 	expect(sensorName('disk.c.other')).toBeUndefined();
 	expect(sensorName('constructor')).toBeUndefined();
+	expect(sensorName('widget.home_assistant')).toBe('home assistant');
+	expect(sensorName('widget.ci.ms')).toBe('ci ms');
 });
 
 it('lists sensors by subject, common ones first', () => {

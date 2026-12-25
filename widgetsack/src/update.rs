@@ -183,7 +183,7 @@ pub async fn set_claude_keychain(
     ai_usage::forget().await;
     app.state::<widgetsack_telemetry::Telemetry>()
         .ai_usage_changed
-        .notify_waiters();
+        .send_replace(());
     Ok(prefs)
 }
 

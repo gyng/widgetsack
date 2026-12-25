@@ -5,6 +5,7 @@
 // without the UI layer. Plugins add more via `registerMeta` (see widgets/registry.tsx
 // `registerWidget`). Co-located vitest tests in widget.test.ts.
 
+import { sharedNameField } from './sharedSensors';
 import type { WidgetInstance } from './layout';
 import type { SensorValue } from './telemetry';
 import { topProcessSensors } from './topProcess';
@@ -257,7 +258,8 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			text('command', 'shell command', {
 				group: DATA,
 				help: 'Command or script to run when you press Run. Executes with your user permissions.'
-			})
+			}),
+			sharedNameField
 		]
 	},
 	{
@@ -1524,6 +1526,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 					'Each source can also carry a volume (0–100, e.g. 0x12=NS2@20) applied when switching to it — only while "volume target" is not off.'
 			},
 			text('label', 'label', { group: DATA, help: 'title override (blank = the monitor’s name)' }),
+			sharedNameField,
 			{
 				key: 'showCurrent',
 				label: 'show current',

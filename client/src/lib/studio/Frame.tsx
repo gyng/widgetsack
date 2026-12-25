@@ -6,7 +6,8 @@ import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
 import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
-import { Action, Choice, Item } from './kit';
+import { Action, Item } from './kit';
+import ModeChoice from './ModeChoice';
 import { Wordmark } from './Wordmark';
 
 export type FrameMenu = {
@@ -140,41 +141,6 @@ export function StudioNav({
 	);
 }
 
-const MODES = [
-	{
-		value: 'free',
-		name: 'Free',
-		title: 'Put widgets anywhere',
-		picture: [
-			[0, 1, 5, 5],
-			[8, 4, 5, 5],
-			[2, 9, 5, 5]
-		]
-	},
-	{
-		value: 'grid',
-		name: 'Grid',
-		title: 'Widgets sit in cells, and span whole ones',
-		picture: [
-			[1, 1, 5, 5],
-			[8, 1, 5, 5],
-			[1, 8, 5, 5],
-			[8, 8, 5, 5]
-		]
-	},
-	{
-		value: 'flow',
-		name: 'Flow',
-		title: 'Widgets line up in columns and make room for each other',
-		picture: [
-			[1, 1, 5, 8],
-			[1, 11, 5, 2],
-			[8, 1, 5, 3],
-			[8, 6, 5, 7]
-		]
-	}
-] as const satisfies readonly { value: LayoutMode; [key: string]: unknown }[];
-
 export type StageControls = {
 	canUndo: boolean;
 	canRedo: boolean;
@@ -241,14 +207,7 @@ export function BottomBar({
 					>
 						{stage.selection ? 'Zoom to selection' : 'Zoom to widgets'}
 					</Action>
-					{stage.arrange && (
-						<Choice
-							label="Arrange widgets"
-							options={MODES}
-							value={stage.arrange.mode}
-							onChange={stage.arrange.set}
-						/>
-					)}
+					{stage.arrange && <ModeChoice mode={stage.arrange.mode} onChange={stage.arrange.set} />}
 					{stage.copyDebug && (
 						<Action tone="quiet" onClick={stage.copyDebug}>
 							Copy debug info

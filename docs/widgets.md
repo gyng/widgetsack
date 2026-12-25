@@ -799,13 +799,14 @@ Independent app-session volume and mute, plus default communications microphone 
 
 ![Service Health widget](img/widgets/servicehealth.png)
 
-HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden.
+HTTP/HTTPS endpoint status, latency, and certificate expiry. Checks pause while hidden, unless shared as a sensor.
 
 - **Default size:** 260×85
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `label` | text | "Service health" |  | Name of the service being monitored. |
+| `sensorName` | text |  |  | Shares the result as a sensor, for readings and the menu bar: "build" becomes widget.build. Use a–z and digits. Blank = not shared. |
 | `url` | text | "" |  | HTTP or HTTPS health endpoint. Tries HEAD, then GET if unsupported; reads headers only and reports redirects without following them. |
 | `interval` | number | 60 | min 15, max 3600 | Seconds between checks; requests time out after 10 seconds. |
 | `slowMs` | number | 1000 | min 1 | Mark responses at or above this latency as slow. |
@@ -842,6 +843,7 @@ Run a configured shell command (PowerShell, or zsh on macOS) and show its output
 | --- | --- | --- | --- | --- |
 | `label` | text | "CLI Command" |  | Header displayed above the output. |
 | `command` | text | "" |  | Command or script to run when you press Run. Executes with your user permissions. |
+| `sensorName` | text |  |  | Shares the result as a sensor, for readings and the menu bar: "build" becomes widget.build. Use a–z and digits. Blank = not shared. |
 
 ### Monitor Switch — `monitorswitch`
 
@@ -857,6 +859,7 @@ Switch monitor inputs and show the current source. Enable DDC/CI in the monitor 
 | `monitor` | select |  | (runtime list) — from `displayNames` | which monitor to control (blank = the primary monitor) |
 | `sources` | monitorSources |  |  | pick which inputs to show and rename them (blank = show all detected) — Each source can also carry a volume (0–100, e.g. 0x12=NS2@20) applied when switching to it — only while "volume target" is not off. |
 | `label` | text |  |  | title override (blank = the monitor’s name) |
+| `sensorName` | text |  |  | Shares the result as a sensor, for readings and the menu bar: "build" becomes widget.build. Use a–z and digits. Blank = not shared. |
 | `showCurrent` | toggle | true |  | highlight the currently-selected input |
 | `showStats` | toggle | false |  | show the current resolution + refresh rate |
 | `compact` | toggle | false |  | show a compact list instead of large touch buttons |

@@ -112,6 +112,13 @@ test('adds from the floating catalog, undoes, and reverts to how it was', async 
 	await toggleEdit(page);
 	const canvas = page.locator('.canvas');
 	await expect(page.locator('.overlay-powerbar')).toBeVisible();
+	const modes = page.getByRole('group', { name: 'Arrange widgets' });
+	const pressed = modes.locator('[aria-pressed="true"]');
+	const mode = (await pressed.textContent())!;
+	await modes.getByRole('button', { name: 'Flow' }).click();
+	await expect(pressed).toHaveText('Flow');
+	await modes.getByRole('button', { name: mode }).click();
+	await expect(pressed).toHaveText(mode);
 	await page.mouse.click(620, 860, { button: 'right' });
 	const menu = page.getByRole('menu', { name: 'Widget actions' });
 	await expect(menu).toBeVisible();

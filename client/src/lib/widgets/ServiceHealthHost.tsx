@@ -5,18 +5,23 @@ import {
 } from './plugins/service-health-commands';
 import ServiceHealth from './meters/ServiceHealth';
 import { servicePollDelay } from '../core/serviceHealth';
+import { serviceValues, sharedSlug } from '../core/sharedSensors';
+import { sharesSensors } from '../bridge/sharedSensors';
+import { useSharedSensor } from './useSharedSensor';
 export default function ServiceHealthHost({
 	url = '',
 	label = 'Service health',
 	interval = 60,
 	slowMs = 1000,
-	warnDays = 14
+	warnDays = 14,
+	sensorName
 }: {
 	url?: unknown;
 	label?: string;
 	interval?: number;
 	slowMs?: number;
 	warnDays?: number;
+	sensorName?: string;
 }) {
 	const [snapshot, setSnapshot] = useState<{ url: string; result: Snapshot } | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -27,12 +32,17 @@ export default function ServiceHealthHost({
 		setSnapshot(null);
 		setBusy(false);
 	}
+	const result = snapshot?.url === endpoint ? snapshot.result : null;
+	useSharedSensor(sensorName, serviceValues(result, slowMs, warnDays));
+	// Shared, it is also read where this page isn't seen: the menu bar, another monitor.
+	const shared = sharesSensors() && sharedSlug(sensorName) !== '';
 	useEffect(() => {
 		let alive = true;
 		let running = false;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const poll = async () => {
-			if (!alive || running || !endpoint || document.visibilityState === 'hidden') return;
+			if (!alive || running || !endpoint || (!shared && document.visibilityState === 'hidden'))
+				return;
 			running = true;
 			setBusy(true);
 			try {
@@ -55,6 +65,7 @@ export default function ServiceHealthHost({
 			}
 		};
 		const visible = () => {
+			if (shared) return;
 			clearTimeout(timer);
 			if (document.visibilityState !== 'hidden') void poll();
 		};
@@ -65,10 +76,10 @@ export default function ServiceHealthHost({
 			clearTimeout(timer);
 			document.removeEventListener('visibilitychange', visible);
 		};
-	}, [endpoint, interval]);
+	}, [endpoint, interval, shared]);
 	return (
 		<ServiceHealth
-			result={snapshot?.url === endpoint ? snapshot.result : null}
+			result={result}
 			url={endpoint}
 			label={label}
 			slowMs={slowMs}

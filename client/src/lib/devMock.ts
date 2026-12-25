@@ -201,6 +201,8 @@ export function installDevMock(opts: MockOptions = {}): void {
 						perUser: false
 					}
 				];
+			case COMMANDS.mainHasWork:
+				return false;
 			case COMMANDS.listThemes:
 			case COMMANDS.listSacks:
 			case COMMANDS.listPluginPackages:

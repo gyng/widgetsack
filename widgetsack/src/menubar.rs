@@ -410,6 +410,7 @@ fn apply(app: &AppHandle, config: Config) {
     redraw(app);
     awake_changed(app);
     let _ = app.emit_to("main", bridge::MENUBAR_SENSORS_EVENT, ());
+    crate::command::windows::ensure_main(app);
 }
 
 /// Keep awake, or what the menu bar shows of it, changed.
@@ -592,12 +593,17 @@ pub fn menubar_local_sensors(menubar: tauri::State<MenuBar>) -> Vec<String> {
     local_sensors(&menubar.lock().config)
 }
 
+/// Whether it shows something that only a window makes.
+pub fn needs_a_window(app: &AppHandle) -> bool {
+    !local_sensors(&app.state::<MenuBar>().lock().config).is_empty()
+}
+
 /// The main overlay's values for them (client: overlay/useMenuBarReadings.ts).
 #[tauri::command]
 pub fn menubar_readings(
     app: AppHandle,
     window: tauri::Window,
-    values: BTreeMap<String, Reading>,
+    values: BTreeMap<String, crate::app_sensors::Reading>,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err("only the main overlay sends readings".into());
@@ -605,20 +611,10 @@ pub fn menubar_readings(
     let samples: Vec<SensorSample> = values
         .into_iter()
         .filter(|(id, _)| made_in_a_window(id))
-        .map(|(id, value)| match value {
-            Reading::Number(value) => SensorSample::scalar(id, 0, value),
-            Reading::Text(value) => SensorSample::text(id, 0, value),
-        })
+        .map(|(id, value)| value.sample(id, 0))
         .collect();
     observe(&app, &samples);
     Ok(())
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-pub enum Reading {
-    Number(f64),
-    Text(String),
 }
 
 /// The icon was pressed. Returns false when the menu bar is switched off, so the caller can fall back

@@ -61,7 +61,9 @@ describe('MonitorSwitchHost (container wiring)', () => {
 		await waitFor(() => expect(listMonitorInputs).toHaveBeenCalledWith('\\\\.\\DISPLAY9'));
 		// no monitor matches that gdi → missing hint, no rows
 		await waitFor(() =>
-			expect(container.querySelector('[data-part="empty"]')?.textContent).toBe('monitor not found')
+			expect(container.querySelector('[data-part="empty"]')?.textContent).toContain(
+				'Monitor not found'
+			)
 		);
 		expect(container.querySelector('.ms-row')).toBeNull();
 	});
@@ -374,7 +376,7 @@ describe('MonitorSwitchHost (container wiring)', () => {
 	it('shows a loading state and no source buttons while the target lookup is pending', () => {
 		listMonitorInputs.mockReturnValue(new Promise(() => {}));
 		const { container } = render(<MonitorSwitchHost monitor={'\\\\.\\DISPLAY7'} />);
-		expect(container.querySelector('[data-part="empty"]')?.textContent).toBe('loading…');
+		expect(container.querySelector('[data-part="empty"]')?.textContent).toBe('Loading inputs…');
 		expect(container.querySelector('.ms-row')).toBeNull();
 		expect(setMonitorInput).not.toHaveBeenCalled();
 	});
@@ -522,7 +524,7 @@ it('does not reuse another target’s cached controls or discard its last succes
 	listMonitorInputs.mockResolvedValueOnce([]);
 	view.rerender(<MonitorSwitchHost monitor="DELD154-UID184579" />);
 	expect(view.getByRole('button', { name: 'HDMI 1' })).toBeDisabled();
-	await waitFor(() => expect(view.getByText('monitor not found')).toBeVisible());
+	await waitFor(() => expect(view.getByText(/^Monitor not found/)).toBeVisible());
 	expect(readMonitorInputSnapshot('DELD154-UID184579')?.friendly).toBe('Dell U2720Q');
 });
 

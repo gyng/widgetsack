@@ -417,6 +417,14 @@ export default function WidgetCatalog({
 					data-catalog-search={build ? undefined : ''}
 					placeholder="Search"
 					value={filter}
+					// Coming back to it, the next search replaces the last one.
+					onFocus={(e) => e.currentTarget.select()}
+					onMouseDown={(e) => {
+						if (document.activeElement === e.currentTarget) return;
+						// Else the click puts the caret somewhere, which ends the selection.
+						e.preventDefault();
+						e.currentTarget.focus();
+					}}
 					onChange={(e) => setFilter(e.currentTarget.value)}
 					aria-label={build ? 'Filter custom widgets and templates' : 'Filter the add palette'}
 				/>

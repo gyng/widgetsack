@@ -32,10 +32,10 @@ export const TRAY_WIDGETS = {
 };
 export type TrayWidgetType = keyof typeof TRAY_WIDGETS;
 
+/** Never an id that was used before: an item hidden in Settings stays hidden by its id. */
 export function addTrayWidget(widgets: TrayWidget[], type: TrayWidgetType): TrayWidget[] {
-	let n = widgets.length + 1;
-	while (widgets.some(({ id }) => id === `tray${n}`)) n++;
-	return [...widgets, { id: `tray${n}`, type, config: { ...TRAY_WIDGETS[type] } }];
+	const id = `tray-${crypto.randomUUID().slice(0, 8)}`;
+	return [...widgets, { id, type, config: { ...TRAY_WIDGETS[type] } }];
 }
 
 export type TrayRegistry = {

@@ -192,6 +192,17 @@ describe('templates', () => {
 			unregisterTemplates('Pack');
 		}
 	});
+	it('selects the last search on the way back to it, so that typing replaces it', () => {
+		show();
+		const search = screen.getByLabelText<HTMLInputElement>('Filter the add palette');
+		fireEvent.change(search, { target: { value: 'clock' } });
+		search.setSelectionRange(5, 5);
+		// The browser must not place the caret on the click that comes back; the next one may.
+		expect(fireEvent.mouseDown(search)).toBe(false);
+		expect(document.activeElement).toBe(search);
+		expect([search.selectionStart, search.selectionEnd]).toEqual([0, 5]);
+		expect(fireEvent.mouseDown(search)).toBe(true);
+	});
 	it('asks for a template’s options before adding it', () => {
 		const { onOp } = show();
 		click('Extras section');

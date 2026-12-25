@@ -1,5 +1,6 @@
 // The widgets that are only in the tray (Settings → Tray, or Menu bar on a Mac). They run here, out of
-// sight, exactly like those on the desktop. Only the main overlay has them: it is always there.
+// sight, exactly like those on the desktop. Only the main overlay has them: it
+// stays for them, hidden, when its monitor is empty.
 import { useEffect, useState } from 'react';
 import { getAppPrefs } from '../../appUpdate';
 import { onTrayWidgets } from '../../bridge/trayItems';

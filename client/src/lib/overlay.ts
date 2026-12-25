@@ -240,6 +240,8 @@ export async function setMainWindowVisible(visible: boolean): Promise<void> {
 			// it — otherwise 'bottom'/'wallpaper' don't stick on startup (the overlay sits on top until
 			// some other window gets activated). Tauri's always-on-bottom is a one-shot HWND_BOTTOM.
 			await applyOverlayLayer(readOverlayPrefs().overlayLayer);
+		} else if (await mainHasWork()) {
+			await win.hide();
 		} else {
 			// DESTROY, don't hide: a hidden WebView2 window keeps its full renderer process (~150 MB)
 			// resident — hiding reclaims nothing. Tearing the window down frees the renderer. This runs
@@ -262,6 +264,11 @@ export async function setMainWindowVisible(visible: boolean): Promise<void> {
 	}
 }
 
+/** Whether `main` is needed with an empty monitor: for the tray's widgets, or the Mac menu bar. */
+async function mainHasWork(): Promise<boolean> {
+	return invoke<boolean>(COMMANDS.mainHasWork).catch(() => false);
+}
+
 /** Whether the primary `main` window currently exists (any webview may ask). */
 export async function mainWindowExists(): Promise<boolean> {
 	try {
@@ -280,15 +287,16 @@ export async function recreateMain(): Promise<void> {
 	try {
 		const all = await getAllWebviewWindows();
 		if (all.some((w) => w.label === 'main')) return; // already present
+		const work = await mainHasWork();
 		let presence = await monitorKeyPresence();
-		if (presence === null) {
+		if (presence === null && !work) {
 			// Transient read failure. This may be the ONLY recreate attempt (studio-close calls once;
 			// keepalive won't fire while secondaries keep windows alive), so retry once before giving
 			// up — a genuinely broken layout still bails below, with watch_layout covering later edits.
 			await new Promise((r) => setTimeout(r, 2000));
 			presence = await monitorKeyPresence();
 		}
-		if (presence === null) {
+		if (presence === null && !work) {
 			logClient(
 				'warn',
 				'overlay',
@@ -298,7 +306,7 @@ export async function recreateMain(): Promise<void> {
 		}
 		// Primary still empty (or its own record is unreadable) — leave it gone. Damage to OTHER
 		// monitors' records doesn't block the primary.
-		if (!presence.populated.has('default')) return;
+		if (!work && !presence?.populated.has('default')) return;
 		const layer = readOverlayPrefs().overlayLayer;
 		// Same WebView2 args as every other window (shared user-data folder; see mcp.rs browser_args).
 		const options = await withBrowserArgs({

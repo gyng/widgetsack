@@ -92,8 +92,10 @@ pub async fn set_active_sensors(
 
 /// Discover dynamic identifiers without refreshing disk capacity, I/O, clocks, or GPU values.
 #[tauri::command(async)] // lists the mounted volumes, and one may not answer
-pub fn get_system_sensor_catalog() -> Vec<String> {
-    sensors::catalog()
+pub fn get_system_sensor_catalog(t: State<Telemetry>) -> Vec<String> {
+    let mut ids = sensors::catalog();
+    ids.extend(t.shared_ids());
+    ids
 }
 
 /// Enable/disable the timing instrumentation (the Diagnostics panel turns it on while open).

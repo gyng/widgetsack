@@ -33,23 +33,23 @@ it('adds a widget, sets it up, moves it and removes it', async () => {
 	await show();
 	await add('Button / Macro');
 	expect(saved()).toEqual([
-		{ id: 'tray1', type: 'button', config: { label: 'Button', tray: true } }
+		{ id: expect.any(String), type: 'button', config: { label: 'Button', tray: true } }
 	]);
 	expect(screen.getByText('Shows once it has an action.')).toBeVisible();
 	expect(screen.queryByText('Show in the tray menu')).toBeNull();
 	await add('Keep awake');
-	expect(saved()[1]).toMatchObject({ id: 'tray2', type: 'keepawake', config: { trayIcon: true } });
+	expect(saved()[1]).toMatchObject({ type: 'keepawake', config: { trayIcon: true } });
 	fireEvent.input(screen.getByLabelText('label'), { target: { value: 'Coffee' } });
 	await settle();
 	expect(saved()[1].config.label).toBe('Coffee');
 	expect(saved()[0].config.label).toBe('Button');
 	await click('Move item up');
-	expect(saved().map(({ id }) => id)).toEqual(['tray2', 'tray1']);
+	expect(saved().map(({ type }) => type)).toEqual(['keepawake', 'button']);
 	// One switch for the whole computer is enough.
 	fireEvent.click(screen.getByRole('combobox', { name: 'Add to the tray' }));
 	expect(screen.queryByText('Keep awake', { selector: '.np-select-opt-label' })).toBeNull();
 	await click('Remove item');
-	expect(saved().map(({ id }) => id)).toEqual(['tray1']);
+	expect(saved().map(({ type }) => type)).toEqual(['button']);
 });
 
 it('says when a change could not be saved, until one is', async () => {

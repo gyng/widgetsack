@@ -13,6 +13,7 @@ import {
 	type MonitorInputs
 } from '../ddc/monitors';
 import { setAudioVolume } from '../audio/volume';
+import { useSharedSensor } from './useSharedSensor';
 import {
 	formatStats,
 	monitorInputRows,
@@ -31,6 +32,7 @@ type Props = {
 	showStats?: boolean;
 	compact?: boolean; // compact list instead of large touch buttons
 	color?: string;
+	sensorName?: string; // shares the current input's name as a sensor
 };
 
 // DDC reads are slow and the active input rarely changes from outside the app, so poll on a relaxed
@@ -46,7 +48,8 @@ export default function MonitorSwitchHost({
 	showCurrent = true,
 	showStats = false,
 	compact = false,
-	color
+	color,
+	sensorName
 }: Props) {
 	const target = monitor?.trim() ?? '';
 	const cached = useMemo(() => readMonitorInputSnapshot(target), [target]);
@@ -165,6 +168,11 @@ export default function MonitorSwitchHost({
 			selected ? monitorInputRows({ discovered: selected.supported, spec: sources, current }) : [],
 		[selected, sources, current]
 	);
+	const input = selected?.current_input ?? null;
+	const inputRow = monitorInputRows({ discovered: [], spec: sources, current: input }).find(
+		(row) => row.active
+	);
+	useSharedSensor(sensorName, { '': inputRow?.label ?? '' });
 	// The pick callback reads the rows through a ref so a paired volume is looked up at click time
 	// without making `pick` depend on (and re-create for) every rows change.
 	const rowsRef = useRef(rows);

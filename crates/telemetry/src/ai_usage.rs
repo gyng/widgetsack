@@ -1,4 +1,5 @@
-//! How much of a Claude or Codex plan is used, as `ai.<source>.session` and `ai.<source>.week` (percent).
+//! How much of a Claude or Codex plan is used, as `ai.<source>.session` and `ai.<source>.week` (percent),
+//! and `ai.<source>.status`: "ok", or why they can't be read.
 //! The app does the reading, which involves the CLIs' own sign-ins (command/ai_usage.rs); this decides
 //! when, and what it is called. Nothing is read until something shows one of these ids by name: the
 //! studio's `*` does not count, or opening Studio would use an account nobody asked about.
@@ -20,6 +21,10 @@ const PERIODS: [&str; 2] = ["session", "week"];
 const MINUTE: Duration = Duration::from_secs(60);
 /// In minutes, the same as the AI Usage widget's default. The providers limit how often they may be asked.
 const READ_EVERY: u32 = 15;
+/// After a failure: at login the network may not be up yet. The reader itself waits as long as a provider asks.
+const RETRY_AFTER: u32 = 5;
+/// How long the last values stand while reading fails. Longer than the 15 minutes a provider may ask us to wait.
+const STALE_AFTER: u32 = 35;
 
 fn asked(active: &DemandMap, source: &str) -> bool {
     let prefix = format!("ai.{source}.");
@@ -89,34 +94,65 @@ where
     F: Fn(&'static str) -> R,
     R: Future<Output = Result<Value, String>>,
 {
+    let mut last: Option<Value> = None;
+    let mut read_at = tokio::time::Instant::now();
+    let mut permission_changed = false;
+    let mut changes = t.ai_usage_changed.subscribe();
+    let mut said = String::new();
+    let mut shown: Vec<String> = Vec::new();
     loop {
         t.demand
             .until(|demand| demand.read(|map, _| asked(map, source)).then_some(()))
             .await;
-        // Registered before reading, so a change meanwhile is not missed.
-        let changed = t.ai_usage_changed.notified();
-        tokio::pin!(changed);
-        changed.as_mut().enable();
-        let usage = read(source).await;
-        if let Err(err) = &usage {
-            log::info("ai-usage", "no usage for the sensors")
-                .field("provider", source)
-                .field("error", err)
-                .emit();
-        }
-        let wait = async {
-            for _ in 0..READ_EVERY {
-                if let Ok(usage) = &usage {
-                    let batch = samples(source, usage, now_ms());
-                    t.ai_usage.remember(&batch);
-                    t.emit(&batch);
+        // Also one from while nothing was shown. Seen before reading, so a change meanwhile is not missed.
+        permission_changed |= changes.has_changed().unwrap_or(false);
+        changes.mark_unchanged();
+        let rounds = match read(source).await {
+            Ok(usage) => {
+                last = Some(usage);
+                read_at = tokio::time::Instant::now();
+                said = "ok".into();
+                READ_EVERY
+            }
+            Err(err) => {
+                // It can be the network, or a provider that wants us to wait.
+                if permission_changed || read_at.elapsed() >= MINUTE * STALE_AFTER {
+                    last = None;
                 }
+                if said != err {
+                    log::info("ai-usage", "no usage for the sensors")
+                        .field("provider", source)
+                        .field("error", &err)
+                        .emit();
+                    said = err;
+                }
+                RETRY_AFTER
+            }
+        };
+        permission_changed = false;
+        let wait = async {
+            for _ in 0..rounds {
+                let now = now_ms();
+                let mut batch = last
+                    .as_ref()
+                    .map_or_else(Vec::new, |usage| samples(source, usage, now));
+                // Why there are no values, for whoever wonders.
+                let status = format!("ai.{source}.status");
+                batch.push(SensorSample::text(status, now, said.as_str()));
+                let ids: Vec<_> = batch.iter().map(|s| s.sensor.clone()).collect();
+                for gone in shown.iter().filter(|id| !ids.contains(id)) {
+                    batch.push(SensorSample::text(gone, now, ""));
+                }
+                shown = ids;
+                t.ai_usage.remember(&batch);
+                t.emit(&batch);
                 tokio::time::sleep(MINUTE).await;
             }
         };
         tokio::select! {
             () = wait => {}
-            () = changed => {}
+            // Turned on or off: a failure now is the answer, not an accident.
+            _ = changes.changed() => permission_changed = true,
         }
     }
 }
@@ -184,7 +220,7 @@ mod tests {
         t.set_demand("main", ["ai.claude.week".to_string()].into(), || true);
         let first = told.recv().await.unwrap();
         tokio::time::sleep(Duration::from_secs(1)).await;
-        t.ai_usage_changed.notify_waiters();
+        t.ai_usage_changed.send_replace(());
         assert_eq!(told.recv().await.unwrap() - first, Duration::from_secs(1));
         worker.abort();
     }
@@ -204,8 +240,38 @@ mod tests {
         }));
         let ids = || ["ai.codex.session".to_string()].into();
         assert!(t.set_demand("main", ids(), || true).is_empty());
-        assert_eq!(told.recv().await, Some(1));
+        assert_eq!(told.recv().await, Some(2)); // with the status
         assert_eq!(t.set_demand("menubar-text", ids(), || true).len(), 1);
+        worker.abort();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_last_values_outlive_a_pause_but_not_an_outage() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+        let emit = Box::new(move |batch: &[SensorSample], _: crate::Audience| {
+            let week = batch.iter().find(|s| s.sensor == "ai.codex.week").unwrap();
+            let _ = tell.send(serde_json::to_value(week).unwrap()["value"]["value"].clone());
+            Ok(())
+        });
+        let t = Telemetry::new(Err("none".into()), emit);
+        let reads = AtomicUsize::new(0);
+        let worker = tokio::spawn(run(t.clone(), "codex", move |_| {
+            let first = reads.fetch_add(1, Ordering::Relaxed) == 0;
+            async move {
+                let usage =
+                    json!({ "metrics": [{ "kind": "quota", "period": "week", "used": 5 }] });
+                first.then_some(usage).ok_or_else(|| "offline".to_string())
+            }
+        }));
+        let started = tokio::time::Instant::now();
+        t.set_demand("main", ["ai.codex.week".to_string()].into(), || true);
+        let mut values = Vec::new();
+        while values.last() != Some(&json!("")) && values.len() < 100 {
+            values.push(told.recv().await.unwrap());
+        }
+        assert_eq!(values.len(), (STALE_AFTER + 1) as usize);
+        assert_eq!(started.elapsed(), MINUTE * STALE_AFTER);
         worker.abort();
     }
 }

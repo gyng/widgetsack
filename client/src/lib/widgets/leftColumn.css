@@ -105,6 +105,10 @@
 .st-item:has(> .st-thumb) {
 	padding-right: 56px;
 }
+/* A long name takes a second line: cut off, two of one kind look the same. */
+.st-item:has(> .st-thumb) .st-item-name {
+	white-space: normal;
+}
 .st-thumb {
 	position: absolute;
 	top: 50%;

@@ -67,7 +67,7 @@ struct State {
 pub struct TrayItems(Mutex<State>);
 
 /// PURE SEAM: only desktop overlays have widgets that act for the user outside their window.
-fn may_add(window: &str) -> bool {
+pub fn may_add(window: &str) -> bool {
     window == "main" || window.starts_with("overlay-")
 }
 
@@ -169,6 +169,7 @@ pub fn set_tray_widgets(
     }
     check(&widgets)?;
     update::with_prefs_lock(|| update::modify_prefs(&app, |prefs| prefs.tray_widgets = widgets))?;
+    crate::command::windows::ensure_main(&app);
     app.emit_to("main", bridge::TRAY_WIDGETS_EVENT, ())
         .map_err(|e| e.to_string())
 }
