@@ -366,6 +366,16 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.weatherConnect:
 			case COMMANDS.weatherDisconnect:
 				return undefined;
+			case COMMANDS.weatherFindPlaces:
+				return [
+					{ name: 'Berlin', area: 'State of Berlin, Germany', latitude: 52.52, longitude: 13.41 },
+					{
+						name: 'Berlin',
+						area: 'New Hampshire, United States',
+						latitude: 44.47,
+						longitude: -71.19
+					}
+				];
 			case COMMANDS.weatherConfigStatus:
 				return { configured: false, latitude: 0, longitude: 0, unit: 'celsius', pollSeconds: 900 };
 

@@ -185,6 +185,41 @@ fn unit_letter(unit: &str) -> &'static str {
     }
 }
 
+/// A place the user can pick instead of typing coordinates.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Place {
+    pub name: String,
+    /// Region and country, to tell places of one name apart.
+    pub area: String,
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
+fn places_url(query: &str) -> Result<reqwest::Url, String> {
+    reqwest::Url::parse_with_params(
+        "https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json",
+        [("name", query)],
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// The usable places in a geocoding answer. No match has no `results` at all.
+fn places_from(body: &Value) -> Vec<Place> {
+    let results = body["results"].as_array().map_or(&[][..], Vec::as_slice);
+    results
+        .iter()
+        .filter_map(|r| {
+            let parts = [r["admin1"].as_str(), r["country"].as_str()];
+            Some(Place {
+                name: r["name"].as_str()?.to_string(),
+                area: parts.into_iter().flatten().collect::<Vec<_>>().join(", "),
+                latitude: r["latitude"].as_f64()?,
+                longitude: r["longitude"].as_f64()?,
+            })
+        })
+        .collect()
+}
+
 // ---- connection / poll task ----
 
 fn http_client() -> Result<reqwest::Client, String> {
@@ -287,6 +322,18 @@ pub async fn status(t: &Telemetry) -> Result<WeatherStatus, String> {
         unit: cfg.unit,
         poll_seconds: cfg.poll_interval_secs,
     })
+}
+
+/// Places called `query`, looked up only when the user asks.
+pub async fn find_places(query: &str) -> Result<Vec<Place>, String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    match fetch_forecast(&http_client()?, places_url(query)?.as_str()).await {
+        Ok(body) => Ok(places_from(&body)),
+        Err(FetchError::Refused(e) | FetchError::Unreached(e)) => Err(e),
+    }
 }
 
 /// Start the poll task if not already running, or replace it with `restart`.
@@ -410,6 +457,24 @@ mod tests {
             !s.iter()
                 .any(|sample| sample.sensor.starts_with("weather.day.7."))
         );
+    }
+
+    #[test]
+    fn places_are_looked_up_by_name_and_told_apart_by_area() {
+        let url = places_url("São Paulo & more").unwrap();
+        assert!(url.as_str().contains("name=S%C3%A3o+Paulo+%26+more"));
+
+        let body = json!({ "results": [
+            { "name": "Berlin", "admin1": "New Hampshire", "country": "United States",
+              "latitude": 44.5, "longitude": -71.2 },
+            { "name": "Singapore", "country": "Singapore", "latitude": 1.3, "longitude": 103.9 },
+            { "name": "Nowhere" }
+        ] });
+        let found = places_from(&body);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].area, "New Hampshire, United States");
+        assert_eq!(found[1].area, "Singapore");
+        assert_eq!(places_from(&json!({ "generationtime_ms": 0.2 })), []);
     }
 
     #[test]

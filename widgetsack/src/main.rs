@@ -532,6 +532,7 @@ async fn main() -> Result<(), ()> {
             telemetry::stocks_disconnect,
             telemetry::save_weather_config,
             telemetry::weather_config_status,
+            telemetry::weather_find_places,
             telemetry::weather_connect,
             telemetry::weather_disconnect,
             telemetry::save_rss_config,

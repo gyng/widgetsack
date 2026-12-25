@@ -2,16 +2,18 @@
 // the form state, drives the Tauri commands via weather-commands.ts. Open-Meteo is keyless, so this is
 // just a location + units + refresh form. The live badge reads the `weather.status` telemetry sample
 // through the hub, the same path meters use.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
 import {
+	findPlaces,
+	type Place,
 	weatherConfigStatus,
 	saveWeatherConfig,
 	weatherConnect,
 	weatherReconnect
 } from './weather-commands';
-import { Actions, Field, Input, Note } from '../../studio/kit';
+import { Action, Actions, Field, Input, Item, Note } from '../../studio/kit';
 import Select from '../Select';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
 import { useSettingsOperations } from './useSettingsOperations';
@@ -30,6 +32,10 @@ export default function WeatherSettings() {
 	const [lon, setLon] = useState('');
 	const [unit, setUnit] = useState('celsius');
 	const [poll, setPoll] = useState(15); // minutes (the backend stores seconds)
+	const [query, setQuery] = useState('');
+	const [places, setPlaces] = useState<Place[] | null>(null);
+	const [finding, setFinding] = useState(false);
+	const [findError, setFindError] = useState('');
 	const { saving, saved, error: saveError, invalidate, capture, save } = useSettingsOperations();
 
 	useEffect(() => {
@@ -71,12 +77,61 @@ export default function WeatherSettings() {
 			await weatherReconnect();
 		});
 	};
+
+	const find = async (event: FormEvent) => {
+		event.preventDefault();
+		if (!query.trim() || finding) return;
+		setFinding(true);
+		setFindError('');
+		setPlaces(null);
+		try {
+			setPlaces(await findPlaces(query));
+		} catch (error) {
+			setFindError(String(error));
+		} finally {
+			setFinding(false);
+		}
+	};
+	const pick = (place: Place) => {
+		setQuery(`${place.name}, ${place.area}`);
+		setLat(String(place.latitude));
+		setLon(String(place.longitude));
+		setPlaces(null);
+		dirtied();
+	};
+
 	return (
 		<>
 			<ConnectionStatus raw={statusText} />
-			{/* Plain text, not a link: an <a href> would navigate the studio webview itself (the navguard
-			    blocks it) and the backend open_url only opens project URLs. */}
-			<Note>Uses open-meteo.com, which needs no key. Look up your coordinates there.</Note>
+			<form onSubmit={find}>
+				<Field label="Place">
+					<span className="st-with-action">
+						<Input
+							aria-label="Place"
+							placeholder="City or postcode"
+							value={query}
+							onChange={(e) => setQuery(e.currentTarget.value)}
+						/>
+						<Action
+							type="submit"
+							aria-label={finding ? 'Finding…' : 'Find'}
+							disabled={!query.trim() || finding}
+						>
+							{finding ? 'Finding…' : 'Find'}
+						</Action>
+					</span>
+				</Field>
+			</form>
+			{places?.map((place) => (
+				<Item
+					key={`${place.latitude},${place.longitude}`}
+					name={place.name}
+					meta={place.area}
+					onClick={() => pick(place)}
+				/>
+			))}
+			{places?.length === 0 && <Note>No place found. Try another spelling.</Note>}
+			{findError && <Note tone="error">Could not look it up: {findError}</Note>}
 			<Field label="Latitude">
 				<Input
 					inputMode="decimal"

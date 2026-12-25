@@ -201,6 +201,7 @@ export const COMMANDS = {
 	// weather source (weather.rs)
 	saveWeatherConfig: 'save_weather_config',
 	weatherConfigStatus: 'weather_config_status',
+	weatherFindPlaces: 'weather_find_places',
 	weatherConnect: 'weather_connect',
 	weatherDisconnect: 'weather_disconnect',
 	// RSS source (rss.rs)

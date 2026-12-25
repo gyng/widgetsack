@@ -16,6 +16,13 @@ export type WeatherConfigInput = {
 export const weatherConfigStatus = (): Promise<WeatherStatus> =>
 	invoke<WeatherStatus>(COMMANDS.weatherConfigStatus);
 
+/** Mirrors `Place` in weather.rs. */
+export type Place = { name: string; area: string; latitude: number; longitude: number };
+
+/** Places with this name. */
+export const findPlaces = (query: string): Promise<Place[]> =>
+	invoke<Place[]>(COMMANDS.weatherFindPlaces, { query });
+
 /** Persist `plugins/weather.json`. */
 export const saveWeatherConfig = (cfg: WeatherConfigInput): Promise<void> =>
 	invoke(COMMANDS.saveWeatherConfig, { ...cfg });

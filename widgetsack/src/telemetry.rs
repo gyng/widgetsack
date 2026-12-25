@@ -326,6 +326,15 @@ pub async fn weather_config_status(t: State<'_, Telemetry>) -> Result<weather::W
 }
 
 #[tauri::command]
+pub async fn weather_find_places(
+    window: WebviewWindow,
+    query: String,
+) -> Result<Vec<weather::Place>> {
+    studio_only(&window, "weather_find_places")?;
+    weather::find_places(&query).await
+}
+
+#[tauri::command]
 pub async fn weather_connect(
     window: WebviewWindow,
     t: State<'_, Telemetry>,

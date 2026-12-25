@@ -5,6 +5,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react';
 // can assert call args + ordering (Save must save → restart). Open-Meteo is keyless, so
 // there's no secret field — the form is just location + units + refresh.
 vi.mock('./weather-commands', () => ({
+	findPlaces: vi.fn(),
 	weatherConfigStatus: vi.fn(() =>
 		Promise.resolve({
 			configured: true,
@@ -21,6 +22,7 @@ vi.mock('./weather-commands', () => ({
 
 import WeatherSettings from './WeatherSettings';
 import {
+	findPlaces,
 	saveWeatherConfig,
 	weatherConfigStatus,
 	weatherConnect,
@@ -42,13 +44,6 @@ beforeEach(() => {
 });
 
 describe('WeatherSettings', () => {
-	it('names the Open-Meteo site without a link that would navigate the studio window', async () => {
-		const { container, getByText } = renderPanel();
-		await waitFor(() => expect(weatherConnect).toHaveBeenCalled());
-		expect(getByText(/open-meteo\.com/)).toBeTruthy();
-		expect(container.querySelector('a[href]')).toBeNull();
-	});
-
 	it('prefills the form from weather_config_status and starts the live feed', async () => {
 		const { container, getByLabelText } = renderPanel();
 		const lat = container.querySelector('input[placeholder="51.5072"]') as HTMLInputElement;
@@ -78,6 +73,38 @@ describe('WeatherSettings', () => {
 		expect(lat.value).toBe('');
 		const poll = container.querySelector('input[type="number"]') as HTMLInputElement;
 		await waitFor(() => expect(poll.value).toBe('15'));
+	});
+
+	it('fills in the coordinates of a place found by name', async () => {
+		const { getByRole, getByLabelText, findByRole, findByText, queryByText } = renderPanel();
+		await waitFor(() => expect(getByLabelText('Latitude')).toHaveValue('51.5072'));
+		const place = getByRole('textbox', { name: 'Place' });
+		const find = async (query: string) => {
+			fireEvent.change(place, { target: { value: query } });
+			await act(async () => fireEvent.submit(place.closest('form')!));
+		};
+		await find('  ');
+		expect(findPlaces).not.toHaveBeenCalled();
+
+		vi.mocked(findPlaces).mockRejectedValueOnce('offline');
+		await find('Berlin');
+		expect(await findByText(/offline/)).toBeTruthy();
+		vi.mocked(findPlaces).mockResolvedValueOnce([]);
+		await find('Berlni');
+		expect(await findByText(/No place found/)).toBeTruthy();
+		expect(queryByText(/offline/)).toBeNull();
+
+		let answer!: (places: Awaited<ReturnType<typeof findPlaces>>) => void;
+		vi.mocked(findPlaces).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		await find('Berlin');
+		expect(getByRole('button', { name: 'Finding…' })).toBeDisabled();
+		await act(async () =>
+			answer([{ name: 'Berlin', area: 'Germany', latitude: 52.52, longitude: 13.41 }])
+		);
+		fireEvent.click(await findByRole('button', { name: /Berlin/ }));
+		expect(place).toHaveValue('Berlin, Germany');
+		expect(getByLabelText('Latitude')).toHaveValue('52.52');
+		expect(getByLabelText('Longitude')).toHaveValue('13.41');
 	});
 
 	it('flags an out-of-range latitude and disables Save', async () => {
