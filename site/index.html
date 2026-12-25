@@ -3,11 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Widgetsack: live widgets for your desktop</title>
-<meta name="description" content="Free, open-source desktop widgets for Windows: system readings, clocks, music, weather and your home.">
-<meta property="og:title" content="Widgetsack: live widgets for your desktop">
-<meta property="og:description" content="System readings, clocks, music, weather and your home. Free and open source.">
+<title>Widgetsack: free desktop widgets for Windows and Mac</title>
+<meta name="description" content="Free, open-source desktop widgets for Windows and Mac: clocks, CPU and GPU readings, music, weather and your smart home. Drag them into place and pick a theme.">
+<link rel="canonical" href="https://gyng.github.io/widgetsack/">
+<meta name="theme-color" content="#0b141a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Widgetsack">
+<meta property="og:url" content="https://gyng.github.io/widgetsack/">
+<meta property="og:title" content="Widgetsack: free desktop widgets for Windows and Mac">
+<meta property="og:description" content="Clocks, CPU and GPU readings, music, weather and your smart home, live on your desktop. Free and open source.">
 <meta property="og:image" content="https://gyng.github.io/widgetsack/preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A desktop with a clock, system readings, music and weather widgets">
+<meta name="twitter:card" content="summary_large_image">
+<!-- stamp.mjs adds the version and date. -->
+<script type="application/ld+json">
+{
+	"@context": "https://schema.org",
+	"@type": "SoftwareApplication",
+	"name": "Widgetsack",
+	"description": "Free, open-source desktop widgets for Windows and Mac: clocks, CPU and GPU readings, music, weather and your smart home. Drag them into place and pick a theme.",
+	"url": "https://gyng.github.io/widgetsack/",
+	"image": "https://gyng.github.io/widgetsack/preview.jpg",
+	"applicationCategory": "DesktopEnhancementApplication",
+	"operatingSystem": "Windows 10, Windows 11, macOS 14.6 or later",
+	"downloadUrl": "https://github.com/gyng/widgetsack/releases/latest",
+	"sameAs": "https://github.com/gyng/widgetsack",
+	"license": "https://github.com/gyng/widgetsack#license",
+	"offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
 <link rel="icon" href="icon.png">
 <link rel="preload" href="GeistPixel-Square.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="page.css">
@@ -18,12 +44,13 @@
 <main>
 	<p class="name">widgetsack</p>
 	<h1>Live widgets on your desktop.</h1>
-	<p class="about">See your PC’s readings, the time, your music, the weather and your smart home at a glance. Drag them where you like and pick a look.</p>
+	<p class="about">Free desktop widgets for Windows and Mac: your computer’s readings, the time, your music, the weather and your smart home at a glance. Drag them where you like and pick a look.</p>
 	<p class="actions">
 		<a class="get" id="download" href="https://github.com/gyng/widgetsack/releases/latest">Download for Windows</a>
+		<a id="download-mac" href="https://github.com/gyng/widgetsack/releases/latest">Mac preview</a>
 		<a href="https://github.com/gyng/widgetsack">View on GitHub</a>
 	</p>
-	<p class="small">Free and open source. Windows 10 and 11.</p>
+	<p class="small">Free and open source. Windows 10 and 11, or a Mac with Apple silicon (<a href="https://github.com/gyng/widgetsack/blob/main/docs/getting-started.md#on-a-mac">how to open it</a>).</p>
 	<!-- stamp.mjs fills in the version and date when a release is published. -->
 	<p class="small"><span id="release">Latest release</span> · <a id="changes" href="https://github.com/gyng/widgetsack/blob/main/CHANGELOG.md">What’s new</a></p>
 </main>
