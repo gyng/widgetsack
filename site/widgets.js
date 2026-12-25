@@ -13,18 +13,56 @@ const cpu = reading(28, 14), gpu = reading(42, 12), ram = reading(54, 1.2);
 const all = [cpu, gpu, ram];
 
 const percent = (r) => `${Math.round(r.now)}%`;
-const row = (name, r) =>
-	`<div class="row"><span>${name}</span><b>${percent(r)}</b><i class="bar"><i style="width:${percent(r)}"></i></i></div>`;
+const rows = [['CPU', cpu], ['GPU', gpu], ['Memory', ram]];
+$('system').innerHTML = rows
+	.map(([name]) => `<div class="row"><span>${name}</span><b></b><i class="bar"><i></i></i></div>`)
+	.join('');
+// Text that is glitching: where its letters are, and how to put the text back.
+const glitching = new Map();
+/** Glitch the words, bars and pictures in an element, as the app's title does. */
+function glitch(element) {
+	if (still || glitching.has(element)) return;
+	const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+	const texts = [];
+	while (walker.nextNode()) if (walker.currentNode.data.trim()) texts.push(walker.currentNode);
+	const undo = texts.map((text) => {
+		const letters = [...text.data].map((letter) => {
+			const l = document.createElement('x-l');
+			l.textContent = l.dataset.l = letter;
+			l.style.setProperty('--start', `${Math.round(Math.random() * 380)}ms`);
+			l.style.setProperty('--speed', `${Math.round(420 + Math.random() * 360)}ms`);
+			return l;
+		});
+		text.replaceWith(...letters);
+		return () => {
+			letters[0].before(text);
+			for (const l of letters) l.remove();
+		};
+	});
+	element.classList.add('glitch');
+	glitching.set(element, undo);
+	setTimeout(() => {
+		for (const back of undo) back();
+		element.classList.remove('glitch');
+		glitching.delete(element);
+	}, 1200);
+}
+
 const LENGTH = 228;
 const opened = Date.now() - 72_000;
 function show() {
+	if (glitching.size) return; // it would replace the letters that are settling
 	const now = new Date();
 	$('time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 	$('date').textContent = now.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' });
 	const at = Math.floor((now - opened) / 1000) % LENGTH;
 	$('at').textContent = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`;
 	$('song').style.width = `${(at / LENGTH) * 100}%`;
-	$('system').innerHTML = row('CPU', cpu) + row('GPU', gpu) + row('Memory', ram);
+	for (const [i, row] of [...$('system').children].entries()) {
+		const value = percent(rows[i][1]);
+		row.querySelector('b').textContent = value;
+		row.querySelector('.bar i').style.width = value;
+	}
 }
 show();
 setInterval(() => {
@@ -34,11 +72,23 @@ setInterval(() => {
 }, 1000);
 
 // The looks swap by themselves until someone picks one.
+const side = document.querySelector('.side');
 const looks = [...document.querySelectorAll('[data-look]:is(button)')];
 const wear = (look) => {
+	if (look === document.body.dataset.look) return;
 	document.body.dataset.look = look;
 	for (const button of looks) button.setAttribute('aria-pressed', button.dataset.look === look);
+	slide();
+	glitch(side);
 };
+/** Move the highlight to the look being worn. */
+const slide = () => {
+	const [bar, on] = [document.querySelector('.looks'), document.querySelector('.looks [aria-pressed=true]')];
+	const places = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+	for (const [name, px] of Object.entries(places)) bar.style.setProperty(`--${name}`, `${px}px`);
+	bar.classList.add('slides');
+};
+addEventListener('resize', slide);
 for (const button of looks)
 	button.addEventListener('click', () => {
 		clearInterval(timer);
@@ -50,23 +100,67 @@ const timer = setInterval(() => {
 	wear(looks[(now + 1) % looks.length].dataset.look);
 }, 6000);
 
-// Drag a widget with a mouse or pen; a finger scrolls the page.
+const title = document.querySelector('h1');
+title.addEventListener('pointerenter', () => glitch(title));
+document.fonts.ready.then(() => {
+	slide();
+	[title, side].forEach(glitch);
+});
+
+// The sky and the widgets shift a little with the mouse, which gives them depth.
+if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+	const [now, to] = [[0, 0], [0, 0]];
+	let frame = 0;
+	const follow = () => {
+		for (const i of [0, 1]) now[i] += (to[i] - now[i]) * 0.07;
+		const there = Math.hypot(to[0] - now[0], to[1] - now[1]) < 0.002;
+		document.body.style.setProperty('--mx', now[0].toFixed(4));
+		document.body.style.setProperty('--my', now[1].toFixed(4));
+		frame = there ? 0 : requestAnimationFrame(follow);
+	};
+	addEventListener('pointermove', (e) => {
+		to[0] = (e.clientX / innerWidth) * 2 - 1;
+		to[1] = (e.clientY / innerHeight) * 2 - 1;
+		frame ||= requestAnimationFrame(follow);
+	});
+}
+
+// Drag a widget with a mouse or pen; a finger scrolls the page. It leans as it moves, and flies on when let go.
 for (const widget of document.querySelectorAll('.w')) {
 	let [x, y] = [0, 0];
 	widget.addEventListener('dragstart', (e) => e.preventDefault());
 	widget.addEventListener('pointerdown', (e) => {
 		if (e.pointerType === 'touch' || e.button !== 0) return;
 		const [fromX, fromY] = [e.clientX - x, e.clientY - y];
+		const home = widget.getBoundingClientRect();
+		const [homeX, homeY] = [home.left - x, home.top - y];
+		let [vx, vy, lastX, lastY, frame] = [0, 0, x, y, 0];
+		const put = () => (widget.style.translate = `${x}px ${y}px`);
+		const lean = () => {
+			vx += (x - lastX - vx) * 0.25;
+			vy += (y - lastY - vy) * 0.25;
+			[lastX, lastY] = [x, y];
+			if (!still) widget.style.rotate = `${Math.max(-9, Math.min(9, vx * 0.45))}deg`;
+			frame = requestAnimationFrame(lean);
+		};
 		widget.setPointerCapture(e.pointerId);
 		widget.classList.add('held');
 		const move = (to) => {
 			[x, y] = [to.clientX - fromX, to.clientY - fromY];
-			widget.style.translate = `${x}px ${y}px`;
+			put();
 		};
 		widget.addEventListener('pointermove', move);
 		widget.addEventListener('lostpointercapture', () => {
 			widget.removeEventListener('pointermove', move);
+			cancelAnimationFrame(frame);
 			widget.classList.remove('held');
+			widget.style.rotate = '';
+			if (!still) [x, y] = [x + vx * 7, y + vy * 7];
+			// Not off the page.
+			x = Math.max(16 - homeX, Math.min(innerWidth - home.width - 16 - homeX, x));
+			y = Math.max(16 - homeY, Math.min(innerHeight - home.height - 16 - homeY, y));
+			put();
 		}, { once: true });
+		lean();
 	});
 }
