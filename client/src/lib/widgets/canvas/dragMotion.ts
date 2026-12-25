@@ -1,5 +1,6 @@
 // Puts core/dragPhysics on screen. It only sets `rotate`, `scale` and `translate`, which no widget uses,
 // so it never changes where things are: hit testing and the layout read the real positions.
+import type { Rect } from '../../core/layout';
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { atRest, leanAt, SPRING, stepLean, type Lean } from '../../core/dragPhysics';
 
@@ -76,7 +77,10 @@ export function useSlide(world: RefObject<HTMLElement | null>, zoom: number) {
 			if (!moves.size || calm()) return;
 			for (const [id, move] of moves) {
 				const el =
-					now.get(id) ?? world.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+					now.get(id) ??
+					world.current?.querySelector<HTMLElement>(
+						`[data-id="${CSS.escape(id)}"], [data-w="${CSS.escape(id)}"]`
+					);
 				if (!el) continue;
 				now.set(id, el);
 				el.style.transition = 'translate 180ms ease-out';
@@ -118,5 +122,23 @@ export function useSlide(world: RefObject<HTMLElement | null>, zoom: number) {
 		}
 	});
 
-	return { part, slide };
+	/** A resize that goes from one size to the next: it stretches there. */
+	const stretch = useCallback(
+		(id: string, was: Rect, now: Rect) => {
+			const name = CSS.escape(id);
+			const el = world.current?.querySelector<HTMLElement>(
+				`[data-id="${name}"], [data-w="${name}"]`
+			);
+			if (!el || calm()) return;
+			const at = ({ x, y, w, h }: Rect) => ({
+				translate: `${x - now.x}px ${y - now.y}px`,
+				width: `${w}px`,
+				height: `${h}px`
+			});
+			el.animate([at(was), at(now)], { duration: 160, easing: 'ease-out' });
+		},
+		[world]
+	);
+
+	return { part, slide, stretch };
 }

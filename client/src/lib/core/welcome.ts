@@ -17,6 +17,12 @@ const dashboard = (name: string) => (): MonitorLayout => ({
 	floating: stackWidgets(DASHBOARD_SACKS[`Built-in: ${name}`].library!.defs)
 });
 
+/** A new layout starts in grid mode; the stage fits the set into its cells. */
+export const makeSet = (set: WelcomeSet, mac: boolean): MonitorLayout => ({
+	...set.make(mac),
+	mode: 'grid'
+});
+
 export const WELCOME_SETS: readonly WelcomeSet[] = [
 	{
 		id: 'starter',

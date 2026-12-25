@@ -3,6 +3,7 @@ import { displaySensorValue } from '../../core/sensorList';
 import type { TelemetryHub } from '../../core/telemetry';
 import { TelemetryHubContext } from '../../widgets/telemetryContext';
 import { toReadings } from '../../core/readings';
+import type { Cells } from '../../core/cells';
 import type { AlignH, AlignV, Length, WidgetInstance } from '../../core/layoutTree';
 import { bySubject, relabel, sensorName, sensorSubject, sensorWords } from '../../core/sensorNames';
 import { fieldGroups, getMeta, type ConfigField } from '../../core/widget';
@@ -11,7 +12,14 @@ import { Action, Actions, Field, Note, TextArea } from '../kit';
 import AppearanceFields, { overrideCount } from './AppearanceFields';
 import CodeSection, { type Code } from './CodeSection';
 import ConfigFieldRow, { type ConfigContext } from './ConfigFieldRow';
-import { LeafAlignFields, LeafBoxFields, RectFields, WidgetSizeField, type OnOp } from './fields';
+import {
+	LeafAlignFields,
+	LeafBoxFields,
+	CellFields,
+	RectFields,
+	WidgetSizeField,
+	type OnOp
+} from './fields';
 import FormulaRow, { type Formula } from './FormulaRow';
 import Part from './Part';
 import Reading from './Reading';
@@ -48,6 +56,7 @@ export default function WidgetProperties({
 	context,
 	sensorMeta,
 	placement,
+	cells,
 	basis,
 	halign,
 	valign,
@@ -62,6 +71,8 @@ export default function WidgetProperties({
 	context: Omit<ConfigContext, 'defaultOf' | 'setConfig' | 'sensorChoices'>;
 	sensorMeta: SensorMeta;
 	placement: 'flow' | 'floating' | null;
+	/** Set in grid mode. */
+	cells?: Cells | null;
 	basis?: Length;
 	halign?: AlignH;
 	valign?: AlignV;
@@ -184,14 +195,22 @@ export default function WidgetProperties({
 			)}
 			{placement && (
 				<Part title="Position" startOpen>
-					<RectFields
-						free={placement === 'floating'}
-						value={(key) => widget.rect[key]}
-						dirty={dirty}
-						onChange={(key, value) =>
-							patch({ rect: { ...widget.rect, [key]: value } }, `rect.${key}`)
-						}
-					/>
+					{cells && placement === 'floating' ? (
+						<CellFields
+							rect={widget.rect}
+							cells={cells}
+							onChange={(rect) => patch({ rect }, 'rect.cells')}
+						/>
+					) : (
+						<RectFields
+							free={placement === 'floating'}
+							value={(key) => widget.rect[key]}
+							dirty={dirty}
+							onChange={(key, value) =>
+								patch({ rect: { ...widget.rect, [key]: value } }, `rect.${key}`)
+							}
+						/>
+					)}
 					{placement === 'flow' && (
 						<>
 							<WidgetSizeField id={id} basis={basis} onOp={onOp} />

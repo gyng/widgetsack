@@ -1,7 +1,10 @@
 // The MCP tools Studio answers, on top of a few editor actions Studio supplies (studio/useAgentStudio.ts). Their names and
 // inputs are listed for agents in widgetsack/src/mcp/tools.json.
 import { builtinCss } from '../core/builtinThemes';
+import { spanOf, type Cells } from '../core/cells';
 import { didYouMean } from '../core/closest';
+import { cellsFor, floatingBox, modeOf } from '../core/layoutMode';
+import type { Rect } from '../core/layout';
 import type { MonitorLayout, WidgetDef } from '../core/layoutTree';
 import { readEffect, type Effect, type EffectTrial } from '../core/effect';
 import { studioCatalog, type CatalogContext, type CatalogRequest } from '../core/studioCatalog';
@@ -84,6 +87,12 @@ export type McpStudioTools = {
 const REVISIONS = 16;
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
+/** Counted from 1, as people do. */
+const cellAt = (rect: Rect, cells: Cells) => {
+	const { col, row, w, h } = spanOf(rect, cells);
+	return { col: col + 1, row: row + 1, w, h };
+};
+
 /** How often to look for a new theme before giving up: a few seconds. */
 const MAX_THEME_WAITS = 100;
 
@@ -101,12 +110,18 @@ export function createStudioTools(
 	const describe = (snapshot: StudioSnapshot, revision: string) => {
 		const { monitor, library, boxes: _boxes, ...rest } = snapshot;
 		const layout = outlineNode(monitor.root, library);
+		const cells = snapshot.docksOnly ? null : cellsFor(monitor, snapshot.area);
 		return {
 			...rest,
 			myWidgets: library?.defs.map((d: WidgetDef) => ({ id: d.id, name: d.name })) ?? [],
 			theme: describeTheme(studio.theme()).theme,
 			layout,
-			floating: monitor.floating.map((node) => outlineNode(node, library)),
+			floating: monitor.floating.map((node) => ({
+				...outlineNode(node, library),
+				...(cells && { cells: cellAt(floatingBox(node, library), cells) })
+			})),
+			...(!snapshot.docksOnly && { mode: modeOf(monitor) }),
+			...(cells && { grid: { cols: cells.cols, rows: cells.rows, gap: cells.gap } }),
 			...(monitor.background && { background: monitor.background }),
 			revision
 		};

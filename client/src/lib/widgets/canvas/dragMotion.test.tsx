@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { startSwing, useSlide } from './dragMotion';
@@ -126,4 +126,23 @@ it('keeps everything still with reduced motion, or without a canvas', () => {
 	act(() => slide.part(new Map([['box', { x: 6, y: 0 }]])));
 	slide.slide();
 	expect(animated).toEqual([]);
+});
+
+it('stretches a widget from one size to the next, unless motion is reduced', () => {
+	const world = document.createElement('div');
+	world.innerHTML = '<div data-id="a" data-w="a"></div>';
+	const { result } = renderHook(() => useSlide({ current: world }, 1));
+	const slide = result.current;
+	const was = { x: 10, y: 10, w: 100, h: 100 };
+	const now = { x: 10, y: 10, w: 220, h: 100 };
+	slide.stretch('gone', was, now);
+	expect(animated).toEqual([]);
+	slide.stretch('a', was, now);
+	expect(animated[0].keys).toEqual([
+		{ translate: '0px 0px', width: '100px', height: '100px' },
+		{ translate: '0px 0px', width: '220px', height: '100px' }
+	]);
+	reduceMotion(true);
+	slide.stretch('a', now, was);
+	expect(animated).toHaveLength(1);
 });

@@ -1,7 +1,14 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { Rect } from '../../core/layout';
-import { isGroup, isLeaf, type Group, type Leaf, type MonitorLayout } from '../../core/layoutTree';
-import { findNode, flowLeaves, removeNode } from '../../core/layoutEdit';
+import {
+	isGroup,
+	isLeaf,
+	type Group,
+	type Leaf,
+	type Library,
+	type MonitorLayout
+} from '../../core/layoutTree';
+import { findNode, flowLeaves, moveFloating, removeNode } from '../../core/layoutEdit';
 import type { Solved } from '../../core/solve';
 import {
 	boundsOf,
@@ -11,9 +18,20 @@ import {
 	type Neighbour,
 	type Placement
 } from '../../core/align';
+import {
+	closestFree,
+	moveInCells,
+	rectOf,
+	sameRect,
+	resizeInCells,
+	spanOf,
+	type Cells,
+	type Move
+} from '../../core/cells';
+import { flowRects, shiftInCells, withMoves } from '../../core/layoutMode';
 import { makeRoom } from '../../core/dragPhysics';
 import { nodeName } from '../../core/nodeName';
-import { planDrop, type DragKeys, type DropPlan } from '../../core/dropPlan';
+import { closestSlot, planDrop, type DragKeys, type DropPlan } from '../../core/dropPlan';
 import { snap } from '../../core/geometry';
 import { dropPlacement } from './dropPlacement';
 import { useSlide } from './dragMotion';
@@ -34,15 +52,41 @@ const floatsAt = ({ rect, beside }: Pick<Placement, 'rect' | 'beside'>) =>
 		? `Floating, ${beside.gap} px ${beside.side} ${beside.name}`
 		: `Floating at ${Math.round(rect.x)}, ${Math.round(rect.y)}`;
 
+/** How far each widget is from where it goes, to show it there before it is. */
+const slidesOf = (moves: readonly Move[], from: readonly Move[]) =>
+	new Map(
+		moves.map(({ id, rect }) => {
+			const was = from.find((move) => move.id === id)!.rect;
+			return [id, { x: rect.x - was.x, y: rect.y - was.y }];
+		})
+	);
+const placeInCells = (rect: Rect, cells: Cells) => {
+	const { col, row } = spanOf(rect, cells);
+	return `Column ${col + 1}, row ${row + 1}`;
+};
+const sizeInCells = (rect: Rect, cells: Cells) => {
+	const { w, h } = spanOf(rect, cells);
+	return `${w} × ${h} ${w * h === 1 ? 'cell' : 'cells'}`;
+};
+
 export type DragHint = { x: number; y: number; text: string; keys: DropPlan['keys'] };
 type Feedback = {
 	guideXs: number[];
 	guideYs: number[];
 	line: Rect | null;
 	area: Rect | null;
+	/** In grid mode: the cells around this light up. */
+	near: Rect | null;
 	hint: DragHint | null;
 };
-const NOTHING: Feedback = { guideXs: [], guideYs: [], line: null, area: null, hint: null };
+const NOTHING: Feedback = {
+	guideXs: [],
+	guideYs: [],
+	line: null,
+	area: null,
+	near: null,
+	hint: null
+};
 
 type Options = {
 	solvedRef: RefObject<Solved>;
@@ -52,6 +96,9 @@ type Options = {
 	stage: { w: number; h: number };
 	/** A custom widget or panel is open: nothing floats in it. */
 	docksOnly: boolean;
+	/** In grid mode, the cells that widgets keep to. */
+	cells: Cells | null;
+	library?: Library;
 	/** Holds every widget's element, for the motion while dragging. */
 	worldRef: RefObject<HTMLElement | null>;
 	zoom: number;
@@ -70,6 +117,8 @@ export function useCanvasDrag({
 	selectedIdsRef,
 	stage,
 	docksOnly,
+	cells,
+	library,
 	worldRef,
 	zoom,
 	toWorld,
@@ -83,13 +132,16 @@ export function useCanvasDrag({
 	// Read between the last move and the release, before React has rendered again.
 	const pending = useRef<{ id: string; plan: DropPlan } | null>(null);
 	const before = useRef<MonitorLayout | null>(null);
+	/** In grid mode, where letting go now puts things. */
+	const moves = useRef<Move[] | null>(null);
 	const { w: stageW, h: stageH } = stage;
-	const { part, slide } = useSlide(worldRef, zoom);
+	const { part, slide, stretch } = useSlide(worldRef, zoom);
 
 	const clear = useCallback(() => {
 		slide();
 		pending.current = null;
 		before.current = null;
+		moves.current = null;
 		// A new object, so this always renders: the slide starts in that render.
 		setFeedback({ ...NOTHING });
 	}, [slide]);
@@ -137,21 +189,107 @@ export function useCanvasDrag({
 	const plan = useCallback(
 		(id: string, x: number, y: number, keys: DragKeys) => {
 			const mon = monitorForDragRef.current;
-			const next = planDrop(mon, solvedRef.current, toWorld(x, y), id, keys);
+			const point = toWorld(x, y);
+			const all = solvedRef.current;
+			// Where nothing floats, the closest widget takes what is dropped on a bare spot.
+			let next = planDrop(mon, all, point, id, docksOnly ? { ...keys, free: false } : keys);
+			if (docksOnly && !next.drop && !next.stays) {
+				const slot = closestSlot(mon.root, all, point, id);
+				if (slot) next = planDrop(mon, all, slot, id, { ...keys, free: false });
+			}
 			// Where it already is needs no gap.
 			part(makeRoom(mon.root, next.stays ? null : next.drop, id, GAP / zoom));
 			return next;
 		},
-		[monitorForDragRef, solvedRef, toWorld, part, zoom]
+		[monitorForDragRef, solvedRef, toWorld, part, zoom, docksOnly]
+	);
+
+	/** The cells something free would land in, near `rect`. */
+	const cellsNear = useCallback(
+		(rect: Rect, grid: Cells, without?: string): Rect => {
+			const mon = monitorForDragRef.current;
+			const flow = flowRects(
+				without ? { ...mon, root: removeNode(mon.root, without) } : mon,
+				solvedRef.current
+			);
+			const taken = [...flow, ...mon.floating.map(boxOf)];
+			return rectOf(closestFree(spanOf(rect, grid), taken, grid), grid);
+		},
+		[monitorForDragRef, solvedRef, boxOf]
+	);
+
+	// Something on the floating layer moved or resized in grid mode. What is moved follows the pointer and
+	// the cells it would take light up; a resize goes from cell to cell.
+	const onCells = useCallback(
+		({ id, rect, handle, at }: DragChange, start: MonitorLayout, grid: Cells) => {
+			const from = boxOf(start.floating.find((l) => l.id === id)!);
+			const others = start.floating
+				.filter((l) => l.id !== id)
+				.map((l) => ({ id: l.id, rect: boxOf(l) }));
+			const fixed = flowRects(start, solvedRef.current);
+			const show = (area: Rect | null, text: string, near = area) =>
+				setFeedback({
+					...NOTHING,
+					area,
+					near,
+					hint: at ? { ...toCanvas(at.x, at.y), text, keys: [] } : null
+				});
+			const selected = selectedIdsRef.current;
+			if (handle) {
+				const taken = [...fixed, ...others.map((other) => other.rect)];
+				const next = resizeInCells(from, rect, handle, taken, grid);
+				const was = moves.current?.[0].rect ?? from;
+				if (!sameRect(was, next)) stretch(id, was, next);
+				moves.current = [{ id, rect: next }];
+				mutateNoSave(() => ({ monitor: withMoves(start, [{ id, rect: next }]) }));
+				show(null, sizeInCells(next, grid), next);
+			} else if (selected.length > 1 && selected.includes(id)) {
+				const dx = rect.x - from.x;
+				const dy = rect.y - from.y;
+				const across = Math.round(dx / (grid.w + grid.gap));
+				const down = Math.round(dy / (grid.h + grid.gap));
+				const measured = { boxes: solvedRef.current, library };
+				const next = shiftInCells(start, selected, across, down, grid, measured);
+				moves.current = next ?? [];
+				mutateNoSave(() => ({ monitor: moveFloating(start, selected, dx, dy) }));
+				show(
+					next && boundsOf(next.map((move) => move.rect)),
+					next ? `${next.length} widgets` : 'No room here'
+				);
+			} else {
+				const next = moveInCells({ id, rect: from }, rect, others, fixed, grid);
+				moves.current = next.moves;
+				part(slidesOf(next.moves.slice(1), others));
+				mutateNoSave(() => ({ monitor: withMoves(start, [{ id, rect }]) }));
+				const name = (other: string) => nodeName(start.floating.find((l) => l.id === other)!);
+				const target = next.moves[0].rect;
+				const aside = next.moves.slice(1);
+				const where = placeInCells(target, grid);
+				show(
+					target,
+					next.swaps
+						? `Swaps with ${name(next.swaps)}`
+						: aside.length
+							? `${where}, moves ${aside.length === 1 ? name(aside[0].id) : `${aside.length} widgets`} aside`
+							: where
+				);
+			}
+		},
+		[boxOf, solvedRef, library, toCanvas, selectedIdsRef, mutateNoSave, part, stretch]
 	);
 
 	// Something on the floating layer moved or resized.
 	const onChange = useCallback(
-		({ id, rect, handle, at }: DragChange) => {
+		(change: DragChange) => {
+			const { id, rect, handle, at } = change;
 			const mon = monitorForDragRef.current;
 			before.current ??= mon;
 			const lf = mon.floating.find((l) => l.id === id);
 			if (!lf) return;
+			if (cells) {
+				onCells(change, before.current, cells);
+				return;
+			}
 			const free = at?.free ?? false;
 			const show = (next: Partial<Feedback>, text: string, keys: DropPlan['keys'] = []) =>
 				setFeedback({
@@ -220,13 +358,22 @@ export function useCanvasDrag({
 			plan,
 			toCanvas,
 			translateSelectedFloating,
-			mutateNoSave
+			mutateNoSave,
+			cells,
+			onCells
 		]
 	);
 
 	const onCommit = useCallback(() => {
 		const landing = pending.current;
+		const start = before.current;
+		const landed = moves.current;
 		clear();
+		if (landed && start) {
+			slide();
+			commitOp((s) => ({ monitor: withMoves({ ...s.monitor, floating: start.floating }, landed) }));
+			return;
+		}
 		commitOp((s) => {
 			const lf = landing && s.monitor.floating.find((l) => l.id === landing.id);
 			const drop = landing?.plan.drop;
@@ -237,7 +384,7 @@ export function useCanvasDrag({
 				selectedId: lf.id
 			};
 		});
-	}, [commitOp, clear]);
+	}, [commitOp, clear, slide]);
 
 	const onCancel = useCallback(
 		({ commit }: { commit: boolean }) => {
@@ -264,6 +411,18 @@ export function useCanvasDrag({
 		(e: FlowDrag) => {
 			const next = plan(e.id, e.x, e.y, e);
 			const to = floatAt(e);
+			const box = solvedRef.current.get(e.id);
+			if (cells && box && !next.label) {
+				const target = cellsNear({ ...box, ...to }, cells, e.id);
+				const text = placeInCells(target, cells);
+				setFeedback({
+					...NOTHING,
+					area: target,
+					near: target,
+					hint: { ...toCanvas(e.x, e.y), text, keys: [] }
+				});
+				return;
+			}
 			setFeedback({
 				...NOTHING,
 				line: next.line,
@@ -275,7 +434,7 @@ export function useCanvasDrag({
 				}
 			});
 		},
-		[plan, floatAt, toCanvas, inWords, keysFor]
+		[plan, floatAt, toCanvas, inWords, keysFor, solvedRef, cells, cellsNear]
 	);
 
 	const onDrop = useCallback(
@@ -315,12 +474,16 @@ export function useCanvasDrag({
 			if (next.drop) return { to: next.drop as NewAt, next, at: null };
 			const point = toWorld(x, y);
 			const placed = { ...dropPlacement(size, point.x, point.y, keys.free ? 1 : 8), ...size };
+			if (cells) {
+				const rect = cellsNear(placed, cells);
+				return { to: rect as NewAt, next, at: { rect, guideXs: [], guideYs: [], beside: null } };
+			}
 			const at: Placement = keys.free
 				? { rect: placed, guideXs: [], guideYs: [], beside: null }
 				: settle(placed, []);
 			return { to: at.rect as NewAt, next, at };
 		},
-		[plan, toWorld, settle]
+		[plan, toWorld, settle, cells, cellsNear]
 	);
 	const onNewOver = useCallback(
 		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys) => {
@@ -330,14 +493,15 @@ export function useCanvasDrag({
 				...(at && !docksOnly && { guideXs: at.guideXs, guideYs: at.guideYs }),
 				line: next.line,
 				area: docksOnly ? next.area : (at?.rect ?? next.area),
+				near: cells && at ? at.rect : null,
 				hint: {
 					...toCanvas(x, y),
-					text: next.label ?? inWords(at!, 'Added last'),
+					text: next.label ?? (cells ? placeInCells(at!.rect, cells) : inWords(at!, 'Added last')),
 					keys: keysFor(next.keys)
 				}
 			});
 		},
-		[planNew, toCanvas, docksOnly, inWords, keysFor]
+		[planNew, toCanvas, docksOnly, inWords, keysFor, cells]
 	);
 	const newAt = useCallback(
 		(size: { w: number; h: number }, x: number, y: number, keys: DragKeys): NewAt => {
@@ -357,6 +521,7 @@ export function useCanvasDrag({
 		onDrop,
 		onNewOver,
 		newAt,
+		slide,
 		clearDrag: clear
 	};
 }

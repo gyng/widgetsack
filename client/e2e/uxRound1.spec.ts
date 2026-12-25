@@ -23,6 +23,7 @@ test('sticky add target: Structure "Add row" → Gauge, Bar, Text all land in th
 	page
 }) => {
 	await gotoStudioWithLayout(page, EMPTY_LAYOUT); // (the demo seed has rows of its own)
+	await page.getByRole('button', { name: 'Flow', exact: true }).click();
 	await openPart(leftColumn(page), 'Rows and columns');
 	await page.getByRole('button', { name: 'Add row', exact: true }).click();
 	const row = page.locator('[data-kind="row"]');

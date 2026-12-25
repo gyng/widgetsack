@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { screenRectToLayout } from './measureMath';
+import { screenRectToLayout, translateOf } from './measureMath';
 
 describe('screenRectToLayout', () => {
 	it('1:1 (zoom 1, world at origin) passes the rect through, rebased', () => {
@@ -38,4 +38,10 @@ describe('screenRectToLayout', () => {
 		);
 		expect(r).toEqual({ x: 0, y: 0, w: 10, h: 10 });
 	});
+});
+
+it('reads how far something has slid', () => {
+	expect(translateOf('none')).toEqual({ x: 0, y: 0 });
+	expect(translateOf('12.5px')).toEqual({ x: 12.5, y: 0 });
+	expect(translateOf('-4px 9px')).toEqual({ x: -4, y: 9 });
 });

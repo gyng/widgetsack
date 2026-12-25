@@ -1,3 +1,4 @@
+import type { LayoutOp } from '../ops';
 import { editingDefinitionId } from '../../core/editorMode';
 // React adapter and operation-routing tests. Pure state transitions live in core/editorReducer.test.ts.
 import { describe, it, expect } from 'vitest';
@@ -702,6 +703,26 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		expect(result.current.state.tokenOverrides).toEqual({});
 	});
 
+	it('keeps what is added in cells in grid mode, as one undo step each', () => {
+		const { result } = renderHook(() => useEditorModel(true, []));
+		act(() => result.current.dispatch({ type: 'resetHistory' }));
+		const geometry = { bounds: { x: 0, y: 0, w: 980, h: 500 }, solved: new Map() };
+		const run = (op: LayoutOp) => act(() => result.current.handleOp(op, geometry));
+		const spans = () =>
+			result.current.state.monitor.floating.map((l) => {
+				const { x, y } = (l.unit as WidgetInstance).rect;
+				return [x, y];
+			});
+		run({ op: 'setGrid', grid: { cols: 8, gap: 20 } });
+		run({ op: 'addWidget', widgetType: 'gauge' } as LayoutOp);
+		run({ op: 'addWidget', widgetType: 'gauge' } as LayoutOp);
+		for (const [x, y] of spans()) expect([(x - 20) % 120, (y - 20) % 120]).toEqual([0, 0]);
+		expect(new Set(spans().map(String)).size).toBe(2);
+		run({ op: 'setMode', mode: 'free' });
+		expect(result.current.state.monitor.mode).toBe('free');
+		expect(result.current.state.undoStack).toHaveLength(4);
+	});
+
 	it('setBackground sets and clears the monitor background', () => {
 		const { result } = renderHook(() => useEditorModel(true, []));
 		act(() =>
@@ -895,4 +916,41 @@ it('opens a group at the size it is shown, in whole pixels, without saving', () 
 	act(() => result.current.dispatch({ type: 'endDefEdit' }));
 	act(() => result.current.handleOp({ op: 'openPanel', id: 'g' }));
 	expect(result.current.state.mode).toMatchObject({ rect: { x: 0, y: 0, w: 320, h: 200 } });
+});
+
+describe('copying and arranging', () => {
+	it('duplicates, cuts and pastes, each as one step', () => {
+		const { result, ids } = modelWith(2);
+		const count = () => result.current.state.monitor.root.children.length;
+		act(() => result.current.handleOp({ op: 'duplicate', ids: [ids[0]] }));
+		expect(count()).toBe(3);
+		const flow = [leaf(createWidget('gauge', 'copied'))];
+		act(() => result.current.handleOp({ op: 'paste', copied: { free: [], flow } }));
+		expect(count()).toBe(4);
+		act(() => result.current.handleOp({ op: 'cut', ids }));
+		expect(count()).toBe(2);
+		expect(result.current.state.selectedId).toBeNull();
+		act(() => result.current.dispatch({ type: 'undo' }));
+		expect(count()).toBe(4);
+	});
+
+	it('keeps edits from anywhere to the mode of what is on screen', () => {
+		const { result } = renderHook(() => useEditorModel(true, []));
+		const loose = leaf({ ...createWidget('gauge', 'g'), rect: { x: 7, y: 7, w: 90, h: 90 } });
+		const put = () =>
+			result.current.commitOp((s) => ({
+				monitor: { ...s.monitor, mode: 'grid', grid: { cols: 8, gap: 20 }, floating: [loose] }
+			}));
+		const rect = () => (result.current.state.monitor.floating[0].unit as WidgetInstance).rect;
+		act(put);
+		expect(rect()).toMatchObject({ x: 7, y: 7 });
+		result.current.stageRef.current = {
+			bounds: { x: 0, y: 0, w: 980, h: 500 },
+			solved: new Map()
+		} as never;
+		act(put);
+		expect(rect()).toEqual({ x: 20, y: 20, w: 100, h: 100 });
+		act(() => result.current.commitOp(() => ({ selectedId: 'g' })));
+		expect(result.current.state.selectedId).toBe('g');
+	});
 });

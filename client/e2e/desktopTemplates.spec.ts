@@ -19,7 +19,6 @@ test('Desktop groups are ready to add, split where they are, and unlink', async 
 		await page.getByRole('menuitem', { name, exact: true }).click();
 	};
 	const date = page.locator('.world [data-type="analogclock"]').last();
-	await menu('Float');
 	await expect(right.getByLabel('x', { exact: true })).toBeVisible();
 	const before = (await date.boundingBox())!;
 	await menu('Ungroup');

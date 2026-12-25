@@ -87,6 +87,7 @@ test('the menu of the empty stage adds, splits and, for developers, inspects', a
 	await expect(page.getByLabel('Filter the add palette')).toBeFocused();
 
 	await rightClickEmptyCanvas(page);
+	await items.filter({ hasText: 'Rows and columns…' }).click();
 	await items.filter({ hasText: 'Into 2×2 grid' }).click();
 	const grid = page.locator('[data-kind="grid"]');
 	await expect(grid).toHaveCount(1);

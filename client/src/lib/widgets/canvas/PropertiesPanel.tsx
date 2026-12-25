@@ -25,6 +25,9 @@ import ErrorBoundary from '../ErrorBoundary';
 import type { LayoutOp } from '../ops';
 import { bulkPatchConfig, bulkSetBasis, lookup } from './editorOps';
 import { nodeName } from '../../core/nodeName';
+import type { Cells } from '../../core/cells';
+import { modeOf } from '../../core/layoutMode';
+import type { GridSpec } from '../../core/layoutTree';
 import { pluginOf } from '../plugin';
 import { disambiguate } from './menuStack';
 import { commonBasisMode, commonConfigFields } from './multiSelect';
@@ -58,6 +61,9 @@ export type PropertiesProps = {
 	paletteTypes: { type: string; label: string; category?: string }[];
 	monitorName: string;
 	floatingIds: string[];
+	/** In grid mode, the cells that widgets keep to. */
+	cells?: Cells | null;
+	grid?: GridSpec;
 	/** Show ids beside names. */
 	developer: boolean;
 	/** Where the last widget from the catalog went, and so where the next one goes. */
@@ -166,6 +172,9 @@ function One(props: PropertiesProps): ReactNode {
 			// So that padding and gaps can't grow past the box and hide what is in it.
 			containerBox={container ? (solved.get(container.id) ?? null) : null}
 			placement={placement}
+			cells={props.cells}
+			grid={props.grid}
+			mode={modeOf(monitor)}
 			widgetBasis={leaf?.basis}
 			widgetHalign={leaf?.halign}
 			widgetValign={leaf?.valign}

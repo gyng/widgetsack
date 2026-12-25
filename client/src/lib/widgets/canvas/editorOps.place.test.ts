@@ -558,6 +558,8 @@ describe('copy and paste', () => {
 		const linked = leaf(group('g', { w: 9, h: 9 }, leaf(gauge('in')), { def: 'mine' }));
 		const mode = { kind: 'definition' as const, defId: 'mine', desktop, baseline: desktop };
 		expect(pasteNodes({ ...state, mode }, { free: [], flow: [linked] })).toEqual({});
+		const other = leaf(group('g', { w: 9, h: 9 }, leaf(gauge('in')), { def: 'other' }));
+		expect(pasteNodes({ ...state, mode }, { free: [], flow: [other] }).selectedIds).toHaveLength(1);
 	});
 });
 

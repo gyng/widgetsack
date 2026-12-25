@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../widgets/windowSetup';
 import { toggleOverlayEdit } from '../bridge/editMode';
+import { modeOf } from '../core/layoutMode';
 import type { Effect } from '../core/effect';
 import {
 	editedLibrary,
@@ -13,7 +14,7 @@ import {
 } from '../core/editorMode';
 import { drawSize, effectScale } from '../core/gpuLimits';
 import { DEFAULT_MONITOR, type Rect } from '../core/layout';
-import { isGroup, isLeaf, monitorHasWidgets, type Leaf } from '../core/layoutTree';
+import { isGroup, isLeaf, monitorHasWidgets, type LayoutMode, type Leaf } from '../core/layoutTree';
 import { collectContainerRects } from '../core/solve';
 import { firstWidgets } from '../widgets/canvas/install';
 import { createTelemetryHub } from '../core/telemetry';
@@ -125,8 +126,6 @@ export default function Studio() {
 	});
 	const { switchMonitor, monitorRef, stateRef, myMonitorRef } = session;
 
-	const welcome = useWelcome(session.isNew, session.savedFlash, commitOp);
-
 	// The canvas and its columns wait for the layout and the themes.
 	const [ready, setReady] = useState(false);
 	useStudioInit({
@@ -165,6 +164,7 @@ export default function Studio() {
 	const { w, h } = opened?.size ?? monitorSize;
 	const size = useMemo(() => ({ w, h }), [w, h]);
 	const workArea = useMemo((): Rect => ({ x: 0, y: 0, w, h }), [w, h]);
+	const welcome = useWelcome(session.isNew, session.savedFlash, commitOp, ready && w > 0);
 	const nav = useStudioNav(designing);
 	const { section, setSection, setAdding } = nav;
 	const onStage = section === 'layouts' || section === 'widget-designer' || designing;
@@ -399,6 +399,7 @@ export default function Studio() {
 	const { vars, startResize, resizeKey } = usePaneSizes();
 	const developer = prefs.developerMode;
 	const [menuPreview, setMenuPreview] = useState<LayoutOp | null>(null);
+	const setMode = (mode: LayoutMode) => handleOp({ op: 'setMode', mode });
 	const zoomToContent = () => {
 		const rects = targets.flatMap((id) => solved.get(id) ?? []);
 		const box = boundingBox(rects.length ? rects : layout.renderables.map((r) => r.rect));
@@ -519,6 +520,7 @@ export default function Studio() {
 											fit,
 											zoomToContent,
 											selection: targets.length > 0,
+											arrange: designing ? undefined : { mode: modeOf(monitor), set: setMode },
 											copyDebug: developer ? () => void copyDebug() : undefined
 										}
 									: undefined
@@ -632,6 +634,8 @@ export default function Studio() {
 								paletteTypes={paletteTypes}
 								monitorName={monitorName || monitorKey}
 								floatingIds={editor.floatingIds}
+								cells={editor.cells}
+								grid={editor.grid}
 								developer={developer}
 								addTarget={editor.addTarget}
 								dispatch={dispatch}

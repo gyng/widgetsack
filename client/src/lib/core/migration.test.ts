@@ -185,6 +185,20 @@ describe('parseLayoutAny', () => {
 		expect(r?.monitors.m.root).toEqual(emptyRoot());
 	});
 
+	it('keeps grid mode, and drops cells it cannot use', () => {
+		const r = parseLayoutAny({
+			version: 2,
+			monitors: {
+				a: { floating: [], mode: 'grid', grid: { cols: 12, gap: 24 } },
+				b: { floating: [], mode: 'x', grid: { cols: 'x' } }
+			}
+		});
+		expect(r?.monitors.a.grid).toEqual({ cols: 12, gap: 24 });
+		expect(r?.monitors.a.mode).toBe('grid');
+		expect(r?.monitors.b).not.toHaveProperty('grid');
+		expect(r?.monitors.b).not.toHaveProperty('mode');
+	});
+
 	it('preserves a valid per-monitor background and drops a malformed one', () => {
 		const r = parseLayoutAny({
 			version: 2,

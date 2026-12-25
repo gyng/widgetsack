@@ -14,6 +14,7 @@ import {
 	type WidgetInstance,
 	parseLayout as parseLayoutV1
 } from './layout';
+import { LAYOUT_MODES } from './layoutTree';
 import {
 	type Align,
 	type Container,
@@ -28,6 +29,7 @@ import {
 	emptyRoot
 } from './layoutTree';
 import { parseBackgroundSpec } from './background';
+import { parseGridSpec } from './cells';
 import { parseCondition } from './condition';
 
 export type AnyLayout = LayoutV1 | LayoutV2;
@@ -171,6 +173,8 @@ function parseMonitor(raw: unknown): MonitorLayout | null {
 	// The per-monitor wallpaper layer (optional). A malformed background is dropped (→ undefined),
 	// never fatal to the monitor.
 	const background = parseBackgroundSpec(o.background);
+	const mode = LAYOUT_MODES.find((known) => known === o.mode);
+	const grid = parseGridSpec(o.grid);
 
 	// Per-monitor theme override (optional). A bare string is kept verbatim ('' = explicit default,
 	// distinct from absent = inherit the top-level theme); any non-string is dropped to undefined.
@@ -179,6 +183,8 @@ function parseMonitor(raw: unknown): MonitorLayout | null {
 	return {
 		root,
 		floating,
+		...(mode ? { mode } : {}),
+		...(grid ? { grid } : {}),
 		...(background ? { background } : {}),
 		...(theme !== undefined ? { theme } : {})
 	};

@@ -116,11 +116,21 @@ export type BackgroundSpec = {
 	loop?: boolean; // video: loop (default true)
 };
 
+export const LAYOUT_MODES = ['free', 'grid', 'flow'] as const;
+export type LayoutMode = (typeof LAYOUT_MODES)[number];
+
+/** How many columns of cells a monitor has, and the space between them in px. The rows follow. */
+export type GridSpec = { cols: number; gap: number };
+
 // Per monitor: the in-flow tree + an escape-the-grid floating layer (absolute coords) + an optional
 // full-monitor background effect behind both.
 export type MonitorLayout = {
 	root: Container; // solved against the monitor work area (or root.bounds)
 	floating: Leaf[]; // each placed by its own absolute rect (or group anchor)
+	/** How the widgets are arranged (core/layoutMode.ts). Not set in layouts from before there were modes. */
+	mode?: LayoutMode;
+	/** The cells of grid mode. Kept while another mode is on. */
+	grid?: GridSpec;
 	background?: BackgroundSpec; // the wallpaper layer (behind all widgets); undefined = transparent
 	// Per-monitor theme override (a theme selection string, same vocabulary as the top-level `theme`:
 	// '' = default tokens, `builtin:<id>`, or a user-theme filename). undefined = inherit the layout's

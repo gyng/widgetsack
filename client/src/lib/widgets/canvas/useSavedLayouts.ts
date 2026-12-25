@@ -4,6 +4,7 @@
 // arrives from the panel's inline field (no prompt()); only the destructive/overwriting steps keep
 // a confirm(). Reads the live monitor via the editor's monitorRef so a save mid-render captures the
 // committed tree, not a stale closure.
+import { modeOf } from '../../core/layoutMode';
 import { keys } from '../../keyNames';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MonitorLayout } from '../../core/layoutTree';
@@ -129,7 +130,8 @@ export function useSavedLayouts({
 			}
 			// One undoable commit replaces the current monitor; the persistence hook then writes it to
 			// widgets.json for this monitor. Selection is cleared (the old ids are gone).
-			commitOp(() => ({ monitor: mon, selectedId: null, selectedIds: [] }));
+			const monitor = { ...mon, mode: modeOf(mon) };
+			commitOp(() => ({ monitor, selectedId: null, selectedIds: [] }));
 			setStatus({
 				kind: 'ok',
 				message: `Loaded layout ${name} — ${keys('Ctrl+Z')} restores the previous layout.`

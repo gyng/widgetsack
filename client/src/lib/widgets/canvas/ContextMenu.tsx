@@ -2,6 +2,7 @@
 // show the same menu; what only Studio can do (what else is under the pointer, other monitors, a ghost of
 // what an item would make) comes in as optional props. It stays rendered while closed, so that closing it
 // can hand the keyboard focus back.
+import { modeOf } from '../../core/layoutMode';
 import {
 	useCallback,
 	useEffect,
@@ -142,14 +143,17 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 			<div className="ctx-sep" />
 		</>
 	);
-	const place = monitor.floating.some((l) => l.id === id)
-		? opItem(
-				'Move into main column',
-				{ op: 'dock', id },
-				{ title: 'Line it up with the other widgets there, instead of placing it freely' }
-			)
-		: findNode(monitor.root, id) &&
-			opItem('Place freely', { op: 'float', id }, { title: 'Take it out, to put it anywhere' });
+	const place =
+		modeOf(monitor) !== 'free'
+			? null
+			: monitor.floating.some((l) => l.id === id)
+				? opItem(
+						'Move into main column',
+						{ op: 'dock', id },
+						{ title: 'Line it up with the other widgets there, instead of placing it freely' }
+					)
+				: findNode(monitor.root, id) &&
+					opItem('Place freely', { op: 'float', id }, { title: 'Take it out, to put it anywhere' });
 	const remove = opItem(
 		`Remove${many}`,
 		ids.length > 1 ? { op: 'cut', ids } : { op: 'remove', id },

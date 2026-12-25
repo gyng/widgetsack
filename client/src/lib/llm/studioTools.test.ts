@@ -111,6 +111,23 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 	return { studio, tools, call, integrations };
 }
 
+it('reads the grid, and the cells each free widget takes', async () => {
+	const rect = { x: 410, y: 24, w: 100, h: 100 };
+	const { call } = setup({
+		monitor: {
+			...emptyMonitorLayout(),
+			mode: 'grid' as const,
+			grid: { cols: 4, gap: 24 },
+			floating: [leaf({ ...createWidget('gauge', 'g'), rect })]
+		}
+	});
+	expect(await call('studio_read')).toMatchObject({
+		mode: 'grid',
+		grid: { cols: 4, rows: 3, gap: 24 },
+		floating: [{ id: 'g', cells: { col: 3, row: 1, w: 1, h: 1 } }]
+	});
+});
+
 it('reads the open layout, or one node of it whole', async () => {
 	const { call } = setup({
 		monitor: { root: container('root', 'col', []), floating: [leaf(createWidget('clock', 'c'))] },
@@ -450,10 +467,19 @@ it('lists, loads and saves layouts, overwriting one only when told to', async ()
 	await expect(save({})).rejects.toThrow('"name" is missing');
 	await expect(call('studio_layouts', { action: 'drop' })).rejects.toThrow('list, load or save');
 	await expect(call('studio_layouts', { action: 'load', name: 'Wrk' })).rejects.toThrow('"Work"');
+	await expect(call('studio_layouts', { action: 'load', name: 'Zzzzzz' })).rejects.toThrow(
+		'Layouts: Starter, Work.'
+	);
 	studio.commit.mockReturnValueOnce(false);
 	await expect(call('studio_layouts', { action: 'load', name: 'Work' })).rejects.toThrow('changed');
 	const inside = setup({ docksOnly: true });
 	await expect(inside.call('studio_layouts', { action: 'load', name: 'Work' })).rejects.toThrow(
 		'studio_open {}'
 	);
+});
+
+it('has no mode or cells to report inside an open widget', async () => {
+	const read = await setup({ docksOnly: true }).call('studio_read');
+	expect(read).not.toHaveProperty('mode');
+	expect(read).not.toHaveProperty('grid');
 });

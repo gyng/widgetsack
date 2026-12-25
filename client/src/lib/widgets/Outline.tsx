@@ -8,6 +8,7 @@
 // move to its parent / first child), Enter or Space selects. Alt+Arrow runs the structural moves
 // (up/down/out/in) so they stay keyboard-reachable while the row's own buttons are mouse-only;
 // Delete removes the focused row and the Menu key / Shift+F10 opens its More actions.
+import type { LayoutMode } from '../core/layoutTree';
 import {
 	memo,
 	useEffect,
@@ -49,6 +50,7 @@ type Props = {
 	onHover?: (id: string | null) => void;
 	showIds?: boolean;
 	// The custom widget being designed, when the tree is scoped to it and not to the monitor layout.
+	mode?: LayoutMode;
 	scopeLabel?: string;
 	onOp?: (op: LayoutOp) => void;
 	// Right-click on a ROW opens the same node context menu as right-clicking the widget on the
@@ -97,10 +99,13 @@ function Outline({
 	onHover,
 	showIds = false,
 	scopeLabel,
+	mode = 'free',
 	onOp,
 	onNodeContextMenu
 }: Props) {
 	const op = (o: LayoutOp) => onOp?.(o);
+	// In a grid there is no main column, unless something is still in it.
+	const hasFlow = mode !== 'grid' || root.children.length > 0;
 	const hoverProps = (id: string) =>
 		onHover ? { onMouseEnter: () => onHover(id), onMouseLeave: () => onHover(null) } : undefined;
 	const ctxProps = (id: string) =>
@@ -471,10 +476,10 @@ function Outline({
 								)}
 								{act('Move out', { op: 'outdent', id }, { disabled: r.parentId === root.id })}
 								{act('Move in', { op: 'indent', id }, { disabled: r.index === 0 })}
-								{!isContainer(node) && act('Float', { op: 'float', id })}
+								{mode === 'free' && !isContainer(node) && act('Place freely', { op: 'float', id })}
 							</>
 						) : (
-							act('Snap into layout', { op: 'dock', id })
+							mode === 'free' && act('Move into main column', { op: 'dock', id })
 						)}
 						{act('Remove', { op: 'remove', id }, { danger: true })}
 					</div>
@@ -493,20 +498,22 @@ function Outline({
 							{floating.map((leaf) => renderRow(leaf))}
 						</div>
 					)}
-					{renderRow(root)}
+					{hasFlow && renderRow(root)}
 					{shown.map((r) => renderRow(r.node, r))}
 				</div>
 				{!rows.length && !floating.length && <Note>Nothing here yet. Add a widget to start.</Note>}
-				<Section title="Rows and columns">
-					<Note>
-						Widgets in the main column line up by themselves. Rows, columns and grids divide it.
-					</Note>
-					<div className="st-spread">
-						<Action onClick={() => op({ op: 'addContainer', kind: 'row' })}>Add row</Action>
-						<Action onClick={() => op({ op: 'addContainer', kind: 'col' })}>Add column</Action>
-						<Action onClick={() => op({ op: 'addContainer', kind: 'grid' })}>Add grid</Action>
-					</div>
-				</Section>
+				{hasFlow && (
+					<Section title="Rows and columns">
+						<Note>
+							Widgets in the main column line up by themselves. Rows, columns and grids divide it.
+						</Note>
+						<div className="st-spread">
+							<Action onClick={() => op({ op: 'addContainer', kind: 'row' })}>Add row</Action>
+							<Action onClick={() => op({ op: 'addContainer', kind: 'col' })}>Add column</Action>
+							<Action onClick={() => op({ op: 'addContainer', kind: 'grid' })}>Add grid</Action>
+						</div>
+					</Section>
+				)}
 			</div>
 		</>
 	);

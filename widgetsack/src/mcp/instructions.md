@@ -3,7 +3,7 @@ Widgetsack draws live widgets on the desktop. You build and configure them in it
 Work in this order:
 1. studio_read for the open layout and a revision.
 2. studio_catalog to find widgets, templates and sensors, then studio_catalog {"types":[…]} for the config of the ones you picked. Do not guess types, config keys or sensor ids.
-3. studio_apply to build. Describe a whole block in one insert: a container with its children. Say where it goes with "at", such as "top right" or {"side":"below","of":"<id>"}; overlaps are reported. Every result has the next revision.
+3. studio_apply to build. Describe a whole block in one insert: a container with its children. Say where it goes with "at", such as "top right" or {"side":"below","of":"<id>"}; overlaps are reported. In mode grid, place in cells: {"col":1,"row":1,"w":2,"h":1}. In mode flow, use parent and index. Every result has the next revision.
 4. studio_screenshot of what you changed. Fix clipped text, uneven spacing and weak contrast, then look again.
 
 Choosing what to build with:

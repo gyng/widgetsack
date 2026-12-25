@@ -164,6 +164,7 @@ client/                     React frontend
         layoutDocument.ts           shared layout decoding + recovery classification
         dropPlan.ts / spacingGuard.ts   where a drag lands and what it shows; spacing limits
         dragPhysics.ts              lean, spring and gap of a dragged widget (screen side: canvas/dragMotion.ts)
+        layoutMode.ts / cells.ts    Free, Grid and Flow: what every edit is settled to; the cells of Grid
         nodeName.ts                 what a layout node is called in the Studio
         solve.ts                    layout solver → rects + renderables
         widget.ts                   widget meta API (ConfigField, getMeta, registerMeta)

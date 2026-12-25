@@ -54,7 +54,8 @@ Items under **My widgets** add a copy that stays linked to the saved widget.
 
 ## Arrange by dragging
 
-A widget is either **floating**, anywhere you like, or in a **column, row or grid**, which places it for you.
+In **Free**, a widget is either **floating**, anywhere you like, or in a **column, row or grid**, which places it for you. In
+**Flow**, everything is in columns. For **Grid**, see [Choose Free, Grid or Flow](#choose-free-grid-or-flow).
 The words beside the pointer say which it will be, and next to what.
 
 - **Floating:** drag a widget near another and it keeps the gap your other widgets have, or 24 px. It also lines up with their edges.
@@ -67,6 +68,26 @@ The words beside the pointer say which it will be, and next to what.
 To change one part of a group, such as the clock in **Time and date**, double-click it. The group opens with that part selected.
 Select **Done**, or press Escape with nothing selected, to go back. **Undo** then reverses all of it in one step.
 Double-clicking a linked copy asks what to edit first, as in [Choose what an edit affects](#choose-what-an-edit-affects).
+
+## Choose Free, Grid or Flow
+
+The switch at the bottom of Studio sets how the widgets of a monitor are arranged. Those you already have are
+converted in one step, which you can undo. A new layout starts in **Grid**; layouts made before there was a switch stay
+**Free**.
+
+- **Free:** put widgets anywhere. Switching to Free moves nothing.
+- **Grid:** widgets sit in cells and never overlap.
+- **Flow:** widgets line up in columns and make room for each other. See [Arrange by dragging](#arrange-by-dragging).
+
+In **Grid**:
+
+- **Move:** drag a widget, and the cells it will take light up. Widgets in the way move aside.
+- **Swap:** drop a widget on another one of the same size.
+- **Resize:** drag an edge or corner. The widget grows and shrinks by whole cells, and stops at its neighbours.
+- **Arrow keys** move the selected widgets by one cell.
+- **Position** in the properties shows the column, the row, and how many cells wide and high the widget is.
+- **Change the cells:** click an empty spot, then set **Columns** and **Gap** under **Grid**. The rows follow, so cells
+  stay close to square.
 
 ## Make your own widget
 

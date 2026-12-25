@@ -13,6 +13,7 @@ import {
 	type DesignStyle
 } from './designPresets';
 import { findNode, findParent } from './layoutEdit';
+import { LAYOUT_MODES, type LayoutMode } from './layoutTree';
 import {
 	container,
 	emptyRoot,
@@ -35,6 +36,8 @@ import {
 import { agentUnitRefusal, sanitizeAssistantConfig } from './llm';
 import { withDisplays } from './readings';
 import { parseBackgroundSpec } from './background';
+import { MAX_CELL_GAP, MAX_COLS, parseGridSpec, rectOf, usualGrid } from './cells';
+import { cellsFor, floatingBox, keepInMode, placed } from './layoutMode';
 import {
 	atCorner,
 	besideRect,
@@ -77,7 +80,9 @@ export type NodeSpec = LayoutPatch & {
 };
 
 /** A free place in words: an edge, corner or the middle, or a side of another node. */
-export type At = Corner | { side: Side; of: string };
+export type At = Corner | { side: Side; of: string } | CellAt;
+/** In grid mode, counted from 1. Without a size it keeps its own. */
+type CellAt = { col: number; row: number; w?: number; h?: number };
 /** Where everything is on screen, to find free places. Without it, what is added goes in `root`. */
 export type Stage = { area: Rect; boxes: ReadonlyMap<string, Rect> };
 
@@ -97,6 +102,7 @@ export type StudioOp =
 	| { op: 'duplicate'; id: string; ref?: string; at?: At }
 	| { op: 'saveWidget'; id: string; name: string }
 	| { op: 'setBackground'; background: Data | null }
+	| { op: 'setMode'; mode: LayoutMode; grid?: Data }
 	| { op: 'setConfig'; id: string; config: Data }
 	| { op: 'setSensor'; id: string; sensor: string }
 	| { op: 'setStyle'; id: string; css: string }
@@ -233,16 +239,30 @@ const ref = want(
 	(v) => typeof v === 'string' && /^[\w-]{1,64}$/.test(v)
 );
 const SIDES = ['above', 'below', 'left', 'right'];
+const cell = (v: unknown) => Number.isInteger(v) && number(v, 1, MAX_COLS);
+const inCells = (v: Data) =>
+	cell(v.col) &&
+	cell(v.row) &&
+	Object.entries(v).every(([key, n]) => ['col', 'row', 'w', 'h'].includes(key) && cell(n));
+const grid = want(
+	`{"cols":1 to ${MAX_COLS},"gap":0 to ${MAX_CELL_GAP}}, either of which can be left out`,
+	(v) =>
+		record(v) &&
+		Object.keys(v).every((key) => key === 'cols' || key === 'gap') &&
+		(v.cols === undefined || cell(v.cols)) &&
+		(v.gap === undefined || number(v.gap, 0, MAX_CELL_GAP))
+);
 const at = want(
-	`one of ${CORNERS.join(', ')}, or {"side":"below","of":"<id>"} with a side of ${SIDES.join(', ')}`,
+	`one of ${CORNERS.join(', ')}, {"side":"below","of":"<id>"} with a side of ${SIDES.join(', ')}, or in grid mode {"col":1,"row":1} with an optional w and h in cells`,
 	(v) =>
 		typeof v === 'string'
 			? CORNERS.includes(v as Corner)
 			: record(v) &&
-				Object.keys(v).length === 2 &&
-				SIDES.includes(v.side as string) &&
-				typeof v.of === 'string' &&
-				v.of !== ''
+				(inCells(v) ||
+					(Object.keys(v).length === 2 &&
+						SIDES.includes(v.side as string) &&
+						typeof v.of === 'string' &&
+						v.of !== ''))
 );
 const size = want(
 	'{w,h} from 1 to 10000',
@@ -307,6 +327,7 @@ export const OP_FIELDS: Record<StudioOp['op'], [need: Fields, may: Fields]> = {
 	duplicate: [{ id: text }, { ref, at }],
 	saveWidget: [{ id: text, name: widgetName }, {}],
 	setBackground: [{ background }, {}],
+	setMode: [{ mode: oneOf([...LAYOUT_MODES]) }, { grid }],
 	setConfig: [{ id: text, config: object }, {}],
 	setSensor: [{ id: text, sensor: text }, {}],
 	setStyle: [{ id: text, css: cssProblem }, {}],
@@ -446,14 +467,8 @@ const mergeTokens = (tokens: Tokens | undefined, changes: Tokens): Tokens =>
 	Object.fromEntries(Object.entries({ ...tokens, ...changes }).filter(([, value]) => value !== ''));
 
 /** Where a free node is, and how large. */
-const boxOf = (node: Leaf, library?: Library): Rect => {
-	if (!isGroup(node.unit)) return node.unit.rect;
-	const { x, y, w, h } = (node.unit.config ?? {}) as Partial<Rect>;
-	const { size } = resolveGroup(node.unit, library);
-	return { x: x ?? 0, y: y ?? 0, w: w ?? size.w, h: h ?? size.h };
-};
 const ownSize = (node: LayoutNode, library?: Library): Size => {
-	const { w, h } = isContainer(node) ? intrinsicSize(node, library) : boxOf(node, library);
+	const { w, h } = isContainer(node) ? intrinsicSize(node, library) : floatingBox(node, library);
 	return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)) };
 };
 
@@ -648,13 +663,6 @@ export function applyStudioOps(
 		const box = isPlaced(unit) ? { config: { ...unit.config, ...size } } : {};
 		return { ...node, unit: { ...unit, size, ...box } };
 	};
-	const placed = (node: Leaf, box: Rect): Leaf => ({
-		...node,
-		unit: isGroup(node.unit)
-			? { ...node.unit, config: { ...node.unit.config, ...box } }
-			: { ...node.unit, rect: box }
-	});
-
 	const change = (
 		op: Extract<StudioOp, { id: string }>,
 		node: LayoutNode,
@@ -785,7 +793,7 @@ export function applyStudioOps(
 				.filter((node) => node.id !== except)
 				.map((node) => {
 					// What it shows can be larger than its own box.
-					const [own, shown] = [boxOf(node, library), area.boxes.get(node.id)];
+					const [own, shown] = [floatingBox(node, library), area.boxes.get(node.id)];
 					return shown && shown.x === own.x && shown.y === own.y ? shown : own;
 				})
 		];
@@ -804,11 +812,28 @@ export function applyStudioOps(
 		const others = taken(stage, own);
 		const spacing = usualSpacing(others, area);
 		let near: Rect | undefined;
+		if (typeof where === 'object' && 'col' in where) {
+			const cells = cellsFor(current, area);
+			if (!cells) {
+				fail('cells need grid mode; turn it on with setMode');
+				return { x: 0, y: 0, ...box };
+			}
+			const one = rectOf({ col: 0, row: 0, w: 1, h: 1 }, cells);
+			const span = {
+				col: where.col - 1,
+				row: where.row - 1,
+				w: where.w ?? Math.ceil((w + cells.gap) / (one.w + cells.gap) - 0.1),
+				h: where.h ?? Math.ceil((h + cells.gap) / (one.h + cells.gap) - 0.1)
+			};
+			if (span.col + span.w > cells.cols || span.row + span.h > cells.rows)
+				fail(`it does not fit there: the grid is ${cells.cols} × ${cells.rows} cells`);
+			return rectOf(span, cells);
+		}
 		if (typeof where === 'string') near = atCorner(where, box, area, spacing.margin);
 		else if (where) {
 			const id = resolve(where.of);
 			const free = current.floating.find((node) => node.id === id);
-			const beside = free ? boxOf(free, library) : stage.boxes.get(id);
+			const beside = free ? floatingBox(free, library) : stage.boxes.get(id);
 			if (beside) near = besideRect(beside, where.side, box, spacing.gap);
 			else fail(`there is nothing on screen called "${where.of}"`);
 		}
@@ -870,6 +895,7 @@ export function applyStudioOps(
 		if ('id' in op) op.id = resolve(op.id);
 		if ('parent' in op && op.parent) op.parent = resolve(op.parent);
 		const before = result.errors.length;
+		const start = current;
 		const fail = (why: string) => void result.errors.push(`ops[${i}] ${op.op}: ${why}`);
 		const unset = [op.op !== 'clear' && 'id' in op ? op.id : '', 'parent' in op ? op.parent : ''];
 		const lost = unset.find((id) => id?.startsWith('$'));
@@ -978,7 +1004,7 @@ export function applyStudioOps(
 				const id = prefixOf(op.id) + copy.id;
 				const free = isLeaf(copy) && current.floating.some((own) => own.id === op.id);
 				if (isLeaf(copy) && stage && !op.id.includes('/') && (free || op.at)) {
-					const own = free ? boxOf(node as Leaf, library) : stage.boxes.get(op.id)!;
+					const own = free ? floatingBox(node as Leaf, library) : stage.boxes.get(op.id)!;
 					const box = op.at
 						? spot(own, op.at, fail)
 						: spot(own, { side: 'below', of: op.id }, fail);
@@ -1002,6 +1028,14 @@ export function applyStudioOps(
 				if (docksOnly) fail('the background belongs to a monitor; go back with studio_open {}');
 				else current = { ...current, background: parseBackgroundSpec(op.background) };
 				break;
+			case 'setMode': {
+				if (docksOnly) return fail('the mode belongs to a monitor; go back with studio_open {}');
+				if (!stage) return fail('nothing is measured yet');
+				const base = current.grid ?? usualGrid(stage.area);
+				const cells = op.grid ? { grid: parseGridSpec({ ...base, ...op.grid }) } : {};
+				current = { ...current, mode: op.mode, ...cells };
+				break;
+			}
 			case 'place': {
 				const node = locate(op.id);
 				if (node && isLeaf(node) && !op.id.includes('/')) {
@@ -1018,6 +1052,8 @@ export function applyStudioOps(
 				if (!update(op.id, (node, within) => change(op, node, fail, within)))
 					fail(`there is no node "${op.id}"; ids are in studio_read`);
 		}
+		if (stage)
+			current = keepInMode(start, current, { area: stage.area, boxes: stage.boxes, library });
 		if (result.errors.length === before) result.applied++;
 	});
 	return { ...result, monitor: current };

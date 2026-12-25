@@ -2,9 +2,11 @@
 // marquee, the keyboard, the context menu and the widget designer's entry points. It turns gestures into
 // operations on the editor model and hands the stage its `editing` props; what surrounds the stage is up
 // to its owner.
-import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { definitionBaseline, editingDefinitionId, openPanel } from '../../core/editorMode';
 import type { ControlOverrides } from '../../core/controls';
+import { usualGrid } from '../../core/cells';
+import { cellsFor, modeOf, shiftInCells, withMoves } from '../../core/layoutMode';
 import type { Rect } from '../../core/layout';
 import { findNode, moveFloating, removeNode, stepNode } from '../../core/layoutEdit';
 import { isContainer, isGroup, isLeaf, type MonitorLayout } from '../../core/layoutTree';
@@ -74,25 +76,53 @@ const UNKNOWN_AREA: Rect = { x: 0, y: 0, w: 1920, h: 1080 };
 
 export type StageEditor = ReturnType<typeof useStageEditor>;
 
+/** Changes that move widgets which nobody is holding. */
+const SLIDES: ReadonlySet<LayoutOp['op']> = new Set<LayoutOp['op']>([
+	'setMode',
+	'setGrid',
+	'alignSelected',
+	'distributeSelected',
+	'dock',
+	'float',
+	'remove',
+	'cut',
+	'moveUp',
+	'moveDown',
+	'addWidget'
+]);
+
 export function useStageEditor(options: Options) {
 	const { studio, active, previewing = false, shown = true, editable = true } = options;
 	const { state, ops, monitorRef, stateRef, layout, containers = NO_CONTAINERS } = options;
 	const { surfaceRef, worldRef, workArea, camera = FIXED_CAMERA, intercept, onSelect } = options;
-	const { dispatch, commitOp, mutateNoSave, handleOp: dispatchOp } = ops;
+	const { dispatch, mutateNoSave, handleOp: dispatchOp } = ops;
 	const { solved, renderables, floatingGroupBox } = layout;
 	const { monitor, selectedId, selectedIds } = state;
 	const editingDefId = editingDefinitionId(state.mode);
 	const baseline = definitionBaseline(state.mode);
 	const panel = openPanel(state.mode);
 
+	const bounds = workArea.w > 0 && workArea.h > 0 ? workArea : UNKNOWN_AREA;
+	const geometry = useMemo(() => ({ solved, bounds }), [solved, bounds]);
+	/** The cells that widgets keep to, in grid mode. */
+	const cells = useMemo(
+		() => (state.mode.kind === 'layout' ? cellsFor(monitor, bounds) : null),
+		[monitor, state.mode.kind, bounds]
+	);
+	/** Set once the drag is: a change that moves things lets them slide there. */
+	const slideRef = useRef<() => void>(() => {});
 	const handleOp = useCallback(
 		(op: LayoutOp) => {
 			if (intercept?.(op)) return;
-			const bounds = workArea.w > 0 && workArea.h > 0 ? workArea : UNKNOWN_AREA;
-			dispatchOp(op, { solved, bounds });
+			if (SLIDES.has(op.op)) slideRef.current();
+			dispatchOp(op, geometry);
 		},
-		[intercept, dispatchOp, solved, workArea]
+		[intercept, dispatchOp, geometry]
 	);
+	const { commitOp, stageRef } = ops;
+	useLayoutEffect(() => {
+		stageRef.current = geometry;
+	}, [stageRef, geometry]);
 
 	// --- selection ---------------------------------------------------------------------------------
 	const [hoverId, setHoverId] = useState<string | null>(null);
@@ -216,7 +246,9 @@ export function useStageEditor(options: Options) {
 		monitorForDragRef,
 		selectedIdsRef,
 		stage: options.size,
-		docksOnly: state.mode.kind !== 'layout',
+		docksOnly: state.mode.kind !== 'layout' || modeOf(monitor) === 'flow',
+		cells,
+		library: state.library,
 		worldRef,
 		zoom: camera.zoom,
 		toWorld,
@@ -226,6 +258,10 @@ export function useStageEditor(options: Options) {
 		commitOp,
 		mutateNoSave
 	});
+	const { slide } = drag;
+	useLayoutEffect(() => {
+		slideRef.current = slide;
+	}, [slide]);
 	const pointer = useCanvasPointer({
 		editMode: active,
 		studio,
@@ -277,8 +313,14 @@ export function useStageEditor(options: Options) {
 	);
 
 	// --- the keyboard ------------------------------------------------------------------------------
-	const undo = useCallback(() => dispatch({ type: 'undo' }), [dispatch]);
-	const redo = useCallback(() => dispatch({ type: 'redo' }), [dispatch]);
+	const undo = useCallback(() => {
+		slideRef.current();
+		dispatch({ type: 'undo' });
+	}, [dispatch]);
+	const redo = useCallback(() => {
+		slideRef.current();
+		dispatch({ type: 'redo' });
+	}, [dispatch]);
 	const { spaceDownRef, spaceDown } = useKeyboard({
 		studio,
 		ctx: () => {
@@ -321,6 +363,13 @@ export function useStageEditor(options: Options) {
 		nudge: (dx, dy) => {
 			const ids = live.current.targets;
 			const move = (from: MonitorLayout): MonitorLayout => {
+				const floats = ids.filter((id) => from.floating.some((l) => l.id === id));
+				if (cells && floats.length) {
+					const { library } = state;
+					const step = [Math.sign(dx), Math.sign(dy)] as const;
+					const moves = shiftInCells(from, floats, ...step, cells, { boxes: solved, library });
+					return moves ? withMoves(from, moves) : from;
+				}
 				const floated = moveFloating(from, ids, dx, dy);
 				if (floated !== from || ids.length !== 1) return floated;
 				const root = stepNode(from.root, ids[0], dx, dy);
@@ -392,6 +441,8 @@ export function useStageEditor(options: Options) {
 
 	return {
 		editing,
+		cells,
+		grid: cells ? (monitor.grid ?? usualGrid(bounds)) : undefined,
 		handleOp,
 		undo,
 		redo,

@@ -255,7 +255,7 @@ describe('Outline select + structural ops', () => {
 		fireEvent.click(aRow.getByText('Move out'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'outdent', id: 'a-text' });
 		fireEvent.click(aRow.getByLabelText('More actions'));
-		fireEvent.click(aRow.getByText('Float'));
+		fireEvent.click(aRow.getByText('Place freely'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'float', id: 'a-text' });
 		// More toggles: a second click closes without acting.
 		fireEvent.click(aRow.getByLabelText('More actions'));
@@ -425,7 +425,7 @@ describe('Outline floating layer', () => {
 		expect(getByText('Floater')).toBeTruthy(); // the floating leaf's label hint
 		const row = within(getByText('Floater').closest('.st-item')!);
 		fireEvent.click(row.getByLabelText('More actions'));
-		fireEvent.click(row.getByText('Snap into layout'));
+		fireEvent.click(row.getByText('Move into main column'));
 		expect(onOp).toHaveBeenCalledWith({ op: 'dock', id: 'fl-1' });
 		fireEvent.click(row.getByLabelText('More actions'));
 		fireEvent.click(row.getByText('Remove'));
@@ -731,4 +731,12 @@ it('moves on to the next row when the focused one is removed', () => {
 	fireEvent.keyDown(rows()[1], { key: 'Delete' });
 	view.rerender(<Outline root={{ ...root, children: [] }} onOp={removed} />);
 	expect(rows()[0]).toHaveFocus();
+});
+
+it('shows the main column in grid mode only while something is in it', () => {
+	const root = tree();
+	const view = render(<Outline root={root} mode="grid" />);
+	expect(screen.getByText('Main column')).toBeVisible();
+	view.rerender(<Outline root={{ ...root, children: [] }} mode="grid" />);
+	expect(screen.queryByText('Main column')).toBeNull();
 });

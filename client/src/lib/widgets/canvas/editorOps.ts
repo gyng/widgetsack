@@ -44,6 +44,7 @@ import {
 	updateNode,
 	type Drop
 } from '../../core/layoutEdit';
+import { keepInMode } from '../../core/layoutMode';
 import { insertInto, unpaired, wrapBeside } from '../../core/pairs';
 import { nodeName } from '../../core/nodeName';
 import { intrinsicSize } from '../../core/solve';
@@ -153,6 +154,14 @@ export function placeAt(root: Container, drop: Drop, made: LayoutNode): Containe
 	return stays
 		? insertChild(without, drop.parentId, node, drop.index)
 		: insertInto(without, drop.parentId, node, drop.index);
+}
+
+/** `patch`, with what it adds, moves or resizes kept to the mode of the monitor. */
+export function inMode(s: EditorState, patch: Patch, { bounds, solved }: EditorGeometry): Patch {
+	if (!patch.monitor || s.mode.kind !== 'layout') return patch;
+	const library = patch.library ?? s.library;
+	const measured = { area: bounds, boxes: solved, library };
+	return { ...patch, monitor: keepInMode(s.monitor, patch.monitor, measured) };
 }
 
 /** The first free place for a new box, spaced like the widgets already there; or the one closest to `near`. */

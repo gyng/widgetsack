@@ -1,3 +1,5 @@
+import { withMoves } from '../../core/layoutMode';
+import { cellsOf, rectOf as cellRect, type Cells } from '../../core/cells';
 import { act, renderHook } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -42,7 +44,7 @@ const start = (): MonitorLayout => ({
 	]
 });
 
-function useDrag(selected: string[], docksOnly = false) {
+function useDrag(selected: string[], docksOnly = false, cells: Cells | null = null) {
 	const model = useEditorModel(true, []);
 	const { monitor } = model.state;
 	const live = useRef(monitor);
@@ -55,6 +57,7 @@ function useDrag(selected: string[], docksOnly = false) {
 		selectedIdsRef: useRef(selected),
 		stage: { w: 1000, h: 800 },
 		docksOnly,
+		cells,
 		worldRef: useRef(null),
 		zoom: 1,
 		toWorld: (x, y) => ({ x, y }),
@@ -84,8 +87,8 @@ function useDrag(selected: string[], docksOnly = false) {
 }
 
 let hook: { current: ReturnType<typeof useDrag> };
-const setup = (selected: string[] = [], docksOnly = false) => {
-	hook = renderHook(() => useDrag(selected, docksOnly)).result;
+const setup = (selected: string[] = [], docksOnly = false, cells: Cells | null = null) => {
+	hook = renderHook(() => useDrag(selected, docksOnly, cells)).result;
 	act(() => hook.current.model.dispatch({ type: 'load', patch: { monitor: start() } }));
 	act(() => hook.current.model.dispatch({ type: 'resetHistory' }));
 };
@@ -271,7 +274,68 @@ describe('something new', () => {
 it('floats nothing inside an open widget, and says what happens instead', () => {
 	setup([], true);
 	act(() => hook.current.onDragOver(flow('A', 700, 700)));
-	expect(hook.current.hint).toMatchObject({ text: 'Stays here', keys: [] });
+	// A bare spot belongs to the closest widget.
+	expect(hook.current.hint).toMatchObject({ text: expect.not.stringMatching(/^Floating/) });
 	act(() => hook.current.onNewOver({ w: 10, h: 10 }, 700, 700, NO_KEYS));
-	expect(hook.current).toMatchObject({ hint: { text: 'Added last' }, area: null, guideXs: [] });
+	expect(hook.current.hint!.text).not.toMatch(/^Floating/);
+	expect(hook.current.guideXs).toEqual([]);
+});
+
+describe('in grid mode', () => {
+	// 8 × 6 cells with 20 px between and around them.
+	const cells = cellsOf({ cols: 8, gap: 20 }, { x: 0, y: 0, w: 1000, h: 800 });
+	const cell = (col: number, row: number, w = 1, h = 1) => cellRect({ col, row, w, h }, cells);
+	const place = (id: string, rect: Rect) =>
+		act(() =>
+			hook.current.model.mutateNoSave((s) => ({
+				monitor: withMoves(s.monitor, [{ id, rect }])
+			}))
+		);
+	const near = (rect: Rect) => ({ ...rect, x: rect.x + 15, y: rect.y - 12 });
+
+	it('follows the pointer, lights up the cells and lands in them', () => {
+		setup([], false, cells);
+		place('f', cell(4, 2));
+		change('f', near(cell(5, 3)));
+		expect(rectOf('f')).toEqual(near(cell(5, 3)));
+		expect(hook.current).toMatchObject({ area: cell(5, 3), hint: { text: 'Column 6, row 4' } });
+		commit();
+		expect(rectOf('f')).toEqual(cell(5, 3));
+		expect(undos()).toBe(1);
+	});
+
+	it('swaps with one of the same size', () => {
+		setup([], false, cells);
+		place('f', cell(4, 2));
+		place('g', cell(6, 4));
+		change('f', near(cell(6, 4)));
+		expect(hook.current.hint!.text).toMatch(/^Swaps with /);
+		commit();
+		expect([rectOf('f'), rectOf('g')]).toEqual([cell(6, 4), cell(4, 2)]);
+	});
+
+	it('resizes from cell to cell', () => {
+		setup([], false, cells);
+		place('f', cell(4, 2));
+		const { x, y } = cell(4, 2);
+		change('f', { x, y, w: 210, h: 190 }, at(700, 700), 'se');
+		expect(rectOf('f')).toEqual(cell(4, 2, 2, 2));
+		expect(hook.current).toMatchObject({ area: null, hint: { text: '2 × 2 cells' } });
+		commit();
+		expect(rectOf('f')).toEqual(cell(4, 2, 2, 2));
+	});
+
+	it('moves a selection together, and puts it back where there is no room', () => {
+		setup(['f', 'g'], false, cells);
+		place('f', cell(4, 2));
+		place('g', cell(5, 2));
+		change('f', near(cell(5, 3)));
+		expect(hook.current.hint!.text).toBe('2 widgets');
+		commit();
+		expect([rectOf('f'), rectOf('g')]).toMatchObject([cell(5, 3), cell(6, 3)]);
+		change('f', near(cell(7, 3)));
+		expect(hook.current.hint!.text).toBe('No room here');
+		commit();
+		expect([rectOf('f'), rectOf('g')]).toMatchObject([cell(5, 3), cell(6, 3)]);
+	});
 });

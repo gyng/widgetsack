@@ -11,6 +11,7 @@ import {
 	type Solved,
 	type Splitter
 } from '../core/solve';
+import CellGrid from '../widgets/canvas/CellGrid';
 import StageGrid from '../widgets/canvas/StageGrid';
 import { buildMenuPreview } from '../widgets/canvas/menuPreview';
 import type { EditorOps } from '../widgets/canvas/useEditorModel';
@@ -26,7 +27,7 @@ type Props = {
 	zoom: number;
 	selectedId: string | null;
 	ops: EditorOps;
-	editor: Pick<StageEditor, 'hoverId' | 'setHoverId' | 'openMenu'>;
+	editor: Pick<StageEditor, 'hoverId' | 'setHoverId' | 'openMenu' | 'cells' | 'drag'>;
 	/** The menu item in focus. */
 	preview: LayoutOp | null;
 };
@@ -62,6 +63,13 @@ export default function StudioStageLayer(props: Props) {
 	return (
 		<>
 			<StageGrid />
+			{props.editor.cells && (
+				<CellGrid
+					cells={props.editor.cells}
+					busy={!!props.editor.drag.hint}
+					near={props.editor.drag.near}
+				/>
+			)}
 			<div className="monitor-frame" style={place(workArea)} />
 			{containers.map((c) => {
 				if (c.id === monitor.root.id) return null;

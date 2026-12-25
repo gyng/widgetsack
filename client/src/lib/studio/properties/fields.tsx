@@ -1,6 +1,8 @@
 // The position and size fields that widgets, groups and containers share.
 import type { ComponentProps } from 'react';
-import type { AlignH, AlignV, Leaf, LayoutNode, Length } from '../../core/layoutTree';
+import { insideCells, MAX_CELL_GAP, MAX_COLS, rectOf, spanOf, type Cells } from '../../core/cells';
+import type { Rect } from '../../core/layout';
+import type { AlignH, AlignV, GridSpec, Leaf, LayoutNode, Length } from '../../core/layoutTree';
 import BoxField from '../../widgets/BoxField';
 import { LEAF_H_OPTIONS, LEAF_V_OPTIONS } from '../../widgets/canvas/alignControls';
 import type { LayoutOp } from '../../widgets/ops';
@@ -35,6 +37,74 @@ export function NumberField({
 		<Field label={label} dirty={dirty}>
 			<Input type="number" min="0" {...rest} onInput={(e) => onInput(e.currentTarget)} />
 		</Field>
+	);
+}
+
+const CELL_KEYS = [
+	['column', 'col', 1],
+	['row', 'row', 1],
+	['wide', 'w', 0],
+	['high', 'h', 0]
+] as const;
+
+/** In grid mode: the cells a floating widget takes, counted from 1. */
+export function CellFields({
+	rect,
+	cells,
+	onChange
+}: {
+	rect: Rect;
+	cells: Cells;
+	onChange: (rect: Rect) => void;
+}) {
+	const span = spanOf(rect, cells);
+	return (
+		<Pair>
+			{CELL_KEYS.map(([label, key, first]) => (
+				<InsetInput
+					key={key}
+					label={label}
+					type="number"
+					min="1"
+					value={span[key] + first}
+					onInput={(e) => {
+						const next = typedNumber(e.currentTarget, 1);
+						if (next !== null)
+							onChange(
+								rectOf(insideCells({ ...span, [key]: Math.round(next) - first }, cells), cells)
+							);
+					}}
+				/>
+			))}
+		</Pair>
+	);
+}
+
+/** The cells themselves, while nothing is selected. */
+export function GridFields({
+	grid,
+	onChange
+}: {
+	grid: GridSpec;
+	onChange: (grid: GridSpec) => void;
+}) {
+	const field = (label: string, key: keyof GridSpec, min: number, max: number) => (
+		<NumberField
+			label={label}
+			min={min}
+			max={max}
+			value={grid[key]}
+			onInput={(input) => {
+				const next = typedNumber(input, min);
+				if (next !== null) onChange({ ...grid, [key]: Math.min(max, Math.round(next)) });
+			}}
+		/>
+	);
+	return (
+		<>
+			{field('Columns', 'cols', 1, MAX_COLS)}
+			{field('Gap', 'gap', 0, MAX_CELL_GAP)}
+		</>
 	);
 }
 

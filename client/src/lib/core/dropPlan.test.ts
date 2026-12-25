@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../widgets/registry';
-import { planDrop, type DragKeys } from './dropPlan';
+import { closestSlot, planDrop, type DragKeys } from './dropPlan';
 import type { Rect } from './layout';
 import { container, group, leaf, type Container } from './layoutTree';
 import { nodeName } from './nodeName';
@@ -167,4 +167,18 @@ it('names a node by its kind, own name, label, or type', () => {
 	expect(nodeName(text('a', ''))).toBe('Text');
 	expect(nodeName(text('a', '↓'))).toBe('Text ↓');
 	expect(nodeName(leaf({ ...createWidget('text', 'a'), type: 'gone', config: {} }))).toBe('gone');
+});
+
+it('finds the place in the closest widget that is not the dragged one', () => {
+	const at = (x: number, y: number) => ({ x, y, w: 100, h: 50 });
+	const text = (id: string) => leaf(createWidget('text', id));
+	const root = container('root', 'row', [text('a'), text('b'), text('unmeasured')]);
+	const solved = new Map([
+		['a', at(0, 0)],
+		['b', at(200, 0)]
+	]);
+	expect(closestSlot(root, solved, { x: 210, y: 300 }, '')).toEqual({ x: 210, y: 49 });
+	expect(closestSlot(root, solved, { x: 210, y: 300 }, 'b')).toEqual({ x: 99, y: 49 });
+	expect(closestSlot(root, solved, { x: 5, y: 60 }, '')).toEqual({ x: 5, y: 49 });
+	expect(closestSlot(root, new Map(), { x: 0, y: 0 }, '')).toBeNull();
 });

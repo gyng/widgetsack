@@ -41,9 +41,10 @@ test('Custom templates become named reusable widgets and preserve browsing state
 	await catalog.getByRole('button', { name: 'Desk traffic', exact: true }).click();
 	const meters = page.locator('.widget[data-def]');
 	const beforeUndo = await meters.count();
-	await expect(page.locator('.widget.selected')).toHaveCount(4);
+	await expect(page.locator('.widget.selected')).toHaveCount(1);
 	await page.getByRole('button', { name: 'Undo', exact: true }).click();
-	await expect(meters).toHaveCount(beforeUndo - 4);
+	expect(beforeUndo).toBeGreaterThan(0);
+	await expect(meters).toHaveCount(0);
 });
 
 test('Custom editing locks the monitor picker and keeps the definition banner clear', async ({

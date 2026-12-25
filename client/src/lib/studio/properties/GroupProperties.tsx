@@ -1,10 +1,18 @@
+import type { Cells } from '../../core/cells';
 import type { AlignH, AlignV, Group, Length, WidgetDef } from '../../core/layoutTree';
 import GroupChartOptions from '../../widgets/GroupChartOptions';
 import Select from '../../widgets/Select';
 import { Field, Input, Note } from '../kit';
 import AppearanceFields, { overrideCount } from './AppearanceFields';
 import CodeSection, { type Code } from './CodeSection';
-import { LeafAlignFields, LeafBoxFields, RectFields, SizeFields, type OnOp } from './fields';
+import {
+	LeafAlignFields,
+	LeafBoxFields,
+	CellFields,
+	RectFields,
+	SizeFields,
+	type OnOp
+} from './fields';
 import Part from './Part';
 import SharedSettings, { type Usage } from './SharedSettings';
 import { sentence } from './text';
@@ -16,6 +24,7 @@ export default function GroupProperties({
 	defs,
 	dirty,
 	placement,
+	cells,
 	basis,
 	halign,
 	valign,
@@ -30,6 +39,8 @@ export default function GroupProperties({
 	defs: WidgetDef[];
 	dirty: Set<string>;
 	placement: 'flow' | 'floating' | null;
+	/** Set in grid mode. */
+	cells?: Cells | null;
 	basis?: Length;
 	halign?: AlignH;
 	valign?: AlignV;
@@ -86,7 +97,13 @@ export default function GroupProperties({
 			)}
 			{placement && (
 				<Part title="Position" startOpen>
-					{placement === 'floating' ? (
+					{cells && placement === 'floating' ? (
+						<CellFields
+							rect={{ x: rectValue('x'), y: rectValue('y'), w: rectValue('w'), h: rectValue('h') }}
+							cells={cells}
+							onChange={(rect) => patch({ config: { ...group.config, ...rect } })}
+						/>
+					) : placement === 'floating' ? (
 						<RectFields
 							free
 							value={rectValue}

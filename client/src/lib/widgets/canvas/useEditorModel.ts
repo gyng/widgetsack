@@ -9,7 +9,7 @@ import type { EditorGeometry } from './editorOps';
 // React adapter for the pure editor reducer: every edit there is. The state itself is useEditorState,
 // so an overlay can hold a layout without loading any of this. Fresh identities are prepared before
 // dispatch; commit timestamps are supplied here for history coalescing.
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, type RefObject } from 'react';
 import { useEditorState } from './useEditorState';
 import { DEFAULT_MONITOR } from '../../core/layout';
 import type { Leaf } from '../../core/layoutTree';
@@ -36,6 +36,7 @@ import {
 	dock,
 	floatingLeafFrom,
 	floatNode,
+	inMode,
 	indent,
 	insertTemplate,
 	insertWidget,
@@ -102,6 +103,8 @@ export type EditorModel = {
 	// Convenience wrappers the editor calls directly (drag/drop/marquee/keyboard paths). An optional
 	// `coalesceKey` folds a same-key burst (typing, key-repeat) into ONE undo step — see recordHistory.
 	commitOp: (run: (s: EditorState) => Patch, coalesceKey?: string) => void; // mutate + saveLayout
+	/** What is on screen. The stage keeps it up to date, for edits that depend on it. */
+	stageRef: RefObject<EditorGeometry | null>;
 	mutateNoSave: (run: (s: EditorState) => Patch) => void; // mutate, no save (transient onChange)
 };
 
@@ -129,11 +132,20 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 		[reduce]
 	);
 
-	const commitOp = useCallback(
-		(run: (s: EditorState) => Patch, coalesceKey?: string) =>
-			dispatch({ type: 'op', run, commit: true, coalesceKey, at: Date.now() }),
+	const stageRef = useRef<EditorGeometry | null>(null);
+	// Whatever makes an edit, what it adds or moves keeps to the monitor's mode.
+	const commit = useCallback(
+		(run: (s: EditorState) => Patch, coalesceKey?: string, on = stageRef.current) =>
+			dispatch({
+				type: 'op',
+				run: on ? (s) => inMode(s, run(s), on) : run,
+				commit: true,
+				coalesceKey,
+				at: Date.now()
+			}),
 		[dispatch]
 	);
+
 	const mutateNoSave = useCallback(
 		(run: (s: EditorState) => Patch) => dispatch({ type: 'op', run, commit: false }),
 		[dispatch]
@@ -143,6 +155,8 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 	// `return` cases (select / editDef / endDefEdit) dispatch dedicated, non-saving actions.
 	const handleOp = useCallback(
 		(op: LayoutOp, geometry?: EditorGeometry): void => {
+			const commitOp = (run: (s: EditorState) => Patch, coalesceKey?: string) =>
+				commit(run, coalesceKey, geometry);
 			switch (op.op) {
 				case 'select':
 					dispatch({ type: 'select', id: op.id });
@@ -275,6 +289,12 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 				case 'clearTokens':
 					commitOp((s) => clearTokens(s));
 					return;
+				case 'setMode':
+					commitOp((s) => ({ monitor: { ...s.monitor, mode: op.mode } }));
+					return;
+				case 'setGrid':
+					commitOp((s) => ({ monitor: { ...s.monitor, grid: op.grid } }), 'grid');
+					return;
 				case 'setBackground':
 					commitOp((s) => setBackground(s, op.spec), op.burst && `setBackground:${op.burst}`);
 					return;
@@ -322,12 +342,12 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 					return;
 			}
 		},
-		[commitOp, dispatch, readSensor]
+		[commit, dispatch, readSensor]
 	);
 
 	return useMemo<EditorOps>(
-		() => ({ dispatch, handleOp, commitOp, mutateNoSave }),
-		[dispatch, handleOp, commitOp, mutateNoSave]
+		() => ({ dispatch, handleOp, commitOp: commit, mutateNoSave, stageRef }),
+		[dispatch, handleOp, commit, mutateNoSave]
 	);
 }
 

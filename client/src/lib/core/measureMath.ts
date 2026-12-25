@@ -20,3 +20,9 @@ export function screenRectToLayout(el: Box, world: Origin, zoom: number): Rect {
 		h: el.height / z
 	};
 }
+
+/** A computed `translate` in px: how far a sliding element is from its place. */
+export function translateOf(value: string): { x: number; y: number } {
+	const [x = 0, y = 0] = value.split(' ').map((part) => parseFloat(part) || 0);
+	return { x, y };
+}

@@ -6,6 +6,7 @@ const update = vi.hoisted(() => ({ badge: null as string | null }));
 vi.mock('../appUpdate', () => ({ useAppUpdate: () => null }));
 vi.mock('../core/updateNotice', () => ({ updateBadge: () => update.badge }));
 
+import type { LayoutMode } from '../core/layoutTree';
 import { SECTIONS } from '../widgets/canvas/studioSections';
 import { Banner, BottomBar, StudioNav, TopBar, type StageControls } from './Frame';
 
@@ -102,9 +103,40 @@ describe('BottomBar', () => {
 		expect(save.onRevert).toHaveBeenCalledOnce();
 	});
 
+	it('switches how widgets are arranged', () => {
+		const set = vi.fn();
+		const view = render(
+			<BottomBar dirty={false} {...save} stage={{ ...stage(), arrange: { mode: 'grid', set } }} />
+		);
+		const button = (name: string) => screen.getByRole('button', { name });
+		expect(button('Grid')).toHaveAttribute('aria-pressed', 'true');
+		const pill = screen.getByRole('group', { name: 'Arrange widgets' });
+		const to = (mode: LayoutMode) => {
+			view.rerender(
+				<BottomBar dirty={false} {...save} stage={{ ...stage(), arrange: { mode, set } }} />
+			);
+			return pill.dataset.to;
+		};
+		// The filled part leads with the edge on the side it goes to.
+		expect([to('free'), to('flow'), to('grid')]).toEqual(['left', 'right', 'left']);
+		fireEvent.click(button('Grid'));
+		expect(set).not.toHaveBeenCalled();
+		for (const [name, mode] of [
+			['Free', 'free'],
+			['Flow', 'flow']
+		]) {
+			fireEvent.click(button(name));
+			expect(set).toHaveBeenLastCalledWith(mode);
+		}
+	});
+
 	it('drives the canvas', () => {
 		const controls = { ...stage(), copyDebug: vi.fn() };
-		render(<BottomBar dirty={false} {...save} stage={controls} />);
+		const view = render(
+			<BottomBar dirty={false} {...save} stage={{ ...controls, selection: true }} />
+		);
+		expect(screen.getByRole('button', { name: 'Zoom to selection' })).toBeVisible();
+		view.rerender(<BottomBar dirty={false} {...save} stage={controls} />);
 		expect(screen.getByLabelText('Zoom level')).toHaveTextContent('42%');
 		expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
 		for (const name of ['Undo', 'Fit', 'Zoom to widgets'])

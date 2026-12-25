@@ -5,6 +5,7 @@ import {
 	useRef,
 	useState,
 	type ComponentProps,
+	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode
 } from 'react';
@@ -23,6 +24,58 @@ export function Action({
 /** A link inside a sentence, to another part of Studio. */
 export function Link(props: ComponentProps<'button'>) {
 	return <button type="button" className="st-link" {...props} />;
+}
+
+type ChoiceOption<T extends string> = {
+	value: T;
+	name: string;
+	title: string;
+	/** A 14 px picture of it, as squares: x, y, width, height. */
+	picture: readonly (readonly [number, number, number, number])[];
+};
+
+/** One of a few that changes how the whole canvas works: a solid pill. The filled part springs over
+ * to the chosen one, its front edge ahead of its back. */
+export function Choice<T extends string>({
+	label,
+	options,
+	value,
+	onChange
+}: {
+	label: string;
+	options: readonly ChoiceOption<T>[];
+	value: T;
+	onChange: (value: T) => void;
+}) {
+	const at = options.findIndex((option) => option.value === value);
+	const [last, setLast] = useState({ at, toRight: true });
+	if (last.at !== at) setLast({ at, toRight: at > last.at });
+	return (
+		<div
+			className="st-choice"
+			role="group"
+			aria-label={label}
+			data-to={last.toRight ? 'right' : 'left'}
+			style={{ '--at': at, '--of': options.length } as CSSProperties}
+		>
+			{options.map((option) => (
+				<button
+					key={option.value}
+					type="button"
+					aria-pressed={option.value === value}
+					title={option.title}
+					onClick={() => option.value === value || onChange(option.value)}
+				>
+					<svg viewBox="0 0 14 14" aria-hidden="true">
+						{option.picture.map(([x, y, width, height]) => (
+							<rect key={`${x} ${y}`} x={x} y={y} width={width} height={height} rx="1" />
+						))}
+					</svg>
+					{option.name}
+				</button>
+			))}
+		</div>
+	);
 }
 
 export function Actions({ children }: { children: ReactNode }) {
@@ -287,7 +340,7 @@ export function TextArea({ code, ...rest }: ComponentProps<'textarea'> & { code?
 export function InsetInput({ label, ...rest }: ComponentProps<'input'> & { label: string }) {
 	const scrub = useScrub();
 	return (
-		<label className="st-inset">
+		<label className="st-inset" data-word={label.length > 2 || undefined}>
 			<span {...scrub}>{label}</span>
 			<Input {...rest} />
 		</label>

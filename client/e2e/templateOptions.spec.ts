@@ -28,7 +28,7 @@ test('template options reach the inserted widgets', async ({ page }) => {
 		await page.locator('.np-select-option', { hasText: choice }).click();
 	}
 	await page.getByRole('button', { name: 'Add to layout', exact: true }).click();
-	const values = page.locator('.np-clock .value');
+	const values = page.locator('.world .widget.selected .np-clock .value');
 	await expect(values.first()).toHaveText(/^\d{1,2}:\d{2}\s(AM|PM)$/);
 	await expect(values.nth(1)).toHaveText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/);
 });

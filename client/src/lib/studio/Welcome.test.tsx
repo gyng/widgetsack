@@ -14,7 +14,7 @@ beforeEach(() => {
 
 const setup = (isNew = true) => {
 	const commitOp = vi.fn();
-	const hook = renderHook(({ saved }) => useWelcome(isNew, saved, commitOp), {
+	const hook = renderHook(({ saved }) => useWelcome(isNew, saved, commitOp, true), {
 		initialProps: { saved: false }
 	});
 	return { ...hook, commitOp };
@@ -33,7 +33,10 @@ it('shows only to someone with no layout, until they save', () => {
 it('puts the picked set in place of the widgets', () => {
 	const { result, commitOp } = setup();
 	act(() => result.current.pick(result.current.picked));
-	expect(commitOp).not.toHaveBeenCalled(); // already there
+	// Already there: only fitted to the cells of this monitor.
+	expect(commitOp).toHaveBeenCalledOnce();
+	expect(commitOp.mock.calls[0][0]().monitor).toMatchObject({ mode: 'grid' });
+	commitOp.mockClear();
 	const show = () => (
 		<Welcome welcome={result.current} onSave={() => undefined} onAgent={() => undefined} />
 	);

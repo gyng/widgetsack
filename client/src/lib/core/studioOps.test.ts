@@ -8,6 +8,8 @@ import type {
 	WidgetInstance
 } from './layoutTree';
 import { describe, expect, it } from 'vitest';
+import { cellsOf, spanOf } from './cells';
+import { floatingBox } from './layoutMode';
 import { applyStudioOps, decodeStudioOps, sensorsIn } from './studioOps';
 import { listTemplateGroups } from './templates';
 import { emptyMonitorLayout as emptyMonitor, leaf, group, container, isGroup } from './layoutTree';
@@ -840,6 +842,72 @@ describe('with the stage measured', () => {
 		]);
 	});
 
+	it('sizes a new block by what is in it', () => {
+		const block = { kind: 'col', children: [gauge, gauge] };
+		const { errors, monitor } = run(emptyMonitor(), [{ op: 'insert', node: block, at: 'top' }]);
+		expect(errors).toEqual([]);
+		const [, , w, h] = rectOf(monitor.floating[0]);
+		expect(w).toBeGreaterThanOrEqual(100);
+		expect(h).toBeGreaterThanOrEqual(200);
+	});
+
+	it('works in cells once grid mode is on', () => {
+		const monitor = { ...emptyMonitor(), floating: [free('a', { x: 40, y: 40, w: 100, h: 100 })] };
+		const grid = { op: 'setMode', mode: 'grid', grid: { cols: 8, gap: 20 } };
+		const cell = { col: 3, row: 2, w: 2, h: 1 };
+		const { errors, monitor: after } = run(monitor, [
+			grid,
+			{ op: 'insert', node: gauge, at: cell },
+			{ op: 'insert', node: gauge, at: { col: 8, row: 1 } },
+			{ op: 'insert', node: gauge, at: 'top left' },
+			{ op: 'place', id: 'a', rect: { x: 500, y: 600, w: 90, h: 90 } }
+		]);
+		expect(errors).toEqual([]);
+		expect(after.grid).toEqual({ cols: 8, gap: 20 });
+		const spans = after.floating.map((node) =>
+			spanOf(floatingBox(node), cellsOf(after.grid!, area))
+		);
+		expect(spans).toEqual([
+			{ col: 2, row: 1, w: 2, h: 1 },
+			{ col: 7, row: 0, w: 1, h: 1 },
+			{ col: 1, row: 0, w: 1, h: 1 },
+			{ col: 4, row: 4, w: 1, h: 1 }
+		]);
+		// Changing one thing keeps the other, and turning it off moves nothing.
+		const off = run(after, [
+			{ op: 'setMode', mode: 'grid', grid: { gap: 10 } },
+			{ op: 'setMode', mode: 'free' }
+		]).monitor;
+		expect(off.mode).toBe('free');
+		expect(run(after, [{ op: 'setMode', mode: 'grid', grid: { gap: 10 } }]).monitor.grid).toEqual({
+			cols: 8,
+			gap: 10
+		});
+		expect(run(monitor, [{ op: 'setMode', mode: 'grid', grid: {} }]).monitor.grid).toEqual({
+			cols: 6,
+			gap: 24
+		});
+	});
+
+	it('says what is wrong with a place in cells', () => {
+		const put = { op: 'insert', node: gauge, at: { col: 2, row: 2 } };
+		expect(run({ ...emptyMonitor(), mode: 'free' }, [put]).errors[0]).toContain(
+			'turn it on with setMode'
+		);
+		const grid = { op: 'setMode', mode: 'grid', grid: { cols: 4 } };
+		expect(
+			run(emptyMonitor(), [grid, { ...put, at: { col: 4, row: 1, w: 2 } }]).errors[0]
+		).toContain('the grid is 4 × ');
+		expect(run(emptyMonitor(), [grid], { docksOnly: true }).errors[0]).toContain('studio_open');
+		expect(applyStudioOps(emptyMonitor(), decodeStudioOps([grid]), () => 'x').errors[0]).toContain(
+			'nothing is measured'
+		);
+		for (const at of [{ col: 0, row: 1 }, { col: 1 }, { col: 1, row: 1, x: 2 }])
+			expect(() => decodeStudioOps([{ ...put, at }])).toThrow('at');
+		for (const bad of [4, { cols: 0 }, { gap: 101 }, { rows: 3 }])
+			expect(() => decodeStudioOps([{ op: 'setMode', mode: 'grid', grid: bad }])).toThrow('cols');
+	});
+
 	it('still docks into a container, and takes one kind of place at a time', () => {
 		const into = run(emptyMonitor(), [{ op: 'insert', parent: 'root', node: gauge }]);
 		expect(into.monitor.root.children).toHaveLength(1);
@@ -1000,4 +1068,43 @@ describe('with the stage measured', () => {
 		]);
 		expect(dial.label).toBe('Memory');
 	});
+});
+
+it('needs a measured screen for places in words and for copies of free widgets', () => {
+	const rect = { x: 0, y: 0, w: 10, h: 10 };
+	const monitor = {
+		...emptyMonitor(),
+		floating: [leaf({ ...createWidget('gauge', 'a'), rect })]
+	};
+	const { errors } = run(monitor, [
+		{ op: 'insert', at: 'top', node: { type: 'gauge' } },
+		{ op: 'duplicate', id: 'a' }
+	]);
+	expect(errors[0]).toContain('nothing is measured yet');
+	expect(errors[1]).toContain('cannot be copied there');
+});
+
+it('refuses settings of a widget whose plugin is off, and takes readings without their rows', () => {
+	const monitor = emptyMonitor();
+	monitor.root.children = [
+		leaf({ ...createWidget('text', 'odd'), type: 'gone.widget' }),
+		leaf(createWidget('readings', 'r'))
+	];
+	const { errors, monitor: after } = run(monitor, [
+		{ op: 'setConfig', id: 'odd', config: { label: 'x' } },
+		{ op: 'setConfig', id: 'r', config: { smooth: true } }
+	]);
+	expect(errors).toEqual([expect.stringMatching(/^ops\[0\] setConfig: unknown widget type/)]);
+	expect(after.root.children).toHaveLength(2);
+});
+
+it('points only the ref of what was saved at its copy', () => {
+	const gauge = (ref: string) => ({ op: 'insert', node: { ref, type: 'gauge' } });
+	const { refs, monitor, errors } = run(emptyMonitor(), [
+		gauge('one'),
+		gauge('two'),
+		{ op: 'saveWidget', id: '$one', name: 'One' }
+	]);
+	expect(errors).toEqual([]);
+	expect(monitor.root.children.map(({ id }) => id)).toEqual([refs.one, refs.two]);
 });

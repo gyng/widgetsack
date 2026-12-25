@@ -1,5 +1,6 @@
 // Studio's left column: the navigation, and under it what belongs to the canvas: what is on the monitor,
 // the catalog to add from, or the list of custom widgets.
+import { modeOf } from '../core/layoutMode';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { isContainer } from '../core/layoutTree';
 import type { TelemetryHub } from '../core/telemetry';
@@ -114,6 +115,7 @@ function list(props: Props): ReactNode {
 				</>
 			}
 			root={state.monitor.root}
+			mode={state.mode.kind === 'layout' ? modeOf(state.monitor) : 'free'}
 			floating={state.monitor.floating}
 			selectedId={state.selectedId}
 			selected={editor.selected}

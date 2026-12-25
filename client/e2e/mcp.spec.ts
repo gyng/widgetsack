@@ -154,6 +154,7 @@ test('MCP places widgets in words, copies one and hears about an overlap', async
 	await request('r1', 'studio_read', {});
 	const made = await apply('made', 'r1', [
 		{ op: 'clear' },
+		{ op: 'setMode', mode: 'free' },
 		{ op: 'insert', at: 'top right', node: { ref: 'cpu', type: 'gauge', sensor: 'cpu.total' } },
 		{ op: 'duplicate', id: '$cpu', ref: 'mem', at: { side: 'below', of: '$cpu' } },
 		{ op: 'setSensor', id: '$mem', sensor: 'mem.used' }
@@ -167,7 +168,7 @@ test('MCP places widgets in words, copies one and hears about an overlap', async
 	const { floating } = (await request('r2', 'studio_read', {})) as {
 		floating: { id: string; rect: object }[];
 	};
-	const over = await apply('over', 'r3', [
+	const over = await apply('over', 'r2', [
 		{ op: 'place', id: made.refs.mem, rect: floating.find((f) => f.id === made.refs.cpu)!.rect }
 	]);
 	expect(over.issues.map((issue) => issue.code)).toContain('overlap');

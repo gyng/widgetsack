@@ -162,8 +162,8 @@ test('copy, cut and paste land on free places, and the menu offers them too', as
 	const before = await clocks.count();
 	const at = (await clock.boundingBox())!;
 	await clock.click();
-	await page.keyboard.press('ControlOrMeta+c');
-	await page.keyboard.press('ControlOrMeta+v');
+	await page.keyboard.press('Control+c');
+	await page.keyboard.press('Control+v');
 	await expect(clocks).toHaveCount(before + 1);
 	const copy = (await page.locator('.world .widget.selected').boundingBox())!;
 	const apart =
@@ -175,6 +175,57 @@ test('copy, cut and paste land on free places, and the menu offers them too', as
 	await page.locator('.world .widget.selected').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Cut', exact: true }).click();
 	await expect(clocks).toHaveCount(before);
-	await page.keyboard.press('ControlOrMeta+v');
+	await page.keyboard.press('Control+v');
 	await expect(clocks).toHaveCount(before + 1);
+});
+
+test('grid mode: widgets keep to cells, swap, resize by cells, and can go free again', async ({
+	page
+}) => {
+	await gotoStudio(page);
+	const mode = (name: string) =>
+		page.getByRole('group', { name: 'Arrange widgets' }).getByRole('button', { name });
+	await mode('Grid').click();
+	await expect(mode('Grid')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('.cell-grid')).toBeVisible();
+	await addWidget(page, 'Gauge');
+	await addWidget(page, 'Gauge');
+	const gauges = page.locator('.world .widget[data-type=gauge]');
+	const place = async (i: number) => {
+		const { x, y, width, height } = (await gauges.nth(i).boundingBox())!;
+		return [x, y, width, height].map(Math.round).join();
+	};
+	const [first, second] = [await place(0), await place(1)];
+	expect(first).not.toBe(second);
+	const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(to.x, to.y, { steps: 6 });
+	};
+	await test.step('swap', async () => {
+		await drag(await middle(gauges.nth(0)), await middle(gauges.nth(1)));
+		await expect(hint(page)).toHaveText(/^Swaps with/);
+		await page.mouse.up();
+		await expect.poll(() => place(0)).toBe(second);
+		expect(await place(1)).toBe(first);
+	});
+	await test.step('resize', async () => {
+		const handle = await middle(page.locator('.world .widget.selected > .handle.se'));
+		await drag(handle, { x: handle.x, y: handle.y + 60 });
+		await expect(hint(page)).toHaveText('1 × 2 cells');
+		await page.mouse.up();
+	});
+	await test.step('flow lines them up, and free leaves them there', async () => {
+		await mode('Flow').click();
+		await expect(page.locator('.world [data-id^="flow-"]').first()).toBeVisible();
+		// They slide there first.
+		await page.waitForFunction(() =>
+			document.getAnimations().every((animation) => animation.playState !== 'running')
+		);
+		const before = await place(0);
+		await mode('Free').click();
+		await expect(page.locator('.world [data-id^="flow-"]')).toHaveCount(0);
+		await expect(page.locator('.cell-grid')).toBeHidden();
+		await expect.poll(() => place(0)).toBe(before);
+	});
 });

@@ -6,6 +6,8 @@ import type {
 	AlignH,
 	AlignV,
 	Container,
+	GridSpec,
+	LayoutMode,
 	Group,
 	LayoutNode,
 	Length,
@@ -24,6 +26,9 @@ import { useConfigDraft } from '../studio/properties/useConfigDraft';
 import { useNodeJson } from '../studio/properties/useNodeJson';
 import WidgetProperties from '../studio/properties/WidgetProperties';
 import { nodeName } from '../core/nodeName';
+import type { Cells } from '../core/cells';
+import { GridFields } from '../studio/properties/fields';
+import Part from '../studio/properties/Part';
 import { Action, Actions, Head, MoreMenu, Note, type MenuItem } from '../studio/kit';
 import { readOverlayPrefs } from './canvas/overlayPrefs';
 import type { LayoutOp } from './ops';
@@ -57,6 +62,11 @@ type Props = {
 	isGridCell?: boolean; // the selected container is a grid cell → show cell sizing fields
 	containerBox?: Rect | null; // the selected container's solved box — caps pad/gap to it (guardrail)
 	placement?: 'flow' | 'floating' | null;
+	/** In grid mode: the cells, and the grid behind them. */
+	cells?: Cells | null;
+	grid?: GridSpec;
+	/** Only free placement mixes with the main column. */
+	mode?: LayoutMode;
 	widgetBasis?: Length; // the selected in-flow leaf's main-axis basis (drives the grow toggle)
 	widgetHalign?: AlignH; // the selected leaf's horizontal placement within its box (default 'fill')
 	widgetValign?: AlignV; // the selected leaf's vertical placement within its box (default 'fill')
@@ -134,6 +144,9 @@ export default function Inspector({
 	isGridCell = false,
 	containerBox = null,
 	placement = null,
+	cells,
+	grid,
+	mode = 'free',
 	widgetBasis,
 	widgetHalign,
 	widgetValign,
@@ -217,8 +230,14 @@ export default function Inspector({
 			},
 			!!groupUnit && !def && !nested && does('Edit parts', { op: 'openPanel', id }),
 			does('Duplicate', { op: 'duplicate', ids: [id] }),
-			!container && placement === 'floating' && does('Move into main column', { op: 'dock', id }),
-			!container && placement === 'flow' && does('Place freely', { op: 'float', id }),
+			!container &&
+				mode === 'free' &&
+				placement === 'floating' &&
+				does('Move into main column', { op: 'dock', id }),
+			!container &&
+				mode === 'free' &&
+				placement === 'flow' &&
+				does('Place freely', { op: 'float', id }),
 			workspace && !!node && !!onArrange && { label: 'Arrange…', onSelect: onArrange },
 			!!evened &&
 				does(
@@ -386,6 +405,7 @@ export default function Inspector({
 									}}
 									sensorMeta={sensorMeta}
 									placement={placement}
+									cells={cells}
 									basis={widgetBasis}
 									halign={widgetHalign}
 									valign={widgetValign}
@@ -404,6 +424,7 @@ export default function Inspector({
 								defs={defs}
 								dirty={dirty}
 								placement={placement}
+								cells={cells}
 								basis={widgetBasis}
 								halign={widgetHalign}
 								valign={widgetValign}
@@ -416,7 +437,17 @@ export default function Inspector({
 								onOp={op}
 							/>
 						) : (
-							<Note>Select a widget to edit it, or add one.</Note>
+							<>
+								<Note>Select a widget to edit it, or add one.</Note>
+								{grid && (
+									<Part title="Grid" startOpen>
+										<GridFields
+											grid={grid}
+											onChange={(next) => op({ op: 'setGrid', grid: next })}
+										/>
+									</Part>
+								)}
+							</>
 						)}
 						{!pane && <Action onClick={() => setAddOpen(true)}>Add widget</Action>}
 					</div>

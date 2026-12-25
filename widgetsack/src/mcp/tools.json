@@ -2,7 +2,7 @@
 	"tools": [
 		{
 			"name": "studio_read",
-			"description": "What is open in Studio: the target, monitors, canvas area, layout with node ids, saved widgets and the revision to edit against. Values left at their default are omitted. With \"id\", returns that node whole, including its full CSS.",
+			"description": "What is open in Studio: the target, monitors, canvas area, layout with node ids, saved widgets and the revision to edit against. The mode says how widgets are arranged: free, grid or flow. In grid mode, also the grid and the cells each free widget takes. Values left at their default are omitted. With \"id\", returns that node whole, including its full CSS.",
 			"inputSchema": {
 				"type": "object",
 				"properties": {
@@ -78,7 +78,7 @@
 							"properties": {
 								"op": {
 									"type": "string",
-									"description": "insert {node, parent?, index?, at?, size?, rect?}: add a node. It takes a free place near \"at\", or anywhere free; with parent (\"root\" is the main column behind the free widgets) it goes in that container; with rect exactly there.\nremove {id}. move {id, parent?, index?}: into a container. place {id, at} or {id, rect}: float a widget there.\nduplicate {id, at?, ref?}: a copy, beside it unless \"at\" says where. saveWidget {id, name}: keep it in My widgets; what is on the layout becomes a copy linked to it. Unless it was a group already, it gets a new id, in addedIds.\nsetConfig {id, config}: change the given keys. setSensor {id, sensor}. setStyle {id, css}: replaces the widget's CSS. setTokens {id, tokens}.\nsetLayout {id, layout}. setCondition {id, condition}: containers only.\napplyDesignPreset {id, style, density, replace?}. setBackground {background}: behind the widgets of this monitor. clear {}: remove everything; only when the user asks.",
+									"description": "insert {node, parent?, index?, at?, size?, rect?}: add a node. It takes a free place near \"at\", or anywhere free; with parent (\"root\" is the main column behind the free widgets) it goes in that container; with rect exactly there.\nremove {id}. move {id, parent?, index?}: into a container. place {id, at} or {id, rect}: float a widget there.\nduplicate {id, at?, ref?}: a copy, beside it unless \"at\" says where. saveWidget {id, name}: keep it in My widgets; what is on the layout becomes a copy linked to it. Unless it was a group already, it gets a new id, in addedIds.\nsetConfig {id, config}: change the given keys. setSensor {id, sensor}. setStyle {id, css}: replaces the widget's CSS. setTokens {id, tokens}.\nsetLayout {id, layout}. setCondition {id, condition}: containers only.\napplyDesignPreset {id, style, density, replace?}. setBackground {background}: behind the widgets of this monitor. setMode {mode, grid?}: how widgets are arranged; what is there is converted. free: anywhere. grid: in cells, never overlapping; the usual start. flow: in rows and columns, placed with parent and index.\nclear {}: remove everything; only when the user asks.",
 									"enum": [
 										"insert",
 										"remove",
@@ -94,6 +94,7 @@
 										"setCondition",
 										"applyDesignPreset",
 										"setBackground",
+										"setMode",
 										"clear"
 									]
 								},
@@ -452,7 +453,7 @@
 									"description": "Design preset: also replace values set by hand"
 								},
 								"at": {
-									"description": "A free place: \"top left\", \"top\", \"top right\", \"left\", \"center\", \"right\", \"bottom left\", \"bottom\" or \"bottom right\"; or {\"side\":\"below\",\"of\":\"<id or $ref>\"} with a side of above, below, left or right. If it is taken, the closest free place is used."
+									"description": "A free place: \"top left\", \"top\", \"top right\", \"left\", \"center\", \"right\", \"bottom left\", \"bottom\" or \"bottom right\"; or {\"side\":\"below\",\"of\":\"<id or $ref>\"} with a side of above, below, left or right. If it is taken, the closest free place is used. In grid mode also {\"col\":1,\"row\":1} counted from 1, with an optional w and h in cells."
 								},
 								"size": {
 									"type": "object",
@@ -480,6 +481,26 @@
 								},
 								"background": {
 									"description": "{\"kind\":\"color\",\"src\":\"#101418\"}, or {\"kind\":\"image\" or \"video\",\"src\":\"<file in the user's wallpapers folder>\"}, with optional fit (cover, contain, fill, center, tile), opacity and dim from 0 to 1. null shows the desktop again."
+								},
+								"grid": {
+									"type": "object",
+									"description": "setMode with mode grid: cols from 1 to 48 and gap from 0 to 100 px, each optional. The rows follow, to keep cells near square.",
+									"properties": {
+										"cols": {
+											"type": "integer"
+										},
+										"gap": {
+											"type": "number"
+										}
+									}
+								},
+								"mode": {
+									"type": "string",
+									"enum": [
+										"free",
+										"grid",
+										"flow"
+									]
 								}
 							},
 							"required": [

@@ -32,7 +32,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Rect } from '../../core/layout';
 import type { Solved } from '../../core/solve';
-import { screenRectToLayout } from '../../core/measureMath';
+import { screenRectToLayout, translateOf } from '../../core/measureMath';
 
 type Args = {
 	worldRef: RefObject<HTMLElement | null>;
@@ -66,9 +66,25 @@ export function useMeasuredRects({ worldRef, zoom, deps }: Args): {
 		if (!world) return;
 		const w0 = world.getBoundingClientRect();
 		const next: Solved = new Map();
+		// Something that slides, or makes room, still counts as being in its place.
+		const shifts = new Map<Element, { x: number; y: number }>();
+		const shiftOf = (el: Element | null): { x: number; y: number } => {
+			if (!(el instanceof HTMLElement) || !world.contains(el)) return { x: 0, y: 0 };
+			const known = shifts.get(el);
+			if (known) return known;
+			const moving = el.style.translate || el.getAnimations().length > 0;
+			const own = translateOf(moving ? getComputedStyle(el).translate : '');
+			const outer = shiftOf(el.parentElement!.closest('[data-id], [data-w]'));
+			const shift = { x: own.x + outer.x, y: own.y + outer.y };
+			shifts.set(el, shift);
+			return shift;
+		};
 		world.querySelectorAll<HTMLElement>('[data-id]').forEach((el) => {
 			const id = el.getAttribute('data-id');
-			if (id) next.set(id, screenRectToLayout(el.getBoundingClientRect(), w0, zoom));
+			if (!id) return;
+			const rect = screenRectToLayout(el.getBoundingClientRect(), w0, zoom);
+			const { x, y } = shiftOf(el);
+			next.set(id, { ...rect, x: rect.x - x, y: rect.y - y });
 		});
 		if (sameMap(measuredRef.current, next)) return; // no geometry change → no churn
 		measuredRef.current = next;

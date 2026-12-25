@@ -1,6 +1,7 @@
 // Editing right on the desktop: the outline and the properties float over the widgets, and every change is
 // saved as it is made. Loaded by Overlay when edit mode is first switched on; it draws nothing while that
 // is off.
+import { modeOf } from '../../core/layoutMode';
 import {
 	lazy,
 	Suspense,
@@ -21,6 +22,7 @@ import type { TelemetryHub } from '../../core/telemetry';
 import { Action } from '../../studio/kit';
 import ContextMenu from '../canvas/ContextMenu';
 import DefBanner from '../canvas/DefBanner';
+import CellGrid from '../canvas/CellGrid';
 import DragHint from '../canvas/DragHint';
 import { focusCatalogSearch } from '../canvas/focusCatalog';
 import LayoutReadStatus from '../canvas/LayoutReadStatus';
@@ -164,6 +166,7 @@ export default function OverlayEditor(props: Props) {
 			{layoutReadFailed && (
 				<LayoutReadStatus loaded={!!savedBaseline} onRetry={() => void retryLayout()} />
 			)}
+			{editor.cells && <CellGrid cells={editor.cells} busy={!!drag.hint} near={drag.near} />}
 			{marquee && (
 				<div
 					className="marquee"
@@ -205,6 +208,7 @@ export default function OverlayEditor(props: Props) {
 					<Outline
 						showIds={props.developer}
 						root={monitor.root}
+						mode={state.mode.kind === 'layout' ? modeOf(monitor) : 'free'}
 						floating={monitor.floating}
 						selectedId={selectedId}
 						selected={editor.selected}
@@ -222,6 +226,8 @@ export default function OverlayEditor(props: Props) {
 				paletteTypes={paletteTypes}
 				monitorName={monitorKey}
 				floatingIds={editor.floatingIds}
+				cells={editor.cells}
+				grid={editor.grid}
 				developer={props.developer}
 				addTarget={editor.addTarget}
 				addRequest={addRequest}

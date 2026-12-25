@@ -8,7 +8,9 @@ import type {
 	AlignV,
 	BackgroundSpec,
 	Container,
+	GridSpec,
 	Group,
+	LayoutMode,
 	LayoutNode,
 	Length,
 	Pad,
@@ -84,6 +86,9 @@ export type LayoutOp =
 	| { op: 'clearTokens' } // drop ALL global token overrides at once (the panel's "Clear" button)
 	// Set (or clear, when undefined) the current monitor's full-screen background/wallpaper layer.
 	/** `burst` names the setting being dragged or typed: its steps are undone together. */
+	/** How the widgets of this monitor are arranged. Those there are converted. */
+	| { op: 'setMode'; mode: LayoutMode }
+	| { op: 'setGrid'; grid: GridSpec }
 	| { op: 'setBackground'; spec?: BackgroundSpec; burst?: string }
 	// Per-widget token override (scoped to [data-w]/[data-group]): the Inspector's "Override theme for
 	// this widget" group. `value:''` clears that one key; clearWidgetTokens drops the whole override.

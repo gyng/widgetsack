@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
 import { defaultEditHotkey } from '../core/editHotkey';
 import { desktopWords } from '../core/platform';
-import { WELCOME_SETS, type WelcomeSet } from '../core/welcome';
+import { makeSet, WELCOME_SETS, type WelcomeSet } from '../core/welcome';
 import { anyAppKeys, onMac } from '../keyNames';
 import LaunchAtLogin from '../widgets/LaunchAtLogin';
 import { isWelcomed, markWelcomed } from '../widgets/canvas/firstRun';
@@ -12,7 +12,12 @@ import type { EditorOps } from '../widgets/canvas/useEditorModel';
 import { Action, Actions, Head, Item, Label, Link, Note } from './kit';
 
 /** Shows until the first save, or until it is skipped. */
-export function useWelcome(isNew: boolean, saved: boolean, commitOp: EditorOps['commitOp']) {
+export function useWelcome(
+	isNew: boolean,
+	saved: boolean,
+	commitOp: EditorOps['commitOp'],
+	ready: boolean
+) {
 	const [open, setOpen] = useState(() => !isWelcomed());
 	const touched = useRef(false);
 	const [picked, setPicked] = useState(WELCOME_SETS[0]);
@@ -25,12 +30,19 @@ export function useWelcome(isNew: boolean, saved: boolean, commitOp: EditorOps['
 		markWelcomed();
 		setOpen(false);
 	}, [saved]);
+	// The first set is there already, but not in the cells of this monitor.
+	const fitted = useRef(false);
+	useEffect(() => {
+		if (!open || !isNew || !ready || fitted.current) return;
+		fitted.current = true;
+		commitOp(() => ({ monitor: makeSet(WELCOME_SETS[0], onMac) }));
+	}, [open, isNew, ready, commitOp]);
 	const pick = (set: WelcomeSet) => {
 		// The first set is there already. Later a second press brings one back after an undo.
 		if (set === picked && !touched.current) return;
 		touched.current = true;
 		setPicked(set);
-		commitOp(() => ({ monitor: set.make(onMac), selectedId: null, selectedIds: [] }));
+		commitOp(() => ({ monitor: makeSet(set, onMac), selectedId: null, selectedIds: [] }));
 	};
 	return { open: open && isNew, picked, pick, close };
 }

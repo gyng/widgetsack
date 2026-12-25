@@ -7,6 +7,9 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Added
 
+- **Free, Grid and Flow:** choose how a monitor is arranged, at the bottom of Studio. In Grid, widgets keep to cells:
+  drag one and the others move aside, drop it on one of the same size to swap them, or resize it by whole cells. Flow
+  lines widgets up in columns. You can switch at any time, and new layouts start in Grid.
 - **Copy, cut and paste** widgets with the usual keys or the right-click menu. Copies go to the closest free place.
 - **Weather** finds your location by name, so you don't need coordinates. Widgets that need setting up have a
   button for it in their settings.

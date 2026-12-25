@@ -250,6 +250,12 @@
 	z-index: 3;
 
 	animation: dropzone-in var(--motion-fast, 100ms) var(--ease-out, ease-out);
+	/* It glides from one place to the next. */
+	transition:
+		left 140ms var(--ease-out, ease-out),
+		top 140ms var(--ease-out, ease-out),
+		width 140ms var(--ease-out, ease-out),
+		height 140ms var(--ease-out, ease-out);
 }
 
 @keyframes dropzone-in {
@@ -258,6 +264,35 @@
 	}
 	to {
 		opacity: 1;
+	}
+}
+
+.canvas .cell-grid {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+	fill: none;
+	stroke: rgba(var(--ui-accent-rgb), 0.1);
+	stroke-width: 1px;
+	transition: stroke var(--motion, 150ms) var(--ease-out, ease-out);
+}
+.canvas .cell-grid[data-busy] {
+	stroke: rgba(var(--ui-accent-rgb), 0.22);
+}
+/* The cells around where it goes shine a little too. */
+.canvas .cell-grid.near {
+	fill: rgba(var(--ui-accent-rgb), 0.08);
+	stroke: rgba(var(--ui-accent-rgb), 0.7);
+	mask-image: radial-gradient(circle at var(--near-x) var(--near-y), #000, transparent var(--near));
+	animation: dropzone-in 200ms var(--ease-out, ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+	.canvas .dropzone,
+	.canvas .cell-grid {
+		transition: none;
 	}
 }
 

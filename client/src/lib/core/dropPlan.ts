@@ -1,7 +1,7 @@
 // Where a drag lands. One plan drives the preview, the words beside the pointer and the drop itself, so
 // what is shown is always what happens. Pure: no React, no DOM.
 import type { Rect } from './layout';
-import { contains, dropTarget, findNode, findParent, type Drop } from './layoutEdit';
+import { contains, dropTarget, findNode, findParent, flowLeaves, type Drop } from './layoutEdit';
 import { type Container, type MonitorLayout } from './layoutTree';
 import { KIND_NAME, nodeName } from './nodeName';
 import { gridCellRects } from './solve';
@@ -69,6 +69,28 @@ function mark(
 	}
 	const at = before && next ? (before.x + before.w + next.x) / 2 : next ? next.x : near.x + near.w;
 	return { line: { x: at - LINE / 2, y: box.y, w: LINE, h: box.h }, area: null };
+}
+
+/** The point on the closest widget in the layout, for a drop on a bare spot. Null when there is none. */
+export function closestSlot(
+	root: Container,
+	solved: Map<string, Rect>,
+	point: { x: number; y: number },
+	dragging: string
+): { x: number; y: number } | null {
+	let best: { x: number; y: number } | null = null;
+	let least = Infinity;
+	for (const { id } of flowLeaves(root)) {
+		const r = solved.get(id);
+		if (!r || id === dragging) continue;
+		const x = Math.min(Math.max(point.x, r.x), r.x + r.w - 1);
+		const y = Math.min(Math.max(point.y, r.y), r.y + r.h - 1);
+		const far = Math.hypot(point.x - x, point.y - y);
+		if (far >= least) continue;
+		best = { x, y };
+		least = far;
+	}
+	return best;
 }
 
 /** `dragging` is the moved node's id, or any unused id for something new from the catalog. */

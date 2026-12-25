@@ -28,6 +28,7 @@ To set up the connection yourself:
 Describe the result, not the steps. For example:
 
 - "Put a system panel in the top right: CPU, memory and GPU, with a small clock above it."
+- "Switch to a grid with 8 columns, and make the calendar two cells wide."
 - "Make everything look like an oscilloscope, with long persistence."
 - "Turn this block into a saved widget called Server, and add one for each of my disks."
 - "Copy the CPU dial three times below it, for memory, GPU and network."
