@@ -92,6 +92,34 @@ export function Head({ title, children }: { title: ReactNode; children?: ReactNo
 	);
 }
 
+/** Two views of one page, as words under its title. The page draws the one that is chosen. */
+export function Views<T extends string>({
+	label,
+	options,
+	value,
+	onChange
+}: {
+	label: string;
+	options: readonly { value: T; name: string }[];
+	value: T;
+	onChange: (value: T) => void;
+}) {
+	return (
+		<div className="st-views" role="group" aria-label={label}>
+			{options.map((option) => (
+				<button
+					key={option.value}
+					type="button"
+					aria-pressed={option.value === value}
+					onClick={() => onChange(option.value)}
+				>
+					{option.name}
+				</button>
+			))}
+		</div>
+	);
+}
+
 /** Bold name above a run of rows. `large` when the rows are sections with names of their own. */
 export function Label({ size, children }: { size?: 'large'; children: ReactNode }) {
 	return (

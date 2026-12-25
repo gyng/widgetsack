@@ -20,7 +20,8 @@ The stylesheet is [studio.css](../../client/src/lib/studio/studio.css) and the c
 2. Show actions as plain text. Use at most one filled (`primary`) action in a view. The one exception is `Choice`, the solid pill
    over the canvas that switches between Free, Grid and Flow.
 3. Do not draw boxes around groups. Separate them with space. Use a line only between two different kinds of thing.
-4. Open rare settings in place with `Section`. Do not add tabs, and do not nest sections.
+4. Open rare settings in place with `Section`, and do not nest sections. Do not split settings over tabs. `Views` is for a
+   page that shows two different things, such as the Inbox and the log.
 5. Use a flat fill for the selected row. Do not add a leading bar, a curve or an icon.
 6. Give anything that opens a list an outline and a chevron. A select must not look like a label.
 7. Use color for state only: selected, dirty, error. A theme can still give Studio its own accent.

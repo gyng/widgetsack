@@ -68,6 +68,7 @@ import {
 	enabledPackages,
 	initPackages,
 	installPackage,
+	packagesSettled,
 	packagesStore,
 	refreshPackages,
 	removePackage,
@@ -1271,6 +1272,13 @@ describe('cross-window package changes', () => {
 		assets.set('pack-a/theme.css', 'body { color: blue; }');
 		fromOtherWindow('widgetsack.packages.revision', { 'pack-a': '1' });
 		await vi.waitFor(() => expect(styleTagFor('pack-a')?.textContent).toContain('blue'));
+	});
+
+	it('settles once a sync asked for by another window is done', async () => {
+		await initPackages(hub);
+		fromOtherWindow('widgetsack.packages.enabled', ['pack-a']);
+		await packagesSettled();
+		expect(hasGroup()).toBe(true);
 	});
 
 	it('coalesces a burst of storage events into one queued refresh', async () => {

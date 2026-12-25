@@ -639,6 +639,9 @@ export function togglePackage(
 	return enqueueMutation(() => togglePackageNow(id, enabled, confirmEnable));
 }
 
+/** Resolves once the changes and scans asked for so far are done. */
+export const packagesSettled = (): Promise<void> => enqueueMutation(async () => undefined);
+
 export function installPackage(source: string): Promise<PackageOpResult> {
 	return enqueueMutation(() => installPackageNow(source));
 }

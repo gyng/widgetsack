@@ -5,21 +5,12 @@
 // window whose webview crashed — and therefore stopped reporting — still appears (marked "not
 // responding") instead of vanishing. Its recovery controls (open devtools, drop click-through) go
 // through the backend too, so they work even when that window's own JS is dead. All cross-window
-// plumbing lives in lib/diag.ts; the folds/shapes in core/diagnostics.ts. The Logs pane below
-// streams the backend's structured log (lib/logs.ts) and "Copy diagnostics" composes a text report
+// plumbing lives in lib/diag.ts; the folds/shapes in core/diagnostics.ts. "Copy diagnostics" composes a text report
 // (core/diagnosticsReport.ts) for a bug report — version, monitors, host process, and the
 // watchdog / display-watch / overlay-refit trail plus recent warnings.
 import { useEffect, useState } from 'react';
-import {
-	LOG_CHIPS,
-	composeDiagnosticsReport,
-	filterLogs,
-	formatLogLine,
-	matchesChip,
-	type ReportMonitor
-} from '../core/diagnosticsReport';
-import { LOG_LEVELS, mergeLogBacklog, type LogLevel, type LogRecord } from '../core/logs';
-import { getLogFilePath, getLogs, revealLogDir, subscribeLogs } from '../logs';
+import { composeDiagnosticsReport, type ReportMonitor } from '../core/diagnosticsReport';
+import { getLogFilePath, revealLogDir } from '../logs';
 import { copyToClipboard, studioMonitorOptions } from '../overlay';
 import { heapUsedFraction } from '../core/diagnostics';
 import { formatBytes } from '../core/format';
@@ -27,13 +18,9 @@ import { getMeta } from '../core/widget';
 import { formatDuration } from '../core/timer';
 import { openDevtoolsFor, reloadWindow, setWindowInteractive } from '../diag';
 import { useDiagnostics } from './useDiagnostics';
-import Select from './Select';
-import { Busy, Action, Actions, Field, Input, Label, Note, Switch } from '../studio/kit';
+import { useLogs } from './useLogs';
+import { Busy, Action, Actions, Field, Label, Note, Switch } from '../studio/kit';
 import { Fact, Line, Lines } from './settingsRows';
-
-// Log lines kept client-side (matches the backend ring buffer) and shown in the pane at once.
-const LOG_KEEP = 1000;
-const LOG_SHOW = 200;
 
 type Props = { appVersion?: string | null };
 
@@ -42,31 +29,17 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 	// Local mirror of the click-through toggle we last sent each overlay (the overlay owns the truth;
 	// this just reflects the control state).
 	const [interactive, setInteractive] = useState<Record<string, boolean>>({});
-	// Backend structured log: the backlog on mount, then the live stream (capped like the backend).
-	const [logs, setLogs] = useState<LogRecord[]>([]);
-	const [minLevel, setMinLevel] = useState<LogLevel>('warn');
-	const [targetText, setTargetText] = useState('');
-	const [chip, setChip] = useState<string | null>(null);
+	const logs = useLogs();
 	const [logPath, setLogPath] = useState<string | null>(null);
 	const [copyStatus, setCopyStatus] = useState<string | null>(null);
 
 	useEffect(() => {
 		let alive = true;
-		// Until the backlog lands, state holds only live records. Most are also in the backlog (the
-		// backend buffers before it emits), but one buffered after the snapshot and streamed before the
-		// reply exists only here — merge (deduped) rather than replace.
-		void getLogs().then((backlog) => {
-			if (alive) setLogs((live) => mergeLogBacklog(backlog, live).slice(-LOG_KEEP));
-		});
-		const off = subscribeLogs((r) => {
-			if (alive) setLogs((prev) => [...prev, r].slice(-LOG_KEEP));
-		});
 		void getLogFilePath().then((p) => {
 			if (alive) setLogPath(p);
 		});
 		return () => {
 			alive = false;
-			void off.then((un) => un());
 		};
 	}, []);
 
@@ -74,14 +47,6 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 		setInteractive((m) => ({ ...m, [label]: value }));
 		void setWindowInteractive(label, value);
 	};
-
-	// A chip narrows to its target (+ component) at the chosen level; otherwise the free-text filter.
-	const activeChip = LOG_CHIPS.find((c) => c.id === chip);
-	const visibleLogs = (
-		activeChip
-			? filterLogs(logs, { minLevel, target: '' }).filter((r) => matchesChip(r, activeChip))
-			: filterLogs(logs, { minLevel, target: targetText })
-	).slice(-LOG_SHOW);
 
 	const copyReport = async (): Promise<void> => {
 		let monitors: ReportMonitor[] = [];
@@ -116,6 +81,8 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 				</Action>
 			</Actions>
 			<div aria-live="polite">{copyStatus && <Note>{copyStatus}</Note>}</div>
+
+			<Note>The log itself is in Inbox, Logs.</Note>
 
 			<Label>Windows</Label>
 			{proc && (
@@ -245,53 +212,6 @@ export default function DiagnosticsPanel({ appVersion = null }: Props) {
 						Reset measurements
 					</Action>
 				</>
-			)}
-
-			<Label>
-				Log, {visibleLogs.length} of {logs.length}
-			</Label>
-			<Field label="Lowest level">
-				<Select
-					aria-label="Minimum log level"
-					value={minLevel}
-					options={LOG_LEVELS.map((l) => ({ value: l, label: l }))}
-					onChange={(v) => setMinLevel(v as LogLevel)}
-				/>
-			</Field>
-			<Field label="Source">
-				<Input
-					aria-label="Filter by target"
-					value={targetText}
-					onChange={(e) => {
-						setTargetText(e.currentTarget.value);
-						setChip(null);
-					}}
-				/>
-			</Field>
-			<Actions>
-				{LOG_CHIPS.map((c) => (
-					<Action
-						key={c.id}
-						tone="quiet"
-						aria-pressed={chip === c.id}
-						onClick={() => setChip((cur) => (cur === c.id ? null : c.id))}
-					>
-						{c.label}
-					</Action>
-				))}
-			</Actions>
-			{visibleLogs.length === 0 ? (
-				<Note>No log lines match.</Note>
-			) : (
-				// Scrolls on its own, so it takes focus for the arrow keys.
-				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-				<div className="st-log st-help" role="log" aria-label="Log lines" tabIndex={0}>
-					{visibleLogs.map((r, i) => (
-						<div key={`${r.ts_ms}-${i}`} data-level={r.level}>
-							{formatLogLine(r)}
-						</div>
-					))}
-				</div>
 			)}
 		</>
 	);

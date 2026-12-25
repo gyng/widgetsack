@@ -78,7 +78,7 @@ import { useInbox } from './useInbox';
 import { useStudioDevices } from './useStudioDevices';
 import { useStudioNav } from './useStudioNav';
 import Welcome, { useWelcome } from './Welcome';
-import UpdateToast from './UpdateToast';
+import Toasts from './Toasts';
 
 /** Every part has its own loading boundary, so a slow chunk never hides the frame or the other parts.
  * Loading them all once the window is up makes going between them immediate. */
@@ -411,6 +411,7 @@ export default function Studio() {
 	// --- what plugins and agents do ----------------------------------------------------------------------
 	usePluginStudio({ plugins, monitorRef, previewing, commitOp });
 	useAgentStudio({
+		inbox,
 		target: preview
 			? `preview:${preview.name}`
 			: openDef
@@ -712,9 +713,11 @@ export default function Studio() {
 								}}
 							/>
 						)}
-						<UpdateToast
+						<Toasts
+							inbox={inbox}
+							inboxOpen={nav.section === 'inbox' && !designing}
+							onInbox={() => navigate('inbox')}
 							onSettings={() => openSettings('general')}
-							quiet={nav.section === 'inbox'}
 						/>
 						<ContextMenu
 							target={menu}

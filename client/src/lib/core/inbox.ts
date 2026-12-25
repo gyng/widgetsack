@@ -144,7 +144,37 @@ export function inboxItems(facts: InboxFacts): InboxItem[] {
 	return items;
 }
 
+/** An item in words, for its page and for agents. */
+export function inboxText(item: InboxItem): { title: string; text: string; command?: string } {
+	switch (item.kind) {
+		case 'claude':
+			return {
+				title: 'Claude usage',
+				text: 'A widget or reading shows how much of your Claude plan is used. For that, widgetsack reads Claude Code’s login from the Keychain, and never changes it. macOS asks you next: choose Always Allow.'
+			};
+		case 'command':
+			return {
+				title: `${item.provider.label} usage command`,
+				text: 'An AI Usage widget wants to run this on your computer every time it refreshes. Allow it only if you know what it does. It is run once first, and allowed if that works.',
+				command: visibleCommand(item.provider.command)
+			};
+		case 'package':
+			return {
+				title: item.name,
+				text: `This package changed. Until you approve it, these parts stay off: ${item.parts.join(', ')}.`
+			};
+		case 'update':
+			return {
+				title: `Version ${item.version} is available`,
+				text: 'The download page lists what changed.'
+			};
+		case 'problem':
+			return { title: item.title, text: item.text };
+	}
+}
+
 export const updateId = (version: string): string => `update:${version}`;
 
-export const needsApproval = (item: InboxItem): boolean =>
+export type Approval = Extract<InboxItem, { kind: 'claude' | 'command' | 'package' }>;
+export const needsApproval = (item: InboxItem): item is Approval =>
 	item.kind === 'claude' || item.kind === 'command' || item.kind === 'package';

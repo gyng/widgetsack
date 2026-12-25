@@ -19,6 +19,7 @@ vi.mock('../../widgets/plugins/ai-usage-source', () => ({
 	approveUsageCommand: mocks.approve,
 	requestUsageRefresh: mocks.refresh
 }));
+vi.mock('../../widgets/LogPanel', () => ({ default: () => <p>The log</p> }));
 vi.mock('../../widgets/plugins/packages', () => ({ togglePackage: mocks.toggle }));
 import { usageProviders } from '../../core/aiUsage';
 import type { InboxItem } from '../../core/inbox';
@@ -136,4 +137,15 @@ it('leaves the focus where it is otherwise', () => {
 	later.focus();
 	view.rerender(<InboxPage items={[{ kind: 'claude', id: 'claude' }]} onOpen={onOpen} />);
 	expect(later).toHaveFocus();
+});
+
+it('has the log as its other view', async () => {
+	show({ kind: 'claude', id: 'claude' });
+	expect(screen.queryByText('The log')).toBeNull();
+	await click('Logs');
+	expect(screen.getByText('The log')).toBeVisible();
+	expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+	expect(screen.getByRole('button', { name: 'Logs' })).toHaveAttribute('aria-pressed', 'true');
+	await click('Waiting');
+	expect(screen.getByRole('button', { name: 'Allow' })).toBeVisible();
 });

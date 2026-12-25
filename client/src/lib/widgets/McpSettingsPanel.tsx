@@ -1,5 +1,5 @@
-// The agent connection (MCP): on/off, a prompt that lets the user's own agent set itself up, and the
-// rare parts (manual setup, browser access) behind sections.
+// The agent connection (MCP): on/off, a prompt that lets the user's own agent set itself up, and what
+// agents may do. Setting it up by hand is behind a section.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../stores/createStore';
 import { loadMcp, mcpProblem, mcpStore, setMcp } from '../mcpState';
@@ -7,12 +7,16 @@ import { copyToClipboard } from '../overlay';
 import { Action, Actions, Field, Note, Switch, TextArea } from '../studio/kit';
 import { SubSection } from './settingsRows';
 
+const YOLO =
+	'Turn on yolo mode?\n\nConnected agents can then allow commands to run on this computer without asking you. A command can do anything you can, such as delete files. macOS still asks you about the Keychain, and the log in the Inbox shows what was allowed.';
+
 export default function McpSettingsPanel() {
 	const status = useStore(mcpStore);
 	const problem = useStore(mcpProblem);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState('');
 	const [error, setError] = useState('');
+	const [copied, setCopied] = useState(false);
 	const config = status ? JSON.stringify(status.config, null, 2) : '';
 	const setupPrompt = status
 		? `Set up Widgetsack as an MCP server for this agent, using this standard input/output (stdio) configuration:
@@ -31,13 +35,14 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 			alive.current = false;
 		};
 	}, []);
-	const change = async (enabled: boolean, browserAccess: boolean) => {
+	const change = async (enabled: boolean, browserAccess: boolean, yolo: boolean) => {
 		/* v8 ignore next -- both controls are disabled while a save is active. */
 		if (busy) return;
 		setBusy(true);
 		setMessage('');
+		setCopied(false);
 		setError('');
-		const saved = await setMcp(enabled, browserAccess);
+		const saved = await setMcp(enabled, browserAccess, yolo);
 		if (!alive.current) return;
 		setBusy(false);
 		if (saved)
@@ -47,11 +52,13 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 					: 'Saved.'
 			);
 	};
-	const copy = async (text: string, done: string, failed: string) => {
+	const copy = async (text: string, done: string, failed: string, prompt = false) => {
 		setMessage('');
+		setCopied(false);
 		setError('');
 		const ok = await copyToClipboard(text);
 		if (!alive.current) return;
+		setCopied(ok && prompt);
 		if (ok) setMessage(done);
 		else setError(failed);
 	};
@@ -67,48 +74,70 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 					aria-label="Enable MCP"
 					checked={status?.enabled ?? false}
 					disabled={busy || !status}
-					onChange={(event) => void change(event.target.checked, status!.browserAccess)}
+					onChange={(event) =>
+						void change(event.target.checked, status!.browserAccess, status!.yolo)
+					}
 				/>
 			</Field>
-			<div role="status">
+			{status?.enabled && !status.running && !busy && (
+				<Note tone="error">MCP couldn’t start. Turn it off and on to try again.</Note>
+			)}
+			<div className="st-intro">
 				<Note>
-					{status
-						? status.running
-							? `Listening at ${status.endpoint}`
-							: 'MCP is off.'
-						: problem
-							? ''
-							: 'Checking MCP…'}
+					To connect your agent, paste this prompt into its chat. It sets itself up. Keep Widgetsack
+					running.
 				</Note>
+				<Actions>
+					<Action
+						tone="primary"
+						disabled={!status}
+						onClick={() =>
+							void copy(
+								setupPrompt,
+								'Setup prompt copied.',
+								'Could not copy the setup prompt.',
+								true
+							)
+						}
+					>
+						Copy setup prompt
+					</Action>
+				</Actions>
+				<div role="status">{copied && <Note tone="ok">{message}</Note>}</div>
 			</div>
-			<Actions>
-				<Action
-					disabled={!status}
-					title="Paste it into your agent's chat, and the agent sets up the connection"
-					onClick={() =>
-						void copy(setupPrompt, 'Setup prompt copied.', 'Could not copy the setup prompt.')
-					}
-				>
-					Copy setup prompt
-				</Action>
-			</Actions>
-			<Note>
-				Paste the prompt into your agent’s chat. Keep Widgetsack running; Studio opens by itself
-				when the agent needs it.
-			</Note>
-			<div role="status">{message && <Note tone="ok">{message}</Note>}</div>
+			<Field
+				label="Yolo mode"
+				help="Agents can allow commands and Claude usage in the Inbox without asking you. You still review packages."
+			>
+				<Switch
+					aria-label="Yolo mode"
+					checked={status?.yolo ?? false}
+					disabled={busy || !status}
+					onChange={(event) => {
+						const yolo = event.target.checked;
+						if (!yolo || window.confirm(YOLO))
+							void change(status!.enabled, status!.browserAccess, yolo);
+					}}
+				/>
+			</Field>
+			<Field
+				label="Allow browser tools"
+				help="Opens a debugging port to Widgetsack’s windows, which other programs on this computer can use too. Needs a restart."
+			>
+				<Switch
+					aria-label="Allow browser tools"
+					checked={status?.browserAccess ?? false}
+					disabled={busy || !status}
+					onChange={(event) => void change(status!.enabled, event.target.checked, status!.yolo)}
+				/>
+			</Field>
+			{/* Outside the label, so selecting the address doesn't flip the switch. */}
+			{status?.browserUrl && <Note>Browser tools connect to {status.browserUrl}.</Note>}
+			<div role="status">{message && !copied && <Note tone="ok">{message}</Note>}</div>
 			{(error || problem) && <Note tone="error">{error || problem}</Note>}
 
-			<SubSection title="Read the prompt">
-				<div className="st-prompt">
-					<Note>{setupPrompt}</Note>
-				</div>
-			</SubSection>
 			<SubSection title="Set up by hand">
-				<Note>
-					Add this to your agent’s MCP servers, then reconnect the agent. It starts the installed
-					Widgetsack app; Node.js is not needed.
-				</Note>
+				<Note>Add this to your agent’s MCP servers, then reconnect the agent.</Note>
 				{status && (
 					<>
 						<Field label="Configuration" stack>
@@ -121,7 +150,6 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 							/>
 						</Field>
 						<Action
-							disabled={!status.running}
 							onClick={() =>
 								void copy(config, 'MCP configuration copied.', 'Could not copy the configuration.')
 							}
@@ -130,34 +158,6 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 						</Action>
 					</>
 				)}
-			</SubSection>
-			<SubSection title="What your agent can do">
-				<div className="st-prose">
-					<Note>
-						Add, arrange and style widgets, build custom HTML widgets, check sizes and clipping, and
-						set up Home Assistant, AI providers and other plugins.
-					</Note>
-					<Note>
-						You can undo layout edits, and they need Save. Plugin settings save at once. The agent
-						never sees saved passwords or keys.
-					</Note>
-				</div>
-			</SubSection>
-			<SubSection title="Browser access" meta={status?.browserAccess ? 'on' : undefined}>
-				<Field label="Allow browser tools">
-					<Switch
-						aria-label="Allow browser tools"
-						checked={status?.browserAccess ?? false}
-						disabled={busy || !status}
-						onChange={(event) => void change(status!.enabled, event.target.checked)}
-					/>
-				</Field>
-				<Note>
-					Lets browser tools inspect and control Widgetsack’s windows through a local debugging
-					port. Other programs on this computer can use the port too. Restart Widgetsack after you
-					turn this on or off.
-				</Note>
-				{status?.browserUrl && <Note>Port address: {status.browserUrl}</Note>}
 			</SubSection>
 		</>
 	);

@@ -1,96 +1,65 @@
-// Inbox: what needs the user's approval, then messages.
-import { useEffect, useRef, type ReactNode } from 'react';
+// Inbox: what needs the user's approval, then messages. The app's log is its other view.
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../../stores/createStore';
-import { appUpdateStore, openReleasePage, setClaudeKeychain } from '../../appUpdate';
-import { needsApproval, visibleCommand, type InboxItem, type ProblemPlace } from '../../core/inbox';
-import { readAiUsage } from '../../widgets/plugins/ai-usage-commands';
-import { approveUsageCommand, requestUsageRefresh } from '../../widgets/plugins/ai-usage-source';
-import { togglePackage } from '../../widgets/plugins/packages';
-import { Action, Actions, Busy, Head, Label, Note } from '../kit';
+import { appUpdateStore, openReleasePage } from '../../appUpdate';
+import { inboxText, needsApproval, type InboxItem, type ProblemPlace } from '../../core/inbox';
+import LogPanel from '../../widgets/LogPanel';
+import { Action, Actions, Busy, Head, Label, Note, Views } from '../kit';
+import { allowItem, reviewPackage } from '../inboxActions';
 import { dismiss, runItem, runsStore } from '../inboxState';
 
-type Entry = {
-	title: string;
-	text: ReactNode;
-	/** The main button, what it does, and what to say meanwhile. A failure is shown. */
-	action?: string;
-	run?: () => unknown;
-	busy?: string;
-};
+/** The main button, what it does, and what to say meanwhile. A failure is shown. */
+type Main = { action: string; run: () => unknown; busy?: string };
 
-function entryOf(item: InboxItem, onOpen: (place: ProblemPlace) => void): Entry {
+function mainOf(item: InboxItem, onOpen: (place: ProblemPlace) => void): Main | null {
 	switch (item.kind) {
 		case 'claude':
-			return {
-				title: 'Claude usage',
-				text: 'A widget or reading shows how much of your Claude plan is used. For that, widgetsack reads Claude Code’s login from the Keychain, and never changes it. macOS asks you next: choose Always Allow.',
-				action: 'Allow',
-				busy: 'Waiting for macOS…',
-				run: async () => {
-					await setClaudeKeychain(true);
-					requestUsageRefresh();
-				}
-			};
+			return { action: 'Allow', busy: 'Waiting for macOS…', run: () => allowItem(item) };
 		case 'command':
-			return {
-				title: `${item.provider.label} usage command`,
-				text: (
-					<>
-						An AI Usage widget wants to run this on your computer every time it refreshes. Allow it
-						only if you know what it does. It is run once first, and allowed if that works.
-						<code>{visibleCommand(item.provider.command)}</code>
-					</>
-				),
-				action: 'Allow',
-				busy: 'Testing…',
-				run: async () => {
-					await readAiUsage(item.provider, item.timeout);
-					approveUsageCommand(item.provider);
-				}
-			};
+			return { action: 'Allow', busy: 'Testing…', run: () => allowItem(item) };
 		case 'package':
-			return {
-				title: item.name,
-				text: `This package changed. Until you approve it, these parts stay off: ${item.parts.join(', ')}.`,
-				action: 'Review',
-				run: () => togglePackage(item.packageId, true, (message) => window.confirm(message))
-			};
+			return { action: 'Review', run: () => reviewPackage(item) };
 		case 'update':
 			return {
-				title: `Version ${item.version} is available`,
-				text: 'The download page lists what changed.',
 				action: 'Download',
 				run: async () => {
 					if (!(await openReleasePage(appUpdateStore.getSnapshot()!.url)))
 						throw new Error('The download page didn’t open.');
 				}
 			};
-		case 'problem':
-			return {
-				title: item.title,
-				text: item.text,
-				...(item.opens && { action: 'Open settings', run: () => onOpen(item.opens!) })
-			};
+		case 'problem': {
+			const place = item.opens;
+			return place && { action: 'Open settings', run: () => onOpen(place) };
+		}
 	}
 }
 
+const VIEWS = [
+	{ value: 'waiting', name: 'Waiting' },
+	{ value: 'logs', name: 'Logs' }
+] as const;
+
 function Row({ item, onOpen }: { item: InboxItem; onOpen: (place: ProblemPlace) => void }) {
 	const { busy, error } = useStore(runsStore)[item.id] ?? { busy: false, error: '' };
-	const entry = entryOf(item, onOpen);
+	const main = mainOf(item, onOpen);
+	const { title, text, command } = inboxText(item);
 	return (
 		<li className="st-message">
-			<h3>{entry.title}</h3>
-			<div className="st-note">{entry.text}</div>
-			{busy && entry.busy && <Busy>{entry.busy}</Busy>}
+			<h3>{title}</h3>
+			<div className="st-note">
+				{text}
+				{command !== undefined && <code>{command}</code>}
+			</div>
+			{busy && main?.busy && <Busy>{main.busy}</Busy>}
 			{error && <Note tone="error">{error}</Note>}
 			<Actions>
-				{entry.run && (
+				{main && (
 					<Action
 						tone={needsApproval(item) ? 'primary' : undefined}
 						disabled={busy}
-						onClick={() => void runItem(item.id, entry.run!)}
+						onClick={() => void runItem(item.id, main.run)}
 					>
-						{entry.action}
+						{main.action}
 					</Action>
 				)}
 				<Action
@@ -113,6 +82,7 @@ export default function InboxPage({
 	items: InboxItem[];
 	onOpen: (place: ProblemPlace) => void;
 }) {
+	const [view, setView] = useState<'waiting' | 'logs'>('waiting');
 	// A button that is pressed is turned off or leaves, and the focus with it: go on from the top.
 	const runs = useStore(runsStore);
 	const page = useRef<HTMLDivElement>(null);
@@ -133,11 +103,18 @@ export default function InboxPage({
 	return (
 		<div ref={page} tabIndex={-1} className="st-inbox">
 			<Head title="Inbox" />
-			{!items.length && <Note live>Nothing is waiting for you.</Note>}
-			{list('Needs your approval', items.filter(needsApproval))}
-			{list(
-				'Messages',
-				items.filter((item) => !needsApproval(item))
+			<Views label="Show" options={VIEWS} value={view} onChange={setView} />
+			{view === 'logs' ? (
+				<LogPanel />
+			) : (
+				<>
+					{!items.length && <Note live>Nothing is waiting for you.</Note>}
+					{list('Needs your approval', items.filter(needsApproval))}
+					{list(
+						'Messages',
+						items.filter((item) => !needsApproval(item))
+					)}
+				</>
 			)}
 		</div>
 	);

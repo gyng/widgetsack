@@ -13,7 +13,6 @@ Let your own AI agent build and set up Widgetsack: widgets, layouts, themes, sav
 
 The prompt asks the agent to register the MCP server for you. It includes this app's executable and arguments.
 It tells the agent to keep your other MCP settings and to check the connection.
-Open **Read the prompt** to see the text before you copy it.
 
 To set up the connection yourself:
 
@@ -55,6 +54,8 @@ changing the menu bar are not part of Undo.
 | `studio_open` | Switch monitor, edit a saved widget, or start a new one. |
 | `studio_layouts` | List, load or save layouts, including the built-in ones. |
 | `studio_history` | Undo, redo or save. |
+| `studio_inbox` | Read what waits for you in the Inbox, and the app's log. |
+| `studio_allow` | Allow something that waits in the Inbox. It works only in [yolo mode](#yolo-mode). |
 | `studio_integrations` | List integrations, their fields and saved settings. Secrets are never returned. |
 | `studio_configure_integration` | Change integration settings and restart that integration. |
 | `studio_test_integration` | Test a Home Assistant or AI connection without saving. AI tests send a small prompt. |
@@ -80,16 +81,24 @@ Cancel a request in your agent to stop pending work. Cancellation does not undo 
 
 The screenshot shows only Studio's canvas, never your other windows. Look at it yourself if your agent's model cannot read images.
 
+## Yolo mode
+
+Commands that AI Usage widgets run, and reading your Claude login, wait in the Inbox until you allow them. In yolo mode your
+agent can allow them for you. It is off by default. Changed packages always wait for you.
+
+Turn on **MCP → Yolo mode** and confirm.
+
+An allowed command runs on your computer and can do anything you can, so use this only with agents you trust. macOS still asks
+you about the Keychain. The log, in **Inbox → Logs**, lists what an agent asked for and how it ended. An agent can't turn yolo mode on with its tools.
+
 ## Optional browser access
 
 Browser access is off by default. Layout edits, verification, and Studio screenshots work without it.
 
-1. Open **MCP → Browser access**.
-2. Turn on **Allow browser tools**.
-3. Restart Widgetsack.
-4. Copy the **Port address** from the same section.
-5. Connect a browser tool or Playwright to this address through CDP.
-6. Open `/json/list` to find the Studio target.
+1. Turn on **MCP → Allow browser tools**.
+2. Restart Widgetsack.
+3. Connect a browser tool or Playwright to the address shown under the switch, through CDP.
+4. Open `/json/list` to find the Studio target.
 
 Browser tools can inspect the DOM, operate controls, and take screenshots.
 The port also exposes overlay webviews. Other programs on this machine can use it.

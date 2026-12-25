@@ -4,6 +4,8 @@ import { isBuiltinLayout } from '../core/builtinLayouts';
 import { builtinCss } from '../core/builtinThemes';
 import { spanOf, type Cells } from '../core/cells';
 import { didYouMean } from '../core/closest';
+import { filterLogs, formatLogLine } from '../core/diagnosticsReport';
+import { inboxText, needsApproval, type Approval, type InboxItem } from '../core/inbox';
 import { cellsFor, floatingBox, modeOf } from '../core/layoutMode';
 import type { Rect } from '../core/layout';
 import type { MonitorLayout, WidgetDef } from '../core/layoutTree';
@@ -16,6 +18,7 @@ import {
 	type StudioOp,
 	type StudioOpsResult
 } from '../core/studioOps';
+import { LOG_LEVELS, type LogLevel, type LogRecord } from '../core/logs';
 import type { MenuBarConfig } from '../core/menuBar';
 import { editMenuBar, IMAGE_SET } from '../core/studioMenuBar';
 import { outlineNode, readNode } from '../core/studioOutline';
@@ -71,6 +74,15 @@ export type StudioActions = {
 		load(name: string): Promise<MonitorLayout>;
 		save(name: string, monitor: MonitorLayout, replace: boolean): Promise<void>;
 	};
+	inbox(signal?: AbortSignal): Promise<InboxItem[]>;
+	/** What allowing an item is doing, or how it failed. */
+	inboxRun(id: string): { busy: boolean; error: string } | undefined;
+	/** Allow it for the user. Rejects unless they turned on yolo mode. */
+	allow(
+		item: Exclude<Approval, { kind: 'package' }>,
+		signal: AbortSignal
+	): Promise<'allowed' | 'running'>;
+	logs(): Promise<LogRecord[]>;
 	/** Null where there is no menu bar to edit. */
 	menuBar: {
 		read(): Promise<MenuBarConfig>;
@@ -356,6 +368,43 @@ export function createStudioTools(
 		return { done: action, ...read({}, revision) };
 	};
 
+	const inbox = async (args: Record<string, unknown>, signal: AbortSignal) => {
+		const items = await studio.inbox(signal);
+		const told = (some: InboxItem[]) =>
+			some.map((item) => {
+				const run = studio.inboxRun(item.id);
+				return {
+					id: item.id,
+					...inboxText(item),
+					...(run?.busy && { running: true }),
+					...(run?.error && { failed: run.error })
+				};
+			});
+		const waiting = {
+			needsApproval: told(items.filter(needsApproval)),
+			messages: told(items.filter((item) => !needsApproval(item)))
+		};
+		if (args.log === undefined) return waiting;
+		if (!args.log || typeof args.log !== 'object') throw new Error('"log" must be an object.');
+		const { level = 'warn', source = '', limit = 50 } = args.log as Record<string, unknown>;
+		if (!LOG_LEVELS.includes(level as LogLevel))
+			throw new Error(`"level" must be one of ${LOG_LEVELS.join(', ')}.`);
+		if (typeof source !== 'string') throw new Error('"source" must be text.');
+		if (!Number.isInteger(limit) || (limit as number) < 1 || (limit as number) > 200)
+			throw new Error('"limit" must be a whole number from 1 to 200.');
+		const lines = filterLogs(await studio.logs(), { minLevel: level as LogLevel, target: source });
+		return { ...waiting, log: lines.slice(-(limit as number)).map(formatLogLine) };
+	};
+
+	const allow = async (args: Record<string, unknown>, signal: AbortSignal) => {
+		const item = (await studio.inbox(signal)).find(({ id }) => id === args.id);
+		if (!item || !needsApproval(item))
+			throw new Error('Nothing with that id waits for approval. Read studio_inbox again.');
+		if (item.kind === 'package')
+			throw new Error('Only the user can review what a package may do, in the Inbox.');
+		return { id: item.id, state: await studio.allow(item, signal) };
+	};
+
 	const menuBar = async (args: Record<string, unknown>) => {
 		if (!studio.menuBar) throw new Error('The menu bar can be set up on macOS only.');
 		const now = await studio.menuBar.read();
@@ -409,6 +458,10 @@ export function createStudioTools(
 					return history(args.action, signal, requestId);
 				case 'studio_layouts':
 					return layouts(args, signal, requestId);
+				case 'studio_inbox':
+					return inbox(args, signal);
+				case 'studio_allow':
+					return allow(args, signal);
 				case 'studio_menu_bar':
 					return menuBar(args);
 				case 'studio_region': {

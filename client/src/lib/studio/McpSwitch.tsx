@@ -11,7 +11,7 @@ export default function McpSwitch({ onFail }: { onFail: () => void }) {
 	useEffect(() => void loadMcp(), []);
 	const change = async (enabled: boolean) => {
 		setBusy(true);
-		if (!(await setMcp(enabled, status!.browserAccess))) onFail();
+		if (!(await setMcp(enabled, status!.browserAccess, status!.yolo))) onFail();
 		setBusy(false);
 	};
 	return (

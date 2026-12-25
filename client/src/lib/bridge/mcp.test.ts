@@ -7,10 +7,11 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn().mockResolvedValue(() =
 it('uses the matching native settings and studio-request contracts', async () => {
 	await mcpStatus();
 	expect(invoke).toHaveBeenLastCalledWith('mcp_status');
-	await mcpSetPreferences(true, false);
+	await mcpSetPreferences(true, false, true);
 	expect(invoke).toHaveBeenLastCalledWith('mcp_set_preferences', {
 		enabled: true,
-		browserAccess: false
+		browserAccess: false,
+		yolo: true
 	});
 	await mcpStudioPorts.claim('request');
 	expect(invoke).toHaveBeenLastCalledWith('mcp_studio_claim', { requestId: 'request' });

@@ -104,6 +104,7 @@ export function installDevMock(opts: MockOptions = {}): void {
 				return {
 					enabled: !!(args as Record<string, unknown>)?.enabled,
 					browserAccess: !!(args as Record<string, unknown>)?.browserAccess,
+					yolo: !!(args as Record<string, unknown>)?.yolo,
 					running: !!(args as Record<string, unknown>)?.enabled,
 					endpoint: (args as Record<string, unknown>)?.enabled
 						? 'http://127.0.0.1:12345/mcp'

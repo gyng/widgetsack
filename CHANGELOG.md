@@ -23,7 +23,15 @@ commands now work as sensors, and you can put widgets in the tray without having
   a widget on your desktop.
 - **Free, Grid and Flow** can also be switched in desktop edit mode.
 - **Inbox** in Studio's left column lists what waits for you: Claude usage and usage commands to approve, packages that
-  changed, connection problems and new versions. A number shows how many there are.
+  changed, connection problems and new versions. A number shows how many there are, and Studio tells you when something
+  new needs your approval. Its **Logs** view has the app's log, which was in **Settings**, **Help**.
+- **MCP:** agents can read the Inbox and the log with `studio_inbox`, to find out why something doesn't work. Approving
+  what waits there is up to you, unless you turn on **Yolo mode** under **MCP**: then agents can allow commands and
+  Claude usage for you.
+
+### Changed
+
+- The **MCP** page is shorter: one switch, one button to connect your agent, and two options.
 
 ### Fixed
 

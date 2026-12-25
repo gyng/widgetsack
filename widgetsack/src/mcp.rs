@@ -24,6 +24,9 @@ pub struct Prefs {
     pub enabled: bool,
     #[serde(default)]
     pub browser_access: bool,
+    /// Agents may allow what waits in the Inbox. Studio asks for it each time (inboxActions.ts).
+    #[serde(default)]
+    pub yolo: bool,
 }
 struct Server {
     handle: tauri::async_runtime::JoinHandle<()>,
@@ -111,7 +114,7 @@ fn status(prefs: Prefs, server: Option<&Server>, browser_port: Option<u16>) -> V
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
-    json!({"enabled": prefs.enabled, "browserAccess": prefs.browser_access, "running": server.is_some(), "endpoint": server.map(|s| &s.endpoint), "browserUrl": browser_port.map(|p| format!("http://127.0.0.1:{p}")), "config": {"mcpServers": {"widgetsack": {"command": command, "args": if crate::multi_instance() {vec!["--mcp", "--multi"]} else {vec!["--mcp"]}}}}})
+    json!({"enabled": prefs.enabled, "browserAccess": prefs.browser_access, "yolo": prefs.yolo, "running": server.is_some(), "endpoint": server.map(|s| &s.endpoint), "browserUrl": browser_port.map(|p| format!("http://127.0.0.1:{p}")), "config": {"mcpServers": {"widgetsack": {"command": command, "args": if crate::multi_instance() {vec!["--mcp", "--multi"]} else {vec!["--mcp"]}}}}})
 }
 #[tauri::command]
 pub async fn mcp_status(
@@ -137,11 +140,13 @@ pub async fn mcp_set_preferences(
     state: tauri::State<'_, McpState>,
     enabled: bool,
     browser_access: bool,
+    yolo: bool,
 ) -> Result<Value, String> {
     only_studio(&window)?;
     let prefs = Prefs {
         enabled,
         browser_access,
+        yolo,
     };
     let mut server = state.server.lock().await;
     let started = enabled && server.is_none();
@@ -1139,6 +1144,12 @@ fn browser_debug_port(context: &tauri::Context<tauri::Wry>) -> Option<u16> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn settings_saved_before_yolo_mode_leave_it_off() {
+        let prefs: Prefs = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
+        assert!(prefs.enabled && !prefs.browser_access && !prefs.yolo);
+    }
+
     /// A bridge whose descriptor never changes (recovery re-reads the same endpoint).
     fn fixed_bridge(url: reqwest::Url) -> Arc<StdioBridge> {
         let endpoint = StdioEndpoint {
@@ -1782,7 +1793,7 @@ mod tests {
             .iter()
             .map(|tool| tool["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names.len(), 13);
+        assert_eq!(names.len(), 15);
         assert!(names.iter().all(|name| is_tool(name)));
         assert!(!is_tool("shell"));
         assert_eq!(

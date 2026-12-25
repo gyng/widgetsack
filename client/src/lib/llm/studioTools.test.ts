@@ -93,6 +93,10 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 		undo: vi.fn(() => true),
 		redo: vi.fn(() => false),
 		save: vi.fn(async () => true),
+		inbox: vi.fn<StudioActions['inbox']>(async () => []),
+		inboxRun: vi.fn<StudioActions['inboxRun']>(),
+		allow: vi.fn<StudioActions['allow']>(async () => 'allowed'),
+		logs: vi.fn<StudioActions['logs']>(async () => []),
 		region: vi.fn<StudioActions['region']>(() => ({ x: 1, y: 2, w: 3, h: 4 })),
 		menuBar: null as StudioActions['menuBar'],
 		wallpapers: vi.fn(async () => ['lake.jpg']),
@@ -492,4 +496,69 @@ it('has no mode or cells to report inside an open widget', async () => {
 	const read = await setup({ docksOnly: true }).call('studio_read');
 	expect(read).not.toHaveProperty('mode');
 	expect(read).not.toHaveProperty('grid');
+});
+
+it('reads what waits in the Inbox, and the log when asked', async () => {
+	const { studio, call } = setup();
+	studio.inbox.mockResolvedValue([
+		{ kind: 'claude', id: 'claude' },
+		{ kind: 'update', id: 'update:9', version: '9' }
+	]);
+	studio.logs.mockResolvedValue(
+		['info', 'warn', 'error', 'error'].map((level, i) => ({
+			ts_ms: i,
+			level: level as 'info',
+			target: i === 3 ? 'ha' : 'sensors',
+			message: `line ${i}`
+		}))
+	);
+	const waiting = {
+		needsApproval: [{ id: 'claude', title: 'Claude usage' }],
+		messages: [{ id: 'update:9', title: 'Version 9 is available' }]
+	};
+	expect(await call('studio_inbox')).toMatchObject(waiting);
+	expect(studio.logs).not.toHaveBeenCalled();
+	studio.inboxRun.mockReturnValueOnce({ busy: true, error: '' });
+	expect((await call('studio_inbox')).needsApproval).toMatchObject([{ running: true }]);
+	studio.inboxRun.mockReturnValueOnce({ busy: false, error: 'refused' });
+	expect((await call('studio_inbox')).needsApproval).toMatchObject([{ failed: 'refused' }]);
+	const lines = async (log: object) =>
+		((await call('studio_inbox', { log })).log as string[]).map((line) => line.slice(-6));
+	expect(await call('studio_inbox', { log: {} })).toMatchObject(waiting);
+	expect(await lines({})).toEqual(['line 1', 'line 2', 'line 3']);
+	expect(await lines({ level: 'info', limit: 2 })).toEqual(['line 2', 'line 3']);
+	expect(await lines({ source: 'ha' })).toEqual(['line 3']);
+	for (const [log, problem] of [
+		[null, '"log" must be'],
+		['all', '"log" must be'],
+		[{ level: 'loud' }, '"level" must be'],
+		[{ source: 3 }, '"source" must be'],
+		[{ limit: 0 }, '"limit" must be'],
+		[{ limit: 201 }, '"limit" must be'],
+		[{ limit: 1.5 }, '"limit" must be']
+	] as const)
+		await expect(call('studio_inbox', { log })).rejects.toThrow(problem);
+});
+
+it('allows only what waits for approval, and passes a refusal on', async () => {
+	const { studio, call } = setup();
+	const claude = { kind: 'claude', id: 'claude' } as const;
+	studio.inbox.mockResolvedValue([
+		claude,
+		{ kind: 'package', id: 'package:moon', packageId: 'moon', name: 'Moon', parts: ['network'] },
+		{ kind: 'update', id: 'update:9', version: '9' }
+	]);
+	expect(await call('studio_allow', { id: 'claude' })).toEqual({
+		id: 'claude',
+		state: 'allowed'
+	});
+	expect(studio.allow).toHaveBeenCalledExactlyOnceWith(claude, expect.any(AbortSignal));
+	for (const id of ['update:9', 'gone', undefined])
+		await expect(call('studio_allow', { id })).rejects.toThrow('Nothing with that id');
+	await expect(call('studio_allow', { id: 'package:moon' })).rejects.toThrow(
+		'Only the user can review'
+	);
+	expect(studio.allow).toHaveBeenCalledOnce();
+	studio.allow.mockRejectedValueOnce(new Error('Only the user can allow this'));
+	await expect(call('studio_allow', { id: 'claude' })).rejects.toThrow('Only the user');
 });

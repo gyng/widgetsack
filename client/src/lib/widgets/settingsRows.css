@@ -49,13 +49,7 @@
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }
-.st-prompt {
-	overflow-wrap: anywhere;
-	white-space: pre-wrap;
-}
 .st-log {
-	max-height: 240px;
-	overflow: hidden auto;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }

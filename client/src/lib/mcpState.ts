@@ -19,7 +19,7 @@ async function keep(reply: Promise<McpStatus>): Promise<McpStatus | null> {
 }
 export const loadMcp = () => keep(mcpStatus());
 /** The new state, or `null` when it could not be changed. */
-export function setMcp(enabled: boolean, browserAccess: boolean) {
+export function setMcp(enabled: boolean, browserAccess: boolean, yolo: boolean) {
 	mcpProblem.set('');
-	return keep(mcpSetPreferences(enabled, browserAccess));
+	return keep(mcpSetPreferences(enabled, browserAccess, yolo));
 }

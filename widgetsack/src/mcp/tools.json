@@ -901,6 +901,68 @@
 			}
 		},
 		{
+			"name": "studio_inbox",
+			"description": "Read what waits for the user in Studio's Inbox: approvals, connection problems and new versions. Pass log to read the app's log too, for finding out why something fails. Connection problems can take a few seconds to show after Studio opens. Tell the user what waits: approving is theirs, unless they turned on yolo mode.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"log": {
+						"type": "object",
+						"description": "Also return log lines, oldest first",
+						"properties": {
+							"level": {
+								"type": "string",
+								"description": "This level and above; warn if left out",
+								"enum": [
+									"trace",
+									"debug",
+									"info",
+									"warn",
+									"error"
+								]
+							},
+							"source": {
+								"type": "string",
+								"description": "Part of the source's name, such as ha or sensors"
+							},
+							"limit": {
+								"type": "integer",
+								"description": "How many of the newest lines; 50 if left out",
+								"minimum": 1,
+								"maximum": 200
+							}
+						},
+						"additionalProperties": false
+					}
+				},
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true
+			}
+		},
+		{
+			"name": "studio_allow",
+			"description": "Allow Claude usage or a usage command that waits in the Inbox, for the user. Works only while they have yolo mode on; packages are always theirs to review. A command is run once first. Returns state allowed, or running when it takes longer: macOS may be asking the user, so read studio_inbox later, where it leaves the list or shows why it failed. Tell the user what you allowed.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Id under needsApproval in studio_inbox"
+					}
+				},
+				"required": [
+					"id"
+				],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true
+			}
+		},
+		{
 			"name": "studio_integrations",
 			"description": "List the integrations that can be set up, their fields and the saved settings. Secrets are never returned.",
 			"inputSchema": {

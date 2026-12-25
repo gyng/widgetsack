@@ -14,7 +14,7 @@ import { onMac } from '../keyNames';
 import type { Plugin } from '../widgets/plugin';
 import { commandApproved, onUsageRefresh } from '../widgets/plugins/ai-usage-source';
 import { packagesStore } from '../widgets/plugins/packages';
-import { dismissedStore } from './inboxState';
+import { dismissedStore, inboxWasRead } from './inboxState';
 
 const NOTHING: Saved = { parts: [], defs: [], claudeBlocked: false };
 /** Unsaved edits are written as they are made: wait for a pause, so half a command is not listed. */
@@ -69,7 +69,10 @@ export function useInbox(hub: TelemetryHub, plugins: Plugin[], open: boolean): I
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const read = () => {
 			const mine = ++latest;
-			void readSaved().then((next) => mine === latest && setSaved(next));
+			void readSaved().then((next) => {
+				if (mine === latest) setSaved(next);
+				inboxWasRead();
+			});
 		};
 		read();
 		const stopRefresh = onUsageRefresh(read);

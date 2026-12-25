@@ -9,6 +9,7 @@ vi.mock('../overlay', () => ({ copyToClipboard: vi.fn() }));
 const off: McpStatus = {
 	enabled: false,
 	browserAccess: false,
+	yolo: false,
 	running: false,
 	endpoint: null,
 	browserUrl: null,
@@ -17,8 +18,7 @@ const off: McpStatus = {
 
 it('keeps the configuration out of sight until asked', async () => {
 	render(<McpSettingsPanel />);
-	expect(await screen.findByText('MCP is off.')).toBeVisible();
-	expect(screen.getByRole('checkbox', { name: 'Enable MCP' })).toBeVisible();
+	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Enable MCP' })).toBeEnabled());
 	expect(screen.queryByLabelText('MCP client configuration')).toBeNull();
 	open(/^Set up by hand/);
 	await waitFor(() =>
@@ -64,7 +64,6 @@ it('copies a setup prompt containing the native server configuration and handles
 });
 it('keeps MCP and browser access off by default and copies native stdio configuration after enabling', async () => {
 	const { unmount } = render(<McpSettingsPanel />);
-	expect(screen.getByText('Checking MCP…')).toBeTruthy();
 	const enabled = screen.getByRole('checkbox', { name: 'Enable MCP' });
 	await waitFor(() => expect(enabled).toBeEnabled());
 	expect(enabled).not.toBeChecked();
@@ -78,7 +77,7 @@ it('keeps MCP and browser access off by default and copies native stdio configur
 	await waitFor(() => expect(enabled).toBeChecked());
 	expect(screen.getByText('Saved.')).toBeVisible();
 	expect(screen.queryByText(/Restart Widgetsack to apply changes/)).toBeNull();
-	expect(mcpSetPreferences).toHaveBeenCalledWith(true, false);
+	expect(mcpSetPreferences).toHaveBeenCalledWith(true, false, false);
 	vi.mocked(copyToClipboard).mockResolvedValue(true);
 	open(/^Set up by hand/);
 	fireEvent.click(screen.getByText('Copy MCP configuration'));
@@ -94,12 +93,10 @@ it('keeps MCP and browser access off by default and copies native stdio configur
 		browserAccess: true,
 		browserUrl: 'http://127.0.0.1:9222'
 	});
-	open(/^Browser access/);
 	fireEvent.click(screen.getByRole('checkbox', { name: 'Allow browser tools' }));
-	await screen.findByText('Port address: http://127.0.0.1:9222');
+	await screen.findByText('Browser tools connect to http://127.0.0.1:9222.');
 	expect(screen.getByText(/Restart Widgetsack to apply the change/)).toBeVisible();
-	expect(screen.getByRole('button', { name: 'Browser access on' })).toBeVisible();
-	expect(mcpSetPreferences).toHaveBeenLastCalledWith(true, true);
+	expect(mcpSetPreferences).toHaveBeenLastCalledWith(true, true, false);
 	unmount();
 });
 it('reports failed loads and failed toggles without displaying a false enabled state', async () => {
@@ -135,7 +132,6 @@ it('discards late loads and saves after unmount', async () => {
 	);
 	const second = render(<McpSettingsPanel />);
 	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Enable MCP' })).toBeEnabled());
-	open(/^Browser access/);
 	fireEvent.click(screen.getByRole('checkbox', { name: 'Enable MCP' }));
 	expect(screen.getByRole('checkbox', { name: 'Allow browser tools' })).toBeDisabled();
 	second.unmount();
@@ -162,7 +158,6 @@ it('ignores late error and clipboard feedback after unmount', async () => {
 	);
 	const b = render(<McpSettingsPanel />);
 	await waitFor(() => expect(screen.getByLabelText('Enable MCP')).toBeEnabled());
-	open(/^Browser access/);
 	fireEvent.click(screen.getByLabelText('Allow browser tools'));
 	b.unmount();
 	await act(async () => rejectSave(new Error('Old save')));
@@ -180,4 +175,35 @@ it('ignores late error and clipboard feedback after unmount', async () => {
 	fireEvent.click(screen.getByText('Copy MCP configuration'));
 	c.unmount();
 	await act(async () => copied(true));
+});
+
+it('turns yolo mode on only after a warning, and off without one', async () => {
+	const confirm = vi.fn(() => false);
+	vi.stubGlobal('confirm', confirm);
+	render(<McpSettingsPanel />);
+	const yolo = screen.getByRole('checkbox', { name: 'Yolo mode' });
+	await waitFor(() => expect(yolo).toBeEnabled());
+	fireEvent.click(yolo);
+	expect(confirm).toHaveBeenCalledWith(expect.stringContaining('without asking you'));
+	expect(mcpSetPreferences).not.toHaveBeenCalled();
+	expect(yolo).not.toBeChecked();
+
+	confirm.mockReturnValue(true);
+	vi.mocked(mcpSetPreferences).mockResolvedValueOnce({ ...off, yolo: true });
+	fireEvent.click(yolo);
+	await waitFor(() => expect(yolo).toBeChecked());
+	expect(mcpSetPreferences).toHaveBeenLastCalledWith(false, false, true);
+
+	vi.mocked(mcpSetPreferences).mockResolvedValueOnce(off);
+	fireEvent.click(yolo);
+	await waitFor(() => expect(yolo).not.toBeChecked());
+	expect(mcpSetPreferences).toHaveBeenLastCalledWith(false, false, false);
+	expect(confirm).toHaveBeenCalledTimes(2);
+	vi.unstubAllGlobals();
+});
+
+it('says when MCP is on but could not start', async () => {
+	vi.mocked(mcpStatus).mockResolvedValue({ ...off, enabled: true, running: false });
+	render(<McpSettingsPanel />);
+	expect(await screen.findByText(/MCP couldn’t start/)).toBeVisible();
 });

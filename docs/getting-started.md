@@ -51,7 +51,7 @@ block characters such as ę or €.
 | Widgets are blank | Right-click the tray icon, then **Refresh overlays**. |
 | Widgets are in the wrong place | Right-click the tray icon, then **Re-fit overlays to monitors**. |
 | A widget window can't be clicked | Press **Ctrl+Alt+Shift+E** to bring every widget window forward. |
-| Something else | Open **Settings**, **Help** to read the log or copy details for a [report](https://github.com/gyng/widgetsack/issues). |
+| Something else | Open **Inbox**, **Logs** to read the log, or **Settings**, **Help** to copy details for a [report](https://github.com/gyng/widgetsack/issues). |
 
 If the browser engine behind the widgets crashes, Widgetsack restarts it by itself, up to three times. Two
 minutes without trouble, or a manual refresh, resets that count.

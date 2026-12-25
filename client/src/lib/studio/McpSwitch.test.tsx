@@ -5,7 +5,7 @@ import { mcpProblem, mcpStore } from '../mcpState';
 import McpSwitch from './McpSwitch';
 
 vi.mock('../bridge/mcp', () => ({ mcpStatus: vi.fn(), mcpSetPreferences: vi.fn() }));
-const off = { enabled: false, browserAccess: true, running: false } as McpStatus;
+const off = { enabled: false, browserAccess: true, yolo: true, running: false } as McpStatus;
 const show = async (onFail = vi.fn()) => {
 	render(<McpSwitch onFail={onFail} />);
 	await act(async () => undefined);
@@ -19,12 +19,12 @@ beforeEach(() => {
 	vi.mocked(mcpStatus).mockResolvedValue(off);
 });
 
-it('turns the connection on, and leaves browser access as it was', async () => {
+it('turns the connection on, and leaves the rest as it was', async () => {
 	vi.mocked(mcpSetPreferences).mockResolvedValueOnce({ ...off, enabled: true });
 	const { box, onFail } = await show();
 	expect(box).not.toBeChecked();
 	await click(box);
-	expect(mcpSetPreferences).toHaveBeenCalledWith(true, true);
+	expect(mcpSetPreferences).toHaveBeenCalledWith(true, true, true);
 	expect(box).toBeChecked();
 	expect(onFail).not.toHaveBeenCalled();
 });

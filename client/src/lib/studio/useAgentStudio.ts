@@ -8,6 +8,7 @@ import { listWallpapers } from '../bridge/wallpapers';
 import { packLayout, unpackLayout } from '../core/savedLayout';
 import { listLayouts, readLayout, saveLayoutAs } from '../overlay';
 import type { Effect } from '../core/effect';
+import type { InboxItem } from '../core/inbox';
 import type { Rect } from '../core/layout';
 import { fitted } from '../core/layoutMode';
 import type { Library, MonitorLayout } from '../core/layoutTree';
@@ -18,6 +19,7 @@ import { sourceCatalogIds } from '../core/plugin';
 import { verifyStudioLayout, type StudioMeasurement } from '../core/studioVerification';
 import type { TelemetryHub } from '../core/telemetry';
 import { listMetas } from '../core/widget';
+import { getLogs } from '../logs';
 import { createMcpStudioController } from '../llm/mcpStudioController';
 import { createStudioTools, type StudioActions } from '../llm/studioTools';
 import { verifyStudioSnapshot, type StudioSnapshot } from '../llm/verifyStudioSnapshot';
@@ -27,6 +29,9 @@ import type { EditorState, MonitorOption } from '../widgets/canvas/types';
 import type { DefEditor } from '../widgets/canvas/useDefEditor';
 import type { EditorOps } from '../widgets/canvas/useEditorModel';
 import type { Themes } from '../widgets/canvas/useThemes';
+import { packagesSettled } from '../widgets/plugins/packages';
+import { allowForAgent } from './inboxActions';
+import { inboxRead, runsStore } from './inboxState';
 import { waitForStudioRender } from '../widgets/canvas/waitForStudioRender';
 import type { LayoutOp } from '../widgets/ops';
 import { effectProblem } from '../widgets/shader/effectState';
@@ -63,6 +68,7 @@ type Options = {
 	tryEffect: (effect: Effect) => ReturnType<StudioActions['tryEffect']>;
 	openMonitor: (key: string) => Promise<void>;
 	save: () => Promise<boolean>;
+	inbox: InboxItem[];
 };
 
 const guides: Record<string, () => Promise<string>> = {
@@ -202,6 +208,15 @@ function actions(live: RefObject<Options>): StudioActions {
 			return possible;
 		},
 		save: () => live.current.save(),
+		async inbox(signal) {
+			// Studio may have opened for this call.
+			await Promise.all([inboxRead, packagesSettled()]);
+			await waitForStudioRender(signal);
+			return live.current.inbox;
+		},
+		inboxRun: (id) => runsStore.getSnapshot()[id],
+		allow: allowForAgent,
+		logs: getLogs,
 		region(id) {
 			holdStills(); // this is asked right before the picture is taken
 			const name = id && CSS.escape(id);

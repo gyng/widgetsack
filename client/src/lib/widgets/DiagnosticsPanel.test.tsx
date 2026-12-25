@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { WindowDiag } from '../core/diagnostics';
 
 // Mock the cross-window diagnostics bridge (the Tauri adapter): the panel polls these on an
@@ -32,14 +32,10 @@ vi.mock('./canvas/widgetProfile', () => ({
 
 // The structured-log adapter (lib/logs.ts): backlog + live stream + log path + reveal. `subscribeLogs`
 // captures its callback so a test can push a live record through.
-let logCb: ((r: LogRecord) => void) | null = null;
 const unlistenLogs = vi.fn();
 vi.mock('../logs', () => ({
 	getLogs: vi.fn(() => Promise.resolve([])),
-	subscribeLogs: vi.fn((cb: (r: LogRecord) => void) => {
-		logCb = cb;
-		return Promise.resolve(unlistenLogs);
-	}),
+	subscribeLogs: vi.fn(() => Promise.resolve(unlistenLogs)),
 	getLogFilePath: vi.fn(() => Promise.resolve(null)),
 	revealLogDir: vi.fn(() => Promise.resolve(true))
 }));
@@ -115,15 +111,9 @@ function hasText(container: HTMLElement, text: string): HTMLElement {
 	return el;
 }
 
-function pickLevel(level: string): void {
-	fireEvent.click(screen.getByLabelText('Minimum log level'));
-	fireEvent.click(screen.getByRole('option', { name: level }));
-}
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	reportCb = null;
-	logCb = null;
 	vi.mocked(getLogs).mockResolvedValue([]);
 	vi.mocked(getLogFilePath).mockResolvedValue(null);
 	vi.mocked(revealLogDir).mockResolvedValue(true);
@@ -398,113 +388,21 @@ describe('DiagnosticsPanel logs pane', () => {
 		})
 	];
 
-	it('shows warn+ from the backlog by default, and lets the level filter widen it', async () => {
-		vi.mocked(getLogs).mockResolvedValue(backlog);
-		const { findByText, queryByText, container } = render(<DiagnosticsPanel />);
-		expect(await findByText(/ha: ha warned/)).toBeTruthy();
-		expect(queryByText(/debug noise/)).toBeNull();
-		expect(queryByText(/stall 900ms/)).toBeNull();
-		expect(hasText(container, 'Log, 1 of 4')).toBeTruthy();
-		pickLevel('debug');
-		expect(queryByText(/debug noise/)).toBeTruthy();
-		expect(queryByText(/stall 900ms/)).toBeTruthy();
-		await flush();
-	});
-
-	it('quick chips narrow to their target (+ component) and toggle off again', async () => {
-		vi.mocked(getLogs).mockResolvedValue(backlog);
-		const { findByText, getByRole, queryByText } = render(<DiagnosticsPanel />);
-		await findByText(/ha warned/);
-		pickLevel('trace');
-		const watchdog = getByRole('button', { name: 'watchdog' });
-		fireEvent.click(watchdog);
-		expect(watchdog.getAttribute('aria-pressed')).toBe('true');
-		expect(queryByText(/stall 900ms/)).toBeTruthy();
-		expect(queryByText(/ha warned/)).toBeNull();
-		// The client chip requires the overlay component.
-		fireEvent.click(getByRole('button', { name: 'client · overlay' }));
-		expect(queryByText(/refit start/)).toBeTruthy();
-		expect(queryByText(/stall 900ms/)).toBeNull();
-		// Clicking the active chip clears it → everything at trace+ is back.
-		fireEvent.click(getByRole('button', { name: 'client · overlay' }));
-		expect(queryByText(/stall 900ms/)).toBeTruthy();
-		expect(queryByText(/ha warned/)).toBeTruthy();
-		await flush();
-	});
-
-	it('the target text filter matches targets and clears any chip', async () => {
-		vi.mocked(getLogs).mockResolvedValue(backlog);
-		const { findByText, getByLabelText, getByRole, queryByText } = render(<DiagnosticsPanel />);
-		await findByText(/ha warned/);
-		pickLevel('trace');
-		fireEvent.click(getByRole('button', { name: 'watchdog' }));
-		fireEvent.change(getByLabelText('Filter by target'), { target: { value: 'ha' } });
-		expect(getByRole('button', { name: 'watchdog' }).getAttribute('aria-pressed')).toBe('false');
-		expect(queryByText(/ha warned/)).toBeTruthy();
-		expect(queryByText(/stall 900ms/)).toBeNull();
-		await flush();
-	});
-
-	it('appends live records from the stream and shows the empty stub when nothing matches', async () => {
-		const { findByText, queryByText, unmount } = render(<DiagnosticsPanel />);
-		expect(await findByText('No log lines match.')).toBeTruthy();
-		act(() => logCb?.(logRec({ level: 'error', target: 'panic', message: 'boom' })));
-		expect(queryByText(/panic: boom/)).toBeTruthy();
-		unmount();
-		await flush();
-		expect(unlistenLogs).toHaveBeenCalled();
-		// After unmount the alive guard drops late records without a setState on the dead tree.
-		expect(() => logCb?.(logRec({ level: 'error', message: 'late' }))).not.toThrow();
-	});
-
-	it('keeps a live record that streamed in before the backlog reply (merge, not replace)', async () => {
-		let resolveLogs!: (l: LogRecord[]) => void;
-		vi.mocked(getLogs).mockReturnValueOnce(new Promise((r) => (resolveLogs = r)));
-		const { findByText, container } = render(<DiagnosticsPanel />);
-		await flush();
-		const shared = logRec({ level: 'warn', target: 'ha', message: 'in both' });
-		act(() => logCb?.(shared));
-		act(() => logCb?.(logRec({ level: 'error', target: 'panic', message: 'after snapshot' })));
-		await act(async () => {
-			resolveLogs([logRec({ level: 'warn', target: 'old', message: 'backlog only' }), shared]);
-		});
-		expect(await findByText(/panic: after snapshot/)).toBeTruthy();
-		expect(hasText(container, 'Log, 3 of 3')).toBeTruthy();
-	});
-
-	it('ignores a backlog / log-path read that resolves after unmount (alive guard)', async () => {
-		let resolveLogs: ((l: LogRecord[]) => void) | undefined;
-		let resolvePath: ((p: string | null) => void) | undefined;
-		vi.mocked(getLogs).mockImplementationOnce(
-			() =>
-				new Promise((r) => {
-					resolveLogs = r;
-				})
-		);
-		vi.mocked(getLogFilePath).mockImplementationOnce(
-			() =>
-				new Promise((r) => {
-					resolvePath = r;
-				})
-		);
-		const { unmount } = render(<DiagnosticsPanel />);
-		await flush();
-		unmount();
-		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-		await act(async () => {
-			resolveLogs?.([logRec({ level: 'error', message: 'late' })]);
-			resolvePath?.('C:/late.log');
-		});
-		expect(errorSpy).not.toHaveBeenCalled();
-		errorSpy.mockRestore();
-	});
-
 	it('shows the log file path and opens the folder via the backend', async () => {
 		vi.mocked(getLogFilePath).mockResolvedValue('C:/logs/widgetsack.log');
 		const { findByTitle } = render(<DiagnosticsPanel />);
 		fireEvent.click(await findByTitle('C:/logs/widgetsack.log'));
 		expect(revealLogDir).toHaveBeenCalledTimes(1);
 		await flush();
+	});
+
+	it('ignores a log path that arrives after the panel closed', async () => {
+		let found!: (path: string) => void;
+		vi.mocked(getLogFilePath).mockReturnValue(new Promise((resolve) => (found = resolve)));
+		const { unmount, container } = render(<DiagnosticsPanel />);
+		unmount();
+		await act(async () => found('C:/logs/late.log'));
+		expect(container.textContent).not.toContain('late.log');
 	});
 
 	it('"Copy diagnostics" composes the report from version, monitors, process and logs', async () => {
@@ -522,7 +420,7 @@ describe('DiagnosticsPanel logs pane', () => {
 			cpus: 4
 		});
 		const { findByText, getByRole } = render(<DiagnosticsPanel appVersion="9.9.9" />);
-		await findByText(/ha warned/);
+		await flush();
 		await findByText(/pid 7/);
 		fireEvent.click(getByRole('button', { name: /Copy diagnostics/ }));
 		expect(await findByText('Diagnostics copied.')).toBeTruthy();

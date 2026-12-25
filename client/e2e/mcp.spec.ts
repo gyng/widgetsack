@@ -73,8 +73,7 @@ test('MCP reads, edits and verifies the actual editor', async ({ page }) => {
 	await expect(config).toBeVisible();
 	await page.getByLabel('Let agents connect').check(); // the one in the left column
 	await expect(page.getByLabel('Enable MCP')).toBeChecked();
-	await expect(page.getByText('Listening at http://127.0.0.1:12345/mcp')).toBeVisible();
-	await openPart(studioPage(page), 'Browser access');
+	await expect(page.getByText('MCP couldn’t start')).toHaveCount(0);
 	await page.getByLabel('Allow browser tools').check();
 	await expect(page.getByText('Restart Widgetsack to apply the change.')).toBeVisible();
 	await page.screenshot({ path: 'test-results/studio-mcp-page.png' });
