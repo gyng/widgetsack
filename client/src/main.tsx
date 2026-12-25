@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './fonts.css';
 import App from './App';
+import { noteInstall } from './lib/widgets/canvas/install';
 
 // NOTE: deliberately NOT wrapped in <React.StrictMode>. Each window's init runs non-idempotent Tauri
 // side-effects (window sizing, overlay reconcile, listen() registration, source startup) and
@@ -15,6 +16,7 @@ async function boot() {
 		const { installDevMock } = await import('./lib/devMock');
 		installDevMock();
 	}
+	noteInstall();
 	const root = document.getElementById('root');
 	if (root) createRoot(root).render(<App />);
 }

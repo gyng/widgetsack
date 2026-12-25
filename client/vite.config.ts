@@ -18,7 +18,7 @@ const DOM_TESTS = [
 	'src/lib/llm/chatSession.test.ts',
 	'src/lib/telemetry/source.test.ts',
 	'src/lib/widgets/cssEditorExt.test.ts',
-	'src/lib/widgets/canvas/{contentOverflow,firstRun,insertTemplate,overlayPrefs,previewTemplate,stageHit}.test.ts',
+	'src/lib/widgets/canvas/{contentOverflow,firstRun,insertTemplate,install,overlayPrefs,previewTemplate,stageHit}.test.ts',
 	'src/lib/widgets/canvas/{studioMonitorPref,waitForStudioRender,widgetDesign}.test.ts',
 	'src/lib/widgets/plugins/{ha-exposed-store,packages,packages.parse}.test.ts'
 ];

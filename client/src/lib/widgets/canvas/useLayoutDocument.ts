@@ -7,6 +7,7 @@ import { logClient } from '../../bridge/logging';
 import type { Action } from '../../core/editorReducer';
 import { decodeLayoutDocument } from '../../core/layoutDocument';
 import { emptyRoot, type MonitorLayout } from '../../core/layoutTree';
+import { usedEarlier } from './install';
 import type { EditorState } from './types';
 
 /** What reading and restoring a layout does to the editor state. */
@@ -118,7 +119,7 @@ export function useLayoutDocument({
 				logClient('error', 'layout', 'widgets.json is damaged; backing it up before editing');
 				backupLayoutFile();
 			}
-			if (decoded.kind === 'missing' && !stateRef.current.savedBaseline) setIsNew(true);
+			if (decoded.kind === 'missing' && !stateRef.current.savedBaseline) setIsNew(!usedEarlier());
 			// Preserve the first-run demo only when no file exists. An existing document with no
 			// entry for this monitor represents an empty desktop, not the previous editor's tree.
 			if (decoded.kind !== 'missing' || stateRef.current.savedBaseline) {
