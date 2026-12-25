@@ -114,6 +114,18 @@ This is a product style guide, not a claim of full compliance with the controlle
 
 The sentence-length guidance comes from the [ASD-STE100 writing rules](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf).
 
+## Lists and pages
+
+- A row that stands for a layout has a small picture of it (`LayoutPicture`) and a line of help (`Item`'s `picture` and
+  `help`), so nobody has to load one to see what it is.
+- Themes shows the list and, beside it from 1100px wide, what can be changed in the chosen theme.
+- Nothing may move by itself after a click. What has to load first opens in `OpensWhole`, which waits until everything is
+  there. Sections that open leave the others open.
+- Scrolling lists keep what they read for a minute (`useSensorRowVisibility`), so scrolling back does not read it again.
+- Scroll bars are the Studio's own, thin and without arrows. Widgets keep theirs.
+- The core widgets are in `core/catalogGroups.ts`: `CORE_FOR_PEOPLE` is what the Add list suggests, `CORE_FOR_AGENTS` is
+  what an agent is told to build from. People pick a finished thing; an agent combines general parts.
+
 ## Implementation rules
 
 The global token definitions live in `client/src/styles.css`. Widget theme defaults live in

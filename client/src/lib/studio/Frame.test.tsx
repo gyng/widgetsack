@@ -15,6 +15,7 @@ afterEach(() => {
 
 const top = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 	dev: false,
+	version: null,
 	window: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn() },
 	...over
 });
@@ -22,13 +23,16 @@ const top = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 describe('TopBar', () => {
 	it('controls the window, and marks an extra copy', () => {
 		const props = top({ dev: true });
-		render(<TopBar {...props} />);
+		const { rerender } = render(<TopBar {...props} />);
 		for (const name of ['Minimize', 'Maximize or restore', 'Close'])
 			fireEvent.click(screen.getByRole('button', { name }));
 		expect(props.window.minimize).toHaveBeenCalledOnce();
 		expect(props.window.toggleMaximize).toHaveBeenCalledOnce();
 		expect(props.window.close).toHaveBeenCalledOnce();
 		expect(screen.getByText('dev')).toBeVisible();
+		expect(screen.queryByText(/^v/)).toBeNull();
+		rerender(<TopBar {...props} version="1.2.3" />);
+		expect(screen.getByText('v1.2.3')).toBeVisible();
 	});
 });
 

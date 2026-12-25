@@ -1,89 +1,33 @@
-// Studio Diagnostics panel (settings → Diagnostics): polls every window over the diag bridge and shows
+// Performance, under Settings → Help: polls every window over the diag bridge and shows
 // each one's JS heap, retained now-playing sessions + album-art bytes, sensor counts, and DOM size —
 // so a memory leak shows up as a climbing heap (and a climbing "art" total is the media-store
 // fingerprint). The window LIST comes from the backend (list_window_labels), not the JS reports, so a
 // window whose webview crashed — and therefore stopped reporting — still appears (marked "not
 // responding") instead of vanishing. Its recovery controls (open devtools, drop click-through) go
 // through the backend too, so they work even when that window's own JS is dead. All cross-window
-// plumbing lives in lib/diag.ts; the folds/shapes in core/diagnostics.ts. "Copy diagnostics" composes a text report
-// (core/diagnosticsReport.ts) for a bug report — version, monitors, host process, and the
-// watchdog / display-watch / overlay-refit trail plus recent warnings.
-import { useEffect, useState } from 'react';
-import { composeDiagnosticsReport, type ReportMonitor } from '../core/diagnosticsReport';
-import { getLogFilePath, revealLogDir } from '../logs';
-import { copyToClipboard, studioMonitorOptions } from '../overlay';
+// plumbing lives in lib/diag.ts; the folds/shapes in core/diagnostics.ts.
+import { useState } from 'react';
 import { heapUsedFraction } from '../core/diagnostics';
 import { formatBytes } from '../core/format';
 import { getMeta } from '../core/widget';
 import { formatDuration } from '../core/timer';
 import { openDevtoolsFor, reloadWindow, setWindowInteractive } from '../diag';
 import { useDiagnostics } from './useDiagnostics';
-import { useLogs } from './useLogs';
-import { Busy, Action, Actions, Field, Label, Note, Switch } from '../studio/kit';
+import { Busy, Action, Field, Label, Note, Switch } from '../studio/kit';
 import { Fact, Line, Lines } from './settingsRows';
 
-type Props = { appVersion?: string | null };
-
-export default function DiagnosticsPanel({ appVersion = null }: Props) {
+export default function DiagnosticsPanel() {
 	const { rows, proc, timings, costs, resetCosts } = useDiagnostics();
 	// Local mirror of the click-through toggle we last sent each overlay (the overlay owns the truth;
 	// this just reflects the control state).
 	const [interactive, setInteractive] = useState<Record<string, boolean>>({});
-	const logs = useLogs();
-	const [logPath, setLogPath] = useState<string | null>(null);
-	const [copyStatus, setCopyStatus] = useState<string | null>(null);
-
-	useEffect(() => {
-		let alive = true;
-		void getLogFilePath().then((p) => {
-			if (alive) setLogPath(p);
-		});
-		return () => {
-			alive = false;
-		};
-	}, []);
-
 	const toggleInteractive = (label: string, value: boolean): void => {
 		setInteractive((m) => ({ ...m, [label]: value }));
 		void setWindowInteractive(label, value);
 	};
 
-	const copyReport = async (): Promise<void> => {
-		let monitors: ReportMonitor[] = [];
-		try {
-			monitors = await studioMonitorOptions();
-		} catch {
-			/* no monitor bridge (tests / browser) — the report says so */
-		}
-		const text = composeDiagnosticsReport({
-			appVersion,
-			now: Date.now(),
-			monitors,
-			process: proc,
-			logs,
-			logFilePath: logPath
-		});
-		const ok = await copyToClipboard(text);
-		setCopyStatus(ok ? 'Diagnostics copied.' : 'Could not copy the diagnostics.');
-	};
-
 	return (
 		<>
-			<Actions>
-				<Action
-					onClick={() => void copyReport()}
-					title="A text report for a bug report: version, monitors, process, and recent warnings"
-				>
-					Copy diagnostics
-				</Action>
-				<Action tone="quiet" onClick={() => void revealLogDir()} title={logPath ?? undefined}>
-					Open log folder
-				</Action>
-			</Actions>
-			<div aria-live="polite">{copyStatus && <Note>{copyStatus}</Note>}</div>
-
-			<Note>The log itself is in Inbox, Logs.</Note>
-
 			<Label>Windows</Label>
 			{proc && (
 				<Fact label="Widgetsack" help={`pid ${proc.pid}, up ${formatDuration(proc.uptimeSecs)}`}>

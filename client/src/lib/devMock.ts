@@ -281,6 +281,8 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.autostartSet:
 				return false;
 
+			case 'plugin:app|version':
+				return '0.0.0';
 			// --- dev / multi instance badge: the e2e mock is a normal (non-dev, non-multi) instance ---
 			case COMMANDS.isDevInstance:
 				return false;

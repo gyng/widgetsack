@@ -2,6 +2,7 @@
 // file has to say, and the edges that resize the columns.
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
+import { useAppVersion } from './useAppVersion';
 import { COMMANDS } from '../bridge/contract';
 import { closeWindow, minimizeWindow, toggleMaximizeWindow } from '../overlay';
 import type { useLayoutSession } from '../widgets/canvas/useLayoutSession';
@@ -41,10 +42,11 @@ export default function StudioFrame(props: Props) {
 	const { session } = props;
 	const { externalChange, layoutBackup } = session;
 	const dev = useDevInstance();
+	const version = useAppVersion();
 
 	return (
 		<div className="st">
-			<TopBar dev={dev} window={nativeWindow} />
+			<TopBar dev={dev} version={version} window={nativeWindow} />
 			<BottomBar
 				stage={props.stage}
 				dirty={session.dirty}

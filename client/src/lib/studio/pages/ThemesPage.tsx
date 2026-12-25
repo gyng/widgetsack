@@ -9,7 +9,10 @@ import ThemeList, { type ThemeListProps } from '../../widgets/ThemeList';
 import ThemePreview from '../../widgets/ThemePreview';
 import TokenFields from '../../widgets/TokenFields';
 import ThemeOptionFields, { type ThemeOptionFieldsProps } from './ThemeOptionFields';
-import { Action, Actions, Field, Head, Label, Link, Note, Section, Switch } from '../kit';
+import { Action, Actions, Field, Head, Link, Note, Section, Switch } from '../kit';
+
+/** From here the themes have the preview beside them, not under it (studio.css). */
+const BESIDE = 1100;
 
 export type ThemesPageProps = {
 	themes: ThemeListProps;
@@ -61,52 +64,59 @@ export default function ThemesPage({
 	return (
 		<>
 			<Head title="Themes">{picker}</Head>
-			<ThemePreview gpu={gpu} />
-			{gpu && <EffectNote view={gpu} />}
-			{hiddenByLayer && (
-				<div className="st-effect-off">
-					<Note>
-						On your desktop this effect is off, because your widgets are above other windows and it
-						would cover them. <Link onClick={onWidgetLayer}>Change the widget layer.</Link>
-					</Note>
+			<div className="st-theming">
+				<aside aria-label="This theme">
+					<ThemePreview gpu={gpu} />
+					{gpu && <EffectNote view={gpu} />}
+					{hiddenByLayer && (
+						<div className="st-effect-off">
+							<Note>
+								On your desktop this effect is off, because your widgets are above other windows and
+								it would cover them. <Link onClick={onWidgetLayer}>Change the widget layer.</Link>
+							</Note>
+						</div>
+					)}
+					<Section title="Adjust" defaultOpen={window.innerWidth >= BESIDE}>
+						<ThemeOptionFields {...options} />
+					</Section>
+					<Section title="Custom values">
+						<Note>These change single values on top of any theme, until you clear them.</Note>
+						{autoTheme.canAuto ? (
+							<Action
+								onClick={() => void autoTheme.run()}
+								disabled={autoTheme.busy}
+								aria-busy={autoTheme.busy}
+								title="Take a readable accent and text color from your background image"
+							>
+								{autoTheme.busy ? 'Reading…' : 'Use background image colors'}
+							</Action>
+						) : (
+							<Note>To take colors from your wallpaper, set an image background first.</Note>
+						)}
+						{autoTheme.status === 'done' && <Note tone="ok">Applied to your widgets.</Note>}
+						{autoTheme.status === 'fail' && (
+							<Note tone="error">Couldn’t read the image’s colors.</Note>
+						)}
+						<TokenFields {...tokens} />
+					</Section>
+					<Actions>
+						<Action onClick={onEditCss}>
+							{active === '' ? 'New theme' : builtIn ? 'New from this theme' : 'Edit theme CSS'}
+						</Action>
+					</Actions>
+				</aside>
+				<div>
+					{lock && (
+						<Field
+							label="One theme for all monitors"
+							help={!lock.on && `This theme is only for ${lock.monitor || 'this monitor'}.`}
+						>
+							<Switch checked={lock.on} onChange={(e) => lock.onChange(e.currentTarget.checked)} />
+						</Field>
+					)}
+					<ThemeList {...themes} groups={groups.map(withNote)} />
 				</div>
-			)}
-			<div className="st-options">
-				<ThemeOptionFields {...options} />
 			</div>
-			<Label>Theme</Label>
-			{lock && (
-				<Field
-					label="One theme for all monitors"
-					help={!lock.on && `This theme is only for ${lock.monitor || 'this monitor'}.`}
-				>
-					<Switch checked={lock.on} onChange={(e) => lock.onChange(e.currentTarget.checked)} />
-				</Field>
-			)}
-			<ThemeList {...themes} groups={groups.map(withNote)} />
-			<Actions>
-				<Action onClick={onEditCss}>
-					{active === '' ? 'New theme' : builtIn ? 'New from this theme' : 'Edit theme CSS'}
-				</Action>
-			</Actions>
-			<Section title="Custom values">
-				<Note>These change single values on top of any theme, until you clear them.</Note>
-				{autoTheme.canAuto ? (
-					<Action
-						onClick={() => void autoTheme.run()}
-						disabled={autoTheme.busy}
-						aria-busy={autoTheme.busy}
-						title="Take a readable accent and text color from your background image"
-					>
-						{autoTheme.busy ? 'Reading…' : 'Use background image colors'}
-					</Action>
-				) : (
-					<Note>To take colors from your wallpaper, set an image background first.</Note>
-				)}
-				{autoTheme.status === 'done' && <Note tone="ok">Applied to your widgets.</Note>}
-				{autoTheme.status === 'fail' && <Note tone="error">Couldn’t read the image’s colors.</Note>}
-				<TokenFields {...tokens} />
-			</Section>
 		</>
 	);
 }

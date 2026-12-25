@@ -162,8 +162,9 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await expect(login).not.toBeChecked();
 
 	const layer = (name: string) => panel.getByRole('radio', { name, exact: true });
-	await expect(layer('Below windows')).toBeChecked();
-	await layer('On desktop').check();
+	// A new install starts on the desktop.
+	await expect(layer('On desktop')).toBeChecked();
+	await layer('Below windows').check();
 	for (const [title, choices] of pages) {
 		await settingsPage(page, title);
 		for (const [name, before, option] of choices) {
@@ -176,7 +177,7 @@ test('Settings applies its switches and keeps the layer and GPU limits over a re
 	await page.reload();
 	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
 	await openSection(page, 'settings');
-	await expect(layer('On desktop')).toBeChecked();
+	await expect(layer('Below windows')).toBeChecked();
 	for (const [title, choices] of pages) {
 		await settingsPage(page, title);
 		for (const [name, , option] of choices) await expect(panel.getByLabel(name)).toHaveText(option);

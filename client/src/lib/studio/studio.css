@@ -5,6 +5,7 @@
 
 .st {
 	--st-pad: 24px;
+	--st-bar: 10px; /* a scroll bar */
 	--st-row: 32px;
 	--st-radius: 5px;
 	--st-fg: var(--ui-fg);
@@ -114,8 +115,9 @@
 .st-page {
 	left: var(--rail-l);
 	right: 0;
-	padding: 8px var(--st-pad) var(--st-pad) 16px;
+	padding: 8px calc(var(--st-pad) - var(--st-bar)) var(--st-pad) 16px;
 	overflow: auto;
+	scrollbar-gutter: stable;
 	overscroll-behavior: contain;
 }
 /* The one scrolling region of a column. The negative margin lets row fills overhang the text edge. */
@@ -126,8 +128,29 @@
 	padding: 0 8px 16px;
 	overflow: hidden auto;
 	overscroll-behavior: contain;
-	scrollbar-width: thin;
-	scrollbar-color: var(--st-edge) transparent;
+}
+/* The scroll bar has the margin of the column, so that rows are as wide with it as without. */
+:is(.st-left, .st-right, .st-float) .st-scroll {
+	margin-right: calc(-1 * var(--st-pad));
+	padding-right: calc(var(--st-pad) - var(--st-bar));
+	scrollbar-gutter: stable;
+}
+/* Studio draws its own: the one of Windows has arrows and a track. */
+:where(.st, .st *, .st-menu, .np-select-menu):not([data-w] *)::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+:where(.st, .st *, .st-menu, .np-select-menu):not([data-w] *)::-webkit-scrollbar-corner {
+	background: transparent;
+}
+:where(.st, .st *, .st-menu, .np-select-menu):not([data-w] *)::-webkit-scrollbar-thumb {
+	border: 3px solid transparent;
+	border-radius: 5px;
+	background: var(--ui-border-strong) content-box;
+}
+:where(.st, .st *, .st-menu, .np-select-menu):not([data-w] *)::-webkit-scrollbar-thumb:hover {
+	border-width: 2px;
+	background-color: var(--ui-fg-muted);
 }
 .st-nav {
 	flex: none;
@@ -152,9 +175,36 @@
 .st-nav .st-switch {
 	margin-right: 8px;
 }
+/* The themes, with what they look like and how to change it beside them where there is room. */
+@media (min-width: 1100px) {
+	.st-theming {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 320px;
+		align-items: start;
+		gap: 40px;
+	}
+	.st-theming > aside {
+		position: sticky;
+		top: 0;
+		order: 1;
+	}
+}
+@media (max-width: 1099px) {
+	.st-theming > aside {
+		margin-bottom: 24px;
+	}
+}
+.st-theming > aside .st-field:not([data-stack='true']) {
+	grid-template-columns: 104px minmax(0, 1fr);
+	gap: 0 8px;
+}
 /* Lists and wide controls keep to the width of the settings beside them. */
 .st-page > :is([data-panel='settings'], [data-panel='mcp']) {
 	max-width: 600px;
+}
+/* The text of a row lines up with the text around it; its fill overhangs. */
+.st-page > :is([data-panel='settings'], [data-panel='mcp']) > .st-item {
+	margin-inline: -8px;
 }
 /* On a middle grey, a black icon and a white one both show. */
 .st-icon-pick {
@@ -432,6 +482,34 @@
 }
 .st-item[data-quiet='true']:is(:hover, [data-on='true']) {
 	background: none;
+	color: var(--st-fg);
+}
+/* A picture before the name, and a line under it. */
+.st .st-item[data-picture] > .st-item-main {
+	justify-content: flex-start;
+	padding-block: 8px;
+}
+.st-item[data-picture] .st-item-name {
+	flex: 1;
+}
+.st-item-help {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--st-mute);
+	font-size: 12px;
+	line-height: 16px;
+}
+.st-layout-picture {
+	flex: none;
+	width: 64px;
+	height: 40px;
+	color: var(--st-mute);
+}
+.st-layout-picture g {
+	opacity: 0.7;
+}
+.st-item[data-on='true'] .st-layout-picture {
 	color: var(--st-fg);
 }
 /* Row actions wait for the row, and stay in the tab order. */
@@ -865,6 +943,10 @@
 .st-section-body {
 	padding: 4px 0 8px;
 }
+/* No room yet for what still loads (OpensWhole). */
+.st-section-body:is(:empty, :has(> [hidden]:only-child)) {
+	padding: 0;
+}
 .st-page .st-section {
 	max-width: 600px;
 	margin-top: 0;
@@ -876,6 +958,12 @@
 /* --- Frame details -------------------------------------------------------------------------------- */
 .st-wordmark {
 	font: 400 18px/28px var(--ui-font-display);
+}
+/* On the line of the name, and part of it more than of what follows. */
+.st-version {
+	margin: 4px 0 0 calc(12px - var(--st-pad));
+	font-size: 12px;
+	line-height: 16px;
 }
 .st-monitor {
 	width: 280px;
@@ -1192,6 +1280,8 @@
 	}
 	.st-left .st-scroll {
 		flex: none;
+		margin-right: -8px;
+		padding-right: 8px;
 		overflow: visible;
 		mask: none;
 	}

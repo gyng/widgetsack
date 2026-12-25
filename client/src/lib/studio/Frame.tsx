@@ -12,9 +12,12 @@ import { Wordmark } from './Wordmark';
 
 export function TopBar({
 	dev,
+	version,
 	window: win
 }: {
 	dev: boolean;
+	/** Null until it is known. */
+	version: string | null;
 	window: { minimize: () => void; toggleMaximize: () => void; close: () => void };
 }) {
 	return (
@@ -22,6 +25,11 @@ export function TopBar({
 			<span className="st-wordmark" data-tauri-drag-region>
 				<Wordmark />
 			</span>
+			{version && (
+				<span className="st-version st-mute" data-tauri-drag-region>
+					v{version}
+				</span>
+			)}
 			{dev && (
 				<span
 					className="st-mute"

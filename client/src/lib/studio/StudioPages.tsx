@@ -1,6 +1,5 @@
 // Studio's full pages: everything that isn't about the canvas. Stays mounted while the canvas shows,
 // because a page keeps what was typed or reported on it while the user looks elsewhere.
-import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { EVENTS } from '../bridge/contract';
@@ -32,6 +31,7 @@ import type { StageLook } from '../widgets/stage/useStageLook';
 import { SECTIONS } from '../widgets/canvas/studioSections';
 import { Head, Loading } from './kit';
 import MonitorPicker from './MonitorPicker';
+import { useAppVersion } from './useAppVersion';
 import type { StudioNav } from './useStudioNav';
 
 const ThemesPage = lazy(() => import('./pages/ThemesPage'));
@@ -87,12 +87,7 @@ export default function StudioPages(props: Props) {
 	const { dispatch, commitOp, openLayout } = ops;
 	const { themeList, setTheme, userThemeSwatches } = themes;
 
-	const [appVersion, setAppVersion] = useState<string | null>(null);
-	useEffect(() => {
-		getVersion()
-			.then(setAppVersion)
-			.catch(() => undefined);
-	}, []);
+	const appVersion = useAppVersion();
 	const layerStatus = useLayerStatus();
 	// A package folder dropped in since launch shows up without a restart.
 	useEffect(() => {
@@ -236,6 +231,7 @@ export default function StudioPages(props: Props) {
 			<SavedSharedPage
 				layouts={{
 					layoutNames: saved.layoutNames,
+					pictures: saved.pictures,
 					status: saved.status,
 					onSave: (name) => void saved.saveCurrentLayout(name),
 					onExport: (name) => void saved.exportCurrentLayout(name),
@@ -281,6 +277,11 @@ export default function StudioPages(props: Props) {
 					onResetAll: props.controls.resetAll
 				}}
 				appVersion={appVersion}
+				onOpen={(place) => {
+					if (place === 'layer') return props.openSettings('general');
+					if (place === 'plugins') nav.setPluginId(null);
+					nav.setSection(place);
+				}}
 			/>
 		)
 	};

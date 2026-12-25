@@ -29,6 +29,7 @@ import TrayAdder from './TrayAdder';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import LaunchAtLogin from './LaunchAtLogin';
+import ReportProblem from './ReportProblem';
 import Select from './Select';
 import MenuBarSettings from './MenuBarSettings';
 import mascotUrl from '../../assets/mascot.png';
@@ -37,10 +38,12 @@ import {
 	Actions,
 	Field,
 	Head,
+	Item,
 	Label,
 	Note,
 	Radios,
 	ScreenPicture,
+	Section,
 	Switch
 } from '../studio/kit';
 import { Fact } from './settingsRows';
@@ -106,7 +109,7 @@ const LAYER_PICTURE: Record<OverlayLayer, ReactNode> = {
 		</>
 	)
 };
-const LAYERS = (['bottom', 'desktop', 'top', 'wallpaper'] as const).map((value) => ({
+const LAYERS = (['desktop', 'bottom', 'top', 'wallpaper'] as const).map((value) => ({
 	value,
 	label: OVERLAY_LAYER_LABEL[value],
 	help: words.layers[value],
@@ -281,9 +284,11 @@ type Props = {
 		onResetAll: () => void;
 	};
 	appVersion: string | null;
+	/** Help: go to where something is put right. */
+	onOpen: (place: HelpPlace) => void;
 };
 
-export default function StudioSettingsPanel({ tab, overlay, controls, appVersion }: Props) {
+export default function StudioSettingsPanel({ tab, overlay, controls, appVersion, onOpen }: Props) {
 	const pages: Record<SettingsTab, () => ReactNode> = {
 		general: () => <General {...overlay} />,
 		gpu: () => <GpuLimits {...overlay} />,
@@ -295,7 +300,7 @@ export default function StudioSettingsPanel({ tab, overlay, controls, appVersion
 			</>
 		),
 		controls: () => <ControlsPanel {...controls} />,
-		help: () => <Help {...overlay} appVersion={appVersion} />,
+		help: () => <Help {...overlay} appVersion={appVersion} onOpen={onOpen} />,
 		about: () => <About appVersion={appVersion} />
 	};
 	return (
@@ -364,16 +369,33 @@ function GpuLimits({ prefs, setPrefs }: Props['overlay']) {
 	);
 }
 
+/** A part of Studio that Help sends someone to. */
+export type HelpPlace = 'layer' | 'sensors' | 'plugins' | 'inbox';
+
+const DOCS = `https://${REPO}/blob/main/docs`;
+const GUIDES = [
+	['Getting started', 'getting-started.md'],
+	['Layout and your own widgets', 'studio-workflows.md'],
+	['Every widget and its settings', 'widgets.md'],
+	['Themes', 'theming.md'],
+	['Build with an AI agent', 'mcp.md']
+];
+
 function Help({
 	prefs,
 	setPrefs,
 	layerStatus,
-	appVersion
-}: Props['overlay'] & { appVersion: string | null }) {
+	appVersion,
+	onOpen
+}: Props['overlay'] & Pick<Props, 'appVersion' | 'onOpen'>) {
+	const to = (place: HelpPlace, label: string) => (
+		<Action onClick={() => onOpen(place)}>{label}</Action>
+	);
 	return (
 		<>
+			<Label>Fix a problem</Label>
 			<Fact
-				label="Widgets don’t respond"
+				label="Widgets are gone or don’t respond"
 				help={
 					<>
 						Brings every widget window forward so you can click it.{' '}
@@ -383,30 +405,64 @@ function Help({
 			>
 				<Action onClick={() => void rescueWindows()}>Rescue all windows</Action>
 			</Fact>
-			<Label>Report a problem</Label>
-			<DiagnosticsPanel appVersion={appVersion} />
-			<Label>For developers</Label>
-			<Field label="Developer mode" help="Shows ids and developer tools in menus.">
-				<Switch
-					checked={prefs.developerMode}
-					onChange={(e) => setPrefs({ developerMode: e.currentTarget.checked })}
-				/>
-			</Field>
-			<Field
-				label="Windowed mode"
-				help="Gives widget windows a title bar and a solid background, so you can inspect or reload them."
+			<Fact
+				label="Windows hide the widgets"
+				help={
+					<>
+						The widget layer decides what they are in front of. It is now{' '}
+						{OVERLAY_LAYER_LABEL[prefs.overlayLayer]}.
+						{prefs.overlayLayer !== 'desktop' &&
+							' On desktop keeps them visible when you show the desktop.'}
+					</>
+				}
 			>
-				<Switch
-					checked={prefs.debugWindowed}
-					onChange={(e) => setPrefs({ debugWindowed: e.currentTarget.checked })}
-				/>
-			</Field>
-			{layerStatus && <Fact label="Widget layer">{layerStatus}</Fact>}
-			{prefs.developerMode && (
-				<Fact label="This window">
-					<Action onClick={() => void openDevtools()}>Open developer tools</Action>
-				</Fact>
-			)}
+				{to('layer', 'Change the widget layer')}
+			</Fact>
+			<Fact
+				label="A widget shows no value"
+				help="Sensors lists everything a widget can show, and why something has no value. Weather, calendars and other services are set up in Plugins."
+			>
+				<span className="st-spread">
+					{to('sensors', 'Sensors')}
+					{to('plugins', 'Plugins')}
+				</span>
+			</Fact>
+			<Fact label="Something else" help="What waits for you, and the app’s log with its warnings.">
+				{to('inbox', 'Inbox')}
+			</Fact>
+			<Label>Guides</Label>
+			<Note>These open in your browser.</Note>
+			{GUIDES.map(([name, file]) => (
+				<Item key={file} name={name} onClick={() => void openReleasePage(`${DOCS}/${file}`)} />
+			))}
+			<Label>Report a problem</Label>
+			<ReportProblem appVersion={appVersion} />
+			<Section title="Performance">
+				<DiagnosticsPanel />
+			</Section>
+			<Section title="For developers">
+				<Field label="Developer mode" help="Shows ids and developer tools in menus.">
+					<Switch
+						checked={prefs.developerMode}
+						onChange={(e) => setPrefs({ developerMode: e.currentTarget.checked })}
+					/>
+				</Field>
+				<Field
+					label="Windowed mode"
+					help="Gives widget windows a title bar and a solid background, so you can inspect or reload them."
+				>
+					<Switch
+						checked={prefs.debugWindowed}
+						onChange={(e) => setPrefs({ debugWindowed: e.currentTarget.checked })}
+					/>
+				</Field>
+				{layerStatus && <Fact label="Widget layer">{layerStatus}</Fact>}
+				{prefs.developerMode && (
+					<Fact label="This window">
+						<Action onClick={() => void openDevtools()}>Open developer tools</Action>
+					</Fact>
+				)}
+			</Section>
 		</>
 	);
 }

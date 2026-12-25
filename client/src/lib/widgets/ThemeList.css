@@ -15,7 +15,7 @@
 	display: flex;
 	align-items: center;
 	min-width: 0;
-	min-height: 44px;
+	min-height: 64px;
 	border-radius: var(--st-radius);
 }
 /* Drawn over the card so the ring sits on any surface colour. */
@@ -36,12 +36,13 @@
 .st .st-theme-main {
 	display: flex;
 	flex: 1;
-	align-items: center;
+	flex-direction: column;
+	align-items: stretch;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 8px;
 	min-width: 0;
-	min-height: 44px;
-	padding: 0 12px;
+	min-height: 64px;
+	padding: 10px 12px 12px;
 }
 .st-theme-name {
 	display: grid;
@@ -53,31 +54,38 @@
 	line-height: 16px;
 	opacity: 0.8;
 }
+/* A meter: the accent, on a track of the text colour. */
 .st-theme-bars {
 	display: flex;
-	flex: none;
+	gap: 2px;
+	height: 4px;
 }
 .st-theme-bars > i {
-	width: 10px;
-	height: 20px;
+	flex: 3;
+	border-radius: 2px;
 }
-/* Waits for the card, but stays in the tab order. On show it takes the place of the colour bars. */
+.st-theme-bars > i + i {
+	flex: 2;
+	opacity: 0.25;
+}
+/* Waits for the card, but stays in the tab order. On show it covers the meter. */
 .st-theme-actions {
 	position: absolute;
 	right: 12px;
+	bottom: 4px;
 	display: flex;
 	gap: 12px;
+	padding-left: 12px;
+	background: inherit;
 	opacity: 0;
 	pointer-events: none;
 }
 .st-theme:is(:hover, :focus-within) > .st-theme-actions {
-	position: static;
-	padding-right: 12px;
 	opacity: 1;
 	pointer-events: auto;
 }
 .st-theme[data-actions='true']:is(:hover, :focus-within) .st-theme-bars {
-	display: none;
+	visibility: hidden;
 }
 .st .st-theme .st-action:hover:not(:disabled) {
 	color: inherit;

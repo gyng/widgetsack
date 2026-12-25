@@ -13,7 +13,6 @@
 .st-lines[data-scroll='true'] {
 	max-height: 320px;
 	overflow: hidden auto;
-	scrollbar-width: thin;
 }
 .st-lines .st-item-meta {
 	flex: 0 1 auto;

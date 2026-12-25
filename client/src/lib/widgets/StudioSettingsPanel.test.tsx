@@ -81,6 +81,7 @@ vi.mock('./ControlsPanel', () => ({
 vi.mock('./DiagnosticsPanel', () => ({
 	default: () => <div data-testid="diagnostics-panel" />
 }));
+vi.mock('./ReportProblem', () => ({ default: () => <div data-testid="report" /> }));
 vi.mock('../../assets/mascot.png', () => ({ default: 'mascot.png' }));
 
 vi.mock('../bridge/mcp', () => ({
@@ -116,6 +117,7 @@ const baseProps = (over: Partial<Parameters<typeof StudioSettingsPanel>[0]> = {}
 		},
 		controls: { overrides: {}, onRebind: vi.fn(), onReset: vi.fn(), onResetAll: vi.fn() },
 		appVersion: '1.2.3',
+		onOpen: vi.fn(),
 		...over
 	};
 };
@@ -313,7 +315,12 @@ it('passes the shortcut handlers on to the Shortcuts page', async () => {
 
 it('Help rescues windows, and has the developer tools only in developer mode', async () => {
 	const { props, again } = await openPanel({ tab: 'help' });
+	expect(screen.getByTestId('report')).toBeVisible();
+	// Its measuring costs something, so it starts when asked for.
+	expect(screen.queryByTestId('diagnostics-panel')).toBeNull();
+	await press('Performance');
 	expect(screen.getByTestId('diagnostics-panel')).toBeVisible();
+	await press('For developers');
 	await press(/Rescue all windows/);
 	expect(rescueWindows).toHaveBeenCalledOnce();
 	expect(screen.queryByText('Open developer tools')).toBeNull();
@@ -328,6 +335,27 @@ it('Help rescues windows, and has the developer tools only in developer mode', a
 	again();
 	fireEvent.click(screen.getByText('Open developer tools'));
 	expect(openDevtools).toHaveBeenCalledOnce();
+});
+
+it('Help goes to where a problem is put right, and opens the guides', async () => {
+	const { props, again } = await openPanel({ tab: 'help' });
+	for (const [name, place] of [
+		['Change the widget layer', 'layer'],
+		['Sensors', 'sensors'],
+		['Plugins', 'plugins'],
+		['Inbox', 'inbox']
+	]) {
+		await press(name);
+		expect(props.onOpen).toHaveBeenLastCalledWith(place);
+	}
+	await press('Themes');
+	expect(openReleasePage).toHaveBeenLastCalledWith(
+		'https://github.com/gyng/widgetsack/blob/main/docs/theming.md'
+	);
+	expect(screen.getByText(/It is now Below windows\. On desktop keeps/)).toBeVisible();
+	props.overlay.prefs = { ...props.overlay.prefs, overlayLayer: 'desktop' };
+	again();
+	expect(screen.getByText(/It is now On desktop\.$/)).toBeVisible();
 });
 
 it('About shows the version and licence, and copies the source link', async () => {
