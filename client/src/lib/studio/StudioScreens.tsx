@@ -20,6 +20,8 @@ export type OtherScreen = {
 	name: string;
 	/** Its box, seen from the corner of the open screen and in the px of that. */
 	rect: Rect;
+	/** Its place, to read its wallpaper by. */
+	at: { x: number; y: number };
 	/** How large its own px are there. */
 	scale: number;
 	monitor: MonitorLayout;
@@ -34,6 +36,8 @@ type Shared = {
 	themeCss: string;
 	tokenOverrides: Record<string, string>;
 	prefs: OverlayPrefs;
+	/** Show each one's own wallpaper. */
+	wallpaper: boolean;
 	/** Told where the widgets of every other screen are. */
 	boxes: Map<string, Solved>;
 };
@@ -43,10 +47,18 @@ const Picture = memo(function Picture({
 	monitor,
 	w,
 	h,
+	at,
 	name: own,
 	...shared
-}: Shared & { id: string; monitor: MonitorLayout; w: number; h: number; name: string }) {
-	const { hub, library, theme, tokenOverrides, prefs, boxes } = shared;
+}: Shared & {
+	id: string;
+	monitor: MonitorLayout;
+	w: number;
+	h: number;
+	at: { x: number; y: number };
+	name: string;
+}) {
+	const { hub, library, theme, tokenOverrides, prefs, wallpaper, boxes } = shared;
 	const worldRef = useRef<HTMLDivElement | null>(null);
 	const [css, setCss] = useState<string | null>(null);
 	const same = own === theme;
@@ -78,7 +90,9 @@ const Picture = memo(function Picture({
 		themeCss: same ? shared.themeCss : (css ?? ''),
 		tokenOverrides,
 		prefs,
-		showBackground: true
+		showBackground: true,
+		at,
+		showDesktop: wallpaper
 	});
 	// Effects run on the open screen only: each of them takes the graphics card.
 	const still = useMemo(() => ({ ...look, gpu: null, glass: [] }), [look]);
@@ -131,7 +145,7 @@ export default memo(function StudioScreens({
 	return (
 		<>
 			<div className="screens" inert>
-				{others.map(({ key, rect: { x, y, w, h }, scale, monitor, theme }) => (
+				{others.map(({ key, rect: { x, y, w, h }, at, scale, monitor, theme }) => (
 					<div
 						key={key}
 						className="screen"
@@ -152,6 +166,7 @@ export default memo(function StudioScreens({
 							monitor={monitor}
 							w={w / scale}
 							h={h / scale}
+							at={at}
 							name={theme}
 						/>
 					</div>

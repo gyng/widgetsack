@@ -175,9 +175,15 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.loadTheme:
 			case COMMANDS.readSack:
 			case COMMANDS.readPluginPackageAsset:
-			case COMMANDS.desktopPicture:
 			case COMMANDS.watchDesktopPicture:
 				return null;
+			case COMMANDS.desktopPicture: {
+				// `?wallpaper=1`: a color of its own for every monitor.
+				if (!new URLSearchParams(window.location.search).get('wallpaper')) return null;
+				const [x] = (args as { at: [number, number] | null }).at ?? [0];
+				const fill = `hsl(${200 + x / 10} 40% 35%)`;
+				return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="${fill}"/></svg>`)}`;
+			}
 			case COMMANDS.installPluginPackage:
 			case COMMANDS.checkPluginPackageUpdate:
 			case COMMANDS.packageFetch:

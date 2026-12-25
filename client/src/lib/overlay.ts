@@ -766,6 +766,7 @@ export async function studioMonitorOptions(): Promise<
 		w: number;
 		h: number;
 		desk: Rect;
+		at: { x: number; y: number };
 	}[]
 > {
 	const [{ monitors: all, ids }, primary] = await displayIdsCache.snapshot(() =>
@@ -805,6 +806,7 @@ export async function studioMonitorOptions(): Promise<
 			friendly,
 			w,
 			h,
+			at: { x: m.position.x, y: m.position.y },
 			// macOS places displays in points; Windows in physical pixels, whatever their scale.
 			desk: inPoints()
 				? { x: m.position.x / m.scaleFactor, y: m.position.y / m.scaleFactor, w, h }

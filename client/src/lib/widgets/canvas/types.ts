@@ -10,4 +10,6 @@ export type MonitorOption = {
 	h: number;
 	/** Where it is on the desk, in the system's own coordinates and size. */
 	desk: Rect;
+	/** Its top left corner, in physical pixels. */
+	at: { x: number; y: number };
 };

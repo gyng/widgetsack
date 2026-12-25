@@ -191,6 +191,26 @@ test('a widget dragged in from Add stops on the first screen it opens', async ({
 	await expect(page.locator('.canvas > .world .widget.selected')).toBeVisible();
 });
 
+test('shows the wallpaper of every screen, and remembers that', async ({ page }) => {
+	const query = { mockLayout: JSON.stringify(LAYOUT), monitors: '2', wallpaper: '1' };
+	await page.goto(`/?${new URLSearchParams(query)}`);
+	const pictures = page.locator('.desktop-picture');
+	await expect(button(page, 'Wallpaper')).toHaveAttribute('aria-pressed', 'false');
+	await expect(pictures).toHaveCount(0);
+	await button(page, 'Wallpaper').click();
+	await expect(pictures).toHaveCount(2);
+	const own = page.locator('.canvas > .world .desktop-picture');
+	const side = page.locator('[data-screen="Mock-side"] .desktop-picture');
+	expect(await own.getAttribute('src')).not.toBe(await side.getAttribute('src'));
+	// It lies under the widgets and takes nothing from the pointer.
+	await inOpen(page, 'one').click();
+	await expect(page.locator('.widget.selected')).toHaveCount(1);
+	await page.reload();
+	await expect(pictures).toHaveCount(2);
+	await button(page, 'Wallpaper').click();
+	await expect(pictures).toHaveCount(0);
+});
+
 test('the empty card hides when its screen is drawn too small for it', async ({ page }) => {
 	const empty = { version: 2, monitors: { default: { root, floating: [] } } };
 	await page.goto(`/?${new URLSearchParams({ mockLayout: JSON.stringify(empty), monitors: '3' })}`);

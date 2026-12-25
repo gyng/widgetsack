@@ -31,7 +31,12 @@ describe('desktopPicture', () => {
 	it('returns the URL the backend made', async () => {
 		vi.mocked(invoke).mockResolvedValue('desktoppicture://localhost/1');
 		await expect(desktopPicture(960)).resolves.toBe('desktoppicture://localhost/1');
-		expect(invoke).toHaveBeenCalledWith('desktop_picture', { maxWidth: 960 });
+		expect(invoke).toHaveBeenCalledWith('desktop_picture', { maxWidth: 960, at: null });
+		await desktopPicture(960, { x: 652, y: -1440 });
+		expect(invoke).toHaveBeenLastCalledWith('desktop_picture', {
+			maxWidth: 960,
+			at: [652, -1440]
+		});
 	});
 });
 

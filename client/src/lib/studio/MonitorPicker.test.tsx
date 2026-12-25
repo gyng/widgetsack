@@ -8,7 +8,8 @@ const option = (key: string) => ({
 	name: key,
 	w: 1920,
 	h: 1080,
-	desk: { x: 0, y: 0, w: 1920, h: 1080 }
+	desk: { x: 0, y: 0, w: 1920, h: 1080 },
+	at: { x: 0, y: 0 }
 });
 
 it('is there to choose from two or more', () => {

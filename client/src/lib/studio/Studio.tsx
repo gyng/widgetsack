@@ -82,6 +82,7 @@ import { useCatalogDrop } from './useCatalogDrop';
 import { usePluginStudio } from './usePluginStudio';
 import { useInbox } from './useInbox';
 import { useStudioDevices } from './useStudioDevices';
+import { useShowWallpaper } from './useShowWallpaper';
 import { useStudioNav } from './useStudioNav';
 import Welcome, { useWelcome } from './Welcome';
 import Toasts from './Toasts';
@@ -252,6 +253,7 @@ export default function Studio() {
 						w: m.w * scale,
 						h: m.h * scale
 					},
+					at: m.at,
 					scale,
 					monitor: layout,
 					theme: state.themeLock ? selectedTheme : (layout.theme ?? state.globalTheme ?? '')
@@ -321,6 +323,7 @@ export default function Studio() {
 	useEffect(() => {
 		if (!themeEditorOpen) setEffectDraft(null);
 	}, [themeEditorOpen]);
+	const [wallpaper, toggleWallpaper] = useShowWallpaper();
 	const styled = useMemo(() => styledMonitor(state.mode, monitor), [state.mode, monitor]);
 	const look = useStageLook({
 		monitor: styled,
@@ -330,6 +333,8 @@ export default function Studio() {
 		tokenOverrides,
 		prefs,
 		showBackground: true,
+		at: monitors.find((m) => m.key === monitorKey)?.at,
+		showDesktop: wallpaper && !designing,
 		trial: themeEditorOpen ? { effect: effectDraft } : undefined
 	});
 	// This one's rules must not reach the pictures of the others: a saved layout can be on two of them.
@@ -621,6 +626,7 @@ export default function Studio() {
 						themeCss={themes.themeCss}
 						tokenOverrides={tokenOverrides}
 						prefs={prefs}
+						wallpaper={wallpaper}
 						boxes={boxes}
 					/>
 				)}
@@ -696,6 +702,7 @@ export default function Studio() {
 											fitAll: several ? () => fitAll(GLIDE) : undefined,
 											zoomToContent,
 											selection: targets.length > 0,
+											wallpaper: designing ? undefined : { on: wallpaper, toggle: toggleWallpaper },
 											arrange:
 												designing || !editable
 													? undefined

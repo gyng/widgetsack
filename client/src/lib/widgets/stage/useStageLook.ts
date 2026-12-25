@@ -15,6 +15,7 @@ import { assembleStyles } from '../../core/style';
 import { composeTheme } from '../../core/themeOptions';
 import { extractFontFamilies, tokensToCss } from '../../core/tokens';
 import { shaderOf } from '../../core/traceScene';
+import type { ScreenAt } from '../../bridge/desktopPicture';
 import { ensureFont } from '../../bridge/fonts';
 import { useDesktopPicture } from '../canvas/useDesktopPicture';
 import { useWallpaper } from '../canvas/useWallpaper';
@@ -32,6 +33,10 @@ type Options = {
 	showBackground: boolean;
 	/** The window puts the system's own glass behind widgets, unless a wallpaper would cover it. */
 	nativeGlass?: boolean;
+	/** The screen this is for, where the window can be on another one. */
+	at?: ScreenAt;
+	/** Show the desktop's own wallpaper under it all, which an overlay lets through by itself. */
+	showDesktop?: boolean;
 	/** The theme editor is open: draw its draft instead of the theme's own effect, if it has one. */
 	trial?: { effect: Effect | null };
 };
@@ -50,6 +55,8 @@ export type StageLook = {
 	glass: GpuView[];
 	/** Some widget wants the window's own glass. */
 	nativeGlass: boolean;
+	/** The desktop's own wallpaper to show: a URL. */
+	desktop: string | null;
 	/** What an effect falls on: null = none can be read, undefined = not known yet. */
 	picture: Picture | null | undefined;
 };
@@ -67,6 +74,8 @@ export function useStageLook({
 	prefs: { gpuFps, gpuScale },
 	showBackground,
 	nativeGlass = false,
+	at,
+	showDesktop = false,
 	trial
 }: Options): StageLook {
 	const tokenCss = useMemo(
@@ -115,7 +124,11 @@ export function useStageLook({
 	const native = nativeGlass && !(showBackground && background?.src);
 	const drawn = kinds.length > 0 && !native && showBackground;
 	const effect = trial?.effect ?? own;
-	const desktop = useDesktopPicture(showBackground && (!!effect || !!trial || drawn));
+	const desktop = useDesktopPicture(
+		showDesktop || (showBackground && (!!effect || !!trial || drawn)),
+		at
+	);
+	const shownDesktop = (showDesktop && desktop) || null;
 	const picture = useMemo(
 		() => pictureFor(background, resolveWallpaper, desktop),
 		[background, resolveWallpaper, desktop]
@@ -146,6 +159,7 @@ export function useStageLook({
 			composedTheme,
 			background: showBackground ? background : undefined,
 			resolveWallpaper,
+			desktop: shownDesktop,
 			gpu,
 			glass,
 			nativeGlass: wantsNative,
@@ -157,6 +171,7 @@ export function useStageLook({
 			showBackground,
 			background,
 			resolveWallpaper,
+			shownDesktop,
 			gpu,
 			glass,
 			wantsNative,

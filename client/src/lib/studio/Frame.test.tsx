@@ -128,6 +128,17 @@ describe('BottomBar', () => {
 		}
 	});
 
+	it('shows and hides the wallpaper', () => {
+		const toggle = vi.fn();
+		render(
+			<BottomBar dirty={false} {...save} stage={{ ...stage(), wallpaper: { on: true, toggle } }} />
+		);
+		const button = screen.getByRole('button', { name: 'Wallpaper' });
+		expect(button).toHaveAttribute('aria-pressed', 'true');
+		fireEvent.click(button);
+		expect(toggle).toHaveBeenCalledOnce();
+	});
+
 	it('drives the canvas', () => {
 		const controls = { ...stage(), copyDebug: vi.fn() };
 		const view = render(

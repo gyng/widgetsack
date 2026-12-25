@@ -159,6 +159,8 @@ export type StageControls = {
 	zoomToContent: () => void;
 	/** Something is selected, so zooming to the content means that. */
 	selection: boolean;
+	/** The desktop's own wallpaper behind the widgets. Absent while one widget is open. */
+	wallpaper?: { on: boolean; toggle: () => void };
 	/** How widgets are arranged. Absent while one widget is open. */
 	arrange?: { mode: LayoutMode; set: (mode: LayoutMode) => void };
 	/** Present only in developer mode. */
@@ -220,6 +222,16 @@ export function BottomBar({
 					>
 						{stage.selection ? 'Zoom to selection' : 'Zoom to widgets'}
 					</Action>
+					{stage.wallpaper && (
+						<Action
+							tone="quiet"
+							title="Show your desktop wallpaper behind the widgets, only here in Studio"
+							aria-pressed={stage.wallpaper.on}
+							onClick={stage.wallpaper.toggle}
+						>
+							Wallpaper
+						</Action>
+					)}
 					{stage.arrange && <ModeChoice mode={stage.arrange.mode} onChange={stage.arrange.set} />}
 					{stage.copyDebug && (
 						<Action tone="quiet" onClick={stage.copyDebug}>

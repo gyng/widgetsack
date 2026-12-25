@@ -49,6 +49,18 @@ it('forgets the picture when nothing needs it any more', async () => {
 	expect(result.current).toBeUndefined();
 });
 
+it('reads the picture of the screen it is given, once', async () => {
+	read.mockResolvedValue('side');
+	const { result, rerender } = renderHook(({ x }) => useDesktopPicture(true, { x, y: 0 }), {
+		initialProps: { x: 1920 }
+	});
+	await act(async () => rerender({ x: 1920 }));
+	expect(result.current).toBe('side');
+	expect(read).toHaveBeenCalledExactlyOnceWith(expect.any(Number), { x: 1920, y: 0 });
+	await act(async () => rerender({ x: 0 }));
+	expect(read).toHaveBeenLastCalledWith(expect.any(Number), { x: 0, y: 0 });
+});
+
 it('has no picture when reading fails', async () => {
 	read.mockRejectedValueOnce(new Error('denied'));
 	const { result } = renderHook(() => useDesktopPicture(true));

@@ -1,7 +1,7 @@
 //! The user's desktop picture, as a texture for GPU effects: the transparent overlay cannot see what is
 //! behind it, so an effect that tints, blurs or refracts the desktop needs a copy.
 //!
-//! The copy is the calling window's whole screen as the OS draws it (picture placed by the user's
+//! The copy is a whole screen, by default the calling window's, as the OS draws it (picture placed by the user's
 //! fill/fit/centre choice over the fill colour), so the client never needs to know that choice. It is
 //! made from the picture's FILE. Nothing here captures the screen, and files that macOS would ask the
 //! user about are left alone (`needs_permission`).
@@ -282,10 +282,14 @@ impl Pixels {
 // --- Subscriptions -------------------------------------------------------------------------------
 
 /// Who wants to hear about changes, and what each window last knew.
+/// Which screen: the one with its top-left corner here, in Tauri's physical pixels. `None` is the one the
+/// window is on.
+pub type At = Option<(i32, i32)>;
+
 #[derive(Default)]
 struct Watch {
     windows: HashSet<String>,
-    seen: HashMap<String, Option<Picture>>,
+    seen: HashMap<(String, At), Option<Picture>>,
     running: bool,
 }
 
@@ -302,33 +306,44 @@ impl Watch {
 
     fn forget(&mut self, label: &str) {
         self.windows.remove(label);
-        self.seen.remove(label);
+        self.seen.retain(|(window, _), _| window != label);
     }
 
-    /// The windows to check, or `None` when the watcher must stop (it is then marked as stopped).
-    fn round(&mut self) -> Option<Vec<String>> {
+    /// The windows to check and the screens each has asked for, or `None` when the watcher must stop (it is then marked as stopped).
+    fn round(&mut self) -> Option<Vec<(String, At)>> {
         self.running = !self.windows.is_empty();
-        self.running.then(|| self.windows.iter().cloned().collect())
+        self.running.then(|| {
+            let own = self.windows.iter().map(|label| (label.clone(), None));
+            let others = self.seen.keys().filter(|(_, at)| at.is_some());
+            own.chain(
+                others
+                    .filter(|(label, _)| self.windows.contains(label))
+                    .cloned(),
+            )
+            .collect()
+        })
     }
 
     /// The watcher looked: did the window's picture change? The first look only sets the baseline.
-    fn update(&mut self, label: &str, picture: Option<Picture>) -> bool {
+    fn update(&mut self, label: &str, at: At, picture: Option<Picture>) -> bool {
         if !self.windows.contains(label) {
             return false; // it left while we looked
         }
-        let changed = self.seen.get(label).is_some_and(|old| *old != picture);
-        self.seen.insert(label.to_string(), picture);
+        let key = (label.to_string(), at);
+        let changed = self.seen.get(&key).is_some_and(|old| *old != picture);
+        self.seen.insert(key, picture);
         changed
     }
 
     /// A window was given `picture`. Returns whether the watcher should look now: something else in the
     /// same window may still show the old one, so the change has to go through the event.
-    fn served(&mut self, label: &str, picture: &Option<Picture>) -> bool {
-        let differs = self.seen.get(label).is_some_and(|old| old != picture);
+    fn served(&mut self, label: &str, at: At, picture: &Option<Picture>) -> bool {
+        let key = (label.to_string(), at);
+        let differs = self.seen.get(&key).is_some_and(|old| old != picture);
         if differs && self.windows.contains(label) {
             return true;
         }
-        self.seen.insert(label.to_string(), picture.clone());
+        self.seen.insert(key, picture.clone());
         false
     }
 }
@@ -407,24 +422,23 @@ fn identify_file(path: PathBuf) -> Result<PictureFile, Missing> {
     })
 }
 
-async fn current(window: &WebviewWindow) -> Result<Picture, Missing> {
-    let located = os::locate(window).await.ok_or(Missing::Unknown)?;
+async fn current(window: &WebviewWindow, at: At) -> Result<Picture, Missing> {
+    let located = os::locate(window, at).await.ok_or(Missing::Unknown)?;
     tokio::task::spawn_blocking(move || identify(located))
         .await
         .unwrap_or(Err(Missing::Unreadable))
 }
 
-/// The URL of the desktop picture on the calling window's screen, at most `max_width` pixels wide, or
-/// `None` when there is no usable still picture.
+/// The URL of the desktop picture on the screen `at`, at most `max_width` pixels wide, or `None` when there is no usable still picture.
 #[tauri::command]
-pub async fn desktop_picture(window: WebviewWindow, max_width: f64) -> Option<String> {
+pub async fn desktop_picture(window: WebviewWindow, max_width: f64, at: At) -> Option<String> {
     let state = window.state::<DesktopPictures>();
-    let picture = current(&window).await;
+    let picture = current(&window, at).await;
     if let Err(reason) = picture {
         report(reason);
     }
     let picture = picture.ok();
-    if state.watch().served(window.label(), &picture) {
+    if state.watch().served(window.label(), at, &picture) {
         state.wake.notify_one();
     }
     let picture = picture?;
@@ -476,17 +490,17 @@ async fn run_watcher(app: AppHandle) {
     loop {
         // Either way it is time to look.
         let _ = tokio::time::timeout(POLL, state.wake.notified()).await;
-        let Some(labels) = state.watch().round() else {
+        let Some(screens) = state.watch().round() else {
             return;
         };
         let mut changed = false;
-        for label in labels {
+        for (label, at) in screens {
             let Some(window) = app.get_webview_window(&label) else {
                 state.watch().forget(&label);
                 continue;
             };
-            let picture = current(&window).await.ok();
-            changed |= state.watch().update(&label, picture);
+            let picture = current(&window, at).await.ok();
+            changed |= state.watch().update(&label, at, picture);
         }
         if changed {
             let _ = app.emit(DESKTOP_PICTURE_CHANGED_EVENT, ());
@@ -509,7 +523,7 @@ pub fn serve<R: Runtime>(
 mod os {
     use super::*;
 
-    pub async fn locate(_window: &WebviewWindow) -> Option<Located> {
+    pub async fn locate(_window: &WebviewWindow, _at: At) -> Option<Located> {
         None
     }
     pub fn frame(_path: &Path, _modified: Option<SystemTime>) -> usize {
@@ -709,28 +723,46 @@ mod tests {
         let mut watch = Watch::default();
         assert!(watch.subscribe("main"), "first subscriber starts it");
         assert!(!watch.subscribe("overlay-1"));
-        assert!(!watch.update("main", a.clone()), "baseline");
-        assert!(!watch.update("main", a.clone()));
-        assert!(watch.update("main", b.clone()));
-        assert!(!watch.update("main", b));
-        assert!(watch.update("main", None), "it became unusable");
-        assert!(!watch.update("gone", a), "not subscribed");
+        assert!(!watch.update("main", None, a.clone()), "baseline");
+        assert!(!watch.update("main", None, a.clone()));
+        assert!(watch.update("main", None, b.clone()));
+        assert!(!watch.update("main", None, b));
+        assert!(watch.update("main", None, None), "it became unusable");
+        assert!(!watch.update("gone", None, a), "not subscribed");
     }
 
     #[test]
     fn a_window_that_already_has_a_copy_hears_of_a_later_change() {
         let (a, b) = (Some(picture(Fit::Fill)), Some(picture(Fit::Contain)));
         let mut watch = Watch::default();
-        assert!(!watch.served("main", &a));
+        assert!(!watch.served("main", None, &a));
         watch.subscribe("main");
         assert!(
-            watch.update("main", b.clone()),
+            watch.update("main", None, b.clone()),
             "changed before subscribing"
         );
         // Another effect in the window asks after a change: the first one must still be told.
-        assert!(watch.served("main", &a));
-        assert!(watch.update("main", a.clone()));
-        assert!(!watch.served("main", &a));
+        assert!(watch.served("main", None, &a));
+        assert!(watch.update("main", None, a.clone()));
+        assert!(!watch.served("main", None, &a));
+    }
+
+    #[test]
+    fn each_screen_a_window_shows_is_watched_by_itself() {
+        let (a, b) = (Some(picture(Fit::Fill)), Some(picture(Fit::Contain)));
+        let side = Some((1920, 0));
+        let mut watch = Watch::default();
+        watch.subscribe("studio");
+        assert!(!watch.served("studio", None, &a));
+        assert!(!watch.served("studio", side, &b), "another screen");
+        let mut looks = watch.round().unwrap();
+        looks.sort();
+        let studio = "studio".to_string();
+        assert_eq!(looks, [(studio.clone(), None), (studio, side)]);
+        assert!(!watch.update("studio", None, a.clone()));
+        assert!(watch.update("studio", side, a));
+        watch.forget("studio");
+        assert!(watch.seen.is_empty());
     }
 
     #[test]
@@ -739,7 +771,7 @@ mod tests {
         watch.subscribe("main");
         watch.subscribe("overlay-1");
         watch.unsubscribe("main");
-        assert_eq!(watch.round(), Some(vec!["overlay-1".to_string()]));
+        assert_eq!(watch.round(), Some(vec![("overlay-1".to_string(), None)]));
         watch.forget("overlay-1");
         assert_eq!(watch.round(), None);
         assert!(

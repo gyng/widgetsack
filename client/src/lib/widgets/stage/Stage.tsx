@@ -212,6 +212,9 @@ function Stage({
 		// Reload / Copy error) instead of a blank window. A widget's own fault is caught in WidgetHost.
 		<ErrorBoundary label="Stage" resetKey={monitorKey} onCopy={copyToClipboard}>
 			<div ref={worldRef} className={view ? 'world scaled' : 'world'} style={view}>
+				{look.desktop && (
+					<img className="desktop-picture" src={look.desktop} alt="" draggable={false} />
+				)}
 				<BackgroundLayer spec={look.background} resolveSrc={look.resolveWallpaper} />
 				{look.gpu && <GpuLayer {...look.gpu} solid={solid && !!look.picture} />}
 				{look.glass.map((view, i) => (

@@ -33,7 +33,7 @@ use objc2_foundation::{
 use tauri::WebviewWindow;
 use tokio::sync::Notify;
 
-use crate::desktop_picture::{Area, Fit, Located, Picture, Size, place};
+use crate::desktop_picture::{Area, At, Fit, Located, Picture, Size, place};
 
 const JPEG_QUALITY: f64 = 0.85;
 
@@ -77,14 +77,17 @@ unsafe extern "C" {
 
 // --- What the desktop shows ----------------------------------------------------------------------
 
-/// The picture on `window`'s screen. AppKit is asked on the main thread (about 1 ms, 60 ms the first
+/// The picture on the screen `at`, or on `window`'s. AppKit is asked on the main thread (about 1 ms, 60 ms the first
 /// time), after any window move already queued there.
-pub async fn locate(window: &WebviewWindow) -> Option<Located> {
+pub async fn locate(window: &WebviewWindow, at: At) -> Option<Located> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let target = window.clone();
     window
         .run_on_main_thread(move || {
-            let _ = tx.send(locate_window(&target));
+            let _ = tx.send(match at {
+                Some(at) => locate_at(at),
+                None => locate_window(&target),
+            });
         })
         .ok()?;
     rx.await.ok().flatten()
@@ -100,6 +103,23 @@ fn locate_window(window: &WebviewWindow) -> Option<Located> {
         .screen()
         .or_else(|| NSScreen::screens(mtm).firstObject())?;
     describe(&screen)
+}
+
+fn locate_at(at: (i32, i32)) -> Option<Located> {
+    let screens = NSScreen::screens(MainThreadMarker::new()?);
+    // AppKit counts up from the foot of the primary screen, which is always the first.
+    let foot = screens.firstObject()?.frame().size.height;
+    let screen = screens.iter().find(|screen| {
+        let frame = screen.frame();
+        let top = foot - frame.origin.y - frame.size.height;
+        corner(frame.origin.x, top, screen.backingScaleFactor()) == at
+    })?;
+    describe(&screen)
+}
+
+/// PURE SEAM: a point as Tauri gives the position of a monitor, in pixels.
+fn corner(x: f64, y: f64, scale: f64) -> (i32, i32) {
+    ((x * scale).round() as i32, (y * scale).round() as i32)
 }
 
 fn describe(screen: &NSScreen) -> Option<Located> {
@@ -431,6 +451,12 @@ mod tests {
         assert_eq!(fit(Some(3), Some(false)), Fit::Contain);
         assert_eq!(fit(Some(1), Some(true)), Fit::Stretch);
         assert_eq!(fit(Some(2), Some(false)), Fit::Centre);
+    }
+
+    #[test]
+    fn corners_are_in_pixels_as_tauri_gives_them() {
+        assert_eq!(corner(0.0, 0.0, 2.0), (0, 0));
+        assert_eq!(corner(-1512.0, 40.5, 2.0), (-3024, 81));
     }
 
     /// The two shapes a dynamic picture stores: `{l:0,d:1}` and `{ap:{l:2,d:3}}`.

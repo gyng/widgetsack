@@ -38,17 +38,24 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{Interface, PCWSTR, PWSTR, Result, w};
 
 use crate::audio::ensure_com_mta;
-use crate::desktop_picture::{Area, Fit, Located, Picture, Pixels, Size, place};
+use crate::desktop_picture::{Area, At, Fit, Located, Picture, Pixels, Size, place};
 
 // --- What the desktop shows ----------------------------------------------------------------------
 
-/// The picture on `window`'s monitor. The shell is asked off the UI thread.
-pub async fn locate(window: &WebviewWindow) -> Option<Located> {
-    let monitor = window
-        .current_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| window.primary_monitor().ok().flatten())?;
+/// The picture on the monitor `at`, or on `window`'s. The shell is asked off the UI thread.
+pub async fn locate(window: &WebviewWindow, at: At) -> Option<Located> {
+    let monitor = match at {
+        Some(at) => window
+            .available_monitors()
+            .ok()?
+            .into_iter()
+            .find(|monitor| (monitor.position().x, monitor.position().y) == at)?,
+        None => window
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| window.primary_monitor().ok().flatten())?,
+    };
     let (at, size) = (*monitor.position(), *monitor.size());
     let screen = Area {
         x: at.x,
