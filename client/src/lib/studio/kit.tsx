@@ -173,6 +173,12 @@ export function Loading({ children }: { children: string }) {
 	);
 }
 
+/** Shows text in full on hover, but only where it is cut off. */
+export function showIfCut({ currentTarget: el }: { currentTarget: HTMLElement }) {
+	if (el.scrollWidth > el.clientWidth) el.title = el.textContent!;
+	else el.removeAttribute('title');
+}
+
 /** One full-width list row: a main button, an optional quiet value, and actions shown on hover. */
 export function Item({
 	name,
@@ -196,11 +202,11 @@ export function Item({
 	return (
 		<div className="st-item" data-on={on} data-quiet={quiet} data-indent={indent || undefined}>
 			<button type="button" className="st-item-main" {...rest}>
-				<span className="st-item-name" title={typeof name === 'string' ? name : undefined}>
+				<span className="st-item-name" onMouseEnter={showIfCut}>
 					{name}
 				</span>
 				{meta !== undefined && (
-					<span className="st-item-meta" title={typeof meta === 'string' ? meta : undefined}>
+					<span className="st-item-meta" onMouseEnter={showIfCut}>
 						{meta}
 					</span>
 				)}

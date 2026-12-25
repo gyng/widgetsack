@@ -142,7 +142,7 @@ for (const theme of ['Liquid glass', 'Vectorscope GPU'])
 		});
 		await withThemes(page);
 		await openSection(page, 'themes');
-		await page.getByTitle(theme, { exact: true }).click();
+		await page.locator('.st-item-name').getByText(theme, { exact: true }).click();
 		await expect(world(page)).toHaveAttribute('data-shader');
 		await expect(page.locator('.st-preview[data-shader]')).toBeVisible();
 		// It is back after two seconds, so the page itself records that it was off.

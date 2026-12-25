@@ -31,7 +31,7 @@ import {
 import { findNode, findParent, outlineRows, type OutlineRow } from '../core/layoutEdit';
 import { KIND_NAME, nodeName } from '../core/nodeName';
 import type { LayoutOp } from './ops';
-import { Action, Head, Note, Section } from '../studio/kit';
+import { showIfCut, Action, Head, Note, Section } from '../studio/kit';
 import './leftColumn.css';
 import { keepInView } from './keepInView';
 import { catalogDrag } from './canvas/catalogDrag';
@@ -426,13 +426,14 @@ function Outline({
 					type="button"
 					className="st-item-main"
 					style={r?.depth ? { paddingLeft: 8 + 16 * Math.min(r.depth, 6) } : undefined}
-					title={name}
 					tabIndex={-1}
 					onClick={() => op({ op: 'select', id })}
 				>
-					<span className="st-item-name">{name}</span>
+					<span className="st-item-name" onMouseEnter={showIfCut}>
+						{name}
+					</span>
 					{hint && (
-						<span className="st-item-meta" title={hint}>
+						<span className="st-item-meta" onMouseEnter={showIfCut}>
 							{hint}
 						</span>
 					)}

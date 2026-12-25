@@ -22,7 +22,6 @@ export default function McpSwitch({ onFail, label = 'Let agents connect' }: Prop
 	return (
 		<Switch
 			aria-label={label}
-			title={label}
 			checked={status?.enabled ?? false}
 			disabled={busy || !status}
 			onChange={(event) => void change(event.target.checked)}

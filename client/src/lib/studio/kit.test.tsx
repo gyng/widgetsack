@@ -111,10 +111,17 @@ describe('Studio kit', () => {
 	});
 });
 
-it('titles a row only from plain text, which is what can be cut off', () => {
-	render(<Item name={<b>Bold</b>} meta={<i>note</i>} />);
-	expect(screen.getByText('Bold').parentElement).not.toHaveAttribute('title');
-	expect(screen.getByText('note').parentElement).not.toHaveAttribute('title');
+it('shows a name on hover only while it is cut off', () => {
+	render(<Item name="A long name" />);
+	const name = screen.getByText('A long name');
+	fireEvent.mouseEnter(name);
+	expect(name).not.toHaveAttribute('title');
+	const width = vi.spyOn(name, 'scrollWidth', 'get').mockReturnValue(200);
+	fireEvent.mouseEnter(name);
+	expect(name).toHaveAttribute('title', 'A long name');
+	width.mockReturnValue(0);
+	fireEvent.mouseEnter(name);
+	expect(name).not.toHaveAttribute('title');
 });
 
 describe('MoreMenu', () => {
