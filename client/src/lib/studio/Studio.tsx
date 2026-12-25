@@ -380,6 +380,7 @@ export default function Studio() {
 		monitors,
 		worldRef,
 		workArea,
+		solved,
 		zoom,
 		widgetTypes: paletteTypes.map((item) => item.type),
 		ops,
@@ -517,6 +518,7 @@ export default function Studio() {
 											zoom,
 											fit,
 											zoomToContent,
+											selection: targets.length > 0,
 											copyDebug: developer ? () => void copyDebug() : undefined
 										}
 									: undefined
@@ -644,7 +646,11 @@ export default function Studio() {
 									onEditDefinition: setSharedEdit,
 									onArrange: () => setArranging(measureContent(monitor, targets, solved)),
 									onDeleteDef: defs.deleteWidget,
-									onPreviewTemplate: defs.previewTemplate
+									onPreviewTemplate: defs.previewTemplate,
+									onSetUp: (id) => {
+										nav.setPluginId(id);
+										navigate('plugins');
+									}
 								}}
 							/>
 						)}
@@ -652,6 +658,8 @@ export default function Studio() {
 							target={menu}
 							onTarget={setMenu}
 							monitor={monitor}
+							selected={editor.selected}
+							clipboard={editor}
 							floatingIds={editor.floatingIds}
 							developer={developer}
 							nested={state.mode.kind !== 'layout'}

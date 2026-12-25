@@ -30,6 +30,7 @@ Describe the result, not the steps. For example:
 - "Put a system panel in the top right: CPU, memory and GPU, with a small clock above it."
 - "Make everything look like an oscilloscope, with long persistence."
 - "Turn this block into a saved widget called Server, and add one for each of my disks."
+- "Copy the CPU dial three times below it, for memory, GPU and network."
 - "Set up weather for Singapore and show the next three days."
 - "Put clear glass behind my clock, to match my Mac's own widgets."
 - "Show CPU and memory in the menu bar, and my calendar in its panel."
@@ -45,12 +46,13 @@ changing the menu bar are not part of Undo.
 | --- | --- |
 | `studio_read` | The open layout as a short outline, or one node in full. |
 | `studio_catalog` | Search widgets, templates, sensors and themes; read the config of a widget type, or the theming, text format and GPU effect references. |
-| `studio_apply` | Add, move, configure, style or remove. Up to 64 edits, applied together or not at all. |
+| `studio_apply` | Add, place, duplicate, configure, style or remove, save something to My widgets, or change the background. Up to 64 edits, applied together or not at all. |
 | `studio_screenshot` | A picture of the canvas or of one widget. |
-| `studio_verify` | Find missing, collapsed, clipped, hidden or failed widgets. |
+| `studio_verify` | Find missing, collapsed, clipped, hidden, overlapping or failed widgets. |
 | `studio_theme` | Choose a theme, change its font, colors, style, size and settings, save a stylesheet as your own theme, or write a [GPU effect](effects.md) for one. |
 | `studio_menu_bar` | On macOS, read or change the menu bar's icon, readings, text style and panel. An agent can draw the icon as SVG and give the panel its own theme. |
 | `studio_open` | Switch monitor, edit a saved widget, or start a new one. |
+| `studio_layouts` | List, load or save layouts, including the built-in ones. |
 | `studio_history` | Undo, redo or save. |
 | `studio_integrations` | List integrations, their fields and saved settings. Secrets are never returned. |
 | `studio_configure_integration` | Change integration settings and restart that integration. |

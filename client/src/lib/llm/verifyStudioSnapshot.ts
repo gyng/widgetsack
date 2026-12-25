@@ -13,6 +13,8 @@ export type StudioSnapshot = {
 	unsaved: boolean;
 	/** The space widgets are laid out in. */
 	area: Rect;
+	/** Where everything was laid out, by id. */
+	boxes: ReadonlyMap<string, Rect>;
 	monitors: { key: string; label: string; current: boolean }[];
 	monitor: MonitorLayout;
 	library: Library | undefined;

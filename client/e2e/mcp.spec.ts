@@ -143,3 +143,33 @@ test('MCP puts glass behind one widget, and says where there is no menu bar', as
 	expect(refused.error).toContain('macOS only');
 	expect(log.errors).toEqual([]);
 });
+
+test('MCP places widgets in words, copies one and hears about an overlap', async ({ page }) => {
+	const log = watchConsole(page);
+	await gotoStudio(page);
+	const request = await mcpClient(page);
+	type Done = { revision: string; refs: Record<string, string>; issues: { code: string }[] };
+	const apply = async (id: string, revision: string, ops: unknown[]) =>
+		(await request(id, 'studio_apply', { revision, ops })) as Done;
+	await request('r1', 'studio_read', {});
+	const made = await apply('made', 'r1', [
+		{ op: 'clear' },
+		{ op: 'insert', at: 'top right', node: { ref: 'cpu', type: 'gauge', sensor: 'cpu.total' } },
+		{ op: 'duplicate', id: '$cpu', ref: 'mem', at: { side: 'below', of: '$cpu' } },
+		{ op: 'setSensor', id: '$mem', sensor: 'mem.used' }
+	]);
+	expect(made.issues).toEqual([]);
+	const box = async (ref: string) =>
+		(await page.locator(`[data-w="${made.refs[ref]}"]`).boundingBox())!;
+	const [cpu, mem] = [await box('cpu'), await box('mem')];
+	expect(Math.round(mem.x)).toBe(Math.round(cpu.x));
+	expect(mem.y).toBeGreaterThan(cpu.y + cpu.height);
+	const { floating } = (await request('r2', 'studio_read', {})) as {
+		floating: { id: string; rect: object }[];
+	};
+	const over = await apply('over', 'r3', [
+		{ op: 'place', id: made.refs.mem, rect: floating.find((f) => f.id === made.refs.cpu)!.rect }
+	]);
+	expect(over.issues.map((issue) => issue.code)).toContain('overlap');
+	expect(log.errors).toEqual([]);
+});

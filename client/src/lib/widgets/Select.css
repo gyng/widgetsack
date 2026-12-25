@@ -118,10 +118,24 @@
 	white-space: nowrap;
 }
 .np-select-opt-hint {
-	flex: none;
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 50%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: var(--ui-fg-dim);
 	font-size: 12px;
 	line-height: 16px;
+}
+.np-select-group {
+	padding: 10px 8px 2px;
+	color: var(--ui-fg-dim);
+	font-size: 12px;
+	line-height: 16px;
+}
+.np-select-group:first-child {
+	padding-top: 2px;
 }
 .np-select-empty {
 	padding: 6px 8px;

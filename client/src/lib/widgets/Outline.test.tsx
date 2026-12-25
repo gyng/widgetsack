@@ -223,10 +223,10 @@ describe('Outline select + structural ops', () => {
 		expect(onOp).toHaveBeenCalledWith({ op: 'select', id: 'root' });
 	});
 
-	it('Structure adds rows, columns and grids', () => {
+	it('Rows and columns adds rows, columns and grids', () => {
 		const onOp = vi.fn();
 		const { getByText } = render(<Outline root={labelledRoot()} onOp={onOp} />);
-		fireEvent.click(getByText('Structure'));
+		fireEvent.click(getByText('Rows and columns'));
 		fireEvent.click(getByText('Add row'));
 		fireEvent.click(getByText('Add column'));
 		fireEvent.click(getByText('Add grid'));

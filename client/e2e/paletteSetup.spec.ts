@@ -37,7 +37,7 @@ test('setup links open their integration, and a preset fills the monitor', async
 			.getByRole('button', { name: 'Local desktop (legacy) Built in', exact: true })
 			.click();
 		await openSection(page, 'layouts');
-		await page.getByRole('button', { name: 'Zoom to content', exact: true }).click();
+		await page.getByRole('button', { name: /^Zoom to (widgets|selection)/ }).click();
 		await expect(
 			page.getByRole('img', { name: 'CPU per-core usage', exact: true }).first()
 		).toBeVisible();

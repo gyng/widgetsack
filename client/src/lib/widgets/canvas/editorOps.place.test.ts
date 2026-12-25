@@ -9,7 +9,9 @@ import {
 	addBeside,
 	addContainer,
 	addWidget,
+	copyNodes,
 	duplicate,
+	pasteNodes,
 	currentContainer,
 	placeNew,
 	lookup,
@@ -398,9 +400,9 @@ describe('addWidget', () => {
 		const empty = { ...occupied, solved: new Map() };
 		const position = (geometry: typeof occupied) =>
 			(addWidget(s, 'gauge', geometry).monitor!.floating[0].unit as { rect: { x: number } }).rect.x;
-		expect(position(occupied)).toBe(432);
+		expect(position(occupied)).toBe(448);
 		expect(position(empty)).toBe(24);
-		expect(position(occupied)).toBe(432);
+		expect(position(occupied)).toBe(448);
 	});
 
 	describe('floating placement (first free spot)', () => {
@@ -409,9 +411,9 @@ describe('addWidget', () => {
 			const a = { ...s, ...addWidget(s, 'gauge') }; // gauge 110×110 → (24,24)
 			const ra = (a.monitor.floating[0].unit as { rect: { x: number; y: number } }).rect;
 			expect([ra.x, ra.y]).toEqual([24, 24]);
-			const b = { ...a, ...addWidget(a, 'gauge') }; // beside it: 24 + 110 + 8 = 142 → 144
+			const b = { ...a, ...addWidget(a, 'gauge') }; // beside it: 24 + 110 + 24
 			const rb = (b.monitor.floating[1].unit as { rect: { x: number; y: number } }).rect;
-			expect([rb.x, rb.y]).toEqual([144, 24]);
+			expect([rb.x, rb.y]).toEqual([158, 24]);
 			expect(b.justAdded).toEqual({ id: b.monitor.floating[1].id, pan: true });
 		});
 
@@ -424,7 +426,7 @@ describe('addWidget', () => {
 				...addWidget(s, 'gauge', { solved, bounds: { x: 0, y: 0, w: 1920, h: 1080 } })
 			};
 			const r = (next.monitor.floating[0].unit as { rect: { x: number; y: number } }).rect;
-			expect([r.x, r.y]).toEqual([432, 24]); // 24 + 400 + 8
+			expect([r.x, r.y]).toEqual([448, 24]); // 24 + 400 + the default gap
 		});
 
 		it('ignores CONTAINER boxes in the solved map (the root spans the whole stage)', () => {
@@ -441,7 +443,7 @@ describe('addWidget', () => {
 				...addWidget(state, 'gauge', { solved, bounds: { x: 0, y: 0, w: 1920, h: 1080 } })
 			};
 			const r = (next.monitor.floating[0].unit as { rect: { x: number; y: number } }).rect;
-			expect([r.x, r.y]).toEqual([336, 24]); // beside w1 (24+300+8=332 → 336), not a cascade
+			expect([r.x, r.y]).toEqual([348, 24]); // beside w1, not a cascade
 		});
 
 		it('a floating leaf the solved map already measured is not counted twice (measured box wins)', () => {
@@ -456,7 +458,7 @@ describe('addWidget', () => {
 				...addWidget(s, 'gauge', { solved, bounds: { x: 0, y: 0, w: 1920, h: 1080 } })
 			};
 			const r = (next.monitor.floating[1].unit as { rect: { x: number; y: number } }).rect;
-			expect([r.x, r.y]).toEqual([144, 24]); // beside the measured box, not the stale one
+			expect([r.x, r.y]).toEqual([158, 24]); // beside the measured box, not the stale one
 		});
 
 		it('an unmeasured floating GROUP occupies its config box (falling back to its size)', () => {
@@ -471,7 +473,7 @@ describe('addWidget', () => {
 			const next = { ...s, ...addWidget(s, 'gauge') };
 			const r = (next.monitor.floating[2].unit as { rect: { x: number; y: number } }).rect;
 			// Row 1 is taken by the 500-wide config box → beside it; the bare group sits below.
-			expect([r.x, r.y]).toEqual([536, 24]); // 24 + 500 + 8 = 532 → 536
+			expect([r.x, r.y]).toEqual([532, 24]); // the 8 px gap those two keep
 		});
 	});
 });
@@ -510,19 +512,68 @@ describe('placeNew', () => {
 	});
 });
 
+describe('copy and paste', () => {
+	const rects = (state: EditorState) =>
+		state.monitor.floating.map(({ unit }) => (unit as { rect: { x: number; y: number } }).rect);
+	const twoFree = () => {
+		const { state, col1Id } = stateWithLayout();
+		const one = { ...state, ...placeNew(state, { type: 'gauge' }, { x: 40, y: 40 }) };
+		const two = { ...one, ...placeNew(one, { type: 'gauge' }, { x: 200, y: 40 }) };
+		return { state: two, col1Id, ids: two.monitor.floating.map(({ id }) => id) };
+	};
+
+	it('keeps copied widgets together, in the closest free place each time', () => {
+		const { state, ids } = twoFree();
+		const copied = copyNodes(state, ids)!;
+		const once = { ...state, ...pasteNodes(state, copied) };
+		expect(rects(once).slice(2)).toMatchObject([
+			{ x: 40, y: 200 },
+			{ x: 200, y: 200 }
+		]);
+		expect(once.selectedIds).toEqual(once.monitor.floating.slice(2).map(({ id }) => id));
+		const twice = { ...once, ...pasteNodes(once, copied) };
+		expect(rects(twice).slice(4)).toMatchObject([
+			{ x: 40, y: 360 },
+			{ x: 200, y: 360 }
+		]);
+	});
+
+	it('puts parts of the layout after the selected one, or in the main column', () => {
+		const { state, col1Id } = stateWithLayout();
+		const column = lookup(col1Id, state.monitor) as Container;
+		const [first] = column.children;
+		// What is inside something copied is not copied twice.
+		expect(copyNodes(state, [col1Id, first.id])!.flow.map(({ id }) => id)).toEqual([col1Id]);
+		const copied = copyNodes(state, [first.id])!;
+		const inside = pasteNodes({ ...state, selectedId: first.id }, copied);
+		expect((lookup(col1Id, inside.monitor!) as Container).children[1].id).toBe(inside.selectedId);
+		const elsewhere = pasteNodes({ ...minimalState(), selectedId: null }, copied);
+		expect(elsewhere.monitor!.root.children).toHaveLength(1);
+	});
+
+	it('copies nothing from the main column itself, and never a widget into itself', () => {
+		const { state } = stateWithLayout();
+		expect(copyNodes(state, [state.monitor.root.id, 'nope'])).toBeNull();
+		const desktop = state.monitor;
+		const linked = leaf(group('g', { w: 9, h: 9 }, leaf(gauge('in')), { def: 'mine' }));
+		const mode = { kind: 'definition' as const, defId: 'mine', desktop, baseline: desktop };
+		expect(pasteNodes({ ...state, mode }, { free: [], flow: [linked] })).toEqual({});
+	});
+});
+
 describe('duplicate', () => {
-	it('puts a copy in the next slot, and a floating copy a step away', () => {
+	it('puts a copy in the next slot, and a free copy beside it, with the usual gap', () => {
 		const { state, col1Id } = stateWithLayout();
 		const [first] = (lookup(col1Id, state.monitor) as Container).children;
 		const placed = { ...state, ...placeNew(state, { type: 'gauge' }, { x: 40, y: 40 }) };
 		const free = placed.selectedId!;
 		const patch = duplicate(placed, [first.id, free]);
 		expect((lookup(col1Id, patch.monitor!) as Container).children[1].id).toBe(
-			patch.selectedIds![0]
+			patch.selectedIds![1]
 		);
 		const copy = patch.monitor!.floating.at(-1)!;
-		expect(copy).toMatchObject({ unit: { type: 'gauge', rect: { x: 56, y: 56 } } });
-		expect(patch.selectedIds![1]).toBe(copy.id);
+		expect(copy).toMatchObject({ unit: { type: 'gauge', rect: { x: 40, y: 174 } } });
+		expect(patch.selectedIds![0]).toBe(copy.id);
 		expect(new Set([first.id, free, ...patch.selectedIds!]).size).toBe(4);
 	});
 
@@ -530,7 +581,7 @@ describe('duplicate', () => {
 		const { state } = stateWithLayout();
 		const s = { ...state, ...placeNew(state, { template: 'system' }, { x: 8, y: 16 }) };
 		const patch = duplicate(s, [s.selectedId!]);
-		expect(patch.monitor!.floating.at(-1)!.unit).toMatchObject({ config: { x: 24, y: 32 } });
+		expect(patch.monitor!.floating.at(-1)!.unit).toMatchObject({ config: { x: 8, y: 180 } });
 		expect(duplicate(s, [s.monitor.root.id, 'nope'])).toEqual({});
 	});
 });

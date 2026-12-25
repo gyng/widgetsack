@@ -1,3 +1,4 @@
+import type { Group } from '../../core/layoutTree';
 import { emptyMonitorLayout } from '../../core/layoutTree';
 // Behavior tests for the def/library + small-utility editorOps: insertWidget, insertTemplate,
 // defInUse, renameDef, deleteDef, cfgNum, clone, rand. These are PURE ops — each returns a Patch
@@ -6,7 +7,6 @@ import { emptyMonitorLayout } from '../../core/layoutTree';
 // never on internals.
 import { describe, expect, it, vi } from 'vitest';
 import {
-	addWidget,
 	cfgNum,
 	clone,
 	defInUse,
@@ -141,9 +141,11 @@ describe('insertWidget', () => {
 		});
 		expect(insertWidget(s, 'designed')).toEqual({});
 		expect(insertWidget(s, 'wrapper')).toEqual({});
-		expect(insertWidget(s, 'other').monitor?.root.children).toHaveLength(1);
+		expect(
+			insertWidget({ ...s, selectedId: s.monitor.root.id }, 'other').monitor?.root.children
+		).toHaveLength(1);
 	});
-	it('docks a group instance of the def into the flow ROOT and selects it', () => {
+	it('puts a group instance of the def on the first free place and selects it', () => {
 		const library: Library = { version: 1, defs: [gaugeDef('def-1')] };
 		const s = state({ library });
 
@@ -153,8 +155,8 @@ describe('insertWidget', () => {
 		expect(s.monitor.root.children).toHaveLength(0);
 
 		const next = { ...s, ...patch };
-		expect(next.monitor.root.children).toHaveLength(1);
-		const node = next.monitor.root.children[0];
+		expect(next.monitor.floating).toHaveLength(1);
+		const node = next.monitor.floating[0];
 		if (!isLeaf(node) || !isGroup(node.unit)) throw new Error('expected a group leaf');
 		expect(node.unit.def).toBe('def-1');
 		expect(node.unit.name).toBe('gauge');
@@ -170,7 +172,7 @@ describe('insertWidget', () => {
 		const s = state({ library: { version: 1, defs: [def] } });
 
 		const patch = insertWidget(s, 'def-1');
-		const node = (patch.monitor as MonitorLayout).root.children[0] as Leaf;
+		const node = (patch.monitor as MonitorLayout).floating[0];
 		const grp = node.unit;
 		if (!isGroup(grp)) throw new Error('expected a group');
 		expect(grp.child).toEqual(def.child);
@@ -197,14 +199,14 @@ describe('insertWidget', () => {
 		expect(next.justAdded).toEqual({ id: next.selectedId, pan: true });
 	});
 
-	it('does NOT make the root fallback sticky: a following palette add still floats', () => {
+	it('keeps the usual gap to what is there already', () => {
 		const s = state({ library: { version: 1, defs: [gaugeDef('def-1')] } });
 		const next = { ...s, ...insertWidget(s, 'def-1') };
-		expect(next.monitor.root.children).toHaveLength(1); // docked into the root as the fallback…
-		expect(next.addTarget).toBeUndefined(); // …but the root did not become the sticky target
-		const after = { ...next, ...addWidget(next, 'gauge') };
-		expect(after.monitor.floating).toHaveLength(1);
-		expect(after.monitor.root.children).toHaveLength(1); // the gauge did not join the root column
+		const { floating } = { ...next, ...insertWidget(next, 'def-1') }.monitor;
+		expect(floating.map(({ unit }) => (unit as Group).config)).toEqual([
+			{ x: 24, y: 24 },
+			{ x: 148, y: 24 }
+		]);
 	});
 
 	it('is a no-op (empty patch) for an unknown def id', () => {
@@ -218,8 +220,8 @@ describe('insertWidget', () => {
 
 	it('gives repeated inserts fresh, non-colliding ids', () => {
 		const s = state({ library: { version: 1, defs: [gaugeDef('def-1')] } });
-		const a = (insertWidget(s, 'def-1').monitor as MonitorLayout).root.children[0];
-		const b = (insertWidget(s, 'def-1').monitor as MonitorLayout).root.children[0];
+		const a = (insertWidget(s, 'def-1').monitor as MonitorLayout).floating[0];
+		const b = (insertWidget(s, 'def-1').monitor as MonitorLayout).floating[0];
 		expect(a.id).not.toBe(b.id);
 	});
 });
@@ -233,8 +235,8 @@ describe('insertTemplate', () => {
 		expect(s.monitor.root.children).toHaveLength(0);
 
 		const next = { ...s, ...patch };
-		expect(next.monitor.root.children).toHaveLength(1);
-		const node = next.monitor.root.children[0];
+		expect(next.monitor.floating).toHaveLength(1);
+		const node = next.monitor.floating[0];
 		if (!isLeaf(node) || !isGroup(node.unit)) throw new Error('expected a group leaf');
 		expect(node.unit.name).toBe('Clock (JP weekday)');
 		expect(node.unit.def).toBeUndefined(); // inline child, NOT a library reference
@@ -242,20 +244,8 @@ describe('insertTemplate', () => {
 		expect(node.unit.size).toEqual(getTemplate(CLOCK)?.size);
 		expect(next.library).toBeUndefined(); // library untouched
 		expect(next.selectedId).toBe(node.id);
-		// The root is only the FALLBACK destination — it never sticks as the add target (a following
-		// palette click must float, not dock into the root column); the group is flagged for the
-		// scroll/flash.
 		expect(next.addTarget).toBeUndefined();
 		expect(next.justAdded).toEqual({ id: node.id, pan: true });
-	});
-
-	it('with nothing selected, a following palette add floats instead of joining the root', () => {
-		const s = state();
-		const next = { ...s, ...insertTemplate(s, CLOCK) };
-		expect(next.addTarget).toBeUndefined();
-		const after = { ...next, ...addWidget(next, 'gauge') };
-		expect(after.monitor.floating).toHaveLength(1);
-		expect(after.monitor.root.children).toHaveLength(1); // only the template group
 	});
 
 	it('makes the SELECTED container sticky (not the root) when one is selected', () => {
@@ -269,8 +259,8 @@ describe('insertTemplate', () => {
 
 	it('remaps template-local ids to fresh ones (two inserts never collide)', () => {
 		const s = state();
-		const a = (insertTemplate(s, CLOCK).monitor as MonitorLayout).root.children[0] as Leaf;
-		const b = (insertTemplate(s, CLOCK).monitor as MonitorLayout).root.children[0] as Leaf;
+		const a = (insertTemplate(s, CLOCK).monitor as MonitorLayout).floating[0];
+		const b = (insertTemplate(s, CLOCK).monitor as MonitorLayout).floating[0];
 
 		// The group ids differ…
 		expect(a.id).not.toBe(b.id);
@@ -295,7 +285,7 @@ describe('insertTemplate', () => {
 	it('applies picked options through the ParamSpec path (12-hour time)', () => {
 		const s = state();
 		const next = { ...s, ...insertTemplate(s, CLOCK, { time: 'h:mm A' }) };
-		const node = next.monitor.root.children[0] as Leaf;
+		const node = next.monitor.floating[0];
 		const grp = node.unit;
 		if (!isGroup(grp)) throw new Error('expected a group');
 

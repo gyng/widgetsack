@@ -1,5 +1,7 @@
 // What an agent can build with, in pieces small enough to read: an overview first, then the details of
 // the widgets it picked, or a search. Pure; the caller supplies what is live.
+import { searchableWidget, searchWords, wordsFound, type Searchable } from './catalogSearch';
+import { sensorName, sensorSubject, sensorWords } from './sensorNames';
 import { builtinName, BUILTIN_THEMES } from './builtinThemes';
 import { didYouMean } from './closest';
 import type { Library } from './layoutTree';
@@ -33,7 +35,7 @@ const short = (value: string | undefined) => value?.split(/(?<=\.)\s/)[0] ?? '';
 /** How to write the readings of a Readings widget. `readingProblems` checks them. */
 const READING_GUIDE = {
 	most: MAX_READINGS,
-	show: `required: ${READING_DISPLAYS.join(', ')}. A graph needs a sensor; cores and threads chart every CPU core and read nothing else`,
+	show: `optional; picked to fit, or ${READING_DISPLAYS.join(', ')}. A graph needs a sensor; cores and threads chart every CPU core and read nothing else`,
 	sensor: 'a sensor id, or use formula',
 	formula: 'replaces sensor, e.g. "mem.total - mem.used.bytes"',
 	label: 'optional; named after the sensor. Core charts have none',
@@ -134,10 +136,7 @@ function overview(context: CatalogContext) {
 }
 
 function search(context: CatalogContext, query: string) {
-	const words = query
-		.toLowerCase()
-		.split(/[\s,.]+/)
-		.filter(Boolean);
+	const words = searchWords(query);
 	const all = find(context, words, 'every');
 	const any = words.length > 1 && all.count < 3;
 	// Few things match "cpu temperature" as a whole; what matches a part of it is still a lead.
@@ -148,17 +147,19 @@ function search(context: CatalogContext, query: string) {
 }
 
 function find(context: CatalogContext, words: string[], how: 'every' | 'some') {
-	const hit = (...texts: (string | undefined)[]) => {
-		const all = texts.join(' ').toLowerCase();
-		return words[how]((word) => all.includes(word));
+	const hit = (item: Searchable) => {
+		const found = wordsFound(words, item);
+		return how === 'every' ? found === words.length : found > 0;
 	};
-	const widgets = metasOf(context).filter((m) =>
-		hit(m.type, m.label, metaCategory(m), m.description)
+	const widgets = metasOf(context).filter((m) => hit(searchableWidget(m.type, metaCategory(m))));
+	const templates = allTemplates().filter((t) =>
+		hit({ name: t.name, id: t.id, about: [t.description, t.category] })
 	);
-	const templates = allTemplates().filter((t) => hit(t.id, t.name, t.category, t.description));
-	const sensors = context.sensorIds.filter((id) => hit(id));
-	const themes = allThemes(context).filter((t) => hit(t.name, t.group));
-	const saved = (context.library?.defs ?? []).filter((d) => hit(d.name));
+	const sensors = context.sensorIds.filter((id) =>
+		hit({ name: sensorName(id) ?? id, about: [id, sensorSubject(id), sensorWords(id)] })
+	);
+	const themes = allThemes(context).filter((t) => hit({ name: t.name, about: [t.group] }));
+	const saved = (context.library?.defs ?? []).filter((d) => hit({ name: d.name }));
 	const cut = <T>(items: T[]) => items.slice(0, LIMIT);
 	const count = [widgets, templates, sensors, themes, saved].reduce((n, l) => n + l.length, 0);
 	const found = {

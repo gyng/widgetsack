@@ -22,7 +22,7 @@ test('built-in dashboards import and insert as a group without a card, and the e
 			const catalog = await openCatalog(page);
 			await catalog.getByRole('button', { name: `${name} dashboard`, exact: true }).click();
 			await catalog.getByRole('button', { name: 'Done', exact: true }).click();
-			await page.getByRole('button', { name: 'Zoom to content', exact: true }).click();
+			await page.getByRole('button', { name: /^Zoom to (widgets|selection)/ }).click();
 			const group = page
 				.locator(`[data-group=""][data-def="dashboard-${name.toLowerCase()}"]`)
 				.first();

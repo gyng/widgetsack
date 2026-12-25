@@ -306,6 +306,8 @@ Enter a note on the overlay. The widget keeps the text across restarts.
 
 ![Now Playing widget](img/widgets/nowplaying.png)
 
+The song or video playing now, with its cover, progress and buttons.
+
 - **Default size:** 160×200
 - **Controls:** available on the desktop.
 
@@ -377,6 +379,8 @@ Show output audio as frequency bars or a scrolling spectrogram.
 
 ![Weather widget](img/widgets/weather.png)
 
+The weather where you are: now, today’s high and low, and a forecast.
+
 - **Default size:** 220×160
 
 | key | type | default | options / range | description |
@@ -417,6 +421,8 @@ Show headlines from the configured RSS or Atom feed.
 ### Stock Ticker — `ticker`
 
 ![Stock Ticker widget](img/widgets/ticker.png)
+
+The price of a stock, fund or cryptocurrency, its change and a chart.
 
 - **Default size:** 180×110
 
@@ -630,6 +636,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ![HA Sensor widget](img/widgets/ha.sensor.png)
 
+A Home Assistant sensor, such as temperature, humidity or power, with its unit.
+
 - **Data:** Structured sensor data.
 - **Default size:** 150×44
 
@@ -641,6 +649,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ![HA Binary Sensor widget](img/widgets/ha.binary_sensor.png)
 
+A Home Assistant on/off sensor, such as a door, window or motion sensor.
+
 - **Data:** Structured sensor data.
 - **Default size:** 150×44
 
@@ -651,6 +661,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 ### HA Light — `ha.light`
 
 ![HA Light widget](img/widgets/ha.light.png)
+
+Turn a Home Assistant light on or off and set its brightness.
 
 - **Data:** Structured sensor data.
 - **Default size:** 120×56
@@ -665,6 +677,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ![HA Switch widget](img/widgets/ha.switch.png)
 
+Turn a Home Assistant switch or smart plug on or off.
+
 - **Data:** Structured sensor data.
 - **Default size:** 120×48
 - **Controls:** available on the desktop.
@@ -676,6 +690,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 ### HA Fan — `ha.fan`
 
 ![HA Fan widget](img/widgets/ha.fan.png)
+
+Control a Home Assistant fan: on, off and speed.
 
 - **Data:** Structured sensor data.
 - **Default size:** 150×56
@@ -690,6 +706,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 ### HA Climate / A-C — `ha.climate`
 
 ![HA Climate / A-C widget](img/widgets/ha.climate.png)
+
+A Home Assistant thermostat: target temperature, mode and fan.
 
 - **Data:** Structured sensor data.
 - **Default size:** 170×92
@@ -706,6 +724,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ![HA Cover widget](img/widgets/ha.cover.png)
 
+Open, close or position Home Assistant blinds, curtains or a garage door.
+
 - **Data:** Structured sensor data.
 - **Default size:** 150×76
 - **Controls:** available on the desktop.
@@ -720,6 +740,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ![HA Lock widget](img/widgets/ha.lock.png)
 
+Lock or unlock a Home Assistant lock.
+
 - **Data:** Structured sensor data.
 - **Default size:** 120×48
 - **Controls:** available on the desktop.
@@ -731,6 +753,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 ### HA Scene — `ha.scene`
 
 ![HA Scene widget](img/widgets/ha.scene.png)
+
+Start a Home Assistant scene or script.
 
 - **Data:** Structured sensor data.
 - **Default size:** 130×40
@@ -744,6 +768,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 
 ![HA Input widget](img/widgets/ha.input.png)
 
+Change a Home Assistant helper: a toggle, number or choice.
+
 - **Data:** Structured sensor data.
 - **Default size:** 160×48
 - **Controls:** available on the desktop.
@@ -755,6 +781,8 @@ Stop the computer from falling asleep, until you turn it off or for a set time. 
 ### HA Media Player — `ha.media_player`
 
 ![HA Media Player widget](img/widgets/ha.media_player.png)
+
+Control a Home Assistant media player: play, pause, skip and volume.
 
 - **Data:** Structured sensor data.
 - **Default size:** 240×120

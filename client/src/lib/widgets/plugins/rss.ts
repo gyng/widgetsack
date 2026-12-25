@@ -12,9 +12,9 @@ export const registerRssPlugin = (): void =>
 	registerPlugin({
 		id: 'rss',
 		name: 'RSS',
-		description:
-			'Headlines from any public RSS / Atom feed. Set the feed URL in this panel, then drop an RSS widget.',
+		description: 'Headlines from any public RSS or Atom feed.',
 		sources: [rssSource],
+		setup: 'Choose feeds',
 		settings: lazy(() => import('./RssSettings')),
 		statusSensor: 'rss.status',
 		widgets: [

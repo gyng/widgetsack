@@ -68,6 +68,16 @@ function rowProblem(raw: unknown): string | null {
 	return row.sensor || row.formula ? null : 'needs a "sensor" or a "formula"';
 }
 
+/** Rows from an agent, each with a way to show it: what suits its sensor, or a number for a formula. */
+export const withDisplays = (value: unknown): unknown =>
+	Array.isArray(value)
+		? value.map((row: unknown) => {
+				if (!row || typeof row !== 'object' || 'show' in row) return row;
+				const { sensor } = row as { sensor?: unknown };
+				return { ...row, show: typeof sensor === 'string' ? bestDisplay(sensor) : 'number' };
+			})
+		: value;
+
 /** What is wrong with a list of rows, for whoever wrote it. */
 export function readingProblems(value: unknown): string[] {
 	if (!Array.isArray(value)) return ['rows must be a list'];

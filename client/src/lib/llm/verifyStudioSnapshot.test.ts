@@ -17,6 +17,7 @@ const snapshotOf = (): StudioSnapshot => ({
 	editable: true,
 	unsaved: false,
 	area: { x: 0, y: 0, w: 800, h: 600 },
+	boxes: new Map(),
 	monitors: [{ key: 'primary', label: 'Primary', current: true }],
 	monitor: emptyMonitorLayout(),
 	library: { version: 1, defs: [] }

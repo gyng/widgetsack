@@ -10,7 +10,7 @@ import {
 	useState,
 	type ButtonHTMLAttributes
 } from 'react';
-import { findParent } from '../../core/layoutEdit';
+import { findNode, findParent } from '../../core/layoutEdit';
 import {
 	isContainer,
 	isGroup,
@@ -22,6 +22,7 @@ import {
 } from '../../core/layoutTree';
 import { copyToClipboard, openDevtools } from '../../overlay';
 import type { LayoutOp } from '../ops';
+import { readCopied } from './clipboard';
 import { lookup } from './editorOps';
 import { clampMenuToViewport } from './menuPosition';
 import type { NamedNode } from './menuStack';
@@ -43,6 +44,7 @@ type Props = {
 	/** Close it, or point it at another node. */
 	onTarget: (next: MenuTarget | null) => void;
 	monitor: MonitorLayout;
+	selected: ReadonlySet<string>;
 	/** The selected floating widgets, which two or more can be lined up. */
 	floatingIds: string[];
 	developer: boolean;
@@ -50,6 +52,12 @@ type Props = {
 	nested?: boolean;
 	onOp: (op: LayoutOp) => void;
 	onAdd: () => void;
+	clipboard: {
+		copy: (ids: string[]) => void;
+		cut: (ids: string[]) => void;
+		paste: () => void;
+		selectAll: () => void;
+	};
 	/** Everything under the pointer. One entry or none shows no list. */
 	stack?: NamedNode[];
 	/** The item in focus would do this; null when none would. */
@@ -58,7 +66,7 @@ type Props = {
 	onMoveToMonitor?: (id: string, monitor: string) => void;
 };
 
-type ItemProps = Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'className'>;
+type ItemProps = Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'className' | 'disabled'>;
 const NAME: Record<Container['kind'], string> = { row: 'Row', col: 'Column', grid: 'Grid' };
 const KINDS = ['row', 'col', 'grid'] as const;
 
@@ -75,6 +83,9 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 	const { onKeyDown } = useMenuFocus(menuRef, target !== null, close);
 	const position = useClamped(target, element);
 	const open = target !== null;
+	// What an empty place offers for the layout itself is one more click away.
+	const [structure, setStructure] = useState(false);
+	if (!open && structure) setStructure(false);
 	useEffect(() => {
 		if (!open) onPreview?.(null);
 	}, [open, onPreview]);
@@ -107,7 +118,43 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 			{label}
 		</button>
 	);
-	const remove = opItem('Remove', { op: 'remove', id }, { className: 'rm' });
+	const { copy, cut, paste, selectAll } = props.clipboard;
+	/** On one of several selected things, the menu is for all of them. */
+	const ids = props.selected.has(id) ? [...props.selected] : [id];
+	const does = (label: string, run: () => void, extra?: ItemProps) =>
+		item(
+			label,
+			() => {
+				run();
+				close();
+			},
+			extra
+		);
+	const many = ids.length > 1 ? ` ${ids.length}` : '';
+	const pasteItem = does('Paste', paste, { disabled: !readCopied() });
+	const copies = (
+		<>
+			<div className="ctx-sep" />
+			{opItem(`Duplicate${many}`, { op: 'duplicate', ids })}
+			{does(`Copy${many}`, () => copy(ids))}
+			{does(`Cut${many}`, () => cut(ids))}
+			{pasteItem}
+			<div className="ctx-sep" />
+		</>
+	);
+	const place = monitor.floating.some((l) => l.id === id)
+		? opItem(
+				'Move into main column',
+				{ op: 'dock', id },
+				{ title: 'Line it up with the other widgets there, instead of placing it freely' }
+			)
+		: findNode(monitor.root, id) &&
+			opItem('Place freely', { op: 'float', id }, { title: 'Take it out, to put it anywhere' });
+	const remove = opItem(
+		`Remove${many}`,
+		ids.length > 1 ? { op: 'cut', ids } : { op: 'remove', id },
+		{ className: 'rm' }
+	);
 
 	const forGroup = (group: Group) => (
 		<>
@@ -126,6 +173,8 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 						{ title: 'Keep this group as a reusable custom widget in My widgets' }
 					)}
 			{opItem('Ungroup', { op: 'ungroup', id }, { title: 'Split into separate widgets' })}
+			{!props.nested && place}
+			{copies}
 			{remove}
 		</>
 	);
@@ -136,13 +185,8 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 				{ op: 'makeWidget', id },
 				{ title: 'Keep this widget as a reusable custom widget in My widgets' }
 			)}
-			{monitor.floating.some((l) => l.id === id)
-				? opItem(
-						'Snap into layout',
-						{ op: 'dock', id },
-						{ title: 'Move this floating widget into the layout (rows / columns)' }
-					)
-				: opItem('Float', { op: 'float', id })}
+			{!props.nested && place}
+			{copies}
 			{remove}
 		</>
 	);
@@ -151,7 +195,7 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 		const { cellIndex } = target;
 		return (
 			<>
-				{opItem('Select', { op: 'select', id })}
+				{!isRoot && opItem('Select', { op: 'select', id })}
 				{parent && opItem('Select parent', { op: 'select', id: parent.id })}
 				<Separator title="Split" />
 				{previewItem('Into rows', { op: 'split', id, dir: 'rows', cellIndex })}
@@ -228,11 +272,18 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 							close();
 							props.onAdd();
 						})}
+						{pasteItem}
+						{does('Select all', selectAll)}
 						<div className="ctx-sep" />
+						{!structure && target.cellIndex === undefined && (
+							<button type="button" onClick={() => setStructure(true)}>
+								Rows and columns…
+							</button>
+						)}
 					</>
 				)}
 				{isContainer(node)
-					? forContainer(node)
+					? (!isRoot || structure || target.cellIndex !== undefined) && forContainer(node)
 					: isGroup(node.unit)
 						? forGroup(node.unit)
 						: forWidget()}

@@ -89,3 +89,10 @@ export function withoutUnsafeDefinitions(
 	}
 	return { library: dropped.length ? { ...library, defs } : library, dropped };
 }
+
+/** The saved widgets a node refers to itself, without following them. */
+export function definitionsIn(node: LayoutNode): string[] {
+	const found: string[] = [];
+	collectReferences(node, found);
+	return found;
+}

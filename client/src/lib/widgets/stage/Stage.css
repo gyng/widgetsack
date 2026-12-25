@@ -321,10 +321,10 @@
 
 @keyframes just-added-pulse {
 	0% {
-		box-shadow: 0 0 0 3px rgba(var(--ui-accent-rgb), 0.9);
+		box-shadow: 0 0 0 calc(var(--hs, 8px) * 0.375) rgba(var(--ui-accent-rgb), 0.9);
 	}
 	100% {
-		box-shadow: 0 0 0 12px rgba(var(--ui-accent-rgb), 0);
+		box-shadow: 0 0 0 calc(var(--hs, 8px) * 1.5) rgba(var(--ui-accent-rgb), 0);
 	}
 }
 

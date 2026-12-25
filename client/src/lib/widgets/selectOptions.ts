@@ -10,6 +10,12 @@ export type SelectOption = {
 	label: string;
 	hint?: string;
 	disabled?: boolean;
+	/** Other words it is found by. */
+	words?: string;
+	/** Shown in place of the hint, read each time the list is drawn. */
+	now?: () => string;
+	/** Options that follow each other and share this get one heading. */
+	group?: string;
 	swatch?: Swatch;
 };
 
@@ -24,7 +30,8 @@ export function filterOptions(options: SelectOption[], query: string): SelectOpt
 		(o) =>
 			o.label.toLowerCase().includes(q) ||
 			o.value.toLowerCase().includes(q) ||
-			(o.hint?.toLowerCase().includes(q) ?? false)
+			(o.hint?.toLowerCase().includes(q) ?? false) ||
+			(o.words?.split(' ').some((word) => word.startsWith(q)) ?? false)
 	);
 }
 
@@ -33,12 +40,20 @@ export function optionFor(options: SelectOption[], value: string): SelectOption 
 	return options.find((o) => o.value === value) ?? null;
 }
 
-/**
- * What a combobox input shows for the current value. In free-text mode (`allowCustom`, e.g. sensors)
- * the raw value is shown so a typed-but-unlisted id stays visible; otherwise the matched option's
- * label (empty when nothing is selected yet).
- */
-export function displayValue(options: SelectOption[], value: string, allowCustom: boolean): string {
-	if (allowCustom) return value;
-	return optionFor(options, value)?.label ?? '';
+/** What a combobox input shows for a value: its option's label. One that is not listed shows as it is
+ * where any text is allowed. With `raw` that goes for all of them, as each key typed is the value. */
+export function displayValue(
+	options: SelectOption[],
+	value: string,
+	allowCustom: boolean,
+	raw = allowCustom
+): string {
+	return raw ? value : (optionFor(options, value)?.label ?? (allowCustom ? value : ''));
+}
+
+/** The value for typed text: that of the option with this value or label, or the text itself. */
+export function typedValue(options: SelectOption[], text: string): string {
+	const typed = text.trim();
+	const known = optionFor(options, typed) ?? options.find((o) => o.label === typed);
+	return known?.value ?? typed;
 }

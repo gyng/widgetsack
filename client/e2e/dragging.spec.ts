@@ -29,7 +29,7 @@ test('dragging says where it lands: Escape puts it back, a grid cell takes it', 
 			.toBe(Math.round(before.x));
 	});
 	await test.step('catalog to cell', async () => {
-		await leftColumn(page).getByRole('button', { name: 'Structure' }).click();
+		await leftColumn(page).getByRole('button', { name: 'Rows and columns' }).click();
 		await leftColumn(page).getByRole('button', { name: 'Add grid', exact: true }).click();
 		const catalog = await openCatalog(page);
 		const to = await middle(page.locator('.canvas .cbound').last());
@@ -153,4 +153,28 @@ test('arranging: an even gap, side by side, arrow keys, and a group opened by do
 			.poll(async () => (await box('panel/Bottom')).y > (await box('panel/Top')).y)
 			.toBe(true);
 	});
+});
+
+test('copy, cut and paste land on free places, and the menu offers them too', async ({ page }) => {
+	await gotoStudio(page);
+	const clock = await addWidget(page, 'Clock');
+	const clocks = page.locator('.world .widget[data-type="clock"]');
+	const before = await clocks.count();
+	const at = (await clock.boundingBox())!;
+	await clock.click();
+	await page.keyboard.press('ControlOrMeta+c');
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(clocks).toHaveCount(before + 1);
+	const copy = (await page.locator('.world .widget.selected').boundingBox())!;
+	const apart =
+		copy.x >= at.x + at.width ||
+		copy.x + copy.width <= at.x ||
+		copy.y >= at.y + at.height ||
+		copy.y + copy.height <= at.y;
+	expect(apart).toBe(true);
+	await page.locator('.world .widget.selected').click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Cut', exact: true }).click();
+	await expect(clocks).toHaveCount(before);
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(clocks).toHaveCount(before + 1);
 });

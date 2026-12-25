@@ -38,6 +38,7 @@ export const registerNowPlayingPlugin = (): void =>
 					category: 'Sound and media',
 					binds: 'none',
 					label: 'Now Playing',
+					description: 'The song or video playing now, with its cover, progress and buttons.',
 					defaultSize: { w: 160, h: 200 },
 					defaultConfig: { showArt: true },
 					defaultCss: NOWPLAYING_DEFAULT_CSS,

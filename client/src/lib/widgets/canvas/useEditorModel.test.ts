@@ -661,7 +661,7 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		expect(after.some((c) => isLeaf(c) && isGroup(c.unit))).toBe(false);
 	});
 
-	it('insertWidget instantiates a library def as a new group into the flow', () => {
+	it('insertWidget instantiates a library def as a new group on a free place', () => {
 		const { result } = renderHook(() => useEditorModel(true, []));
 		// Seed a def via newWidget → endDefEdit so the library has one.
 		act(() => result.current.dispatch({ type: 'newWidget' }));
@@ -669,7 +669,7 @@ describe('handleOp switch (Inspector / Outline / menu funnel)', () => {
 		act(() => result.current.dispatch({ type: 'endDefEdit' }));
 		act(() => result.current.handleOp({ op: 'insertWidget', defId }));
 		const grpId = result.current.state.selectedId!;
-		const node = result.current.state.monitor.root.children.find((c) => c.id === grpId)!;
+		const node = result.current.state.monitor.floating.find((c) => c.id === grpId)!;
 		expect(isLeaf(node) && isGroup(node.unit) && node.unit.def).toBe(defId);
 	});
 

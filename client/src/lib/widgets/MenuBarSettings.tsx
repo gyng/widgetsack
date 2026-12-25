@@ -54,7 +54,8 @@ export default function MenuBarSettings() {
 		const entries = sourceCatalogEntries();
 		return sensorOptions(
 			sensorCatalog([...(hub?.sensorIds() ?? []), ...entries.map((entry) => entry.id)]),
-			Object.fromEntries(entries.map((entry) => [entry.id, entry]))
+			Object.fromEntries(entries.map((entry) => [entry.id, entry])),
+			hub
 		);
 	});
 	const failed = (err: unknown) => setError(err instanceof Error ? err.message : String(err));

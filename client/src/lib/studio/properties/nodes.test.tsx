@@ -120,13 +120,13 @@ describe('widget', () => {
 		expect(screen.getByRole('combobox', { name: size })).toHaveTextContent('Fit content');
 	});
 
-	it('sends each action, with Snap into layout or Float by placement', () => {
+	it('sends each action, with Move into main column or Place freely by placement', () => {
 		const onArrange = vi.fn();
 		const props = { widget: clock, node: leaf(clock), workspace: true, onArrange };
 		const view = render(<Column {...props} placement="floating" />);
 		for (const [name, op] of [
 			['Save to My widgets', 'makeWidget'],
-			['Snap into layout', 'dock'],
+			['Move into main column', 'dock'],
 			['Reset', 'resetWidget'],
 			['Remove', 'remove']
 		]) {
@@ -139,12 +139,12 @@ describe('widget', () => {
 		choose('Arrange…');
 		expect(onArrange).toHaveBeenCalledOnce();
 		view.rerender(<Column {...props} placement="flow" />);
-		choose('Float');
+		choose('Place freely');
 		expect(last()).toEqual({ op: 'float', id: 'w1' });
 		view.rerender(<Column widget={clock} />);
 		expect(screen.queryByRole('button', { name: 'Position' })).toBeNull();
 		press('More');
-		for (const name of ['Float', 'Snap into layout', 'Arrange…'])
+		for (const name of ['Place freely', 'Move into main column', 'Arrange…'])
 			expect(screen.queryByRole('menuitem', { name })).toBeNull();
 	});
 
@@ -237,7 +237,7 @@ describe('sensor', () => {
 		fireEvent.click(sensor());
 		const text = (part: string) =>
 			[...document.querySelectorAll(`.np-select-opt-${part}`)].map((el) => el.textContent);
-		expect(text('label')).toEqual(['Temp (°C)', 'Room', 'cpu.total']);
+		expect(text('label')).toEqual(['CPU', 'Temp (°C)', 'Room']);
 		expect(text('hint')).toEqual(['ha.temp', 'ha.room']);
 	});
 });

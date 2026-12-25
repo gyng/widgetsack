@@ -235,6 +235,8 @@ export default function OverlayEditor(props: Props) {
 				target={editor.menu}
 				onTarget={setMenu}
 				monitor={monitor}
+				selected={editor.selected}
+				clipboard={editor}
 				floatingIds={editor.floatingIds}
 				developer={props.developer}
 				nested={state.mode.kind !== 'layout'}

@@ -23,7 +23,8 @@ import { isOpen, rememberOpen } from '../studio/properties/remembered';
 import { useConfigDraft } from '../studio/properties/useConfigDraft';
 import { useNodeJson } from '../studio/properties/useNodeJson';
 import WidgetProperties from '../studio/properties/WidgetProperties';
-import { Action, Head, MoreMenu, Note, type MenuItem } from '../studio/kit';
+import { nodeName } from '../core/nodeName';
+import { Action, Actions, Head, MoreMenu, Note, type MenuItem } from '../studio/kit';
 import { readOverlayPrefs } from './canvas/overlayPrefs';
 import type { LayoutOp } from './ops';
 import WidgetCatalog from './WidgetCatalog';
@@ -32,6 +33,8 @@ import '../studio/properties/properties.css';
 type Props = {
 	onEditDefinition?: (id: string) => void;
 	onArrange?: () => void;
+	/** Its data comes from a plugin that has to be set up. */
+	setup?: { label: string; onOpen: () => void };
 	/** A group is open already: those in it can't be. */
 	nested?: boolean;
 	definitionUsageLabel?: string;
@@ -112,6 +115,7 @@ const haEntities = (sensors: string[]): string[] =>
 export default function Inspector({
 	onEditDefinition,
 	onArrange,
+	setup,
 	nested = false,
 	definitionUsageLabel = 'Linked copies share this widget.',
 	definitionLocations = [],
@@ -213,8 +217,8 @@ export default function Inspector({
 			},
 			!!groupUnit && !def && !nested && does('Edit parts', { op: 'openPanel', id }),
 			does('Duplicate', { op: 'duplicate', ids: [id] }),
-			!container && placement === 'floating' && does('Snap into layout', { op: 'dock', id }),
-			!container && placement === 'flow' && does('Float', { op: 'float', id }),
+			!container && placement === 'floating' && does('Move into main column', { op: 'dock', id }),
+			!container && placement === 'flow' && does('Place freely', { op: 'float', id }),
 			workspace && !!node && !!onArrange && { label: 'Arrange…', onSelect: onArrange },
 			!!evened &&
 				does(
@@ -252,7 +256,12 @@ export default function Inspector({
 			return <span title={`Container · ${container.id}`}>{KIND_LABEL[container.kind]}</span>;
 		if (widget) {
 			const name = getMeta(widget.type)?.label ?? widget.type;
-			return <span title={`${name} (${widget.type}) · ${widget.id}`}>{name}</span>;
+			const called = node ? nodeName(node) : name;
+			return (
+				<span title={`${name} (${widget.type}) · ${widget.id}`}>
+					{called === name ? name : `${called} · ${name}`}
+				</span>
+			);
 		}
 		return (
 			<textarea
@@ -353,32 +362,39 @@ export default function Inspector({
 								onOp={op}
 							/>
 						) : widget ? (
-							<WidgetProperties
-								key={widget.id}
-								widget={widget}
-								saved={baseWidget}
-								fields={configFields}
-								context={{
-									dirty,
-									showHelp,
-									sensors,
-									entities,
-									catalogs: {
-										audioOutputs: { none: 'System default', items: audioOutputs },
-										microphones: { none: 'System default', items: microphones },
-										displayNames: { none: 'Primary monitor', items: displayNames }
-									}
-								}}
-								sensorMeta={sensorMeta}
-								placement={placement}
-								basis={widgetBasis}
-								halign={widgetHalign}
-								valign={widgetValign}
-								draft={draft}
-								code={code}
-								fixedType={!!editedDef && hasOptionFor(editedDef, widget.id)}
-								onOp={op}
-							/>
+							<>
+								{setup && (
+									<Actions>
+										<Action onClick={setup.onOpen}>{setup.label}</Action>
+									</Actions>
+								)}
+								<WidgetProperties
+									key={widget.id}
+									widget={widget}
+									saved={baseWidget}
+									fields={configFields}
+									context={{
+										dirty,
+										showHelp,
+										sensors,
+										entities,
+										catalogs: {
+											audioOutputs: { none: 'System default', items: audioOutputs },
+											microphones: { none: 'System default', items: microphones },
+											displayNames: { none: 'Primary monitor', items: displayNames }
+										}
+									}}
+									sensorMeta={sensorMeta}
+									placement={placement}
+									basis={widgetBasis}
+									halign={widgetHalign}
+									valign={widgetValign}
+									draft={draft}
+									code={code}
+									fixedType={!!editedDef && hasOptionFor(editedDef, widget.id)}
+									onOp={op}
+								/>
+							</>
 						) : groupUnit ? (
 							<GroupProperties
 								key={groupUnit.id}

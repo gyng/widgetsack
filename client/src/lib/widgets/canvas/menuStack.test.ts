@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { container, group, leaf } from '../../core/layoutTree';
 import type { WidgetInstance } from '../../core/layout';
 import type { ContainerBox, Renderable } from '../../core/solve';
-import { disambiguate, kindLabel, menuStack } from './menuStack';
+import { disambiguate, menuStack } from './menuStack';
 
 const widget = (id: string, type = 'gauge'): WidgetInstance => ({
 	id,
@@ -48,15 +48,6 @@ describe('menuStack', () => {
 		expect(stack[1].label).toBe('Card');
 		expect(stack[3].label).toBe('Row narrow');
 	});
-});
-
-it('names a selected node after what it is', () => {
-	expect(kindLabel(container('c', 'grid', []))).toBe('grid');
-	expect(kindLabel(leaf(widget('w', 'clock')))).toBe('clock');
-	expect(kindLabel(leaf(group('g', { w: 1, h: 1 }, leaf(widget('w')))))).toBe('group');
-	expect(kindLabel(leaf(group('g', { w: 1, h: 1 }, leaf(widget('w')), { name: 'CPU' })))).toBe(
-		'group CPU'
-	);
 });
 
 it('tells look-alikes apart', () => {

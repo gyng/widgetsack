@@ -6,6 +6,7 @@ import {
 	type ReactNode,
 	type DragEvent as ReactDragEvent
 } from 'react';
+import { finds, searchableWidget } from '../core/catalogSearch';
 import { definitionReaches } from '../core/groupReferences';
 import type { CatalogItem } from './canvas/editorOps';
 import { startCatalogDrag } from './canvas/catalogDrag';
@@ -193,21 +194,21 @@ export default function WidgetCatalog({
 	const revealing = (tab: CatalogTab, index = 0) =>
 		reveal === tab && index === 0 ? onRevealed : undefined;
 
-	// One search narrows widgets, templates and saved widgets by name, type, description and group.
+	// One search narrows widgets, templates and saved widgets, also by other words people use for them.
 	const query = filter.trim().toLowerCase();
 	const searching = !!query;
-	const matches = (...parts: (string | undefined)[]): boolean =>
-		!query || parts.some((part) => part?.toLowerCase().includes(query));
 	const shownDefs = defs.filter(
 		(d) =>
-			matches(d.name) &&
+			finds(query, { name: d.name }) &&
 			!(!build && editingDefId && definitionReaches({ version: 1, defs }, d.id, editingDefId))
 	);
 	const groups = catalogGroups(widgetTypes, templateGroups)
 		.map((g) => ({
 			...g,
-			types: g.types.filter((w) => matches(w.label, w.type, getMeta(w.type)?.description, g.name)),
-			templates: g.templates.filter((t) => matches(t.name, t.description, g.name))
+			types: g.types.filter((w) => finds(query, searchableWidget(w.type, g.name))),
+			templates: g.templates.filter((t) =>
+				finds(query, { name: t.name, id: t.id, about: [t.description, g.name] })
+			)
 		}))
 		.filter((g) => g.types.length || g.templates.length);
 

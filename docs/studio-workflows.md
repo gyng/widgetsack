@@ -34,8 +34,10 @@ You can also drag rows in the left column, and drag widgets, saved widgets and t
 
 Select a widget to see its settings in the right column.
 
-- **More** beside the widget's name has the other actions, such as **Duplicate**, **Float**, **Reset** and **Remove**.
+- **More** beside the widget's name has the other actions, such as **Duplicate**, **Place freely**, **Reset** and **Remove**. Right-click the widget for most of them.
 - **fx** beside a setting uses a [formula](templating.md) for it.
+- **Sensor** lists sensors by subject, with their current values. Type a name or a word such as *ram* to find one, or an ID.
+- A widget that needs an account or a place has a button for it, such as **Set location**.
 - To change a number, type it or drag its name sideways. Hold Shift to change it faster.
 
 Use **Search** to find a widget by name, description or group. A group's name shows everything in it. A small sample of each widget is beside its name; point at the row for a larger one, or select the picture icon (**Previews**) to show them all larger.
@@ -59,6 +61,7 @@ The words beside the pointer say which it will be, and next to what.
 - **In a column or row:** drop above or below a widget to change the order. Drop on its left or right side to put the two side by side.
   Studio makes the row for you, and removes it when one widget is left.
 - Hold Alt (Option on a Mac) to place a widget freely, or Shift to share a grid cell. Press Escape to put it back.
+- **Copy, cut and paste** with Ctrl+C, Ctrl+X and Ctrl+V (Command on a Mac). A copy goes to the closest free place. Select several widgets to copy them together.
 - **Arrow keys** move a floating widget a little, and one in a column, row or grid by one place.
 
 To change one part of a group, such as the clock in **Time and date**, double-click it. The group opens with that part selected.

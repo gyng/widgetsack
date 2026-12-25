@@ -72,7 +72,7 @@ test('the pointer selects, clears, zooms and removes', async ({ page }) => {
 	await expect(properties(page).getByRole('heading', { level: 1 })).toHaveText(/button/i);
 	const zoom = page.getByLabel('Zoom level');
 	const before = (await zoom.textContent())!;
-	await page.getByRole('button', { name: 'Zoom to content' }).click();
+	await page.getByRole('button', { name: /^Zoom to (widgets|selection)/ }).click();
 	await expect(zoom).not.toHaveText(before);
 });
 
@@ -276,7 +276,7 @@ test('a small window aims the catalog at a row, and still announces the save sta
 }) => {
 	await page.setViewportSize({ width: 1000, height: 700 });
 	await gotoStudio(page);
-	await openPart(leftColumn(page), 'Structure');
+	await openPart(leftColumn(page), 'Rows and columns');
 	await page.getByRole('button', { name: 'Add row', exact: true }).click();
 	await properties(page).getByRole('button', { name: 'Add inside', exact: true }).click();
 	await expect(leftColumn(page).getByLabel('Filter the add palette')).toBeFocused();

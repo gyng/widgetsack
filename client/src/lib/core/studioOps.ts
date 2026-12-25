@@ -12,7 +12,7 @@ import {
 	type DesignDensity,
 	type DesignStyle
 } from './designPresets';
-import { findNode } from './layoutEdit';
+import { findNode, findParent } from './layoutEdit';
 import {
 	container,
 	emptyRoot,
@@ -26,13 +26,27 @@ import {
 	type LayoutNode,
 	type Leaf,
 	type Library,
+	type WidgetDef,
 	type MonitorLayout,
 	withUnit,
 	type Rect,
 	type WidgetInstance
 } from './layoutTree';
 import { agentUnitRefusal, sanitizeAssistantConfig } from './llm';
-import { resolveGroup } from './solve';
+import { withDisplays } from './readings';
+import { parseBackgroundSpec } from './background';
+import {
+	atCorner,
+	besideRect,
+	CORNERS,
+	firstFreeSpot,
+	usualSpacing,
+	type Corner,
+	type Side,
+	type Size
+} from './placement';
+import { relabel } from './sensorNames';
+import { intrinsicSize, resolveGroup } from './solve';
 import { readNode } from './studioOutline';
 import { cssBraceImbalance } from './style';
 import { freshIds, getTemplate, instantiateTemplate, listTemplateGroups } from './templates';
@@ -62,11 +76,27 @@ export type NodeSpec = LayoutPatch & {
 	params?: Data;
 };
 
+/** A free place in words: an edge, corner or the middle, or a side of another node. */
+export type At = Corner | { side: Side; of: string };
+/** Where everything is on screen, to find free places. Without it, what is added goes in `root`. */
+export type Stage = { area: Rect; boxes: ReadonlyMap<string, Rect> };
+
 export type StudioOp =
-	| { op: 'insert'; parent?: string; index?: number; node: NodeSpec; rect?: Rect }
+	| {
+			op: 'insert';
+			parent?: string;
+			index?: number;
+			node: NodeSpec;
+			rect?: Rect;
+			at?: At;
+			size?: Size;
+	  }
 	| { op: 'remove'; id: string }
 	| { op: 'move'; id: string; parent?: string; index?: number }
-	| { op: 'place'; id: string; rect: Rect }
+	| { op: 'place'; id: string; rect?: Rect; at?: At }
+	| { op: 'duplicate'; id: string; ref?: string; at?: At }
+	| { op: 'saveWidget'; id: string; name: string }
+	| { op: 'setBackground'; background: Data | null }
 	| { op: 'setConfig'; id: string; config: Data }
 	| { op: 'setSensor'; id: string; sensor: string }
 	| { op: 'setStyle'; id: string; css: string }
@@ -89,6 +119,8 @@ export type StudioOpsResult = {
 	addedIds: string[];
 	refs: Record<string, string>;
 	errors: string[];
+	/** The saved widgets, when the batch added one. */
+	library?: Library;
 };
 
 export const MAX_OPS = 64;
@@ -200,6 +232,39 @@ const ref = want(
 	'letters, digits, - or _',
 	(v) => typeof v === 'string' && /^[\w-]{1,64}$/.test(v)
 );
+const SIDES = ['above', 'below', 'left', 'right'];
+const at = want(
+	`one of ${CORNERS.join(', ')}, or {"side":"below","of":"<id>"} with a side of ${SIDES.join(', ')}`,
+	(v) =>
+		typeof v === 'string'
+			? CORNERS.includes(v as Corner)
+			: record(v) &&
+				Object.keys(v).length === 2 &&
+				SIDES.includes(v.side as string) &&
+				typeof v.of === 'string' &&
+				v.of !== ''
+);
+const size = want(
+	'{w,h} from 1 to 10000',
+	(v) => record(v) && number(v.w, 1, 10_000) && number(v.h, 1, 10_000)
+);
+const widgetName = want(
+	'a name of 1 to 64 characters',
+	(v) => typeof v === 'string' && v.trim() !== '' && v.length <= 64
+);
+/** Agents choose colors and files the user already has, never something from the network. */
+const background = want(
+	'null, {"kind":"color","src":"#101418"} or {"kind":"image","src":"<file in the wallpapers folder>"}, with optional fit, opacity, dim, mute and loop',
+	(v) => {
+		if (v === null) return true;
+		const spec = parseBackgroundSpec(v);
+		if (!spec || !record(v) || Object.keys(v).some((key) => !Object.hasOwn(spec, key)))
+			return false;
+		if (spec.kind === 'color')
+			return /^(#[\da-f]{3,8}|[a-z]+|(rgb|hsl|oklch)a?\([\d\s.,%/-]+\))$/i.test(spec.src!);
+		return spec.kind !== 'web' && !/[\\/:]/.test(spec.src!);
+	}
+);
 const index = want('a whole number from 0', (v) => Number.isInteger(v) && (v as number) >= 0);
 const kind = oneOf(['row', 'col', 'grid']);
 const list = want('a list', Array.isArray);
@@ -235,10 +300,13 @@ const NODES: Record<'kind' | 'type' | 'template' | 'widget', Fields> = {
 
 /** Fields each edit needs, then the ones it may have. */
 export const OP_FIELDS: Record<StudioOp['op'], [need: Fields, may: Fields]> = {
-	insert: [{ node: object }, { parent: text, index, rect }],
+	insert: [{ node: object }, { parent: text, index, rect, at, size }],
 	remove: [{ id: text }, {}],
 	move: [{ id: text }, { parent: text, index }],
-	place: [{ id: text, rect }, {}],
+	place: [{ id: text }, { rect, at }],
+	duplicate: [{ id: text }, { ref, at }],
+	saveWidget: [{ id: text, name: widgetName }, {}],
+	setBackground: [{ background }, {}],
 	setConfig: [{ id: text, config: object }, {}],
 	setSensor: [{ id: text, sensor: text }, {}],
 	setStyle: [{ id: text, css: cssProblem }, {}],
@@ -377,8 +445,27 @@ type Change = (node: LayoutNode, within?: Container['kind']) => LayoutNode | nul
 const mergeTokens = (tokens: Tokens | undefined, changes: Tokens): Tokens =>
 	Object.fromEntries(Object.entries({ ...tokens, ...changes }).filter(([, value]) => value !== ''));
 
+/** Where a free node is, and how large. */
+const boxOf = (node: Leaf, library?: Library): Rect => {
+	if (!isGroup(node.unit)) return node.unit.rect;
+	const { x, y, w, h } = (node.unit.config ?? {}) as Partial<Rect>;
+	const { size } = resolveGroup(node.unit, library);
+	return { x: x ?? 0, y: y ?? 0, w: w ?? size.w, h: h ?? size.h };
+};
+const ownSize = (node: LayoutNode, library?: Library): Size => {
+	const { w, h } = isContainer(node) ? intrinsicSize(node, library) : boxOf(node, library);
+	return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)) };
+};
+
 /** Whether widgets of this type show a sensor; the rest find their own data. */
 const showsSensor = (type: string) => (getMeta(type)?.binds ?? 'scalar') !== 'none';
+
+/** Show another sensor. A label or unit that came with the old one follows. */
+const rebound = (unit: WidgetInstance, sensor: string): WidgetInstance => {
+	const meta = getMeta(unit.type);
+	const from = { sensor: meta?.defaultSensor, config: meta?.defaultConfig };
+	return { ...unit, sensor, config: { ...unit.config, ...relabel(unit, sensor, from) } };
+};
 
 /** Apply a checked batch to a copy of `monitor`. Every edit is tried so that all problems are reported
  * at once; the caller keeps the result only when `errors` is empty. `editing` is the saved widget being
@@ -387,17 +474,24 @@ export function applyStudioOps(
 	monitor: MonitorLayout,
 	ops: StudioOp[],
 	makeId: (type: string) => string,
-	library?: Library,
+	saved?: Library,
 	read?: ReadSensor,
 	editing?: string,
-	docksOnly = !!editing
+	docksOnly = !!editing,
+	stage?: Stage
 ): StudioOpsResult {
 	let current = monitor;
+	let library = saved;
 	const result: StudioOpsResult = { monitor, applied: 0, addedIds: [], refs: {}, errors: [] };
 	const resolve = (id: string): string =>
 		id.startsWith('$') ? (result.refs[id.slice(1)] ?? id) : id;
 
-	const configured = (unit: WidgetInstance, config: Data, fail: (why: string) => void) => {
+	const configured = (unit: WidgetInstance, given: Data, fail: (why: string) => void) => {
+		const lists = getMeta(unit.type)?.configFields?.filter((f) => f.kind === 'readings') ?? [];
+		const filled = lists.flatMap(({ key }) =>
+			key in given ? [[key, withDisplays(given[key])]] : []
+		);
+		const config = { ...given, ...Object.fromEntries(filled) };
 		const safe = sanitizeAssistantConfig(unit.type, config);
 		safe.errors.forEach(fail);
 		return configureWidget(unit, { ...unit.config, ...safe.config }, read);
@@ -438,10 +532,11 @@ export function applyStudioOps(
 				return null;
 			}
 			let unit = createWidget(spec.type, name(makeId(spec.type)));
+			if (spec.sensor && showsSensor(spec.type)) unit = rebound(unit, spec.sensor);
 			unit = { ...configured(unit, spec.config ?? {}, fail), ...look };
 			unit.rect = { ...unit.rect, w: spec.w ?? unit.rect.w, h: spec.h ?? unit.rect.h };
-			if (spec.sensor && showsSensor(spec.type)) unit.sensor = spec.sensor;
-			else if (spec.sensor) fail(`"${spec.type}" finds its own data; leave out "sensor"`);
+			if (spec.sensor && !showsSensor(spec.type))
+				fail(`"${spec.type}" finds its own data; leave out "sensor"`);
 			const refusal = agentUnitRefusal(unit);
 			if (refusal) fail(refusal);
 			return place(leaf(unit));
@@ -483,13 +578,13 @@ export function applyStudioOps(
 		}
 		const reject = (problem: string | null) => problem && fail(`an option ${problem}`);
 		// What the user saved stays; options must not add to it.
-		const saved = leaf({ ...made, params: undefined });
-		const before = made.def ? widgetsIn(saved, library) : new Map();
+		const original = leaf({ ...made, params: undefined });
+		const before = made.def ? widgetsIn(original, library) : new Map();
 		for (const [id, unit] of widgetsIn(leaf(made), library)) {
 			const refusal = agentUnitRefusal(unit, before.get(id));
 			if (refusal) fail(refusal);
 		}
-		const styles = made.def ? stylesIn(saved, library) : new Map();
+		const styles = made.def ? stylesIn(original, library) : new Map();
 		for (const [id, unit] of stylesIn(leaf(made), library)) {
 			const { css, tokens } = styles.get(id) ?? {};
 			if (unit.css && unit.css !== css) reject(cssProblem(unit.css));
@@ -617,7 +712,7 @@ export function applyStudioOps(
 		}
 		if (op.op === 'setSensor') {
 			if (!showsSensor(unit.type)) fail(`"${unit.type}" finds its own data and shows no sensor`);
-			return { ...node, unit: { ...unit, sensor: op.sensor } };
+			return { ...node, unit: rebound(unit, op.sensor) };
 		}
 		/* v8 ignore next -- every other edit of one node is handled above; this narrows the type. */
 		if (op.op !== 'setConfig') return node;
@@ -680,6 +775,96 @@ export function applyStudioOps(
 		return node;
 	};
 
+	/** What takes up space: free nodes where they are now, and the widgets of the layout where they were. */
+	const taken = (area: Stage, except?: string): Rect[] => {
+		const flow = (node: LayoutNode): Rect[] =>
+			isContainer(node) ? node.children.flatMap(flow) : [area.boxes.get(node.id) ?? []].flat();
+		return [
+			...flow(current.root),
+			...current.floating
+				.filter((node) => node.id !== except)
+				.map((node) => {
+					// What it shows can be larger than its own box.
+					const [own, shown] = [boxOf(node, library), area.boxes.get(node.id)];
+					return shown && shown.x === own.x && shown.y === own.y ? shown : own;
+				})
+		];
+	};
+	/** The place meant by `at`, or a free one. */
+	const spot = (
+		{ w, h }: Size,
+		where: At | undefined,
+		fail: (why: string) => void,
+		own?: string
+	): Rect => {
+		const box = { w, h };
+		/* v8 ignore next -- callers check for a stage first. */
+		if (!stage) return { x: 0, y: 0, ...box };
+		const { area } = stage;
+		const others = taken(stage, own);
+		const spacing = usualSpacing(others, area);
+		let near: Rect | undefined;
+		if (typeof where === 'string') near = atCorner(where, box, area, spacing.margin);
+		else if (where) {
+			const id = resolve(where.of);
+			const free = current.floating.find((node) => node.id === id);
+			const beside = free ? boxOf(free, library) : stage.boxes.get(id);
+			if (beside) near = besideRect(beside, where.side, box, spacing.gap);
+			else fail(`there is nothing on screen called "${where.of}"`);
+		}
+		return { ...firstFreeSpot(others, box, area, { ...spacing, grid: 1, near }), w, h };
+	};
+	/** Put a node right after the one with this id. */
+	const addAfter = (id: string, node: LayoutNode) => {
+		const prefix = prefixOf(id);
+		const holder = prefix && (locate(prefix.slice(0, -1)) as Leaf | null);
+		const tree = holder ? resolveGroup(holder.unit as Group, library).child : current.root;
+		const parent = isContainer(tree) && findParent(tree, id.slice(prefix.length));
+		if (!parent) return false;
+		const at = parent.children.findIndex((child) => prefix + child.id === id);
+		return addTo(prefix + parent.id, node, at + 1);
+	};
+	const keepAsWidget = (id: string, name: string, fail: (why: string) => void) => {
+		const node = locate(id);
+		const defs = library?.defs ?? [];
+		if (docksOnly) return fail('go back to the layout first, with studio_open {}');
+		if (!node || id.includes('/') || !removable(id))
+			return fail(`"${id}" cannot be saved; choose a widget, group or container of the layout`);
+		if (defs.some((d) => d.name.toLowerCase() === name.toLowerCase()))
+			return fail(`My widgets already has "${name}"; choose another name`);
+		const unit = isLeaf(node) ? node.unit : null;
+		if (unit && isGroup(unit) && defs.some((d) => d.id === unit.def))
+			return fail(`"${id}" is already a copy of a saved widget`);
+		const defId = makeId('def');
+		const natural = stage?.boxes.get(id) ?? intrinsicSize(node, library);
+		const size = { w: Math.max(1, Math.round(natural.w)), h: Math.max(1, Math.round(natural.h)) };
+		const def: WidgetDef =
+			unit && isGroup(unit)
+				? {
+						id: defId,
+						name,
+						size: unit.size,
+						child: unit.child,
+						...(unit.css && { css: unit.css })
+					}
+				: { id: defId, name, size, child: node };
+		library = { version: library?.version ?? 1, defs: [...defs, def] };
+		result.library = library;
+		if (unit && isGroup(unit)) {
+			update(id, (own) => {
+				const { css: _css, ...rest } = (own as Leaf).unit as Group;
+				return { ...(own as Leaf), unit: { ...rest, def: defId, name } };
+			});
+			return;
+		}
+		const copyId = makeId('grp');
+		const free = current.floating.some((leafNode) => leafNode.id === id);
+		const at = free ? { config: { x: unit!.rect.x, y: unit!.rect.y } } : {};
+		update(id, () => leaf(group(copyId, size, freshIds(node), { def: defId, name, ...at })));
+		result.addedIds.push(copyId);
+		for (const [ref, was] of Object.entries(result.refs)) if (was === id) result.refs[ref] = copyId;
+	};
+
 	ops.forEach((raw, i) => {
 		const op = { ...raw };
 		if ('id' in op) op.id = resolve(op.id);
@@ -701,7 +886,8 @@ export function applyStudioOps(
 			return null;
 		};
 
-		if (docksOnly && (op.op === 'place' || (op.op === 'insert' && op.rect)))
+		const placing = 'at' in op && op.at !== undefined;
+		if (docksOnly && (op.op === 'place' || placing || (op.op === 'insert' && op.rect)))
 			return fail(
 				'there is no free placement in a widget or group that is open; put this in one of its containers'
 			);
@@ -711,20 +897,30 @@ export function applyStudioOps(
 				current = { ...current, root: emptyRoot(), floating: [] };
 				break;
 			case 'insert': {
-				const { rect: box, node: spec } = op;
-				if (box && spec.kind) {
+				const { node: spec } = op;
+				if ([op.rect, op.at, op.parent].filter((given) => given !== undefined).length > 1)
+					return fail('use one of "rect", "at" and "parent"');
+				if (op.at && !stage) return fail('nothing is measured yet; use "rect"');
+				// With nothing said it is free, like a widget the user adds.
+				const loose = !op.parent && op.index === undefined && !docksOnly;
+				const isFree = !!op.rect || (!!stage && (loose || !!op.at));
+				const boxFor = (node: LayoutNode) =>
+					op.rect ?? spot(op.size ?? ownSize(node, library), op.at, fail);
+				if (isFree && spec.kind) {
 					// Only one unit can be placed, so a placed container goes in a group. Its ref means the group.
 					const id = makeId('grp');
 					const { ref, ...content } = spec;
 					const child = buildIn(content, fail, `${id}/`) as Container;
+					const box = boxFor(child);
 					if (ref && Object.hasOwn(result.refs, ref)) fail(`ref "${ref}" is used twice`);
 					if (ref) result.refs[ref] = id;
 					result.addedIds.push(id);
 					const made = leaf(group(id, { w: box.w, h: box.h }, child, { name: ref ?? 'Block' }));
 					current = { ...current, floating: [...current.floating, placed(made, box)] };
-				} else if (box) {
+				} else if (isFree) {
 					const node = build(spec, fail) as Leaf | null;
-					if (node) current = { ...current, floating: [...current.floating, placed(node, box)] };
+					if (node)
+						current = { ...current, floating: [...current.floating, placed(node, boxFor(node))] };
 				} else {
 					const parent = parentOf(op.parent);
 					const node = buildIn(spec, fail, prefixOf(parent ?? ''));
@@ -772,11 +968,49 @@ export function applyStudioOps(
 				}
 				break;
 			}
+			case 'duplicate': {
+				const node = locate(op.id);
+				if (!node || !removable(op.id)) return fail(`there is no node "${op.id}" to copy`);
+				const names = new Map(
+					ownIds(node).map((id) => [id, makeId(id.replace(/-[^-]*$/, ''))] as const)
+				);
+				const copy = renamed(node, names);
+				const id = prefixOf(op.id) + copy.id;
+				const free = isLeaf(copy) && current.floating.some((own) => own.id === op.id);
+				if (isLeaf(copy) && stage && !op.id.includes('/') && (free || op.at)) {
+					const own = free ? boxOf(node as Leaf, library) : stage.boxes.get(op.id)!;
+					const box = op.at
+						? spot(own, op.at, fail)
+						: spot(own, { side: 'below', of: op.id }, fail);
+					current = {
+						...current,
+						floating: [...current.floating, placed(copy, { ...own, ...box })]
+					};
+				} else if (op.at || !addAfter(op.id, copy))
+					return fail(
+						`"${op.id}" cannot be copied there; leave out "at", or give the copy a "rect" with place`
+					);
+				result.addedIds.push(id);
+				if (op.ref && Object.hasOwn(result.refs, op.ref)) fail(`ref "${op.ref}" is used twice`);
+				if (op.ref) result.refs[op.ref] = id;
+				break;
+			}
+			case 'saveWidget':
+				keepAsWidget(op.id, op.name.trim(), fail);
+				break;
+			case 'setBackground':
+				if (docksOnly) fail('the background belongs to a monitor; go back with studio_open {}');
+				else current = { ...current, background: parseBackgroundSpec(op.background) };
+				break;
 			case 'place': {
 				const node = locate(op.id);
 				if (node && isLeaf(node) && !op.id.includes('/')) {
+					if (!op.rect === !op.at) fail('needs either "rect" or "at"');
+					else if (!op.rect && !stage) fail('nothing is measured yet; use "rect"');
+					const { w, h } = stage?.boxes.get(op.id) ?? ownSize(node, library);
+					const box = op.rect ?? spot({ w, h }, op.at, fail, op.id);
 					update(op.id, () => null);
-					current = { ...current, floating: [...current.floating, placed(node, op.rect)] };
+					current = { ...current, floating: [...current.floating, placed(node, box)] };
 				} else fail(`"${op.id}" cannot be placed; only a widget outside any group can`);
 				break;
 			}

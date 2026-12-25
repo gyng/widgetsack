@@ -24,7 +24,9 @@ import { copyToClipboard } from '../../overlay';
 import ErrorBoundary from '../ErrorBoundary';
 import type { LayoutOp } from '../ops';
 import { bulkPatchConfig, bulkSetBasis, lookup } from './editorOps';
-import { disambiguate, kindLabel } from './menuStack';
+import { nodeName } from '../../core/nodeName';
+import { pluginOf } from '../plugin';
+import { disambiguate } from './menuStack';
 import { commonBasisMode, commonConfigFields } from './multiSelect';
 import { canSaveSelectionWidget } from './selectionWidget';
 import type { EditorState } from './types';
@@ -45,6 +47,8 @@ export type StudioProperties = {
 	onArrange: () => void;
 	onDeleteDef: (id: string, name: string) => void;
 	onPreviewTemplate: (id: string) => void;
+	/** Open the settings of the plugin a widget gets its data from. */
+	onSetUp: (pluginId: string) => void;
 };
 
 export type PropertiesProps = {
@@ -126,6 +130,7 @@ function One(props: PropertiesProps): ReactNode {
 		compare && selectedId ? lookup(selectedId, openBaseline(state.mode) ?? compare.monitor) : null;
 	const base = parts(saved);
 
+	const plugin = widget && studio ? pluginOf(widget.type) : undefined;
 	const choices = useSensorChoices(widget || container ? selectedId : null, hub);
 	const placement = !selectedId
 		? null
@@ -172,6 +177,11 @@ function One(props: PropertiesProps): ReactNode {
 			definitionLocations={studio?.usage.locations}
 			onRefreshUsage={studio?.usage.refresh}
 			onEditDefinition={studio?.onEditDefinition}
+			setup={
+				plugin?.setup
+					? { label: plugin.setup, onOpen: () => studio?.onSetUp(plugin.id) }
+					: undefined
+			}
 			onArrange={studio?.onArrange}
 			onDeleteDef={studio?.onDeleteDef}
 			onPreviewTemplate={studio?.onPreviewTemplate}
@@ -218,7 +228,7 @@ function Several(props: PropertiesProps): ReactNode {
 		<MultiInspector
 			docked={!!studio}
 			items={disambiguate(
-				nodes.map((node) => ({ id: node.id, label: kindLabel(node) })),
+				nodes.map((node) => ({ id: node.id, label: nodeName(node) })),
 				props.developer
 			)}
 			fields={fields}

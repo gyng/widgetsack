@@ -15,7 +15,7 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
-	await openPart(leftColumn(page), 'Structure');
+	await openPart(leftColumn(page), 'Rows and columns');
 	await page.getByRole('button', { name: 'Add row', exact: true }).click();
 	await addWidget(page, 'Clock');
 	const tree = page.getByRole('tree', { name: 'Layout outline' });

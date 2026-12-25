@@ -53,7 +53,7 @@ beforeEach(() => {
 
 it('saves each change to the readings beside the icon', async () => {
 	await open();
-	await pick('Add a reading', 'gpu.util');
+	await pick('Add a reading', 'GPU');
 	expect(saved().items).toEqual([...START.items, { sensor: 'gpu.util', label: 'GPU' }]);
 	fireEvent.input(screen.getByLabelText('Reading label'), { target: { value: '' } });
 	await settle();
@@ -71,7 +71,7 @@ it('adds, sets up, moves and removes the widgets of the panel', async () => {
 	await click('Remove widget');
 
 	fireEvent.click(panel().getByRole('button', { name: /^Gauge/ }));
-	await pick('Widget sensor', 'gpu.util');
+	await pick('Widget sensor', 'GPU');
 	fireEvent.change(screen.getByLabelText('Widget height'), { target: { value: '120' } });
 	fireEvent.input(screen.getByLabelText('label'), { target: { value: 'Load' } });
 	await settle();

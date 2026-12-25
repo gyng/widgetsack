@@ -78,12 +78,14 @@
 							"properties": {
 								"op": {
 									"type": "string",
-									"description": "insert {node, parent?, index?, rect?}: add a node to a container (\"root\" by default), or at a fixed place with rect.\nremove {id}. move {id, parent?, index?}: into a container. place {id, rect}: float a widget at a fixed place.\nsetConfig {id, config}: change the given keys. setSensor {id, sensor}. setStyle {id, css}: replaces the widget's CSS. setTokens {id, tokens}.\nsetLayout {id, layout}. setCondition {id, condition}: containers only.\napplyDesignPreset {id, style, density, replace?}. clear {}: remove everything; only when the user asks.",
+									"description": "insert {node, parent?, index?, at?, size?, rect?}: add a node. It takes a free place near \"at\", or anywhere free; with parent (\"root\" is the main column behind the free widgets) it goes in that container; with rect exactly there.\nremove {id}. move {id, parent?, index?}: into a container. place {id, at} or {id, rect}: float a widget there.\nduplicate {id, at?, ref?}: a copy, beside it unless \"at\" says where. saveWidget {id, name}: keep it in My widgets; what is on the layout becomes a copy linked to it. Unless it was a group already, it gets a new id, in addedIds.\nsetConfig {id, config}: change the given keys. setSensor {id, sensor}. setStyle {id, css}: replaces the widget's CSS. setTokens {id, tokens}.\nsetLayout {id, layout}. setCondition {id, condition}: containers only.\napplyDesignPreset {id, style, density, replace?}. setBackground {background}: behind the widgets of this monitor. clear {}: remove everything; only when the user asks.",
 									"enum": [
 										"insert",
 										"remove",
 										"move",
 										"place",
+										"duplicate",
+										"saveWidget",
 										"setConfig",
 										"setSensor",
 										"setStyle",
@@ -91,6 +93,7 @@
 										"setLayout",
 										"setCondition",
 										"applyDesignPreset",
+										"setBackground",
 										"clear"
 									]
 								},
@@ -268,7 +271,7 @@
 								},
 								"parent": {
 									"type": "string",
-									"description": "Container id, \"$ref\" or \"root\""
+									"description": "Container id, \"$ref\" or \"root\", the main column"
 								},
 								"index": {
 									"type": "integer",
@@ -447,6 +450,36 @@
 								"replace": {
 									"type": "boolean",
 									"description": "Design preset: also replace values set by hand"
+								},
+								"at": {
+									"description": "A free place: \"top left\", \"top\", \"top right\", \"left\", \"center\", \"right\", \"bottom left\", \"bottom\" or \"bottom right\"; or {\"side\":\"below\",\"of\":\"<id or $ref>\"} with a side of above, below, left or right. If it is taken, the closest free place is used."
+								},
+								"size": {
+									"type": "object",
+									"description": "insert with at: size of the new node; its own by default",
+									"properties": {
+										"w": {
+											"type": "number"
+										},
+										"h": {
+											"type": "number"
+										}
+									},
+									"required": [
+										"w",
+										"h"
+									]
+								},
+								"ref": {
+									"type": "string",
+									"description": "duplicate: a name for the copy, for later edits in the batch"
+								},
+								"name": {
+									"type": "string",
+									"description": "saveWidget: its name in My widgets"
+								},
+								"background": {
+									"description": "{\"kind\":\"color\",\"src\":\"#101418\"}, or {\"kind\":\"image\" or \"video\",\"src\":\"<file in the user's wallpapers folder>\"}, with optional fit (cover, contain, fill, center, tile), opacity and dim from 0 to 1. null shows the desktop again."
 								}
 							},
 							"required": [
@@ -490,7 +523,7 @@
 		},
 		{
 			"name": "studio_verify",
-			"description": "Measure the whole rendered layout: missing, collapsed, clipped, hidden and failed widgets.",
+			"description": "Measure the whole rendered layout: missing, collapsed, clipped, hidden, overlapping and failed widgets.",
 			"inputSchema": {
 				"type": "object",
 				"properties": {},
@@ -672,6 +705,37 @@
 				"required": [
 					"action"
 				],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false
+			}
+		},
+		{
+			"name": "studio_layouts",
+			"description": "Layouts kept under a name, including the built-in ones. \"load\" replaces the open monitor's layout as one undo step, so ask first unless the user requested it. \"save\" keeps the open layout under a name.",
+			"inputSchema": {
+				"type": "object",
+				"properties": {
+					"action": {
+						"type": "string",
+						"enum": [
+							"list",
+							"load",
+							"save"
+						],
+						"description": "\"list\" by default"
+					},
+					"name": {
+						"type": "string",
+						"description": "Layout name"
+					},
+					"replace": {
+						"type": "boolean",
+						"description": "Allow \"save\" to overwrite a layout of that name"
+					}
+				},
 				"additionalProperties": false
 			},
 			"annotations": {

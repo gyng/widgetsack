@@ -34,7 +34,7 @@ describe('insertTemplate', () => {
 		act(() => result.current.handleOp({ op: 'insertTemplate', templateId: CLOCK }));
 
 		const s = result.current.state;
-		const children = s.monitor.root.children;
+		const children = s.monitor.floating;
 		expect(children).toHaveLength(1);
 		const node = children[0];
 		if (!isLeaf(node) || !isGroup(node.unit)) throw new Error('expected a group leaf');
@@ -49,7 +49,7 @@ describe('insertTemplate', () => {
 		const { result } = renderHook(() => useEditorModel(true, []));
 		act(() => result.current.handleOp({ op: 'insertTemplate', templateId: CLOCK }));
 		act(() => result.current.handleOp({ op: 'insertTemplate', templateId: CLOCK }));
-		const ids = result.current.state.monitor.root.children.map((c) => c.id);
+		const ids = result.current.state.monitor.floating.map((c) => c.id);
 		expect(ids).toHaveLength(2);
 		expect(new Set(ids).size).toBe(2);
 	});
@@ -63,7 +63,7 @@ describe('insertTemplate', () => {
 				options: { time: 'h:mm A' }
 			})
 		);
-		const node = result.current.state.monitor.root.children[0];
+		const node = result.current.state.monitor.floating[0];
 		expect(findFormat(node, 'h:mm A'), 'time clock carries the chosen format').toBeTruthy();
 	});
 });

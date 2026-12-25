@@ -13,8 +13,9 @@ export const registerAgendaPlugin = (): void =>
 		id: 'agenda',
 		name: 'Agenda',
 		description:
-			'Show events from an ICS calendar feed. Configure its address here, then add an Agenda widget.',
+			'Upcoming events from a calendar feed (ICS), such as the private address of a Google calendar.',
 		sources: [agendaSource],
+		setup: 'Add calendar',
 		settings: lazy(() => import('./AgendaSettings')),
 		statusSensor: 'agenda.status',
 		widgets: [

@@ -22,6 +22,7 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 		editable: true,
 		unsaved: false,
 		area: { x: 0, y: 0, w: 800, h: 600 },
+		boxes: new Map(),
 		monitors: [
 			{ key: 'one', label: 'One', current: true },
 			{ key: 'two', label: 'Two', current: false }
@@ -45,7 +46,12 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 	const studio = {
 		read: vi.fn(() => snapshot),
 		commit: vi.fn<StudioActions['commit']>((next) => {
-			snapshot = { ...snapshot, monitor: next.monitor, unsaved: true };
+			snapshot = {
+				...snapshot,
+				monitor: next.monitor,
+				library: next.library ?? snapshot.library,
+				unsaved: true
+			};
 			return true;
 		}),
 		verify: vi.fn<StudioActions['verify']>(async () => ({ ...report, issues: [] })),
@@ -89,6 +95,12 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 		save: vi.fn(async () => true),
 		region: vi.fn<StudioActions['region']>(() => ({ x: 1, y: 2, w: 3, h: 4 })),
 		menuBar: null as StudioActions['menuBar'],
+		wallpapers: vi.fn(async () => ['lake.jpg']),
+		layouts: {
+			list: vi.fn(async () => ['Starter', 'Work']),
+			load: vi.fn(async () => emptyMonitorLayout()),
+			save: vi.fn(async () => {})
+		},
 		makeId: (type: string) => `${type}-${++n}`
 	} satisfies StudioActions;
 	const integrations = vi.fn(async () => ({ integrations: [] }));
@@ -371,4 +383,77 @@ it('publishes exactly the edits Studio accepts', () => {
 	expect(sorted(Object.keys(properties))).toEqual(sorted(['op', ...fields]));
 	expect(sorted(Object.keys(properties.node.properties!))).toEqual(sorted(NODE_FIELDS));
 	expect(sorted(Object.keys(properties.layout.properties!))).toEqual(sorted(LAYOUT_FIELDS));
+});
+
+it('keeps a block as a saved widget, and names both sides of an overlap', async () => {
+	const { call, studio } = setup();
+	const { revision } = await call('studio_read');
+	studio.verify.mockResolvedValueOnce({
+		...report,
+		issues: [
+			{ id: 'old', other: 'clock-1', severity: 'warning', code: 'overlap', message: 'Covers' },
+			{ id: 'old', other: 'far', severity: 'warning', code: 'overlap', message: 'Covers' }
+		]
+	});
+	const done = await call('studio_apply', {
+		revision,
+		ops: [{ op: 'insert', node: { type: 'clock', ref: 'c' }, at: 'top right' }]
+	});
+	expect(done.issues).toMatchObject([{ other: 'clock-1' }]);
+	const saved = await call('studio_apply', {
+		revision: done.revision,
+		ops: [{ op: 'saveWidget', id: 'clock-1', name: 'Server' }]
+	});
+	expect(saved.addedIds).toHaveLength(1);
+	expect((await call('studio_read')).myWidgets).toMatchObject([
+		{ name: 'Mine' },
+		{ name: 'Server' }
+	]);
+});
+
+it('puts only the user’s own files behind the widgets', async () => {
+	const { call } = setup();
+	const set = async (src: string, kind = 'image') =>
+		call('studio_apply', {
+			revision: (await call('studio_read')).revision,
+			ops: [{ op: 'setBackground', background: { kind, src } }]
+		});
+	await expect(set('lak.jpg')).rejects.toThrow('has no "lak.jpg". Did you mean "lake.jpg"?');
+	await set('lake.jpg');
+	expect((await call('studio_read')).background).toEqual({ kind: 'image', src: 'lake.jpg' });
+	await set('#101418', 'color');
+	expect((await call('studio_read')).background).toMatchObject({ kind: 'color' });
+	const none = setup();
+	none.studio.wallpapers.mockResolvedValue([]);
+	await expect(
+		none.call('studio_apply', {
+			revision: (await none.call('studio_read')).revision,
+			ops: [{ op: 'setBackground', background: { kind: 'image', src: 'a.png' } }]
+		})
+	).rejects.toThrow('Files: none');
+});
+
+it('lists, loads and saves layouts, overwriting one only when told to', async () => {
+	const { call, studio } = setup();
+	expect(await call('studio_layouts')).toEqual({ layouts: ['Starter', 'Work'] });
+	expect(await call('studio_layouts', { action: 'load', name: 'Work' })).toMatchObject({
+		loaded: 'Work',
+		unsaved: true
+	});
+	const save = (more: object) => call('studio_layouts', { action: 'save', ...more });
+	await expect(save({ name: 'work' })).rejects.toThrow('"replace": true');
+	expect(await save({ name: 'work', replace: true })).toEqual({ saved: 'work' });
+	expect(studio.layouts.save).toHaveBeenLastCalledWith('work', expect.anything(), true);
+	await save({ name: ' New ' });
+	expect(studio.layouts.save).toHaveBeenLastCalledWith('New', expect.anything(), false);
+
+	await expect(save({})).rejects.toThrow('"name" is missing');
+	await expect(call('studio_layouts', { action: 'drop' })).rejects.toThrow('list, load or save');
+	await expect(call('studio_layouts', { action: 'load', name: 'Wrk' })).rejects.toThrow('"Work"');
+	studio.commit.mockReturnValueOnce(false);
+	await expect(call('studio_layouts', { action: 'load', name: 'Work' })).rejects.toThrow('changed');
+	const inside = setup({ docksOnly: true });
+	await expect(inside.call('studio_layouts', { action: 'load', name: 'Work' })).rejects.toThrow(
+		'studio_open {}'
+	);
 });

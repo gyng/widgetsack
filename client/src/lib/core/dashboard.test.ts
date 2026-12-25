@@ -148,5 +148,6 @@ describe('dashboard contracts', () => {
 
 it('names common sensors plainly and leaves others as their id', () => {
 	expect(historyLineName('gpu.util')).toBe('GPU');
-	expect(historyLineName('disk.c.used.pct')).toBe('disk.c.used.pct');
+	expect(historyLineName('disk.c.pct')).toBe('Disk C used');
+	expect(historyLineName('my.sensor')).toBe('my.sensor');
 });

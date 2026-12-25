@@ -2,7 +2,7 @@
 // inputs are listed for agents in widgetsack/src/mcp/tools.json.
 import { builtinCss } from '../core/builtinThemes';
 import { didYouMean } from '../core/closest';
-import type { WidgetDef } from '../core/layoutTree';
+import type { MonitorLayout, WidgetDef } from '../core/layoutTree';
 import { readEffect, type Effect, type EffectTrial } from '../core/effect';
 import { studioCatalog, type CatalogContext, type CatalogRequest } from '../core/studioCatalog';
 import {
@@ -59,6 +59,14 @@ export type StudioActions = {
 	/** Where a node, or the canvas, is in the Studio window, in CSS pixels. */
 	region(id?: string): { x: number; y: number; w: number; h: number } | null;
 	makeId(type: string): string;
+	/** File names in the user's wallpapers folder. */
+	wallpapers(): Promise<string[]>;
+	/** Layouts kept under a name; the built-in ones can only be loaded. */
+	layouts: {
+		list(): Promise<string[]>;
+		load(name: string): Promise<MonitorLayout>;
+		save(name: string, monitor: MonitorLayout, replace: boolean): Promise<void>;
+	};
 	/** Null where there is no menu bar to edit. */
 	menuBar: {
 		read(): Promise<MenuBarConfig>;
@@ -91,7 +99,7 @@ export function createStudioTools(
 	};
 
 	const describe = (snapshot: StudioSnapshot, revision: string) => {
-		const { monitor, library, ...rest } = snapshot;
+		const { monitor, library, boxes: _boxes, ...rest } = snapshot;
 		const layout = outlineNode(monitor.root, library);
 		return {
 			...rest,
@@ -99,6 +107,7 @@ export function createStudioTools(
 			theme: describeTheme(studio.theme()).theme,
 			layout,
 			floating: monitor.floating.map((node) => outlineNode(node, library)),
+			...(monitor.background && { background: monitor.background }),
 			revision
 		};
 	};
@@ -128,6 +137,7 @@ export function createStudioTools(
 			throw new Error(
 				'A template preview cannot be edited. Use studio_open to open something else.'
 			);
+		await knownFiles(ops);
 		const result = applyStudioOps(
 			expected.monitor,
 			ops,
@@ -135,7 +145,8 @@ export function createStudioTools(
 			expected.library,
 			studio.catalog().readSensor,
 			expected.editing,
-			expected.docksOnly
+			expected.docksOnly,
+			{ area: expected.area, boxes: expected.boxes }
 		);
 		if (result.errors.length)
 			throw new Error(
@@ -165,12 +176,56 @@ export function createStudioTools(
 				...base,
 				warnings,
 				measured,
-				issues: issues.filter((issue) => near(issue.id)),
+				issues: issues.filter((issue) => near(issue.id) || near(issue.other ?? '')),
 				revision: remember(revision, snapshot)
 			};
 		} catch (error) {
 			return { ...base, warnings: [...warnings, `Not measured: ${String(error)}`] };
 		}
+	};
+
+	/** Pictures and videos an agent names must be the user's own. */
+	const knownFiles = async (ops: StudioOp[]) => {
+		for (const op of ops) {
+			if (op.op !== 'setBackground' || !op.background || op.background.kind === 'color') continue;
+			const files = await studio.wallpapers();
+			const src = String(op.background.src);
+			if (!files.includes(src))
+				throw new Error(
+					`Nothing was changed: the wallpapers folder has no "${src}".${didYouMean(src, files)} Files: ${files.join(', ') || 'none'}`
+				);
+		}
+	};
+
+	const layouts = async (args: Record<string, unknown>, signal: AbortSignal, revision: string) => {
+		const { action = 'list', name } = args;
+		const saved = await studio.layouts.list();
+		if (action === 'list') return { layouts: saved };
+		if (action !== 'load' && action !== 'save')
+			throw new Error('"action" must be list, load or save.');
+		if (!text(name) || !name.trim()) throw new Error('"name" is missing.');
+		const { editable, docksOnly, monitor } = studio.read();
+		if (!editable || docksOnly)
+			throw new Error('Go back to the layout first, with studio_open {}.');
+		if (action === 'save') {
+			const exists = saved.some((known) => known.toLowerCase() === name.trim().toLowerCase());
+			if (exists && args.replace !== true)
+				throw new Error(
+					`There is a saved layout "${name}". Ask the user, then pass "replace": true.`
+				);
+			await studio.layouts.save(name.trim(), monitor, exists);
+			return { saved: name.trim() };
+		}
+		if (!saved.includes(name))
+			throw new Error(
+				`There is no saved layout "${name}".${didYouMean(name, saved) || ` Layouts: ${saved.join(', ')}.`}`
+			);
+		const next = await studio.layouts.load(name);
+		const now = studio.read();
+		if (!studio.commit({ monitor: next, applied: 1, addedIds: [], refs: {}, errors: [] }, now))
+			throw new Error('The layout changed meanwhile. Try again.');
+		await studio.ready(signal);
+		return { loaded: name, ...read({}, revision) };
 	};
 
 	const theme = async (request: ThemeRequest, signal: AbortSignal) => {
@@ -327,6 +382,8 @@ export function createStudioTools(
 					return open(args, signal, requestId);
 				case 'studio_history':
 					return history(args.action, signal, requestId);
+				case 'studio_layouts':
+					return layouts(args, signal, requestId);
 				case 'studio_menu_bar':
 					return menuBar(args);
 				case 'studio_region': {

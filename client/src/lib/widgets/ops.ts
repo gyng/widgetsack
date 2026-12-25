@@ -15,7 +15,7 @@ import type {
 	WidgetInstance
 } from '../core/layoutTree';
 import type { AlignEdge, DistributeAxis } from '../core/align';
-import type { CatalogItem, NewAt } from './canvas/editorOps';
+import type { CatalogItem, Copied, NewAt } from './canvas/editorOps';
 
 export type LayoutOp =
 	| {
@@ -29,6 +29,8 @@ export type LayoutOp =
 	// Drop something from the catalog into a slot of the layout, or at a point on the floating layer.
 	// Copy each one beside itself: the next slot in its container, or a step away when it floats.
 	| { op: 'duplicate'; ids: string[] }
+	| { op: 'cut'; ids: string[] }
+	| { op: 'paste'; copied: Copied }
 	| { op: 'placeNew'; item: CatalogItem; to: NewAt }
 	// Add a child container of `kind`. Targets `containerId` (the container context menu's Add) or,
 	// when omitted, the selected container / root (the Outline's +Row/+Col/+Grid). `index` (a grid

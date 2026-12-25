@@ -15,9 +15,9 @@ export const registerWeatherPlugin = (): void =>
 	registerPlugin({
 		id: 'weather',
 		name: 'Weather',
-		description:
-			'Local weather via Open-Meteo (keyless — no API key). Set your location in this panel, then drop a Weather widget or bind weather.* sensors.',
+		description: 'The weather where you are, from open-meteo.com. It needs no account.',
 		sources: [weatherSource],
+		setup: 'Set location',
 		settings: lazy(() => import('./WeatherSettings')),
 		statusSensor: 'weather.status',
 		widgets: [
@@ -51,6 +51,7 @@ export const registerWeatherPlugin = (): void =>
 						return map;
 					},
 					label: 'Weather',
+					description: 'The weather where you are: now, today’s high and low, and a forecast.',
 					defaultSize: { w: 220, h: 160 },
 					defaultConfig: { showHiLo: true, showDetail: true, forecastDays: 5 },
 					configFields: [

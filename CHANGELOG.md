@@ -3,6 +3,28 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## Unreleased
+
+### Added
+
+- **Copy, cut and paste** widgets with the usual keys or the right-click menu. Copies go to the closest free place.
+- **Weather** finds your location by name, so you don't need coordinates. Widgets that need setting up have a
+  button for it in their settings.
+- AI agents can place widgets in words, such as "top right" or below another one, duplicate them, save them to
+  My widgets, change the background, and list, load or save layouts. They are told when widgets overlap.
+
+### Changed
+
+- The **Add** search finds widgets by everyday words, such as *music*, *photo* or *ram*.
+- The sensor list shows plain names and current values, grouped by subject.
+- New widgets keep the margin and gap your other widgets have, and never land under another one while there is room.
+- The right-click menu has the same actions as **More**. **Float** is now **Place freely**, **Snap into layout** is
+  **Move into main column**, and **Focus** is **Zoom to selection**.
+
+### Fixed
+
+- A gauge kept the label "CPU" after you picked another sensor.
+
 ## 0.0.75
 
 Widgetsack has a new look and a simpler Studio. New installs start from a ready-made set of widgets, and

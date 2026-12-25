@@ -1,6 +1,10 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
+import { displaySensorValue } from '../../core/sensorList';
+import type { TelemetryHub } from '../../core/telemetry';
+import { TelemetryHubContext } from '../../widgets/telemetryContext';
 import { toReadings } from '../../core/readings';
 import type { AlignH, AlignV, Length, WidgetInstance } from '../../core/layoutTree';
+import { bySubject, relabel, sensorName, sensorSubject, sensorWords } from '../../core/sensorNames';
 import { fieldGroups, getMeta, type ConfigField } from '../../core/widget';
 import Select, { type SelectOption } from '../../widgets/Select';
 import { Action, Actions, Field, Note, TextArea } from '../kit';
@@ -15,11 +19,25 @@ import type { useConfigDraft } from './useConfigDraft';
 
 export type SensorMeta = Record<string, { label?: string; unit?: string }>;
 
-export function sensorOptions(sensors: string[], meta: SensorMeta): SelectOption[] {
-	return sensors.map((id) => {
+/** Sensors to choose from: plain names by subject. Searching also finds their ids. */
+export function sensorOptions(
+	sensors: string[],
+	meta: SensorMeta,
+	hub?: TelemetryHub | null
+): SelectOption[] {
+	return bySubject(sensors, (id) => id).map((id) => {
 		const { label, unit } = meta[id] ?? {};
-		if (!label || label === id) return { value: id, label: id };
-		return { value: id, label: unit ? `${label} (${unit})` : label, hint: id };
+		const group = sensorSubject(id);
+		if (label && label !== id)
+			return { value: id, label: unit ? `${label} (${unit})` : label, hint: id, group };
+		const name = sensorName(id);
+		if (!name) return { value: id, label: id, group };
+		// Only what some widget already reads has a value: listing a sensor must not start its source.
+		const now = () => {
+			const value = hub?.sensor(id).getSnapshot().value;
+			return value ? displaySensorValue(id, value) : '';
+		};
+		return { value: id, label: name, hint: id, now, group, words: sensorWords(id) };
 	});
 }
 
@@ -56,7 +74,11 @@ export default function WidgetProperties({
 	const { id, sensor } = widget;
 	const { dirty, sensors } = context;
 	const meta = getMeta(widget.type);
-	const options = useMemo(() => sensorOptions(sensors, sensorMeta), [sensors, sensorMeta]);
+	const hub = useContext(TelemetryHubContext);
+	const options = useMemo(
+		() => sensorOptions(sensors, sensorMeta, hub),
+		[sensors, sensorMeta, hub]
+	);
 	const patch = (change: Partial<WidgetInstance>, key?: string) =>
 		onOp({
 			op: 'patchWidget',
@@ -124,7 +146,17 @@ export default function WidgetProperties({
 					<Select
 						value={sensor ?? ''}
 						options={options}
-						onChange={(next) => patch({ sensor: next.trim() || undefined })}
+						onChange={(next) => {
+							const to = next.trim() || undefined;
+							const from = { sensor: meta?.defaultSensor, config: meta?.defaultConfig };
+							const nameOf = (id: string) => sensorMeta[id]?.label ?? sensorName(id) ?? id;
+							const named = to ? relabel(widget, to, from, nameOf) : {};
+							patch({
+								sensor: to,
+								...(Object.keys(named).length ? { config: { ...widget.config, ...named } } : {})
+							});
+						}}
+						menuMinWidth={320}
 						placeholder="None"
 						allowCustom
 						commitOn="blur"

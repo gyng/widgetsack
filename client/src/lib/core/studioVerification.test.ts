@@ -159,3 +159,39 @@ it('reports finite definitions beyond the verification nesting limit', () => {
 		)
 	).toBe(true);
 });
+
+it('reports widgets that cover each other once, and what sticks out by its group only', () => {
+	const free = (id: string, type = 'clock') => leaf(createWidget(type, id));
+	const at = (x: number, y = 0) => ({ rect: { x, y, w: 100, h: 50 } });
+	const m = monitor();
+	m.floating = [
+		free('photo', 'image'),
+		free('a'),
+		free('b'),
+		free('ghost'),
+		leaf(group('g', { w: 100, h: 50 }, container('col', 'col', [free('in')])))
+	];
+	const { issues, ok } = verifyStudioLayout(
+		m,
+		undefined,
+		bounds,
+		{
+			root: { rect: bounds },
+			clock: at(0),
+			photo: at(0),
+			a: at(50),
+			b: at(148),
+			ghost: { ...at(50), hidden: true },
+			g: at(350, 200),
+			'g/col': at(350, 200),
+			'g/in': at(350, 200)
+		},
+		['clock', 'image']
+	);
+	expect(ok).toBe(true);
+	expect(issues.map(({ code, id, other }) => [code, id, other])).toEqual([
+		['hidden', 'ghost', undefined],
+		['outside', 'g', undefined],
+		['overlap', 'a', 'clock']
+	]);
+});

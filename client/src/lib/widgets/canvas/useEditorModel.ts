@@ -63,6 +63,7 @@ import {
 	setLeafBox,
 	setNodeBases,
 	setNodeBasis,
+	pasteNodes,
 	setToken,
 	setTokens,
 	setWidgetToken,
@@ -150,7 +151,17 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 					commitOp((s) => addWidget(s, op.widgetType, geometry));
 					return;
 				case 'duplicate':
-					commitOp((s) => duplicate(s, op.ids));
+					commitOp((s) => duplicate(s, op.ids, geometry));
+					return;
+				case 'cut':
+					commitOp((s) => {
+						const gone = (now: EditorState, id: string) => ({ ...now, ...removeById(now, id) });
+						const { monitor } = op.ids.reduce(gone, s);
+						return { monitor, selectedId: null };
+					});
+					return;
+				case 'paste':
+					commitOp((s) => pasteNodes(s, op.copied, geometry));
 					return;
 				case 'placeNew':
 					commitOp((s) => placeNew(s, op.item, op.to));
@@ -212,10 +223,10 @@ export function useEditorOps(reduce: React.Dispatch<Action>, readSensor?: ReadSe
 					commitOp((s) => ungroupSelected(s, op.id, geometry?.solved));
 					return;
 				case 'insertWidget':
-					commitOp((s) => insertWidget(s, op.defId));
+					commitOp((s) => insertWidget(s, op.defId, geometry));
 					return;
 				case 'insertTemplate':
-					commitOp((s) => insertTemplate(s, op.templateId, op.options));
+					commitOp((s) => insertTemplate(s, op.templateId, op.options, geometry));
 					return;
 				case 'renameDef':
 					commitOp((s) => renameDef(s, op.defId, op.name), `renameDef:${op.defId}`);

@@ -281,7 +281,7 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 		fireEvent.click(input); // open
 		fireEvent.keyDown(input, { key: 'Escape' }); // close
 		fireEvent.keyDown(input, { key: 'Escape' }); // would clear the text
-		expect(input.value).toBe('s.1');
+		expect(input.value).toBe('Sensor 1');
 		fireEvent.blur(input, { relatedTarget: screen.getByLabelText('Toggle options') });
 		expect(onChange).not.toHaveBeenCalled();
 	});
@@ -295,7 +295,7 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 		fireEvent.blur(input, { relatedTarget: screen.getByLabelText('Toggle options') }); // Tab away
 		expect(onChange).toHaveBeenCalledTimes(1);
 		expect(onChange).toHaveBeenCalledWith('s.7');
-		expect(input.value).toBe('s.7');
+		expect(input.value).toBe('Sensor 7');
 		expect(input.getAttribute('aria-expanded')).toBe('false'); // Downshift still saw the blur
 	});
 
@@ -307,7 +307,7 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 		const input = screen.getByRole('combobox') as HTMLInputElement;
 		fireEvent.change(input, { target: { value: 'my.se' } });
 		fireEvent.keyDown(input, { key: 'Escape' }); // cancel the edit
-		expect(input.value).toBe('s.1');
+		expect(input.value).toBe('Sensor 1');
 		fireEvent.blur(input);
 		fireEvent.keyDown(input, { key: 'Enter' });
 		expect(onChange).not.toHaveBeenCalled();
@@ -324,7 +324,7 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 		rerender(
 			<Select value="s.2" options={SENSORS} onChange={onChange} allowCustom commitOn="blur" />
 		);
-		expect(input.value).toBe('s.2');
+		expect(input.value).toBe('Sensor 2');
 		fireEvent.blur(input);
 		// ending up with the current id verbatim is not a change either (no no-op write / undo step)
 		fireEvent.change(input, { target: { value: 's.2x' } });
@@ -335,11 +335,15 @@ describe('Select (combobox: deferred commit + select-all on focus)', () => {
 
 	it('commitOn="blur": picking a listed option still commits immediately (and Enter picks a highlight)', () => {
 		const onChange = vi.fn();
-		render(<Select value="" options={SENSORS} onChange={onChange} allowCustom commitOn="blur" />);
+		const select = (value: string) => (
+			<Select value={value} options={SENSORS} onChange={onChange} allowCustom commitOn="blur" />
+		);
+		const { rerender } = render(select(''));
 		const input = screen.getByRole('combobox') as HTMLInputElement;
 		fireEvent.click(input);
 		fireEvent.click(screen.getByText('Sensor 4'));
 		expect(onChange).toHaveBeenCalledWith('s.4');
+		rerender(select('s.4'));
 		onChange.mockClear();
 		// Open, arrow to highlight the first row, Enter → Downshift's pick wins (one commit, the option).
 		fireEvent.click(input);
@@ -368,4 +372,21 @@ it('uses Escape only while its list is open', () => {
 	expect(escape()).toBe(true);
 	fireEvent.click(field);
 	expect(escape()).toBe(false);
+});
+
+it('groups its options under headings, and shows what each says now', () => {
+	let now = '4%';
+	const options = [
+		{ value: 'cpu', label: 'CPU', hint: 'cpu.total', now: () => now, group: 'Processor' },
+		{ value: 'freq', label: 'CPU speed', hint: 'cpu.freq', group: 'Processor' },
+		{ value: 'mem', label: 'Memory', now: () => '', group: 'Memory' }
+	];
+	render(<Select value="cpu" options={options} onChange={vi.fn()} searchable />);
+	fireEvent.click(screen.getByRole('combobox'));
+	const texts = (of: string) => [...document.querySelectorAll(of)].map((el) => el.textContent);
+	expect(texts('.np-select-group')).toEqual(['Processor', 'Memory']);
+	expect(texts('.np-select-opt-hint')).toEqual(['4%', 'cpu.freq']);
+	now = '9%';
+	fireEvent.change(screen.getByRole('combobox'), { target: { value: 'cpu.t' } });
+	expect(texts('.np-select-option')).toEqual(['CPU9%']);
 });

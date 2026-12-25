@@ -1,5 +1,6 @@
+import type { Rect } from './layout';
 import { describe, expect, it } from 'vitest';
-import { firstFreeSpot } from './placement';
+import { atCorner, besideRect, CORNERS, firstFreeSpot, usualSpacing } from './placement';
 
 const stage = { x: 0, y: 0, w: 1920, h: 1080 };
 const size = { w: 120, h: 80 };
@@ -56,5 +57,49 @@ describe('firstFreeSpot', () => {
 			x: 24,
 			y: 24
 		});
+	});
+});
+
+describe('placing near something', () => {
+	const own = { x: 200, y: 200, w: 120, h: 80 };
+	const near = (taken: Rect[]) =>
+		firstFreeSpot([own, ...taken], size, stage, { near: own, gap: 24, grid: 1 });
+
+	it('goes below, else beside, whichever is closest and free', () => {
+		expect(near([])).toEqual({ x: 200, y: 304 });
+		expect(near([{ x: 200, y: 304, w: 120, h: 80 }])).toEqual({ x: 200, y: 96 });
+	});
+
+	it('takes the margin and gap the others keep', () => {
+		expect(usualSpacing([], stage)).toEqual({ gap: 24, margin: 24 });
+		const rects = [
+			{ x: 48, y: 48, w: 100, h: 100 },
+			{ x: 180, y: 48, w: 100, h: 100 }
+		];
+		expect(usualSpacing(rects, stage)).toEqual({ gap: 32, margin: 48 });
+		expect(usualSpacing([{ x: 500, y: 500, w: 9, h: 9 }], stage).margin).toBe(24);
+	});
+
+	it('knows the corners, edges and sides', () => {
+		expect(CORNERS.map((c) => atCorner(c, size, stage, 20)).map(({ x, y }) => [x, y])).toEqual([
+			[20, 20],
+			[900, 20],
+			[1780, 20],
+			[20, 500],
+			[900, 500],
+			[1780, 500],
+			[20, 980],
+			[900, 980],
+			[1780, 980]
+		]);
+		const sides = (['above', 'below', 'left', 'right'] as const).map((side) =>
+			besideRect(own, side, { w: 10, h: 20 }, 5)
+		);
+		expect(sides.map(({ x, y }) => [x, y])).toEqual([
+			[200, 175],
+			[200, 285],
+			[185, 200],
+			[325, 200]
+		]);
 	});
 });

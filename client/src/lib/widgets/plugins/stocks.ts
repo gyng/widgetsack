@@ -14,7 +14,7 @@ export const registerStocksPlugin = (): void =>
 		id: 'stocks',
 		name: 'Stocks',
 		description:
-			'Live stock / crypto quotes via Yahoo Finance (keyless). Add tickers in this panel, then bind stocks.<SYMBOL>.* sensors or drop a Stock Ticker widget.',
+			'Prices of stocks, funds and cryptocurrencies, from Yahoo Finance. It needs no account.',
 		sources: [stocksSource],
 		settings: lazy(() => import('./StocksSettings')),
 		statusSensor: 'stocks.status',
@@ -42,6 +42,7 @@ export const registerStocksPlugin = (): void =>
 						};
 					},
 					label: 'Stock Ticker',
+					description: 'The price of a stock, fund or cryptocurrency, its change and a chart.',
 					defaultSize: { w: 180, h: 110 },
 					defaultConfig: {
 						// Ship a working symbol out of the box: a freshly-dropped ticker shows a live quote

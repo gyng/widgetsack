@@ -59,6 +59,8 @@ export type ControlContext = {
 	hasSelection: boolean;
 	/** A group is open, to edit its parts. */
 	inPanel?: boolean;
+	/** Text on the page is selected: copying means that text. */
+	textSelected?: boolean;
 	spaceDown: boolean;
 	panning: boolean;
 	previewing: boolean;

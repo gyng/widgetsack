@@ -1,6 +1,6 @@
 // What is under a right-click. Picking an entry points the menu at it, so a covered widget, or any of the
 // containers around one, can be acted on too.
-import { isContainer, isGroup, type LayoutNode, type MonitorLayout } from '../../core/layoutTree';
+import type { MonitorLayout } from '../../core/layoutTree';
 import { contains } from '../../core/layoutEdit';
 import { nodeName } from '../../core/nodeName';
 import type { ContainerBox, Renderable } from '../../core/solve';
@@ -28,13 +28,7 @@ export function menuStack(
 	return [...widgets.values(), ...around];
 }
 
-/** What a list of selected nodes calls each of them. */
-export function kindLabel(node: LayoutNode): string {
-	if (isContainer(node)) return node.kind;
-	return isGroup(node.unit) ? `group ${node.unit.name ?? ''}`.trim() : node.unit.type;
-}
-
-/** Tell look-alikes apart: by id where ids show (developer mode), else by number: "gauge (2)". */
+/** Tell look-alikes apart: by id where ids show (developer mode), else by number: "Gauge (2)". */
 export function disambiguate(items: readonly NamedNode[], withIds: boolean): NamedNode[] {
 	if (withIds) return items.map(({ id, label }) => ({ id, label: `${label} · ${id}` }));
 	const seen = new Map<string, number>();

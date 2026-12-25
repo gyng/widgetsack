@@ -55,6 +55,7 @@ export const registerLlmPlugin = (): void =>
 		name: 'AI Provider',
 		description:
 			'Connect an AI service for AI Chat, scheduled prompts, speech and translation. API keys are stored locally.',
+		setup: 'Set up provider',
 		settings: lazy(() => import('./LlmSettings')),
 		sources: [llmStatusSource],
 		statusSensor: LLM_STATUS_SENSOR,

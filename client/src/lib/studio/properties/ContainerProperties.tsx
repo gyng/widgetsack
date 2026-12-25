@@ -14,6 +14,8 @@ import CodeSection, { type Code } from './CodeSection';
 import { NumberField, SizeFields, type OnOp } from './fields';
 import Part from './Part';
 import { sentence } from './text';
+import { useContext } from 'react';
+import { TelemetryHubContext } from '../../widgets/telemetryContext';
 import { sensorOptions, type SensorMeta } from './WidgetProperties';
 
 export default function ContainerProperties({
@@ -156,7 +158,7 @@ export default function ContainerProperties({
 			<Part title="Visibility" meta={container.condition ? 'conditional' : undefined}>
 				<ConditionEditor
 					value={container.condition}
-					sensors={sensorOptions(sensors, sensorMeta)}
+					sensors={sensorOptions(sensors, sensorMeta, useContext(TelemetryHubContext))}
 					dirty={dirty.has('condition')}
 					onChange={(condition) => patch({ condition })}
 				/>

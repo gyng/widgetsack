@@ -79,7 +79,8 @@ describe('BottomBar', () => {
 		redo: vi.fn(),
 		zoom: 0.424,
 		fit: vi.fn(),
-		zoomToContent: vi.fn()
+		zoomToContent: vi.fn(),
+		selection: false
 	});
 	const save = { justSaved: false, onSave: vi.fn(), onRevert: vi.fn() };
 
@@ -106,7 +107,7 @@ describe('BottomBar', () => {
 		render(<BottomBar dirty={false} {...save} stage={controls} />);
 		expect(screen.getByLabelText('Zoom level')).toHaveTextContent('42%');
 		expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
-		for (const name of ['Undo', 'Fit', 'Zoom to content'])
+		for (const name of ['Undo', 'Fit', 'Zoom to widgets'])
 			fireEvent.click(screen.getByRole('button', { name }));
 		expect(controls.undo).toHaveBeenCalledOnce();
 		expect(controls.fit).toHaveBeenCalledOnce();

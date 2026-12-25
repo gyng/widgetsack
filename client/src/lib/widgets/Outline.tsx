@@ -497,8 +497,10 @@ function Outline({
 					{shown.map((r) => renderRow(r.node, r))}
 				</div>
 				{!rows.length && !floating.length && <Note>Nothing here yet. Add a widget to start.</Note>}
-				<Section title="Structure">
-					<Note>Rows, columns and grids line widgets up.</Note>
+				<Section title="Rows and columns">
+					<Note>
+						Widgets in the main column line up by themselves. Rows, columns and grids divide it.
+					</Note>
 					<div className="st-spread">
 						<Action onClick={() => op({ op: 'addContainer', kind: 'row' })}>Add row</Action>
 						<Action onClick={() => op({ op: 'addContainer', kind: 'col' })}>Add column</Action>

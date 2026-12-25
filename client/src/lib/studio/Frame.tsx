@@ -152,6 +152,8 @@ export type StageControls = {
 	zoom: number;
 	fit: () => void;
 	zoomToContent: () => void;
+	/** Something is selected, so zooming to the content means that. */
+	selection: boolean;
 	/** Present only in developer mode. */
 	copyDebug?: () => void;
 };
@@ -201,11 +203,10 @@ export function BottomBar({
 					</Action>
 					<Action
 						tone="quiet"
-						aria-label="Zoom to content"
-						title="Zoom to the selection, or to every widget"
+						title={stage.selection ? 'Zoom to what is selected' : 'Zoom to every widget'}
 						onClick={stage.zoomToContent}
 					>
-						Focus
+						{stage.selection ? 'Zoom to selection' : 'Zoom to widgets'}
 					</Action>
 					{stage.copyDebug && (
 						<Action tone="quiet" onClick={stage.copyDebug}>

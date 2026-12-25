@@ -126,6 +126,30 @@ const CONTROLS: Control[] = [
 	},
 	// ---- selection (advertised when a selection exists) ----
 	{
+		id: 'studio.copy',
+		scope: 'studio',
+		group: 'selection',
+		label: 'copy',
+		triggers: [{ type: 'key', key: 'c', ctrl: true }],
+		when: (c) => canEditSelection(c) && c.hasSelection && !c.textSelected
+	},
+	{
+		id: 'studio.cut',
+		scope: 'studio',
+		group: 'selection',
+		label: 'cut',
+		triggers: [{ type: 'key', key: 'x', ctrl: true }],
+		when: (c) => canEditSelection(c) && c.hasSelection && !c.textSelected
+	},
+	{
+		id: 'studio.paste',
+		scope: 'studio',
+		group: 'selection',
+		label: 'paste',
+		triggers: [{ type: 'key', key: 'v', ctrl: true }],
+		when: (c) => canEditSelection(c)
+	},
+	{
 		id: 'studio.duplicate',
 		scope: 'studio',
 		group: 'selection',

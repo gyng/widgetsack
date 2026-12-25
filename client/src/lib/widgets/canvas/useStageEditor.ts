@@ -12,6 +12,8 @@ import type { ContainerBox } from '../../core/solve';
 import type { LayoutOp } from '../ops';
 import type { StageEditing } from '../stage/Stage';
 import type { StageLayout } from '../stage/useStageLayout';
+import { keepCopied, readCopied } from './clipboard';
+import { copyNodes } from './editorOps';
 import { innermostContainerAt } from './containerAt';
 import type { MenuTarget } from './ContextMenu';
 import { contextMenuAnchor } from './menuPosition';
@@ -126,6 +128,24 @@ export function useStageEditor(options: Options) {
 			}),
 		[commitOp]
 	);
+	const copy = useCallback(
+		(ids: string[]): boolean => {
+			const copied = copyNodes(stateRef.current, ids);
+			if (copied) keepCopied(copied);
+			return !!copied;
+		},
+		[stateRef]
+	);
+	const cut = useCallback(
+		(ids: string[]) => {
+			if (copy(ids)) handleOp({ op: 'cut', ids });
+		},
+		[copy, handleOp]
+	);
+	const paste = useCallback(() => {
+		const copied = readCopied();
+		if (copied) handleOp({ op: 'paste', copied });
+	}, [handleOp]);
 	/** The container that new widgets go into, since the last one did. */
 	const addTarget = useMemo(() => {
 		const node = state.addTarget ? findNode(monitor.root, state.addTarget) : null;
@@ -161,6 +181,10 @@ export function useStageEditor(options: Options) {
 		dirty: options.dirty ?? false,
 		inPanel: panel !== null
 	});
+	const selectAll = useCallback(() => {
+		const ids = [...new Set(live.current.renderables.map((r) => r.selectId))];
+		if (ids.length) setSelection(ids, ids[ids.length - 1]);
+	}, [live, setSelection]);
 
 	// --- dragging ----------------------------------------------------------------------------------
 	const toCanvas = useCallback(
@@ -266,6 +290,7 @@ export function useStageEditor(options: Options) {
 				dirty: now.dirty,
 				hasSelection: now.targets.length > 0,
 				inPanel: now.inPanel,
+				textSelected: !!window.getSelection()?.toString(),
 				previewing: now.previewing,
 				offStage: !now.shown || !!document.querySelector('[aria-modal="true"]')
 			};
@@ -286,10 +311,10 @@ export function useStageEditor(options: Options) {
 			'studio.redo': redo,
 			'studio.duplicate': () => handleOp({ op: 'duplicate', ids: targets }),
 			'studio.delete': deleteSelected,
-			'studio.selectAll': () => {
-				const ids = [...new Set(live.current.renderables.map((r) => r.selectId))];
-				if (ids.length) setSelection(ids, ids[ids.length - 1]);
-			},
+			'studio.copy': () => void copy(targets),
+			'studio.cut': () => cut(targets),
+			'studio.paste': paste,
+			'studio.selectAll': selectAll,
 			...options.keys
 		},
 		gotoSection: options.gotoSection,
@@ -383,6 +408,10 @@ export function useStageEditor(options: Options) {
 		floatingIds,
 		clearSelection,
 		deleteSelected,
+		copy,
+		cut,
+		paste,
+		selectAll,
 		addTarget,
 		drag,
 		pointer,

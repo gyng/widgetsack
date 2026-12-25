@@ -4,6 +4,9 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { listenMcpStudio, mcpStudioPorts } from '../bridge/mcp';
 import { loadMenuBarConfig, saveMenuBarConfig } from '../bridge/menubar';
 import { loadThemeCss } from '../bridge/themes';
+import { listWallpapers } from '../bridge/wallpapers';
+import { packLayout, unpackLayout } from '../core/savedLayout';
+import { listLayouts, readLayout, saveLayoutAs } from '../overlay';
 import type { Effect } from '../core/effect';
 import type { Rect } from '../core/layout';
 import type { Library, MonitorLayout } from '../core/layoutTree';
@@ -45,6 +48,7 @@ type Options = {
 	monitors: MonitorOption[];
 	worldRef: RefObject<HTMLElement | null>;
 	workArea: Rect;
+	solved: ReadonlyMap<string, Rect>;
 	zoom: number;
 	widgetTypes: string[];
 	ops: EditorOps;
@@ -95,6 +99,7 @@ function actions(live: RefObject<Options>): StudioActions {
 			editable: !now.previewing,
 			unsaved: now.dirty,
 			area: now.workArea,
+			boxes: now.solved,
 			monitors: now.monitors.map(({ key, label }) => ({
 				key,
 				label,
@@ -130,6 +135,7 @@ function actions(live: RefObject<Options>): StudioActions {
 			monitorRef.current = next.monitor;
 			ops.commitOp((s) => ({
 				monitor: next.monitor,
+				...(next.library && { library: next.library }),
 				selectedId: next.addedIds[0] ?? s.selectedId
 			}));
 			return true;
@@ -202,7 +208,22 @@ function actions(live: RefObject<Options>): StudioActions {
 		menuBar: isMacWebview(navigator.userAgent)
 			? { read: loadMenuBarConfig, save: saveMenuBarConfig, image: menuBarImageFrom }
 			: null,
-		makeId: (type) => `${type}-${rand()}`
+		makeId: (type) => `${type}-${rand()}`,
+		wallpapers: listWallpapers,
+		layouts: {
+			list: () => listLayouts(true),
+			async load(name) {
+				const raw = await readLayout(name);
+				const monitor = raw ? unpackLayout(raw) : null;
+				if (!monitor) throw new Error(`Studio could not read the saved layout "${name}".`);
+				return monitor;
+			},
+			async save(name, monitor, replace) {
+				const json = JSON.stringify(packLayout(monitor, name), null, '\t');
+				if (!(await saveLayoutAs(name, json, replace)))
+					throw new Error(`Studio could not save a layout as "${name}". Try another name.`);
+			}
+		}
 	};
 }
 

@@ -1,6 +1,6 @@
 import { normalizeGridTrackCount, validGridTrackCount } from '../../core/gridDimensions';
 import { desktopMonitor, editedLibrary, editingDefinitionId } from '../../core/editorMode';
-import { definitionReaches } from '../../core/groupReferences';
+import { definitionReaches, definitionsIn } from '../../core/groupReferences';
 // The editor model's pure op helpers — ported VERBATIM from Canvas.svelte (via useEditorModel).
 // Each takes the current EditorState and returns a Patch (the new monitor/library/selection);
 // none of them touch React, history, or disk — the reducer's commit chokepoint does that. Grouped
@@ -48,9 +48,10 @@ import { insertInto, unpaired, wrapBeside } from '../../core/pairs';
 import { nodeName } from '../../core/nodeName';
 import { intrinsicSize } from '../../core/solve';
 import { freshIds, getTemplate, instantiateTemplate } from '../../core/templates';
-import { firstFreeSpot } from '../../core/placement';
+import { firstFreeSpot, usualSpacing, type Size } from '../../core/placement';
 import {
 	alignRects,
+	boundsOf,
 	distributeRects,
 	type AlignEdge,
 	type DistributeAxis,
@@ -154,31 +155,74 @@ export function placeAt(root: Container, drop: Drop, made: LayoutNode): Containe
 		: insertInto(without, drop.parentId, node, drop.index);
 }
 
-const COPY_STEP = 16;
+/** The first free place for a new box, spaced like the widgets already there; or the one closest to `near`. */
+function freeSpot(s: EditorState, size: Size, geometry?: EditorGeometry, near?: Rect) {
+	const taken = occupiedRects(s, geometry?.solved ?? new Map());
+	const bounds = geometry?.bounds ?? { x: 0, y: 0, w: 1920, h: 1080 };
+	return firstFreeSpot(taken, size, bounds, { ...usualSpacing(taken, bounds), grid: 1, near });
+}
 
-// A copy keeps every setting and the link to its saved widget. Only the ids are new.
-export function duplicate(s: EditorState, ids: string[]): Patch {
-	let { root, floating } = s.monitor;
+/** What Copy keeps: free widgets with where they were, and parts of the layout. */
+export type Copied = { free: { node: Leaf; rect: Rect }[]; flow: LayoutNode[] };
+
+export function copyNodes(s: EditorState, ids: string[]): Copied | null {
+	const { root, floating } = s.monitor;
+	const free = floatingBoxes(s, ids).map(({ id, rect }) => ({
+		node: clone(floating.find((l) => l.id === id)!),
+		rect
+	}));
+	const picked = ids.flatMap((id) => (id === root.id ? [] : (findNode(root, id) ?? [])));
+	// What is inside something that is copied too comes along with it.
+	const flow = picked.filter(
+		(node) => !picked.some((o) => o !== node && isContainer(o) && findNode(o, node.id))
+	);
+	return free.length || flow.length ? { free, flow: clone(flow) } : null;
+}
+
+/** Put copies on this monitor. Free widgets stay together, in the free place closest to where they came
+ * from. Parts of the layout go after the selected part, or each after the one it is a copy of. */
+export function pasteNodes(
+	s: EditorState,
+	copied: Copied,
+	geometry?: EditorGeometry,
+	each = false
+): Patch {
+	const editing = editingDefinitionId(s.mode);
+	const allowed = (node: LayoutNode) =>
+		!editing ||
+		!definitionsIn(node).some(
+			(def) => def === editing || definitionReaches(s.library, def, editing)
+		);
+	const free = copied.free.filter(({ node }) => allowed(node));
+	const box = boundsOf(free.map(({ rect }) => rect));
+	const at = box && freeSpot(s, box, geometry, box);
 	const made: string[] = [];
-	for (const id of ids) {
-		const free = floating.find((l) => l.id === id);
-		if (free) {
-			const copy = freshIds(free) as Leaf;
-			const from = isGroup(free.unit)
-				? { x: cfgNum(free.unit.config, 'x'), y: cfgNum(free.unit.config, 'y') }
-				: free.unit.rect;
-			floating = [...floating, floatingLeafFrom(copy, from.x + COPY_STEP, from.y + COPY_STEP)];
+	const floating = [...s.monitor.floating];
+	if (at)
+		for (const { node, rect } of free) {
+			const copy = floatingLeafFrom(
+				freshIds(node) as Leaf,
+				Math.round(rect.x - box.x + at.x),
+				Math.round(rect.y - box.y + at.y)
+			);
+			floating.push(copy);
 			made.push(copy.id);
-			continue;
 		}
-		const node = findNode(root, id);
-		const parent = findParent(root, id);
-		if (!node || !parent) continue;
+	let { root } = s.monitor;
+	const selected = each ? null : findNode(root, s.selectedId ?? '');
+	let after = selected && selected.id !== root.id ? selected.id : null;
+	for (const node of copied.flow.filter(allowed)) {
 		const copy = freshIds(node);
-		root = insertChild(root, parent.id, copy, parent.children.indexOf(node) + 1);
-		const { pair } = parent;
-		if (pair && id in pair)
-			root = updateContainer(root, parent.id, { pair: { ...pair, [copy.id]: pair[id] } });
+		const next = after ?? node.id;
+		const parent = findParent(root, next);
+		if (parent) {
+			const index = parent.children.findIndex((child) => child.id === next) + 1;
+			root = insertChild(root, parent.id, copy, index);
+			const { pair } = parent;
+			if (pair && next in pair)
+				root = updateContainer(root, parent.id, { pair: { ...pair, [copy.id]: pair[next] } });
+		} else root = insertChild(root, root.id, copy);
+		if (!each) after = copy.id;
 		made.push(copy.id);
 	}
 	if (!made.length) return {};
@@ -186,8 +230,14 @@ export function duplicate(s: EditorState, ids: string[]): Patch {
 		monitor: { ...s.monitor, root, floating },
 		selectedId: made[0],
 		selectedIds: made,
-		justAdded: { id: made[0], pan: false }
+		justAdded: { id: made[0], pan: !!at }
 	};
+}
+
+/** A copy keeps every setting and the link to its saved widget. Only the ids are new. */
+export function duplicate(s: EditorState, ids: string[], geometry?: EditorGeometry): Patch {
+	const copied = copyNodes(s, ids);
+	return copied ? pasteNodes(s, copied, geometry, true) : {};
 }
 
 /** Move a node to another place in the tree. A share that a pair gave it stays behind. */
@@ -254,11 +304,7 @@ export function addWidget(s: EditorState, type: string, geometry?: EditorGeometr
 			justAdded: { id, pan: true }
 		};
 	}
-	const at = firstFreeSpot(
-		occupiedRects(s, geometry?.solved ?? new Map()),
-		inst.rect,
-		geometry?.bounds ?? { x: 0, y: 0, w: 1920, h: 1080 }
-	);
+	const at = freeSpot(s, inst.rect, geometry);
 	const w = leaf({ ...inst, rect: { ...inst.rect, x: at.x, y: at.y } });
 	return {
 		monitor: { ...s.monitor, floating: [...s.monitor.floating, w] },
@@ -886,32 +932,37 @@ function templateLeaf(templateId: string, options?: Record<string, string>): Lea
 	);
 }
 
-// A clicked saved widget or template joins the selected container, else the monitor's flow ROOT — it
-// joins the rows/columns layout instead of the floating layer (right-click → Float to escape the flow).
-// Only a REAL current container becomes the sticky add target: the root fallback must not stick, or the
-// next catalog click would dock into the root column instead of floating.
-function insertIntoCurrent(s: EditorState, made: Leaf | null): Patch {
+// A clicked saved widget or template goes where a clicked widget does: into the container chosen for it,
+// else on the first free place.
+function insertIntoCurrent(s: EditorState, made: Leaf | null, geometry?: EditorGeometry): Patch {
 	if (!made) return {};
-	const cur = currentContainer(s)?.id ?? null;
+	const target = currentContainer(s);
+	const added = { selectedId: made.id, justAdded: { id: made.id, pan: true } };
+	if (target)
+		return {
+			monitor: { ...s.monitor, root: insertChild(s.monitor.root, target.id, made) },
+			addTarget: target.id,
+			...added
+		};
+	const at = freeSpot(s, (made.unit as Group).size, geometry);
 	return {
 		monitor: {
 			...s.monitor,
-			root: insertChild(s.monitor.root, cur ?? s.monitor.root.id, made)
+			floating: [...s.monitor.floating, floatingLeafFrom(made, at.x, at.y)]
 		},
-		selectedId: made.id,
-		...(cur ? { addTarget: cur } : {}),
-		justAdded: { id: made.id, pan: true }
+		...added
 	};
 }
 
-export const insertWidget = (s: EditorState, defId: string): Patch =>
-	insertIntoCurrent(s, definitionLeaf(s, defId));
+export const insertWidget = (s: EditorState, defId: string, geometry?: EditorGeometry): Patch =>
+	insertIntoCurrent(s, definitionLeaf(s, defId), geometry);
 
 export const insertTemplate = (
 	s: EditorState,
 	templateId: string,
-	options?: Record<string, string>
-): Patch => insertIntoCurrent(s, templateLeaf(templateId, options));
+	options?: Record<string, string>,
+	geometry?: EditorGeometry
+): Patch => insertIntoCurrent(s, templateLeaf(templateId, options), geometry);
 
 // Whether deleting def `defId` would break a placement: an instance on this monitor (the REAL one,
 // retained while designing, plus the scoped editing tree), on `otherMonitors` (the saved records of

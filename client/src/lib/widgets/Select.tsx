@@ -9,6 +9,7 @@ import { selectMenuPlacement } from './selectMenuPlacement';
 // The menu is portaled to <body> and fixed-positioned under the trigger so a scrollable panel (the
 // docked Inspector) can't clip it. Presentational: props in, value out — no store/Tauri access.
 import {
+	Fragment,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -21,7 +22,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useCombobox, useSelect } from 'downshift';
-import { displayValue, filterOptions, optionFor, type SelectOption } from './selectOptions';
+import {
+	displayValue,
+	filterOptions,
+	optionFor,
+	typedValue,
+	type SelectOption
+} from './selectOptions';
 import './Select.css';
 
 export type { SelectOption };
@@ -70,6 +77,22 @@ function withDefaultLabel(
 	if (value !== '' || !defaultValue) return options;
 	return options.map((o) =>
 		o.value === defaultValue ? { ...o, label: `${o.label} (default)` } : o
+	);
+}
+
+function OptionNote({ option: { hint, now } }: { option: SelectOption }) {
+	const note = now ? now() : hint;
+	return note ? <span className="np-select-opt-hint">{note}</span> : null;
+}
+
+/** The heading over the first of the options that share a group. */
+function GroupName({ options, index }: { options: SelectOption[]; index: number }) {
+	const { group } = options[index];
+	if (!group || group === options[index - 1]?.group) return null;
+	return (
+		<li className="np-select-group" role="presentation">
+			{group}
+		</li>
 	);
 }
 
@@ -169,16 +192,19 @@ function SelectListbox({
 				>
 					{isOpen &&
 						options.map((o, i) => (
-							<li
-								key={o.value}
-								className="np-select-option"
-								data-highlighted={highlightedIndex === i || undefined}
-								data-selected={o.value === value || undefined}
-								{...getItemProps({ item: o, index: i, disabled: o.disabled })}
-							>
-								<span className="np-select-opt-label">{o.label}</span>
-								{o.hint ? <span className="np-select-opt-hint">{o.hint}</span> : null}
-							</li>
+							<Fragment key={o.value}>
+								<GroupName options={options} index={i} />
+								<li
+									className="np-select-option"
+									title={o.hint}
+									data-highlighted={highlightedIndex === i || undefined}
+									data-selected={o.value === value || undefined}
+									{...getItemProps({ item: o, index: i, disabled: o.disabled })}
+								>
+									<span className="np-select-opt-label">{o.label}</span>
+									<OptionNote option={o} />
+								</li>
+							</Fragment>
 						))}
 				</ul>,
 				document.body
@@ -205,7 +231,11 @@ function SelectCombobox({
 	const wrapRef = useRef<HTMLDivElement | null>(null);
 	const selectedItem = optionFor(options, value);
 	const deferCommit = !!allowCustom && commitOn === 'blur';
-	const [inputValue, setInputValue] = useState(() => displayValue(options, value, !!allowCustom));
+	/** Every key press is the value, so the text can't be swapped for a name. */
+	const raw = !!allowCustom && !deferCommit;
+	const [inputValue, setInputValue] = useState(() =>
+		displayValue(options, value, !!allowCustom, raw)
+	);
 	// Deferred commit only: true once the USER has typed (Downshift InputChange) and until that text is
 	// committed, replaced by a pick, or cancelled with Escape. Downshift also rewrites inputValue on its
 	// own (Escape on a closed menu empties it, blur-with-highlight fills it in) — none of that is typing,
@@ -219,21 +249,17 @@ function SelectCombobox({
 		if (value !== lastValue.current) {
 			lastValue.current = value;
 			typedDirty.current = false;
-			setInputValue(displayValue(options, value, !!allowCustom));
+			setInputValue(displayValue(options, value, !!allowCustom, raw));
 		}
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- only an external value change resets text
-	}, [value, allowCustom]);
+	}, [value, allowCustom, raw]);
 
 	// Filter once the user is typing; show the FULL list when the text still matches the selection (so
 	// opening doesn't collapse to a single row). For free-text, an exact-id match also shows the full list.
-	const exact = !!optionFor(options, inputValue);
-	const query = allowCustom
-		? exact
-			? ''
-			: inputValue
-		: inputValue === displayValue(options, value, false)
-			? ''
-			: inputValue;
+	const exact =
+		inputValue === displayValue(options, value, !!allowCustom, raw) ||
+		(raw && !!optionFor(options, inputValue));
+	const query = exact ? '' : inputValue;
 	const items = useMemo(() => filterOptions(options, query), [options, query]);
 
 	const {
@@ -252,7 +278,7 @@ function SelectCombobox({
 		// to null (no exact match) and Downshift would reset the input to itemToString(null)='' — clearing
 		// each character. Leave selection uncontrolled there; the menu highlight is computed manually below.
 		selectedItem: allowCustom ? undefined : selectedItem,
-		itemToString: (o) => (o ? (allowCustom ? o.value : o.label) : ''),
+		itemToString: (o) => (o ? (raw ? o.value : o.label) : ''),
 		onInputValueChange: ({ inputValue: iv, type }) => {
 			/* v8 ignore next -- Downshift supplies a string for input-change notifications. */
 			const next = iv ?? '';
@@ -269,14 +295,14 @@ function SelectCombobox({
 			if (!sel) return;
 			typedDirty.current = false;
 			onChange(sel.value);
-			setInputValue(allowCustom ? sel.value : sel.label);
+			setInputValue(raw ? sel.value : sel.label);
 		},
 		// Deferred commit: Escape CANCELS the edit — the text snaps back to the current value. Left to
 		// Downshift, a second Escape (menu already closed) empties the input, and the blur that follows
 		// would have committed '' (a widget losing its sensor binding by pressing Escape twice).
 		stateReducer: (_state, { type, changes }) =>
 			deferCommit && type === useCombobox.stateChangeTypes.InputKeyDownEscape
-				? { ...changes, inputValue: displayValue(options, value, true) }
+				? { ...changes, inputValue: displayValue(options, value, !!allowCustom, raw) }
 				: changes
 	});
 	const rect = useAnchoredRect(wrapRef, isOpen);
@@ -290,8 +316,9 @@ function SelectCombobox({
 		if (isOpen && highlightedIndex >= 0) return;
 		if (!typedDirty.current) return;
 		typedDirty.current = false;
-		const next = inputValue.trim();
+		const next = typedValue(options, inputValue);
 		if (next !== value) onChange(next);
+		setInputValue(displayValue(options, next, !!allowCustom, raw));
 	};
 
 	// Enter takes the first match. It is not highlighted while typing, as leaving the field would then
@@ -322,7 +349,7 @@ function SelectCombobox({
 				<input
 					className="np-select-input"
 					placeholder={placeholder}
-					title={title}
+					title={title ?? (allowCustom && value ? value : undefined)}
 					// onBlur goes THROUGH the prop getter so Downshift chains it before its own blur handling
 					// (close the menu / pick the highlighted row). Set after the spread it would replace that
 					// handler outright — even as `undefined` — leaving the menu open on focus-out.
@@ -372,16 +399,19 @@ function SelectCombobox({
 				>
 					{isOpen &&
 						items.map((o, i) => (
-							<li
-								key={o.value}
-								className="np-select-option"
-								data-highlighted={highlightedIndex === i || undefined}
-								data-selected={o.value === value || undefined}
-								{...getItemProps({ item: o, index: i, disabled: o.disabled })}
-							>
-								<span className="np-select-opt-label">{o.label}</span>
-								{o.hint ? <span className="np-select-opt-hint">{o.hint}</span> : null}
-							</li>
+							<Fragment key={o.value}>
+								<GroupName options={items} index={i} />
+								<li
+									className="np-select-option"
+									title={o.hint}
+									data-highlighted={highlightedIndex === i || undefined}
+									data-selected={o.value === value || undefined}
+									{...getItemProps({ item: o, index: i, disabled: o.disabled })}
+								>
+									<span className="np-select-opt-label">{o.label}</span>
+									<OptionNote option={o} />
+								</li>
+							</Fragment>
 						))}
 					{isOpen && items.length === 0 ? (
 						<li className="np-select-empty" aria-disabled="true">

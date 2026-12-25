@@ -45,6 +45,8 @@ export type Plugin = {
 	// Optional settings panel (a props-less React component); the studio renders it when this
 	// plugin is selected in the Plugins section. A plugin with no settings shows a summary instead.
 	settings?: ComponentType;
+	/** What to set up there before its widgets show anything, as a button: "Set location". */
+	setup?: string;
 	// Controls this plugin contributes (e.g. overlay shortcuts). They appear in the hint bar / Settings
 	// → Controls when in scope; the handler is supplied by the host's handler map (same boundary as a
 	// widget's onControl bubble-up). Namespace ids as `plugin:<id>.<name>` to avoid collisions.
@@ -104,6 +106,10 @@ export function statusDotFrom(raw: string | null | undefined): {
 			return { state: 'off', label: 'Not connected' };
 	}
 }
+
+/** The plugin a widget type comes from, if any. */
+export const pluginOf = (type: string): Plugin | undefined =>
+	listPlugins().find((plugin) => plugin.widgets?.some(({ meta }) => meta.type === type));
 
 /** Every registered plugin, in registration order (for the studio's Plugins list). */
 export function listPlugins(): Plugin[] {

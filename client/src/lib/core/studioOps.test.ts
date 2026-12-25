@@ -1,8 +1,16 @@
-import type { Leaf, Library, MonitorLayout } from './layoutTree';
+import type {
+	Container,
+	Group,
+	Leaf,
+	Library,
+	MonitorLayout,
+	Rect,
+	WidgetInstance
+} from './layoutTree';
 import { describe, expect, it } from 'vitest';
 import { applyStudioOps, decodeStudioOps, sensorsIn } from './studioOps';
 import { listTemplateGroups } from './templates';
-import { emptyMonitorLayout as emptyMonitor, leaf, group, container } from './layoutTree';
+import { emptyMonitorLayout as emptyMonitor, leaf, group, container, isGroup } from './layoutTree';
 import { createWidget } from './widget';
 
 describe('studio assistant actions', () => {
@@ -777,5 +785,219 @@ describe('limits on agent edits', () => {
 		const edited = apply({ op: 'setConfig', id: 'copy/t', config: { text: 'hi' } });
 		expect(edited).toMatchObject({ size: { w: 300, h: 200 } });
 		expect(edited).not.toHaveProperty('def');
+	});
+});
+
+describe('with the stage measured', () => {
+	const area = { x: 0, y: 0, w: 1000, h: 800 };
+	const run = (
+		monitor: MonitorLayout,
+		ops: unknown[],
+		{
+			boxes = {},
+			library,
+			docksOnly = false
+		}: { boxes?: Record<string, Rect>; library?: Library; docksOnly?: boolean } = {}
+	) =>
+		applyStudioOps(monitor, decodeStudioOps(ops), ids(), library, undefined, undefined, docksOnly, {
+			area,
+			boxes: new Map(Object.entries(boxes))
+		});
+	const free = (id: string, box: Rect) => leaf({ ...createWidget('gauge', id), rect: box });
+	const rectOf = (node: Leaf) => {
+		const { x, y, w, h } = isGroup(node.unit) ? (node.unit.config as Rect) : node.unit.rect;
+		return [x, y, w, h];
+	};
+	const gauge = { type: 'gauge', w: 100, h: 100 };
+
+	it('puts what has no place on a free one, spaced like the rest', () => {
+		const monitor = { ...emptyMonitor(), floating: [free('a', { x: 40, y: 40, w: 100, h: 100 })] };
+		monitor.root.children = [leaf(createWidget('clock', 'flow'))];
+		const { errors, monitor: after } = run(
+			monitor,
+			[
+				{ op: 'insert', node: gauge },
+				{ op: 'insert', node: gauge, at: 'bottom right' },
+				{ op: 'insert', node: { ...gauge, ref: 'mid' }, at: 'center' },
+				{ op: 'insert', node: gauge, at: { side: 'below', of: '$mid' } },
+				{
+					op: 'insert',
+					node: { kind: 'col', children: [gauge] },
+					at: 'top right',
+					size: { w: 200, h: 90 }
+				}
+			],
+			{ boxes: { flow: { x: 174, y: 40, w: 100, h: 100 }, a: { x: 40, y: 40, w: 110, h: 100 } } }
+		);
+		expect(errors).toEqual([]);
+		expect(after.floating.map(rectOf)).toEqual([
+			[40, 40, 100, 100],
+			[298, 40, 100, 100],
+			[860, 660, 100, 100],
+			[450, 350, 100, 100],
+			[450, 474, 100, 100],
+			[760, 40, 200, 90]
+		]);
+	});
+
+	it('still docks into a container, and takes one kind of place at a time', () => {
+		const into = run(emptyMonitor(), [{ op: 'insert', parent: 'root', node: gauge }]);
+		expect(into.monitor.root.children).toHaveLength(1);
+		const wrong = run(emptyMonitor(), [
+			{ op: 'insert', parent: 'root', at: 'top', node: gauge },
+			{ op: 'insert', at: { side: 'left', of: 'nope' }, node: gauge },
+			{ op: 'insert', at: 'top', node: { type: 'nope' } }
+		]);
+		expect(wrong.errors).toMatchObject([
+			expect.stringContaining('use one of "rect", "at" and "parent"'),
+			expect.stringContaining('nothing on screen called "nope"'),
+			expect.stringContaining('no widget type "nope"')
+		]);
+	});
+
+	it('places a node in words, beside one in the layout too', () => {
+		const monitor = { ...emptyMonitor(), floating: [free('a', { x: 40, y: 40, w: 100, h: 100 })] };
+		monitor.root.children = [leaf(createWidget('clock', 'flow'))];
+		const boxes = { flow: { x: 300, y: 300, w: 100, h: 50 } };
+		const { errors, monitor: after } = run(
+			monitor,
+			[{ op: 'place', id: 'a', at: { side: 'right', of: 'flow' } }],
+			{ boxes }
+		);
+		expect(errors).toEqual([]);
+		expect(rectOf(after.floating[0])).toEqual([424, 300, 100, 100]);
+		expect(run(monitor, [{ op: 'place', id: 'a' }], { boxes }).errors[0]).toContain(
+			'"rect" or "at"'
+		);
+		const blind = applyStudioOps(monitor, [{ op: 'place', id: 'a', at: 'top' }], ids());
+		expect(blind.errors[0]).toContain('nothing is measured');
+	});
+
+	it('duplicates a free widget beside it, and one in the layout after it', () => {
+		const monitor = { ...emptyMonitor(), floating: [free('a', { x: 40, y: 40, w: 100, h: 100 })] };
+		monitor.root.children = [
+			leaf(createWidget('clock', 'one')),
+			leaf(createWidget('clock', 'two')),
+			leaf(group('g', { w: 9, h: 9 }, container('in', 'row', [leaf(createWidget('text', 't'))])))
+		];
+		const boxes = { one: { x: 500, y: 500, w: 100, h: 50 } };
+		const done = run(
+			monitor,
+			[
+				{ op: 'duplicate', id: 'a', ref: 'copy' },
+				{ op: 'setSensor', id: '$copy', sensor: 'mem.used' },
+				{ op: 'duplicate', id: 'one' },
+				{ op: 'duplicate', id: 'one', at: 'bottom left' },
+				{ op: 'duplicate', id: 'g/t' }
+			],
+			{ boxes }
+		);
+		expect(done.errors).toEqual([]);
+		expect(done.addedIds).toHaveLength(4);
+		expect(done.monitor.floating.map(rectOf)).toEqual([
+			[40, 40, 100, 100],
+			[40, 164, 100, 100],
+			[40, 710, 100, 50]
+		]);
+		expect(done.monitor.floating[1].unit).toMatchObject({ sensor: 'mem.used' });
+		expect(done.monitor.root.children[1].id).toBe(done.addedIds[1]);
+		const inside = (done.monitor.root.children[3] as Leaf & { unit: Group }).unit
+			.child as Container;
+		expect(inside.children).toHaveLength(2);
+		const wrong = run(monitor, [
+			{ op: 'duplicate', id: 'nope' },
+			{ op: 'duplicate', id: 'g/t', at: 'top' },
+			{ op: 'duplicate', id: 'a', ref: 'r' },
+			{ op: 'duplicate', id: 'a', ref: 'r' }
+		]).errors;
+		expect(wrong[0]).toContain('to copy');
+		expect(wrong[1]).toContain('leave out "at"');
+		expect(wrong[2]).toContain('used twice');
+	});
+
+	it('keeps something of the layout as a saved widget, usable in the same batch', () => {
+		const monitor = { ...emptyMonitor(), floating: [free('a', { x: 40, y: 40, w: 100, h: 100 })] };
+		const titled = { ...group('g', { w: 80, h: 40 }, leaf(createWidget('text', 't'))), css: 'x{}' };
+		monitor.root.children = [
+			container('row', 'row', [leaf(createWidget('clock', 'c'))]),
+			leaf(titled),
+			leaf(group('plain', { w: 8, h: 4 }, leaf(createWidget('text', 't'))))
+		];
+		const done = run(monitor, [
+			{ op: 'saveWidget', id: 'a', name: ' Dial ' },
+			{ op: 'saveWidget', id: 'row', name: 'Row' },
+			{ op: 'saveWidget', id: 'g', name: 'Title' },
+			{ op: 'saveWidget', id: 'plain', name: 'Plain' },
+			{ op: 'insert', node: { widget: 'Dial' }, at: { side: 'below', of: 'grp-2' } },
+			{ op: 'insert', node: { ...gauge, ref: 'made' } },
+			{ op: 'saveWidget', id: '$made', name: 'Made' },
+			{ op: 'setTokens', id: '$made', tokens: { '--np-accent': '#fff' } }
+		]);
+		expect(done.errors).toEqual([]);
+		expect(done.library!.defs.map((d) => [d.name, d.css])).toEqual([
+			['Dial', undefined],
+			['Row', undefined],
+			['Title', 'x{}'],
+			['Plain', undefined],
+			['Made', undefined]
+		]);
+		const dial = done.monitor.floating[0].unit as Group;
+		expect(dial).toMatchObject({ def: done.library!.defs[0].id, config: { x: 40, y: 40 } });
+		expect((done.monitor.root.children[1] as Leaf).unit).not.toHaveProperty('css', 'x{}');
+		const wrong = run(
+			done.monitor,
+			[
+				{ op: 'saveWidget', id: 'root', name: 'New' },
+				{ op: 'saveWidget', id: done.monitor.floating[0].id, name: 'dial' },
+				{ op: 'saveWidget', id: done.monitor.floating[0].id, name: 'New' }
+			],
+			{ library: done.library }
+		).errors;
+		expect(wrong[0]).toContain('cannot be saved');
+		expect(wrong[1]).toContain('already has "dial"');
+		expect(wrong[2]).toContain('already a copy');
+		expect(
+			run(monitor, [{ op: 'saveWidget', id: 'a', name: 'New' }], { docksOnly: true }).errors[0]
+		).toContain('studio_open {}');
+	});
+
+	it('changes the background with colors and files only', () => {
+		const set = (background: unknown) => [{ op: 'setBackground', background }];
+		const done = run(emptyMonitor(), set({ kind: 'image', src: 'a.jpg', dim: 0.3 }));
+		expect(done.monitor.background).toEqual({ kind: 'image', src: 'a.jpg', dim: 0.3 });
+		expect(run(done.monitor, set(null)).monitor.background).toBeUndefined();
+		expect(run(emptyMonitor(), set({ kind: 'color', src: '#123' })).errors).toEqual([]);
+		for (const bad of [
+			{ kind: 'web', src: 'https://example.test' },
+			{ kind: 'image', src: 'https://example.test/a.png' },
+			{ kind: 'color', src: 'url(x)' },
+			{ kind: 'color', src: '#123', other: 1 },
+			{ kind: 'nope' }
+		])
+			expect(() => decodeStudioOps(set(bad))).toThrow('must be null');
+		expect(run(emptyMonitor(), set(null), { docksOnly: true }).errors[0]).toContain('monitor');
+	});
+
+	it('shows readings in a fitting way when none is given, and names them after their sensor', () => {
+		const done = run(emptyMonitor(), [
+			{
+				op: 'insert',
+				node: {
+					type: 'readings',
+					config: { rows: [{ sensor: 'cpu.total' }, { sensor: 'net.down' }, { formula: '1+1' }] }
+				}
+			},
+			{ op: 'insert', node: { type: 'gauge', sensor: 'mem.used' } },
+			{ op: 'insert', node: { type: 'readings', config: { rows: 'x' } } },
+			{ op: 'insert', node: { type: 'readings', config: { rows: [3] } } }
+		]);
+		expect(done.errors).toHaveLength(2);
+		const [rows, dial] = done.monitor.floating.map(({ unit }) => (unit as WidgetInstance).config!);
+		expect((rows.rows as { show: string }[]).map((r) => r.show)).toEqual([
+			'bar',
+			'graph',
+			'number'
+		]);
+		expect(dial.label).toBe('Memory');
 	});
 });

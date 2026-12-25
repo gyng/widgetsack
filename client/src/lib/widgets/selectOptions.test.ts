@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { displayValue, filterOptions, optionFor, type SelectOption } from './selectOptions';
+import {
+	displayValue,
+	filterOptions,
+	optionFor,
+	typedValue,
+	type SelectOption
+} from './selectOptions';
 
 const OPTS: SelectOption[] = [
 	{ value: 'cpu.total', label: 'CPU total', hint: 'cpu.total' },
@@ -39,4 +45,21 @@ describe('displayValue', () => {
 		expect(displayValue(OPTS, 'cpu.total', false)).toBe('CPU total');
 		expect(displayValue(OPTS, 'nope', false)).toBe('');
 	});
+
+	it('shows names, and what is not listed as it is, where text counts once it is finished', () => {
+		expect(displayValue(OPTS, 'cpu.total', true, false)).toBe('CPU total');
+		expect(displayValue(OPTS, 'my.sensor', true, false)).toBe('my.sensor');
+	});
+});
+
+it('reads typed text as an id, a name, or itself', () => {
+	expect(typedValue(OPTS, ' cpu.total ')).toBe('cpu.total');
+	expect(typedValue(OPTS, 'CPU total')).toBe('cpu.total');
+	expect(typedValue(OPTS, 'my.sensor')).toBe('my.sensor');
+});
+
+it('finds an option by its other words, from their start', () => {
+	const options = [{ value: 'mem', label: 'Memory', words: 'ram usage' }];
+	expect(filterOptions(options, 'RA')).toHaveLength(1);
+	expect(filterOptions(options, 'sage')).toHaveLength(0);
 });
