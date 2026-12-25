@@ -142,7 +142,7 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	await gotoStudio(page);
 	const pane = await openCatalog(page);
 	const previews = pane.getByRole('button', { name: 'Previews', exact: true });
-	const clock = pane.getByRole('button', { name: /^Clock —/ });
+	const clock = pane.getByRole('button', { name: /^Clock —/ }).last();
 	for (const name of ['Time and tasks section', 'AI section', '3 more like AI Usage'])
 		await pane.getByRole('button', { name, exact: true }).click();
 	const grid = pane
@@ -234,7 +234,7 @@ test('Templates and My widgets share the widgets’ card spacing in list and pre
 	for (const pressed of ['false', 'true']) {
 		if (pressed === 'true') await previews.click();
 		await expect(previews).toHaveAttribute('aria-pressed', pressed);
-		const reference = await metrics(pane.getByRole('button', { name: /^Clock —/ }));
+		const reference = await metrics(pane.getByRole('button', { name: /^Clock —/ }).last());
 		// A template with a setup form, and a plugin's widget.
 		for (const name of ['Set up Network speed', /^AI Chat —/])
 			expect(await metrics(pane.getByRole('button', { name }).first())).toEqual(reference);

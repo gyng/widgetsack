@@ -75,6 +75,17 @@ export async function openPart(scope: Locator, title: string | RegExp): Promise<
 	if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
 }
 
+/** Split the monitor from the menu of its empty part. */
+export async function splitCanvas(
+	page: Page,
+	into: 'rows' | 'columns' | '2×2 grid'
+): Promise<void> {
+	await rightClickEmptyCanvas(page);
+	const items = page.locator('.ctx button');
+	await items.filter({ hasText: 'Rows and columns…' }).click();
+	await items.filter({ hasText: `Into ${into}` }).click();
+}
+
 /** Open a group of the widget catalog; they start closed. */
 export async function openGroup(catalog: Locator, name: string): Promise<void> {
 	const heading = catalog.getByRole('button', { name: `${name} section`, exact: true });

@@ -13,6 +13,7 @@ import { startCatalogDrag } from './canvas/catalogDrag';
 import { getMeta } from '../core/widget';
 import type { WidgetDef } from '../core/layoutTree';
 import {
+	CORE_FOR_PEOPLE,
 	catalogGroups,
 	catalogRows,
 	LEGACY_GROUP,
@@ -411,6 +412,14 @@ export default function WidgetCatalog({
 					.map((w) => typeEntry(w))
 			];
 
+	// Before someone has favourites, what most desktops start with.
+	const suggested =
+		build || searching || starred.length
+			? []
+			: CORE_FOR_PEOPLE.flatMap((type) =>
+					groups.flatMap((g) => g.types.filter((w) => w.type === type))
+				).map((w) => typeEntry(w));
+
 	return (
 		<>
 			{palettePreview}
@@ -462,6 +471,11 @@ export default function WidgetCatalog({
 				{starred.length > 0 && (
 					<PaletteSection id="favourites" label="Favourites" tiles={tiles}>
 						{starred}
+					</PaletteSection>
+				)}
+				{suggested.length > 0 && (
+					<PaletteSection id="suggested" label="Suggested" tiles={tiles}>
+						{suggested}
 					</PaletteSection>
 				)}
 				{(shownDefs.length > 0 || (build && !searching)) && (

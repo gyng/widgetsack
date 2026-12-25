@@ -212,3 +212,21 @@ it('says when MCP is on but could not start', async () => {
 	render(<McpSettingsPanel />);
 	expect(await screen.findByText(/MCP couldn’t start/)).toBeVisible();
 });
+
+it('copies an example to ask for, and says when it cannot', async () => {
+	const { unmount } = render(<McpSettingsPanel />);
+	const example = screen.getByRole('button', { name: /^Put CPU, memory/ });
+	vi.mocked(copyToClipboard).mockResolvedValueOnce(true);
+	fireEvent.click(example);
+	await waitFor(() => expect(example).toHaveTextContent(/Copied$/));
+	expect(copyToClipboard).toHaveBeenLastCalledWith(expect.stringMatching(/^Put CPU, memory/));
+	vi.mocked(copyToClipboard).mockResolvedValueOnce(false);
+	fireEvent.click(example);
+	await screen.findByText('Could not copy the example.');
+	expect(example).not.toHaveTextContent('Copied');
+	let finish!: (ok: boolean) => void;
+	vi.mocked(copyToClipboard).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+	fireEvent.click(example);
+	unmount();
+	await act(async () => finish(true));
+});

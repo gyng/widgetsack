@@ -106,7 +106,8 @@ function Outline({
 }: Props) {
 	const op = (o: LayoutOp) => onOp?.(o);
 	// In a grid there is no main column, unless something is still in it.
-	const hasFlow = mode !== 'grid' || root.children.length > 0;
+	// Rows and columns only show once they are in use, or are how the layout works.
+	const hasFlow = mode === 'flow' || root.children.length > 0;
 	const hoverProps = (id: string) =>
 		onHover ? { onMouseEnter: () => onHover(id), onMouseLeave: () => onHover(null) } : undefined;
 	const ctxProps = (id: string) =>

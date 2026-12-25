@@ -5,10 +5,19 @@ import { useStore } from '../../stores/createStore';
 import { loadMcp, mcpProblem, mcpStore, setMcp } from '../mcpState';
 import { copyToClipboard } from '../overlay';
 import Dialog from '../studio/Dialog';
-import { Action, Actions, Field, Note, Switch, TextArea } from '../studio/kit';
+import { Action, Actions, Field, Item, Label, Note, Switch, TextArea } from '../studio/kit';
 import { SubSection } from './settingsRows';
 
+/** Each asks for a result and leaves the how to the agent. */
+const EXAMPLES = [
+	'Look at my desktop and suggest three improvements. Wait for my choice.',
+	'Put CPU, memory and GPU in the top right, with a small clock above them.',
+	'Make a small panel for my disks that I can use again.',
+	'Match the colors to my wallpaper, and check that everything stays readable.'
+];
+
 export default function McpSettingsPanel() {
+	const [example, setExample] = useState('');
 	const status = useStore(mcpStore);
 	const problem = useStore(mcpProblem);
 	const [busy, setBusy] = useState(false);
@@ -61,13 +70,21 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 		if (ok) setMessage(done);
 		else setError(failed);
 	};
+	const copyExample = async (text: string) => {
+		const ok = await copyToClipboard(text);
+		if (!alive.current) return;
+		setExample(ok ? text : '');
+		setError(ok ? '' : 'Could not copy the example.');
+	};
 	return (
 		<>
 			<div className="st-intro">
 				<Note>
-					Let Codex, Claude or another agent build widgets and edit your layout from its chat.
+					Describe a widget or a layout to Codex, Claude or another agent, and watch it being built
+					on your desktop.
 				</Note>
 			</div>
+			<Label>1. Turn it on</Label>
 			<Field label="Enable MCP">
 				<Switch
 					aria-label="Enable MCP"
@@ -81,10 +98,10 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 			{status?.enabled && !status.running && !busy && (
 				<Note tone="error">MCP couldn’t start. Turn it off and on to try again.</Note>
 			)}
+			<Label>2. Connect your agent</Label>
 			<div className="st-intro">
 				<Note>
-					To connect your agent, paste this prompt into its chat. It sets itself up. Keep Widgetsack
-					running.
+					Paste this prompt into its chat, once. The agent sets itself up. Keep Widgetsack running.
 				</Note>
 				<Actions>
 					<Action
@@ -104,6 +121,29 @@ Ask me to enable MCP in Widgetsack under MCP in the left column of Studio if it 
 				</Actions>
 				<div role="status">{copied && <Note tone="ok">{message}</Note>}</div>
 			</div>
+			<Label>3. Ask for something</Label>
+			<div className="st-intro">
+				<Note>
+					Say what you want to see and where, not which steps to take. Start with one block, then
+					ask for changes to it. Select an example to copy it.
+				</Note>
+			</div>
+			{EXAMPLES.map((text) => (
+				<Item
+					key={text}
+					name={text}
+					meta={example === text ? 'Copied' : undefined}
+					onClick={() => void copyExample(text)}
+				/>
+			))}
+			<Label>4. Check it, then keep it</Label>
+			<div className="st-intro">
+				<Note>
+					Changes show at once. Undo in Studio takes back one step of the agent. Nothing is kept
+					until you select Save, or tell the agent to save.
+				</Note>
+			</div>
+			<Label>What agents may do</Label>
 			<Field
 				label="Yolo mode"
 				help="Allow potentially risky commands without asking you. New plugin packages still wait in the Inbox for your review."

@@ -596,7 +596,9 @@ describe('Outline keyboard tree', () => {
 		fireEvent.keyDown(rootRow, { key: 'ArrowRight' });
 		expect(document.activeElement).toBe(items(c)[1]);
 		// A floating row has no parent: ArrowLeft is a no-op there, and Alt+Arrow (tree-only) too.
-		const { container: c2 } = render(<Outline root={emptyRoot()} floating={floating} />);
+		const { container: c2 } = render(
+			<Outline root={emptyRoot()} mode="flow" floating={floating} />
+		);
 		const fl = items(c2)[0];
 		fl.focus();
 		fireEvent.keyDown(fl, { key: 'ArrowLeft' });
@@ -722,21 +724,25 @@ describe('Outline keyboard tree', () => {
 it('moves on to the next row when the focused one is removed', () => {
 	const removed = vi.fn();
 	const root = tree();
-	const view = render(<Outline root={root} onOp={removed} />);
+	const view = render(<Outline root={root} mode="flow" onOp={removed} />);
 	const rows = () => view.getAllByRole('treeitem');
 	fireEvent.keyDown(rows()[1], { key: 'Backspace' });
 	expect(removed).toHaveBeenLastCalledWith({ op: 'remove', id: 'r1' });
-	view.rerender(<Outline root={{ ...root, children: root.children.slice(1) }} onOp={removed} />);
+	view.rerender(
+		<Outline root={{ ...root, children: root.children.slice(1) }} mode="flow" onOp={removed} />
+	);
 	expect(rows()[1]).toHaveFocus();
 	fireEvent.keyDown(rows()[1], { key: 'Delete' });
-	view.rerender(<Outline root={{ ...root, children: [] }} onOp={removed} />);
+	view.rerender(<Outline root={{ ...root, children: [] }} mode="flow" onOp={removed} />);
 	expect(rows()[0]).toHaveFocus();
 });
 
-it('shows the main column in grid mode only while something is in it', () => {
+it.each(['free', 'grid'] as const)('has no main column in %s mode until it is used', (mode) => {
 	const root = tree();
-	const view = render(<Outline root={root} mode="grid" />);
+	const view = render(<Outline root={root} mode={mode} />);
 	expect(screen.getByText('Main column')).toBeVisible();
-	view.rerender(<Outline root={{ ...root, children: [] }} mode="grid" />);
+	expect(screen.getByText('Rows and columns')).toBeVisible();
+	view.rerender(<Outline root={{ ...root, children: [] }} mode={mode} />);
 	expect(screen.queryByText('Main column')).toBeNull();
+	expect(screen.queryByText('Rows and columns')).toBeNull();
 });

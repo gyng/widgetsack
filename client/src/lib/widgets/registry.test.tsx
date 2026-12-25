@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { asMeter, getMeta, paletteItems, registry, registerWidget } from './registry';
+import { CORE_FOR_AGENTS, CORE_FOR_PEOPLE } from '../core/catalogGroups';
 import type { WidgetMeta } from '../core/widget';
+import { registerBuiltinPlugins } from './plugins';
 import type { MeterProps } from './meterProps';
 
 // A trivial presentational meter for registration tests. Narrower-than-MeterProps props prove
@@ -80,4 +82,12 @@ describe('registry', () => {
 		expect(item.label).toBe('test-nolabel-widget');
 		expect(item.category).toBeUndefined();
 	});
+});
+
+it('has every widget of the core sets, none of them replaced by another', () => {
+	registerBuiltinPlugins();
+	for (const type of [...CORE_FOR_PEOPLE, ...Object.keys(CORE_FOR_AGENTS)]) {
+		expect(registry[type], type).toBeDefined();
+		expect(getMeta(type)?.replacedBy, type).toBeUndefined();
+	}
 });

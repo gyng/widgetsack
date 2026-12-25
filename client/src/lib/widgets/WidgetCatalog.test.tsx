@@ -56,12 +56,14 @@ describe('built-in widgets', () => {
 		click('Clear add target');
 		expect(onClearAddTarget).toHaveBeenCalledOnce();
 	});
-	it('starts with every group closed, except saved widgets', () => {
+	it('starts with every group closed, except saved widgets and what most people start with', () => {
 		localStorage.clear();
 		show({ defs: [def('d1', 'My Widget')] });
 		expect(screen.getByRole('button', { name: 'My Widget' })).toBeVisible();
 		const groups = screen.getAllByRole('button', { name: / section$/ });
-		expect(groups.filter((g) => g.getAttribute('aria-expanded') === 'true')).toHaveLength(1);
+		expect(groups.filter((g) => g.getAttribute('aria-expanded') === 'true')).toHaveLength(2);
+		const suggested = within(screen.getByRole('region', { name: 'Suggested' }));
+		expect(suggested.getByRole('button', { name: /^Clock —/ })).toBeVisible();
 		expect(screen.queryByRole('button', { name: /^Gauge —/ })).toBeNull();
 		click('Basics section');
 		expect(screen.getByRole('button', { name: /^Gauge —/ })).toBeVisible();
@@ -130,7 +132,8 @@ describe('favourites', () => {
 		expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
 		const star = () => screen.getAllByRole('button', { name: /Clock (to|from) favourites/ })[0];
 		expect(star().querySelector('svg')).toHaveAttribute('data-icon', 'star');
-		click('Add Clock to favourites');
+		fireEvent.click(star());
+		expect(screen.queryByRole('region', { name: 'Suggested' })).toBeNull();
 		expect(star().querySelector('svg')).toHaveAttribute('data-icon', 'star-on');
 		click('Legacy section');
 		click('More actions for My Widget');
@@ -153,7 +156,7 @@ describe('favourites', () => {
 	});
 	it('lists each match once while searching', () => {
 		show();
-		click('Add Clock to favourites');
+		fireEvent.click(screen.getAllByRole('button', { name: 'Add Clock to favourites' })[0]);
 		search('clock');
 		expect(screen.getAllByRole('button', { name: /^Clock —/ })).toHaveLength(1);
 	});
@@ -346,7 +349,7 @@ describe('hover sample', () => {
 			const row = screen.getByRole('button', { name: /^Gauge —/ });
 			fireEvent.mouseEnter(row);
 			expect(screen.queryByRole('tooltip')).toBeNull();
-			fireEvent.mouseEnter(screen.getByRole('button', { name: /^Clock —/ })); // replaces the first
+			fireEvent.mouseEnter(screen.getAllByRole('button', { name: /^Clock —/ })[0]); // replaces the first
 			act(() => vi.advanceTimersByTime(300));
 			const tip = screen.getByRole('tooltip');
 			expect(tip).toHaveTextContent('Sample widget');

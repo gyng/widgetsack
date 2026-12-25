@@ -45,6 +45,32 @@ const typeRank = (type: string): number => {
 	return index < 0 ? TYPES.length : index;
 };
 
+/** What most people start with: it says something at once, and at most asks where you are. */
+export const CORE_FOR_PEOPLE = [
+	'clock',
+	'readings',
+	'nowplaying',
+	'weather',
+	'calendar',
+	'checklist',
+	'timer',
+	'volume'
+];
+/** What an agent can build most requests from, and when to pick each. General parts, unlike the list for
+ *  people: any sensor fits the first four. */
+export const CORE_FOR_AGENTS: Record<string, string> = {
+	readings: 'several sensors in one block, as numbers, bars, graphs or core charts',
+	gauge: 'one value as a dial',
+	history: 'one or more sensors over time',
+	text: 'one value or a line of text, with a formula and format',
+	clock: 'time or date, in any format',
+	nowplaying: 'music, with its cover',
+	weather: 'weather now and the next days',
+	calendar: 'a month',
+	button: 'something to press',
+	customhtml: 'last resort: what no other widget can show'
+};
+
 export type PaletteEntry = { type: string; label: string; category?: string; styleOf?: string };
 export const paletteEntry = (m: WidgetMeta): PaletteEntry => ({
 	type: m.type,

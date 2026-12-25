@@ -45,6 +45,7 @@ function setup(more: Partial<StudioSnapshot> = {}) {
 	let n = 0;
 	const studio = {
 		read: vi.fn(() => snapshot),
+		selected: vi.fn<StudioActions['selected']>(() => []),
 		commit: vi.fn<StudioActions['commit']>((next) => {
 			snapshot = {
 				...snapshot,
@@ -150,6 +151,13 @@ it('reads the open layout, or one node of it whole', async () => {
 		revision: 'r2'
 	});
 	await expect(call('studio_read', { id: 'zz' })).rejects.toThrow('no node "zz"');
+});
+
+it('says what the user has selected, when there is something', async () => {
+	const { studio, call } = setup();
+	expect(await call('studio_read')).not.toHaveProperty('selected');
+	studio.selected.mockReturnValue(['c']);
+	expect(await call('studio_read')).toMatchObject({ selected: ['c'] });
 });
 
 it('applies a batch once and answers with what to do next', async () => {

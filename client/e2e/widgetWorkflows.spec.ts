@@ -37,8 +37,14 @@ test('starting points and favourites are shared by both catalogs', async ({ page
 	});
 	await test.step('favourites', async () => {
 		const catalog = await openCatalog(page);
-		await catalog.getByRole('button', { name: /^Clock —/ }).hover();
-		await catalog.getByRole('button', { name: 'Add Clock to favourites', exact: true }).click();
+		await catalog
+			.getByRole('button', { name: /^Clock —/ })
+			.first()
+			.hover();
+		await catalog
+			.getByRole('button', { name: 'Add Clock to favourites', exact: true })
+			.first()
+			.click();
 		await openSection(page, 'widget-designer');
 		const build = leftColumn(page).getByRole('region', { name: 'Favourites', exact: true });
 		await expect(build.getByRole('button', { name: /^Clock —/ })).toBeVisible();

@@ -9,7 +9,7 @@ import { MAX_READINGS, READING_DISPLAYS, READING_FORMATS } from './readings';
 import { displaySensorValue } from './sensorList';
 import type { SensorValue } from './telemetry';
 import { getTemplate, listTemplateGroups, type Template } from './templates';
-import { groupWidgets, listedTemplates } from './catalogGroups';
+import { CORE_FOR_AGENTS, groupWidgets, listedTemplates } from './catalogGroups';
 import { getMeta, metaCategory, type ConfigField, type WidgetMeta } from './widget';
 
 export type CatalogContext = {
@@ -126,12 +126,15 @@ function overview(context: CatalogContext) {
 	for (const { name, items } of groupWidgets(listed))
 		widgets[name] = Object.fromEntries(items.map(({ type, about }) => [type, about]));
 	return {
+		core: Object.fromEntries(
+			Object.entries(CORE_FOR_AGENTS).filter(([type]) => listed.some((w) => w.type === type))
+		),
 		widgets,
 		templates: Object.fromEntries(allTemplates().map((t) => [t.id, short(t.description)])),
 		myWidgets: context.library?.defs.map((d) => d.name) ?? [],
 		sensorGroups: [...new Set(context.sensorIds.map((id) => id.split('.')[0]))],
 		topics: TOPICS,
-		next: 'Pass "types" for the config of the widgets you picked, "templates" for template options, or "query" to search everything.'
+		next: 'Build from "core" unless another widget or a template fits better. Pass "types" for the config of the widgets you picked, "templates" for template options, or "query" to search everything.'
 	};
 }
 

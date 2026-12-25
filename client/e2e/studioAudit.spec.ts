@@ -2,12 +2,11 @@ import { test, expect } from '@playwright/test';
 import {
 	addWidget,
 	gotoStudio,
-	leftColumn,
 	openCatalog,
 	openGroup,
-	openPart,
 	openSection,
-	watchConsole
+	watchConsole,
+	splitCanvas
 } from './helpers';
 
 test('the outline indents nested rows, and a widget sample keeps its text off its edges', async ({
@@ -15,8 +14,8 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
-	await openPart(leftColumn(page), 'Rows and columns');
-	await page.getByRole('button', { name: 'Add row', exact: true }).click();
+	await splitCanvas(page, 'rows');
+	await page.getByRole('treeitem', { level: 2 }).last().click();
 	await addWidget(page, 'Clock');
 	const tree = page.getByRole('tree', { name: 'Layout outline' });
 	const nameX = async (level: number) => {
@@ -30,7 +29,10 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 	await openGroup(catalog, 'System');
 	expect(await entries.count()).toBeGreaterThan(5);
 	// The small sample beside the name is part of the row: it is what the pointer meets first here.
-	const sample = catalog.locator('.st-thumb').first();
+	const sample = catalog
+		.getByRole('region', { name: 'System', exact: true })
+		.locator('.st-thumb')
+		.first();
 	await expect(sample).toHaveText(/CPU/);
 	await expect(sample).toHaveCSS('opacity', '0.35');
 	const box = (await sample.boundingBox())!;
@@ -45,7 +47,10 @@ test('the outline indents nested rows, and a widget sample keeps its text off it
 	await page.screenshot({ path: 'test-results/studio-outline-tooltip.png' });
 	// A widget that fills its height has one in its sample.
 	await openGroup(catalog, 'Time and tasks');
-	await catalog.getByRole('button', { name: /^Calendar —/ }).hover();
+	await catalog
+		.getByRole('button', { name: /^Calendar —/ })
+		.last()
+		.hover();
 	await expect(tooltip.locator('.calendar')).toBeVisible();
 	expect((await tooltip.locator('.cal-grid').boundingBox())!.height).toBeGreaterThan(40);
 	await openSection(page, 'sensors');

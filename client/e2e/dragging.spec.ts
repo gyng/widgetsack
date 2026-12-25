@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addWidget, gotoStudio, leftColumn, openCatalog, openGroup } from './helpers';
+import { addWidget, gotoStudio, openCatalog, openGroup, splitCanvas } from './helpers';
 
 const middle = async (locator: Locator) => {
 	const box = (await locator.boundingBox())!;
@@ -29,8 +29,7 @@ test('dragging says where it lands: Escape puts it back, a grid cell takes it', 
 			.toBe(Math.round(before.x));
 	});
 	await test.step('catalog to cell', async () => {
-		await leftColumn(page).getByRole('button', { name: 'Rows and columns' }).click();
-		await leftColumn(page).getByRole('button', { name: 'Add grid', exact: true }).click();
+		await splitCanvas(page, '2×2 grid');
 		const catalog = await openCatalog(page);
 		const to = await middle(page.locator('.canvas .cbound').last());
 		const gauge = page.locator('.world .widget[data-type="gauge"]');

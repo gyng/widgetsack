@@ -154,6 +154,7 @@ function actions(live: RefObject<Options>): StudioActions {
 		},
 		verify: (expected, signal) =>
 			verifyStudioSnapshot(expected, { ready: waitForStudioRender, read, measure: verify }, signal),
+		selected: () => live.current.stateRef.current.selectedIds,
 		ready: waitForStudioRender,
 		catalog: () => {
 			const { widgetTypes, library, hub, themes } = live.current;

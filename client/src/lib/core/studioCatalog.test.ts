@@ -96,6 +96,13 @@ it('teaches the rows of a Readings widget with an example that is valid', () => 
 	expect(readingProblems(rows.example)).toEqual([]);
 });
 
+it('starts with the few widgets that most requests need, of those this computer has', async () => {
+	registerMeta({ type: 'gauge' });
+	const overview = await studioCatalog({}, context({ types: ['cat-dial', 'gauge'] }));
+	expect(overview).toMatchObject({ core: { gauge: 'one value as a dial' } });
+	expect(Object.keys((overview as { core: object }).core)).toEqual(['gauge']);
+});
+
 it('files widgets that something replaces under Legacy, and says what to use', async () => {
 	registerMeta({ type: 'cat-old', category: 'Meters', replacedBy: 'cat-dial' });
 	const { widgets } = (await studioCatalog({}, context({ types: ['cat-dial', 'cat-old'] }))) as {

@@ -2,7 +2,7 @@
 	"tools": [
 		{
 			"name": "studio_read",
-			"description": "What is open in Studio: the target, monitors, canvas area, layout with node ids, saved widgets and the revision to edit against. The mode says how widgets are arranged: free, grid or flow. In grid mode, also the grid and the cells each free widget takes. Values left at their default are omitted. With \"id\", returns that node whole, including its full CSS.",
+			"description": "What is open in Studio: the target, monitors, canvas area, layout with node ids, saved widgets, what the user has selected and the revision to edit against. The mode says how widgets are arranged: free, grid or flow. In grid mode, also the grid and the cells each free widget takes. Values left at their default are omitted. With \"id\", returns that node whole, including its full CSS.",
 			"inputSchema": {
 				"type": "object",
 				"properties": {

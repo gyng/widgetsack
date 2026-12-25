@@ -4,13 +4,13 @@ import {
 	chooseAction,
 	gotoStudio,
 	gotoStudioWithButton,
-	leftColumn,
 	openPart,
 	openSection,
 	properties,
 	rightClickEmptyCanvas,
 	settingsPage,
-	studioPage
+	studioPage,
+	splitCanvas
 } from './helpers';
 
 // Editing by pointer and keyboard. What the editor does is unit-tested; these prove that it is reached
@@ -87,9 +87,7 @@ test('the menu of the empty stage adds, splits and, for developers, inspects', a
 	await items.first().click();
 	await expect(page.getByLabel('Filter the add palette')).toBeFocused();
 
-	await rightClickEmptyCanvas(page);
-	await items.filter({ hasText: 'Rows and columns…' }).click();
-	await items.filter({ hasText: 'Into 2×2 grid' }).click();
+	await splitCanvas(page, '2×2 grid');
 	const grid = page.locator('[data-kind="grid"]');
 	await expect(grid).toHaveCount(1);
 	await expect(grid.locator('> [data-kind]')).toHaveCount(4);
@@ -97,6 +95,7 @@ test('the menu of the empty stage adds, splits and, for developers, inspects', a
 
 	await openSection(page, 'settings');
 	await settingsPage(page, 'Help');
+	await openPart(studioPage(page), 'For developers');
 	await studioPage(page)
 		.getByLabel(/Developer mode/)
 		.check();
@@ -142,9 +141,10 @@ test('keys act on the selection, and only while it is in view', async ({ page })
 
 	// Undoing a duplicate leaves nothing selected that is gone.
 	await page.keyboard.press('Control+d');
-	await expect(page.locator('.widget')).toHaveCount(4);
+	const placed = page.locator('.world .widget');
+	await expect(placed).toHaveCount(4);
 	await page.keyboard.press('Control+z');
-	await expect(page.locator('.widget')).toHaveCount(2);
+	await expect(placed).toHaveCount(2);
 	await expect(page.getByText('0 selected')).toHaveCount(0);
 
 	// Backspace on a row removes it and moves to the next.
@@ -253,8 +253,7 @@ test('a small window aims the catalog at a row, and still announces the save sta
 }) => {
 	await page.setViewportSize({ width: 1000, height: 700 });
 	await gotoStudio(page);
-	await openPart(leftColumn(page), 'Rows and columns');
-	await page.getByRole('button', { name: 'Add row', exact: true }).click();
+	await splitCanvas(page, 'rows');
 	await properties(page).getByRole('button', { name: 'Add inside', exact: true }).click();
 	await expect(properties(page).getByLabel('Filter the add palette')).toBeFocused();
 	await expect(properties(page)).toContainText(/Adding (in)?to/i);

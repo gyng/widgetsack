@@ -22,6 +22,16 @@ To set up the connection yourself:
 4. Add the configuration to your agent's MCP server settings.
 5. Reconnect the agent.
 
+## Work with your agent
+
+1. **Ask for one thing.** Say what it should show, where, and how it should look.
+2. **Watch it appear.** Changes show on the desktop at once. The agent checks its own work with screenshots.
+3. **Say what to change.** Select a widget in Studio first and you can call it "this one".
+4. **Keep it or go back.** Press **Save**, or **Undo** to reverse one batch at a time.
+
+For a whole new desktop, start from a built-in set and ask for changes to it. For something you will use again, ask the
+agent to keep it in **My widgets**.
+
 ## What to ask for
 
 Describe the result, not the steps. For example:
@@ -44,7 +54,7 @@ changing the menu bar are not part of Undo.
 
 | Tool | Use |
 | --- | --- |
-| `studio_read` | The open layout as a short outline, or one node in full. |
+| `studio_read` | The open layout as a short outline with what you have selected, or one node in full. |
 | `studio_catalog` | Search widgets, templates, sensors and themes; read the config of a widget type, or the theming, text format and GPU effect references. |
 | `studio_apply` | Add, place, duplicate, configure, style or remove, save something to My widgets, or change the background. Up to 64 edits, applied together or not at all. |
 | `studio_screenshot` | A picture of the canvas or of one widget. |

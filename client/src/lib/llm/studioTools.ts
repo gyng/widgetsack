@@ -38,6 +38,8 @@ import type { StudioSnapshot } from './verifyStudioSnapshot';
 
 export type StudioActions = {
 	read(): StudioSnapshot;
+	/** Ids of what the user has selected. */
+	selected(): string[];
 	/** Put an edited layout in the editor as one undo step. False when the editor has moved on. */
 	commit(next: StudioOpsResult, expected: StudioSnapshot): boolean;
 	/** Wait until the last change is on screen, then measure it. */
@@ -142,7 +144,13 @@ export function createStudioTools(
 
 	const read = (args: { id?: unknown }, revision: string) => {
 		const snapshot = studio.read();
-		if (args.id === undefined) return describe(snapshot, remember(revision, snapshot));
+		if (args.id === undefined) {
+			const selected = studio.selected();
+			return {
+				...describe(snapshot, remember(revision, snapshot)),
+				...(selected.length ? { selected } : {})
+			};
+		}
 		const { monitor, library } = snapshot;
 		const id = String(args.id);
 		for (const top of [monitor.root, ...monitor.floating]) {
