@@ -115,7 +115,7 @@ async function main() {
 	await studioPage.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
 	for (let step = 0; step < 6; step++) await studioPage.mouse.wheel(0, 100);
 	await studioPage.mouse.move(stage.x + stage.width / 2, 40); // off the canvas: no hover hints
-	await studioPage.locator('.st-right .st-head').waitFor();
+	await studioPage.locator('.st-right .st-head:visible').waitFor();
 	await studioPage.evaluate(() => document.fonts.ready);
 	await studioPage.screenshot({ path: path.join(outDir, 'build.png') });
 	console.log('  build.png');

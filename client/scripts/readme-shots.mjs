@@ -82,7 +82,7 @@ const shots = [
 		act: async (page) => {
 			const readings = page.locator('.world .widget[data-type="readings"]').first();
 			await readings.click();
-			await page.locator('.st-right .st-head').waitFor();
+			await page.locator('.st-right .st-head:visible').waitFor();
 			await page.mouse.move(720, 890); // off the canvas: no hover hints
 		}
 	}
