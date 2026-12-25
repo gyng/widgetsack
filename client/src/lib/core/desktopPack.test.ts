@@ -1,35 +1,22 @@
 import { expect, it } from 'vitest';
-import { builtinLayout } from './builtinLayouts';
-import { DESKTOP_NAME, DESKTOP_SACK, desktopTemplates } from './desktopPack';
-import { isGroup, type Container } from './layoutTree';
-import { MAC_UNSUPPORTED_WIDGETS } from './platform';
+import { desktopTemplates, desktopWidgets } from './desktopPack';
+import type { Container } from './layoutTree';
 import { readingProblems } from './readings';
-import { unpackSack } from './sack';
-import { unpackLayout } from './savedLayout';
 
-const widgets = (mac: boolean) =>
-	unpackLayout(builtinLayout(DESKTOP_NAME, mac)!)!.floating.map(({ unit }) =>
-		isGroup(unit) ? unit.name : unit.type
-	);
-
-it('has a widget for each group of the original desktop', () => {
-	expect(widgets(false)).toEqual([
+it('has a widget for each group of the original desktop, minus what a Mac cannot do', () => {
+	const names = (mac: boolean) => desktopWidgets(mac).map(({ name }) => name);
+	expect(names(false)).toEqual([
 		'Large date',
-		'readings',
+		'System readings',
 		'Network speed',
-		'aiusage',
-		'monitorswitch'
+		'AI quotas',
+		'Monitor inputs'
 	]);
+	expect(names(true)).toEqual(names(false).slice(0, 4));
 });
 
-it('leaves out what a Mac cannot do', () => {
-	expect(widgets(true)).toEqual(widgets(false).filter((w) => !MAC_UNSUPPORTED_WIDGETS.has(w!)));
-	expect(widgets(true)).toHaveLength(4);
-});
-
-it('ships as a sack that imports, with rows that are valid and colors left to the theme', () => {
-	expect(unpackSack(JSON.stringify(DESKTOP_SACK))).toEqual(DESKTOP_SACK);
-	const text = JSON.stringify(DESKTOP_SACK);
+it('has rows that are valid, and colors left to the theme', () => {
+	const text = JSON.stringify(desktopWidgets(false));
 	expect(text).not.toMatch(/"color":|background|border/);
 	const rows = JSON.parse(text.match(/"rows":(\[.*?\])/)![1]);
 	expect(readingProblems(rows)).toEqual([]);
@@ -37,7 +24,7 @@ it('ships as a sack that imports, with rows that are valid and colors left to th
 
 it('offers the whole set and each group to add, minus what a Mac cannot do', () => {
 	const [all, ...groups] = desktopTemplates(false);
-	expect(groups.map(({ id }) => id)).toEqual(DESKTOP_SACK.library!.defs.map(({ id }) => id));
+	expect(groups.map(({ id }) => id)).toEqual(desktopWidgets(false).map(({ id }) => id));
 	expect(groups.every(({ description }) => description)).toBe(true);
 	const tree = all.tree() as Container;
 	expect(tree.children.map(({ basis }) => basis)).toEqual(groups.map(({ size }) => size.h));

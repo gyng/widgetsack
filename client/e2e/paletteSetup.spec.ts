@@ -33,9 +33,7 @@ test('setup links open their integration, and a preset fills the monitor', async
 		await expect(
 			page.getByRole('button', { name: 'Delete saved layout Local desktop (legacy)' })
 		).toHaveCount(0);
-		await page
-			.getByRole('button', { name: 'Local desktop (legacy) Built in', exact: true })
-			.click();
+		await page.getByRole('button', { name: 'Local desktop (legacy)', exact: true }).click();
 		await openSection(page, 'layouts');
 		await page.getByRole('button', { name: /^Zoom to (widgets|selection)/ }).click();
 		await expect(

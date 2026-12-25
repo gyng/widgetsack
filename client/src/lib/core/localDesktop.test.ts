@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { isContainer, isGroup, type LayoutNode } from './layoutTree';
-import { LOCAL_DESKTOP_DEF, localDesktopMonitor, localDesktopPreset } from './localDesktop';
-import { unpackLayout } from './savedLayout';
+import { LOCAL_DESKTOP_DEF, localDesktopMonitor } from './localDesktop';
+import { packLayout, unpackLayout } from './savedLayout';
 
 it('ships the local arrangement with dynamic CPU charts, automatic monitor inputs, and no library dependency', () => {
 	const first = localDesktopMonitor();
@@ -25,7 +25,7 @@ it('ships the local arrangement with dynamic CPU charts, automatic monitor input
 	expect(types).toEqual(
 		expect.arrayContaining(['cpu', 'clock', 'nowplaying', 'sparkline', 'monitorswitch'])
 	);
-	expect(unpackLayout(JSON.stringify(localDesktopPreset()))).not.toBeNull();
+	expect(unpackLayout(JSON.stringify(packLayout(first)))).not.toBeNull();
 	first.root.children.splice(0);
 	expect(other.root.children.length).toBeGreaterThan(0);
 	expect(LOCAL_DESKTOP_DEF.size.w).toBeGreaterThan(0);

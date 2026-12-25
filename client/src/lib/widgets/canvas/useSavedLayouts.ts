@@ -5,8 +5,10 @@
 // a confirm(). Reads the live monitor via the editor's monitorRef so a save mid-render captures the
 // committed tree, not a stale closure.
 import { keys } from '../../keyNames';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeFileStem } from '../../core/fileNames';
+import type { Rect } from '../../core/layout';
+import { layoutPicture } from '../../core/layoutPicture';
 import type { Library, MonitorLayout } from '../../core/layoutTree';
 import { packLayout, unpackLayout } from '../../core/savedLayout';
 import { standalone } from '../../core/standaloneLayout';
@@ -28,7 +30,9 @@ export type PresetStatus = { kind: 'ok' | 'error'; message: string } | null;
 export type SavedLayouts = {
 	/** The saved presets (names), loaded when the Presets section is open. */
 	layoutNames: string[];
-	/** The last save/load/delete outcome ("Saved layout X · N presets", or why it failed). */
+	/** Where the widgets of each are, by name, once its file has been read. */
+	pictures: Record<string, Rect[]>;
+	/** The last save/load/delete outcome ("Saved X", or why it failed). */
 	status: PresetStatus;
 	/** Save this monitor's arrangement under `name` (from the panel's inline field). */
 	saveCurrentLayout: (name: string) => Promise<void>;
@@ -49,6 +53,30 @@ export function useSavedLayouts({
 }: Deps): SavedLayouts {
 	const [layoutNames, setLayoutNames] = useState<string[]>([]);
 	const [status, setStatus] = useState<PresetStatus>(null);
+	const [files, setFiles] = useState<Record<string, MonitorLayout | null>>({});
+	useEffect(() => {
+		let alive = true;
+		const read = async (name: string) => {
+			const raw = await readLayout(name);
+			return [name, raw ? unpackLayout(raw) : null];
+		};
+		void Promise.all(layoutNames.map(read)).then((entries) => {
+			if (alive) setFiles(Object.fromEntries(entries));
+		});
+		return () => {
+			alive = false;
+		};
+	}, [layoutNames]);
+	const pictures = useMemo(
+		() =>
+			Object.fromEntries(
+				Object.entries(files).map(([name, saved]) => [
+					name,
+					saved ? layoutPicture(saved, library) : []
+				])
+			),
+		[files, library]
+	);
 	const loadRevision = useRef(0);
 	useEffect(
 		() => () => {
@@ -97,7 +125,7 @@ export function useSavedLayouts({
 			}
 			setStatus({
 				kind: 'ok',
-				message: `Saved layout ${name} · ${names.length} layout${names.length === 1 ? '' : 's'}`
+				message: `Saved ${name}`
 			});
 		},
 		[editingDefId, monitorRef]
@@ -172,12 +200,13 @@ export function useSavedLayouts({
 		setLayoutNames(names);
 		setStatus({
 			kind: 'ok',
-			message: `Deleted layout ${name} · ${names.length} layout${names.length === 1 ? '' : 's'}`
+			message: `Deleted ${name}`
 		});
 	}, []);
 
 	return {
 		layoutNames,
+		pictures,
 		status,
 		saveCurrentLayout,
 		exportCurrentLayout,

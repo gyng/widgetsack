@@ -1,14 +1,17 @@
-// Saved layouts (one group of the Saved and shared page): save this monitor's arrangement under a name,
-// load one back, delete one. Purely a view: the file I/O and the outcome line live in
+// Layouts, on the Saved and shared page: keep this monitor's under a name or in a file, and put a saved
+// or built-in one in its place. Purely a view: the file I/O and the outcome line live in
 // canvas/useSavedLayouts and arrive as props.
 import { useState } from 'react';
+import type { Rect } from '../core/layout';
 import type { PresetStatus } from './canvas/useSavedLayouts';
-import { isBuiltinLayout, plainName } from '../core/builtinLayouts';
-import { Action, Input, Item, Label, Note } from '../studio/kit';
+import { aboutBuiltin, isBuiltinLayout, plainName } from '../core/builtinLayouts';
+import { Action, Input, Item, Label, LayoutPicture, Note } from '../studio/kit';
 import './SavedLayoutsPanel.css';
 
 export type SavedLayoutsProps = {
 	layoutNames: string[];
+	/** Where the widgets of each are; one that isn't read yet has none. */
+	pictures: Record<string, Rect[]>;
 	status: PresetStatus;
 	onSave: (name: string) => void;
 	onExport: (name: string) => void;
@@ -18,6 +21,7 @@ export type SavedLayoutsProps = {
 
 export default function SavedLayoutsPanel({
 	layoutNames,
+	pictures,
 	status,
 	onSave,
 	onExport,
@@ -25,10 +29,30 @@ export default function SavedLayoutsPanel({
 	onDelete
 }: SavedLayoutsProps) {
 	const [name, setName] = useState('');
+	const row = (n: string) => (
+		<Item
+			key={n}
+			name={plainName(n)}
+			help={aboutBuiltin(n)}
+			picture={<LayoutPicture rects={pictures[n] ?? []} />}
+			onClick={() => onLoad(n)}
+			actions={
+				!isBuiltinLayout(n) && (
+					<Action aria-label={`Delete saved layout ${n}`} onClick={() => onDelete(n)}>
+						Delete
+					</Action>
+				)
+			}
+		/>
+	);
+	const own = layoutNames.filter((n) => !isBuiltinLayout(n));
 	return (
 		<section className="st-saved">
-			<Label>Layouts</Label>
-			<Note>Save this monitor’s layout. Select a saved one to use it here; Undo goes back.</Note>
+			<Label>This monitor</Label>
+			<Note>
+				Save its layout to use it again, or export it to a file in Downloads. A file includes
+				settings such as web addresses, so check it before you share it.
+			</Note>
 			<form
 				className="st-save"
 				onSubmit={(e) => {
@@ -45,12 +69,10 @@ export default function SavedLayoutsPanel({
 				<Action type="submit" disabled={!name.trim()}>
 					Save
 				</Action>
+				<Action aria-label="Export layout" onClick={() => onExport(name)}>
+					Export
+				</Action>
 			</form>
-			<Action onClick={() => onExport(name)}>Export layout</Action>
-			<Note>
-				Exporting puts a file in Downloads, with this monitor’s widgets and their settings, such as
-				web addresses. Check it before you share it.
-			</Note>
 			{status && (
 				<p
 					className="st-note"
@@ -60,23 +82,15 @@ export default function SavedLayoutsPanel({
 					{status.message}
 				</p>
 			)}
-			{layoutNames.map((n) => (
-				<Item
-					key={n}
-					name={plainName(n)}
-					meta={isBuiltinLayout(n) ? 'Built in' : undefined}
-					title="Replace this monitor’s layout with this one"
-					onClick={() => onLoad(n)}
-					actions={
-						!isBuiltinLayout(n) && (
-							<Action aria-label={`Delete saved layout ${n}`} onClick={() => onDelete(n)}>
-								Delete
-							</Action>
-						)
-					}
-				/>
-			))}
-			{layoutNames.length === 0 && <Note>No saved layouts yet.</Note>}
+			<Label>Your layouts</Label>
+			<Note>
+				{own.length
+					? 'Select one to use it on this monitor. Undo goes back.'
+					: 'None yet. Layouts you save are listed here.'}
+			</Note>
+			{own.map(row)}
+			<Label>Built in</Label>
+			<div className="st-saved-grid">{layoutNames.filter(isBuiltinLayout).map(row)}</div>
 		</section>
 	);
 }

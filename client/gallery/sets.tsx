@@ -6,32 +6,22 @@ import '../src/fonts.css';
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { createRoot } from 'react-dom/client';
 import App from '../src/App';
-import {
-	BUILTIN_LAYOUT_NAMES,
-	builtinLayout,
-	isBuiltinLayout
-} from '../src/lib/core/builtinLayouts';
-import { DASHBOARD_SACKS } from '../src/lib/core/dashboardSacks';
+import { BUILTIN_LAYOUT_NAMES, builtinLayout } from '../src/lib/core/builtinLayouts';
+import { fitted } from '../src/lib/core/layoutMode';
 import type { MonitorLayout } from '../src/lib/core/layoutTree';
 import { unpackLayout } from '../src/lib/core/savedLayout';
 import { installDevMock } from '../src/lib/devMock';
 import { registerSource } from '../src/lib/core/plugin';
 import fireflies from '../../docs/showcase/fireflies.css?raw';
-import { isScene, onWallpaper, PICTURE, sackMonitor, sceneLayout } from './scenes';
+import { isScene, onWallpaper, PICTURE, sceneLayout } from './scenes';
 import { advance, freezeClock, demoSessions, seedHub } from './seed';
-
-const names = [...new Set([...BUILTIN_LAYOUT_NAMES, ...Object.keys(DASHBOARD_SACKS)])];
 
 function layoutOf(name: string, theme: string, wallpaper: boolean): string {
 	if (isScene(name)) return sceneLayout(name, theme, query.has('effects'));
 	const look = wallpaper ? onWallpaper : (monitor: MonitorLayout) => monitor;
-	if (isBuiltinLayout(name)) {
-		const monitor = look(unpackLayout(builtinLayout(name)!)!);
-		return JSON.stringify({ version: 2, theme, monitors: { default: monitor } });
-	}
-	const { library, tokens } = DASHBOARD_SACKS[name];
-	const monitors = { default: look(sackMonitor(name)) };
-	return JSON.stringify({ version: 2, theme, monitors, library, tokens });
+	const area = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+	const monitor = look(fitted(unpackLayout(builtinLayout(name)!)!, { area }));
+	return JSON.stringify({ version: 2, theme, monitors: { default: monitor } });
 }
 
 const TASKS = JSON.stringify([
@@ -48,7 +38,7 @@ const query = new URLSearchParams(location.search);
 const wanted = query.get('set');
 const theme = query.get('theme') ?? 'hairline';
 if (wanted === null) {
-	Object.assign(window, { widgetSets: names });
+	Object.assign(window, { widgetSets: BUILTIN_LAYOUT_NAMES });
 	ready();
 } else {
 	installDevMock({

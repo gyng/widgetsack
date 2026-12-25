@@ -3,7 +3,7 @@
 	display: flex;
 	align-items: center;
 	gap: 16px;
-	max-width: 360px;
+	max-width: 440px;
 	margin: 8px 0;
 }
 .st-saved {
@@ -11,6 +11,13 @@
 }
 .st-saved-path {
 	overflow-wrap: anywhere;
+}
+/* Two beside each other where there is room. */
+.st-saved-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+	gap: 0 16px;
+	margin: 0 -8px;
 }
 /* Row text lines up with the label; the row fill overhangs it. */
 .st-saved > .st-item {

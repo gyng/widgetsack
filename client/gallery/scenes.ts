@@ -1,8 +1,7 @@
 // The desktops in the README's pictures. They use what the app ships with, so a reader gets the same.
-import { DASHBOARD_SACKS } from '../src/lib/core/dashboardSacks';
-import { desktopMonitorLayout } from '../src/lib/core/desktopPack';
-import { emptyRoot, group, leaf, type MonitorLayout } from '../src/lib/core/layoutTree';
-import { starterMonitor } from '../src/lib/core/starterPack';
+import { desktopWidgets } from '../src/lib/core/desktopPack';
+import { emptyRoot, leaf, type MonitorLayout } from '../src/lib/core/layoutTree';
+import { stack, starterWidgets } from '../src/lib/core/starterPack';
 import { createWidget } from '../src/lib/core/widget';
 import wallpaper from './wallpaper.svg?url&no-inline';
 
@@ -33,8 +32,8 @@ const RIGHT = 1440 - 48 - 240;
 const SCENES: Record<string, () => MonitorLayout> = {
 	/** The Desktop set with music and weather on the right. */
 	desktop: () => {
-		const music = starterMonitor().floating.find(({ unit }) => unit.type === 'nowplaying')!;
-		const { floating } = desktopMonitorLayout(true);
+		const music = starterWidgets().find(({ unit }) => unit.type === 'nowplaying')!;
+		const floating = stack(desktopWidgets(true));
 		const right = { ...music, unit: { ...music.unit, rect: { x: RIGHT, y: 48, w: 240, h: 296 } } };
 		return {
 			root: emptyRoot(),
@@ -59,7 +58,7 @@ const SCENES: Record<string, () => MonitorLayout> = {
 	},
 	/** Few and large, on the right: the name goes on the left of a link's picture. */
 	social: () => {
-		const music = starterMonitor().floating.find(({ unit }) => unit.type === 'nowplaying')!;
+		const music = starterWidgets().find(({ unit }) => unit.type === 'nowplaying')!;
 		const dials = [
 			['cpu.total', 'CPU'],
 			['gpu.util', 'GPU'],
@@ -77,7 +76,7 @@ const SCENES: Record<string, () => MonitorLayout> = {
 	small: () => ({
 		root: emptyRoot(),
 		floating: [
-			...starterMonitor().floating.slice(0, 2),
+			...starterWidgets().slice(0, 2),
 			placed('weather', 'scene-weather', 48, 290, 240, 100)
 		]
 	}),
@@ -85,7 +84,7 @@ const SCENES: Record<string, () => MonitorLayout> = {
 	themes: () => ({
 		root: emptyRoot(),
 		floating: [
-			...starterMonitor().floating.slice(0, 2),
+			...starterWidgets().slice(0, 2),
 			placed('gauge', 'scene-cpu', 48, 244, 108, 108, 'cpu.total', { label: 'CPU' }),
 			placed('gauge', 'scene-gpu', 180, 244, 108, 108, 'gpu.util', { label: 'GPU' })
 		]
@@ -110,10 +109,4 @@ export function sceneLayout(
 		Object.entries(others).map(([key, scene]) => [key, onWallpaper(SCENES[scene]())])
 	);
 	return JSON.stringify({ version: 2, theme, monitors: { default: monitor, ...more } });
-}
-
-export function sackMonitor(name: string): MonitorLayout {
-	const [def] = DASHBOARD_SACKS[name].library!.defs;
-	const unit = group(def.id, def.size, def.child, { def: def.id, config: { x: 48, y: 48 } });
-	return { root: emptyRoot(), floating: [leaf(unit)] };
 }

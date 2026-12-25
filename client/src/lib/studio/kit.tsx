@@ -10,6 +10,7 @@ import {
 	type ReactNode
 } from 'react';
 import { flushSync } from 'react-dom';
+import type { Rect } from '../core/layout';
 import { useMenuFocus } from '../widgets/canvas/useMenuFocus';
 import './studio.css';
 
@@ -188,6 +189,8 @@ export function Item({
 	indent,
 	actions,
 	thumb,
+	picture,
+	help,
 	...rest
 }: Omit<ComponentProps<'button'>, 'name'> & {
 	name: ReactNode;
@@ -198,12 +201,34 @@ export function Item({
 	actions?: ReactNode;
 	/** A small picture at the right edge. */
 	thumb?: ReactNode;
+	/** A small picture before the name. */
+	picture?: ReactNode;
+	/** What it is, in a line under the name. */
+	help?: string;
 }) {
+	const id = useId();
 	return (
-		<div className="st-item" data-on={on} data-quiet={quiet} data-indent={indent || undefined}>
-			<button type="button" className="st-item-main" {...rest}>
+		<div
+			className="st-item"
+			data-on={on}
+			data-quiet={quiet}
+			data-indent={indent || undefined}
+			data-picture={picture ? true : undefined}
+		>
+			<button
+				type="button"
+				className="st-item-main"
+				{...(help && { 'aria-labelledby': `${id}n`, 'aria-describedby': `${id}h` })}
+				{...rest}
+			>
+				{picture}
 				<span className="st-item-name" onMouseEnter={showIfCut}>
-					{name}
+					{help ? <span id={`${id}n`}>{name}</span> : name}
+					{help && (
+						<span id={`${id}h`} className="st-item-help">
+							{help}
+						</span>
+					)}
 				</span>
 				{meta !== undefined && (
 					<span className="st-item-meta" onMouseEnter={showIfCut}>
@@ -425,6 +450,17 @@ export function ScreenPicture({ children }: { children?: ReactNode }) {
 		</svg>
 	);
 }
+
+/** Where the widgets of a layout are (core/layoutPicture.ts). */
+export const LayoutPicture = ({ rects }: { rects: readonly Rect[] }) => (
+	<span className="st-layout-picture" aria-hidden="true">
+		<ScreenPicture>
+			{rects.map(({ x, y, w, h }, i) => (
+				<rect key={i} x={x} y={y} width={w} height={h} rx="1" />
+			))}
+		</ScreenPicture>
+	</span>
+);
 
 /** One of a few that each need a picture and a line of explanation. */
 export function Radios<T extends string>({

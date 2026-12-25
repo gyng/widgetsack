@@ -1,7 +1,7 @@
-// The widgets a new install starts with, also offered as a saved layout and as a sack.
+// The widgets a new install starts with, which other sets (welcome.ts) use too.
+import type { Rect } from './layout';
 import {
 	container,
-	emptyRoot,
 	group,
 	isGroup,
 	isLeaf,
@@ -9,16 +9,11 @@ import {
 	type LayoutNode,
 	type Container,
 	type Leaf,
-	type MonitorLayout,
 	type WidgetDef
 } from './layoutTree';
 import { readingsHeight, type ReadingRow } from './readings';
-import type { Sack } from './sack';
-import { packLayout } from './savedLayout';
 import { freshIds } from './templates';
 import { createWidget, NOWPLAYING_DEFAULT_CSS } from './widget';
-
-export const STARTER_NAME = 'Built-in: Starter';
 
 const WIDTH = 240;
 const MARGIN = 48; // from the screen's top left corner
@@ -88,20 +83,20 @@ export const MUSIC_CSS = `${NOWPLAYING_DEFAULT_CSS}
 .np-title { font-size: 16px; line-height: 1.3; margin-top: 8px; }
 .np-artist { font-size: 14px; line-height: 1.3; margin-bottom: 0; opacity: 0.7; }`;
 
-const defs: WidgetDef[] = [
-	{
+export const STARTER = {
+	time: {
 		id: 'starter-clock',
 		name: 'Time and date',
 		size: { w: WIDTH, h: 84 },
 		child: timeAndDate('starter')
 	},
-	{
+	network: {
 		id: 'starter-network',
 		name: 'Network speed',
 		size: { w: WIDTH, h: 48 },
 		child: column('network', 8, [rate('down', '↓', 'net.down'), rate('up', '↑', 'net.up')])
 	},
-	{
+	music: {
 		id: 'starter-music',
 		name: 'Now playing',
 		size: { w: WIDTH, h: MUSIC_H },
@@ -118,42 +113,36 @@ const defs: WidgetDef[] = [
 		])
 	},
 	// Last, so adding readings has room to grow downwards.
-	{
+	system: {
 		id: 'starter-system',
 		name: 'System',
 		size: { w: WIDTH, h: SYSTEM_H },
 		child: column('system', 0, [part('starter-system', 'readings', SYSTEM, { h: SYSTEM_H })])
 	}
-];
+} satisfies Record<string, WidgetDef>;
 
-export const STARTER_SACK: Sack = {
-	kind: 'widgetsack/sack',
-	version: 1,
-	name: 'Starter',
-	library: { version: 1, defs }
-};
-
-/** Widgets in a column at the top left, each one its own. Fresh ids per call. */
-export function stackWidgets(defs: WidgetDef[]): Leaf[] {
-	let y = MARGIN;
-	return defs.map((def) => {
-		const child = freshIds(def.child) as Container;
-		const [only] = child.children;
-		const { w, h } = def.size;
-		const at = { x: MARGIN, y };
-		y += h + GAP;
-		// A lone widget goes in as itself, so it can be selected and resized directly.
-		if (child.children.length === 1 && isLeaf(only) && !isGroup(only.unit))
-			return leaf({ ...only.unit, rect: { ...at, w, h } });
-		const id = `${def.id}-${crypto.randomUUID().slice(0, 8)}`;
-		return leaf(group(id, def.size, child, { name: def.name, config: at }));
-	});
+/** A widget at a place on the monitor. A lone one goes in as itself, so it can be selected and resized
+ *  directly. Fresh ids per call. */
+export function place({ id, name, size, child: tree }: WidgetDef, rect: Rect): Leaf {
+	const child = freshIds(tree) as Container;
+	const [only] = child.children;
+	if (child.children.length === 1 && isLeaf(only) && !isGroup(only.unit))
+		return leaf({ ...only.unit, rect });
+	const { x, y, w, h } = rect;
+	const own = w === size.w && h === size.h ? { x, y } : { x, y, w, h };
+	return leaf(
+		group(`${id}-${crypto.randomUUID().slice(0, 8)}`, size, child, { name, config: own })
+	);
 }
 
-export const starterWidgets = () => stackWidgets(defs);
-
-export const starterMonitor = (): MonitorLayout => ({
-	root: emptyRoot(),
-	floating: starterWidgets()
-});
-export const starterPreset = () => packLayout(starterMonitor(), STARTER_NAME);
+/** Widgets in a column at the top left, which fits any screen. */
+export function stack(defs: readonly WidgetDef[]): Leaf[] {
+	let y = MARGIN;
+	return defs.map((def) => {
+		const at = { x: MARGIN, y, ...def.size };
+		y += def.size.h + GAP;
+		return place(def, at);
+	});
+}
+/** What a new install shows before Studio has opened. */
+export const starterWidgets = () => stack(Object.values(STARTER));

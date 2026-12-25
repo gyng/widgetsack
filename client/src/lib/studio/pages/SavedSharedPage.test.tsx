@@ -18,6 +18,7 @@ const page = (over: Partial<SavedSharedPageProps['sacks']> = {}) => {
 		<SavedSharedPage
 			layouts={{
 				layoutNames: [],
+				pictures: {},
 				status: null,
 				onSave: vi.fn(),
 				onExport: vi.fn(),
@@ -34,9 +35,9 @@ describe('SavedSharedPage', () => {
 	it('groups saved layouts and sacks under one title, and exports', () => {
 		const sacks = page();
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Saved and shared');
-		expect(screen.getByRole('heading', { name: 'Layouts' })).toBeVisible();
+		expect(screen.getByRole('heading', { name: 'This monitor' })).toBeVisible();
 		expect(screen.getByRole('heading', { name: 'Sacks' })).toBeVisible();
-		expect(screen.getByText('No sacks yet.')).toBeVisible();
+		expect(screen.getByText(/^None yet. Sacks/)).toBeVisible();
 		fireEvent.change(screen.getByLabelText('Sack name'), { target: { value: 'desk 2' } });
 		expect(sacks.onExportName).toHaveBeenCalledWith('desk 2');
 		fireEvent.click(screen.getByRole('button', { name: 'Export' }));
@@ -48,18 +49,6 @@ describe('SavedSharedPage', () => {
 		expect(screen.getByRole('alert')).toHaveTextContent('Use letters');
 		expect(screen.getByLabelText('Sack name')).toHaveAttribute('aria-invalid', 'true');
 		expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
-	});
-
-	it('says which sacks are built in instead of repeating it in their names', () => {
-		const sack = { widgets: 3, defs: 0, hasTheme: false };
-		page({
-			infos: [
-				{ name: 'Built-in: Work', ...sack },
-				{ name: 'mine', ...sack }
-			] as never
-		});
-		expect(screen.getByRole('button', { name: /^Work.*Built in/ })).toBeVisible();
-		expect(screen.getByRole('button', { name: /^mine/ })).not.toHaveTextContent('Built in');
 	});
 
 	it('stays quiet about an empty name', () => {

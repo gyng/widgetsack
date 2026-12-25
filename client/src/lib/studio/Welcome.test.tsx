@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { isWelcomed } from '../widgets/canvas/firstRun';
-import { makeSet, WELCOME_SETS } from '../core/welcome';
+import { WELCOME_SETS } from '../core/welcome';
 import Welcome, { useWelcome } from './Welcome';
 
 const { getEditHotkey } = vi.hoisted(() => ({ getEditHotkey: vi.fn() }));
@@ -45,9 +45,11 @@ it('puts the picked set in place of the widgets', () => {
 	fireEvent.click(screen.getByRole('button', { name: 'Minimal' }));
 	rerender(show());
 	expect(screen.getByRole('button', { name: 'Minimal' })).toHaveAttribute('aria-pressed', 'true');
-	expect(screen.getByRole('status')).toHaveTextContent('Minimal: time, download speed and CPU.');
+	expect(screen.getByRole('button', { name: 'Minimal' })).toHaveAccessibleDescription(
+		'Time, network speed and CPU'
+	);
 	const [change] = commitOp.mock.calls[0];
-	expect(change().monitor.floating).toHaveLength(1);
+	expect(change().monitor.floating).toHaveLength(3);
 	act(() => result.current.pick(result.current.picked)); // brings it back after an undo
 	expect(commitOp).toHaveBeenCalledTimes(2);
 });
@@ -86,7 +88,7 @@ it('puts the set back after a look at another monitor', () => {
 	rerender({ saved: false, on: { key: 'one', bare: true } });
 	expect(start).toHaveBeenCalledTimes(2);
 	expect(start.mock.lastCall![0].floating.length).toBeGreaterThan(1);
-	const empty = WELCOME_SETS.find((set) => !makeSet(set, false).floating.length)!;
+	const empty = WELCOME_SETS.find((set) => !set.make().floating.length)!;
 	act(() => result.current.pick(empty));
 	rerender({ saved: false, on: { key: 'one', bare: true } });
 	expect(start).toHaveBeenCalledTimes(2); // nothing to put back

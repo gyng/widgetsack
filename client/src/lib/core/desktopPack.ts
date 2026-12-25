@@ -1,23 +1,10 @@
 // The groups of the original desktop (large date, readings with core charts, network, AI usage, monitor
 // inputs) in the current look. Each is a widget of its own, and all follow the theme.
 import { aiUsageTemplates } from './aiUsageTemplates';
-import {
-	container,
-	emptyRoot,
-	group,
-	leaf,
-	type LayoutNode,
-	type Leaf,
-	type WidgetDef,
-	type MonitorLayout
-} from './layoutTree';
+import { container, group, leaf, type LayoutNode, type Leaf, type WidgetDef } from './layoutTree';
 import { readingsHeight, type ReadingRow } from './readings';
-import type { Sack } from './sack';
-import { packLayout } from './savedLayout';
-import { part, stackWidgets } from './starterPack';
+import { part } from './starterPack';
 import type { Template } from './templates';
-
-export const DESKTOP_NAME = 'Built-in: Desktop';
 
 const WIDTH = 400;
 const LINE = 44; // one line of the large date
@@ -93,7 +80,7 @@ const defs: WidgetDef[] = [
 					'desktop-date-time',
 					'row',
 					[
-						{ ...line('time', { format: 'HHmm' }), basis: 'content' },
+						{ ...line('time', { format: 'HH:mm' }), basis: 'content' },
 						{
 							...part(
 								'desktop-dial',
@@ -108,7 +95,7 @@ const defs: WidgetDef[] = [
 				),
 				basis: LINE
 			},
-			line('weekday', { format: 'ddd', locale: 'ja' }),
+			line('weekday', { format: 'dddd' }),
 			line('day', { format: 'D MMMM' })
 		])
 	),
@@ -128,13 +115,6 @@ const defs: WidgetDef[] = [
 	single('inputs', 'Monitor inputs', 'monitorswitch', 56, { showStats: true })
 ];
 
-export const DESKTOP_SACK: Sack = {
-	kind: 'widgetsack/sack',
-	version: 1,
-	name: 'Desktop',
-	library: { version: 1, defs }
-};
-
 const SUMMARIES: Record<string, string> = {
 	'desktop-date': 'Time with a small dial, weekday and date in large type',
 	'desktop-readings': 'CPU, memory, swap and GPU over a chart for each thread',
@@ -145,11 +125,12 @@ const SUMMARIES: Record<string, string> = {
 const GAP = 28;
 
 /** What this computer can run: a Mac can't switch monitor inputs. */
-const available = (mac: boolean) => defs.filter(({ id }) => !mac || id !== 'desktop-inputs');
+export const desktopWidgets = (mac: boolean) =>
+	defs.filter(({ id }) => !mac || id !== 'desktop-inputs');
 
 /** The groups for the Add list: all of them as one widget, then each on its own. */
 export function desktopTemplates(mac: boolean): Template[] {
-	const shown = available(mac);
+	const shown = desktopWidgets(mac);
 	const all: Template = {
 		id: 'desktop-all',
 		name: 'Whole desktop',
@@ -181,10 +162,3 @@ export function desktopTemplates(mac: boolean): Template[] {
 		}))
 	];
 }
-
-/** The set as a layout. */
-export const desktopMonitorLayout = (mac: boolean): MonitorLayout => ({
-	root: emptyRoot(),
-	floating: stackWidgets(available(mac))
-});
-export const desktopPreset = (mac = false) => packLayout(desktopMonitorLayout(mac), DESKTOP_NAME);

@@ -102,25 +102,27 @@ Enable **Smooth charts** to animate chart changes.
 This setting changes the display only. It does not change recorded values.
 The app disables animation when reduced motion is enabled.
 
-## Dashboard presets
+## Sets to start from
+
+Each set is a layout of separate widgets in a grid, so you can move, change or remove any of them. They need no
+account and run nothing on your computer. Only Weather and Agenda need setting up.
 
 1. Open **Saved and shared**.
-2. Under **Sacks**, select a built-in preset to import it.
-3. Open **Layout** and select **Add**.
-4. Select the dashboard under **My widgets**.
-5. Select **Save**.
+2. Select a set under **Built in**. It replaces the widgets on this monitor.
+3. Select **Save** to keep it.
 
-| Preset  | Contents                                          |
-| ------- | ------------------------------------------------- |
-| Desktop | Large date, readings with core charts, network, AI usage, and monitor inputs, each a widget of its own |
-| Work    | Clock, agenda, checklist, timer, and alerts       |
-| Gaming  | Sensor history, GPU, ping, and now playing        |
-| Home    | Clock, weather, agenda, service health, and tasks |
-| Minimal | Clock, network rate, CPU history, and alerts      |
+| Set     | Widgets                                             |
+| ------- | --------------------------------------------------- |
+| Starter | Time, music, system readings and network speed      |
+| Desktop | Time, calendar, system readings, disks and network  |
+| Work    | Time, agenda, timer, checklist and alerts           |
+| Gaming  | Time, GPU, CPU and GPU history, music and ping      |
+| Home    | Time, weather, agenda, music and tasks              |
+| Minimal | Time, network speed and CPU history                 |
 
-The Desktop widgets are also in the **Add** list, under **Desktop**: all of them as one widget, or each on its own.
-Nothing needs importing first. Monitor inputs is left out on a Mac.
+The **Add** list has more in this style under **Desktop**: a large date, readings with core charts, network, AI usage
+and monitor inputs, each on its own or all as one widget.
+Monitor inputs is left out on a Mac.
 
 Configure Agenda and Weather in **Plugins**.
-Enter your own endpoint for Service Health.
-Use **Undo** to reverse an import.
+Use **Undo** to go back to the layout you had.

@@ -1,37 +1,30 @@
 import { test, expect } from '@playwright/test';
-import {
-	addWidget,
-	gotoStudio,
-	openCatalog,
-	openSection,
-	properties,
-	watchConsole
-} from './helpers';
+import { addWidget, gotoStudio, openSection, properties, watchConsole } from './helpers';
 
-test('built-in dashboards import and insert as a group without a card, and the export checks its name', async ({
+test('a built-in set replaces the layout, and a sack’s name is checked before it is exported', async ({
 	page
 }) => {
 	const log = watchConsole(page);
 	await gotoStudio(page);
 	page.on('dialog', (dialog) => dialog.accept());
-	await test.step('import and insert', async () => {
-		for (const name of ['Work', 'Gaming', 'Home', 'Minimal']) {
-			await openSection(page, 'sacks');
-			await page.getByRole('button', { name: new RegExp(`^${name}.*Built in · `) }).click();
-			await expect(page.getByText(/Imported 1 widget/)).toBeVisible();
-			const catalog = await openCatalog(page);
-			await catalog.getByRole('button', { name: `${name} dashboard`, exact: true }).click();
-			await page.getByRole('button', { name: /^Zoom to (widgets|selection)/ }).click();
-			const group = page
-				.locator(`[data-group=""][data-def="dashboard-${name.toLowerCase()}"]`)
-				.first();
-			await expect(group).toBeVisible();
-			await expect(group).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-			await expect(group).toHaveCSS('width', '320px');
-			for (const control of await group.locator('.np-dashboard button, .np-dashboard input').all())
-				await expect(control).toBeDisabled();
-			await group.screenshot({ path: `test-results/dashboard-${name.toLowerCase()}.png` });
-		}
+	await test.step('use a set, and go back', async () => {
+		await openSection(page, 'sacks');
+		const gaming = page.getByRole('button', { name: 'Gaming', exact: true });
+		await expect(gaming).toHaveAccessibleDescription('GPU, history, ping and music');
+		// Its picture has a widget for each it brings.
+		await expect(page.locator('.st-item', { has: gaming }).locator('svg g > rect')).toHaveCount(5);
+		await gaming.click();
+		await expect(page.locator('.st-page').getByRole('status')).toContainText('Loaded layout');
+		await openSection(page, 'layouts');
+		const music = page.locator('.world [data-type="nowplaying"]');
+		await expect(music).toBeVisible();
+		// Fitted to the right edge of this monitor.
+		const world = (await page.locator('.world').boundingBox())!;
+		const box = (await music.boundingBox())!;
+		expect(box.x + box.width).toBeGreaterThan(world.x + world.width * 0.95);
+		expect(box.x + box.width).toBeLessThanOrEqual(world.x + world.width);
+		await page.getByRole('button', { name: 'Undo', exact: true }).click();
+		await expect(page.locator('.world [data-type="ping"]')).toHaveCount(0);
 	});
 	await test.step('the export checks its name first', async () => {
 		await openSection(page, 'sacks');
@@ -46,7 +39,7 @@ test('built-in dashboards import and insert as a group without a card, and the e
 		await exportBtn.click();
 		// (The dev mock's write_sack resolves undefined → no path → the failure line + alert; a real
 		// backend returns the path. Either way the outcome is inline.)
-		await expect(page.locator('.st-page').locator('[role="alert"], [role="status"]')).toBeVisible();
+		await expect(page.locator('.st-page [role="alert"]')).toBeVisible();
 	});
 	expect(log.errors).toEqual([]);
 	expect(log.mockWarns).toEqual([]);

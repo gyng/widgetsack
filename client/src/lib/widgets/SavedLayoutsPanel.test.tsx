@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import SavedLayoutsPanel from './SavedLayoutsPanel';
+import SavedLayoutsPanel, { type SavedLayoutsProps } from './SavedLayoutsPanel';
 
 // Presentational: the inline name field + Save (no prompt), the outcome line from the hook, and the
 // load / delete rows. The file I/O lives in useSavedLayouts (tested there).
 const props = () => ({
 	layoutNames: [] as string[],
+	pictures: {},
 	status: null,
 	onSave: vi.fn(),
 	onExport: vi.fn(),
@@ -49,10 +50,22 @@ describe('SavedLayoutsPanel', () => {
 		expect(getByRole('alert').textContent).toBe('Could not save');
 	});
 
+	it('draws a layout once it has been read', () => {
+		const p = props();
+		const show = (pictures: SavedLayoutsProps['pictures']) => (
+			<SavedLayoutsPanel {...p} layoutNames={['Home']} pictures={pictures} />
+		);
+		const { container, rerender } = render(show({}));
+		const widgets = () => container.querySelectorAll('.st-layout-picture g > rect').length;
+		expect(widgets()).toBe(0);
+		rerender(show({ Home: [{ x: 1, y: 1, w: 9, h: 9 }] }));
+		expect(widgets()).toBe(1);
+	});
+
 	it('lists the presets with load + delete, and an empty stub otherwise', () => {
 		const p = props();
 		const { getByText, getByRole, getByLabelText, rerender } = render(<SavedLayoutsPanel {...p} />);
-		expect(getByText(/No saved layouts yet/)).toBeTruthy();
+		expect(getByText(/^None yet/)).toBeTruthy();
 		rerender(<SavedLayoutsPanel {...p} layoutNames={['Home', 'Work']} />);
 		fireEvent.click(getByRole('button', { name: 'Work' }));
 		expect(p.onLoad).toHaveBeenCalledWith('Work');

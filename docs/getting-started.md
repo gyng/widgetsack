@@ -45,7 +45,7 @@ block characters such as ę or €.
 
 ## Export a layout
 
-Open **Saved and shared** and select **Export layout**. The file goes to your Downloads folder, with this monitor's widgets and
+Open **Saved and shared** and select **Export** under **This monitor**. The file goes to your Downloads folder, with this monitor's widgets and
 the custom widgets they use. It includes their settings, such as web addresses, so check it before you share it. Pictures and
 videos of a background are not in it.
 
@@ -54,8 +54,8 @@ To use it on another computer, put it in the `layouts` folder beside widgetsack'
 
 ## Settings worth knowing
 
-- **Widget layer** puts widgets below windows, above them, or behind the desktop icons. **On desktop** keeps
-  them visible and clickable during Show Desktop (Win+D).
+- **Widget layer** puts widgets on the desktop, below windows, above them, or behind the desktop icons.
+  **On desktop** keeps them visible and clickable during Show Desktop (Win+D). It is what a new install uses.
 - **Open at login** starts the widgets without opening Studio.
 - **Check for updates automatically** asks GitHub for a newer version. Studio tells you when there is one, with a link
   to download it. **Skip** hides that version for good.

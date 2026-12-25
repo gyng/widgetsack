@@ -69,6 +69,17 @@ afterEach(() => {
 	expect(alertSpy).not.toHaveBeenCalled();
 });
 
+it('draws each layout from its file, and nothing for one that cannot be read', async () => {
+	listLayouts.mockResolvedValue(['Home', 'Broken', 'Gone']);
+	readLayout.mockImplementation(async (name) =>
+		name === 'Home' ? JSON.stringify(packLayout(monitorWith())) : name === 'Broken' ? '{' : null
+	);
+	const { result, unmount } = setup();
+	await waitFor(() => expect(result.current.pictures.Home).toHaveLength(1));
+	expect(result.current.pictures).toMatchObject({ Broken: [], Gone: [] });
+	unmount();
+});
+
 describe('exporting', () => {
 	it('writes a file that has the custom widgets in it', async () => {
 		exportLayout.mockResolvedValue('C:/Downloads/Cafe.layout.json');
@@ -181,7 +192,7 @@ describe('saveCurrentLayout', () => {
 		await waitFor(() => expect(result.current.layoutNames).toEqual(['Gaming']));
 		expect(result.current.status).toEqual({
 			kind: 'ok',
-			message: 'Saved layout Gaming · 1 layout'
+			message: 'Saved Gaming'
 		});
 	});
 
@@ -226,7 +237,7 @@ describe('saveCurrentLayout', () => {
 			await result.current.saveCurrentLayout('Home');
 		});
 		expect(saveLayoutAs).toHaveBeenCalledWith('Home', expect.any(String), true);
-		expect(result.current.status).toEqual({ kind: 'ok', message: 'Saved layout Home · 2 layouts' });
+		expect(result.current.status).toEqual({ kind: 'ok', message: 'Saved Home' });
 	});
 
 	it('reports a rejected save (saveLayoutAs returned null) in the status', async () => {
@@ -403,13 +414,13 @@ describe('deleteSavedLayout', () => {
 		await waitFor(() => expect(result.current.layoutNames).toEqual(['Work']));
 		expect(result.current.status).toEqual({
 			kind: 'ok',
-			message: 'Deleted layout Home · 1 layout'
+			message: 'Deleted Home'
 		});
 		// The last one gone → the plural form.
 		listLayouts.mockResolvedValue([]);
 		await act(async () => {
 			await result.current.deleteSavedLayout('Work');
 		});
-		expect(result.current.status?.message).toBe('Deleted layout Work · 0 layouts');
+		expect(result.current.status?.message).toBe('Deleted Work');
 	});
 });

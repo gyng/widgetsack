@@ -5,12 +5,13 @@ import { getEditHotkey } from '../appUpdate';
 import { defaultEditHotkey } from '../core/editHotkey';
 import type { MonitorLayout } from '../core/layoutTree';
 import { desktopWords } from '../core/platform';
-import { makeSet, WELCOME_SETS, type WelcomeSet } from '../core/welcome';
+import { layoutPicture } from '../core/layoutPicture';
+import { WELCOME_SETS, type WelcomeSet } from '../core/welcome';
 import { anyAppKeys, onMac } from '../keyNames';
 import LaunchAtLogin from '../widgets/LaunchAtLogin';
 import { isWelcomed, markWelcomed } from '../widgets/canvas/firstRun';
 import type { EditorOps } from '../widgets/canvas/useEditorModel';
-import { Action, Actions, Head, Item, Label, Link, Note } from './kit';
+import { Action, Actions, Head, Item, Label, LayoutPicture, Link, Note } from './kit';
 
 /** Shows until the first save, or until it is skipped. */
 export function useWelcome(
@@ -39,7 +40,7 @@ export function useWelcome(
 	const { key, bare } = on;
 	useEffect(() => {
 		if (!open || saved || !isNew || !start) return;
-		const set = makeSet(picked, onMac);
+		const set = picked.make();
 		if (home.current !== null && !(home.current === key && bare && set.floating.length)) return;
 		home.current = key;
 		start(set);
@@ -49,10 +50,12 @@ export function useWelcome(
 		if (set === picked && !touched.current) return;
 		touched.current = true;
 		setPicked(set);
-		commitOp(() => ({ monitor: makeSet(set, onMac), selectedId: null, selectedIds: [] }));
+		commitOp(() => ({ monitor: set.make(), selectedId: null, selectedIds: [] }));
 	};
 	return { open: open && isNew, picked, pick, close };
 }
+
+const PICTURES = new Map(WELCOME_SETS.map((set) => [set, layoutPicture(set.make())]));
 
 type Props = {
 	welcome: ReturnType<typeof useWelcome>;
@@ -72,21 +75,22 @@ export default function Welcome({ welcome, onSave, onAgent }: Props) {
 		<aside className="st st-right" aria-label="Welcome">
 			<Head title="Welcome" />
 			<div className="st-scroll">
-				<Note>Pick widgets to start with. They show on your desktop straight away.</Note>
+				<Note>
+					Pick widgets to start with. They show on your desktop straight away. Weather and calendars
+					are set up once, in Plugins.
+				</Note>
 				<Label>Start with</Label>
 				{WELCOME_SETS.map((set) => (
 					<Item
 						key={set.id}
 						name={set.name}
+						help={set.about}
+						picture={<LayoutPicture rects={PICTURES.get(set)!} />}
 						on={set === picked}
 						aria-pressed={set === picked}
 						onClick={() => pick(set)}
 					/>
 				))}
-				<Note live>
-					{/* Under the whole list, so it names the set it describes. */}
-					{picked.name}: {picked.about}
-				</Note>
 				<Label>Later</Label>
 				<LaunchAtLogin />
 				<Note>

@@ -1,9 +1,9 @@
 // The desktop the UI audit photographs Studio with: a full 1920×1080 monitor of the widgets the app offers
 // now, next to each other in columns, in every way of drawing a value. seed.ts has a value for each sensor
 // used here. Dev/docs only.
-import { desktopMonitorLayout } from '../src/lib/core/desktopPack';
+import { desktopWidgets } from '../src/lib/core/desktopPack';
 import { emptyRoot, leaf, type Leaf } from '../src/lib/core/layoutTree';
-import { starterMonitor } from '../src/lib/core/starterPack';
+import { stack, starterWidgets } from '../src/lib/core/starterPack';
 import { createWidget } from '../src/lib/core/widget';
 
 type Item = { type: string; id: string; h: number; sensor?: string; config?: object };
@@ -26,9 +26,9 @@ const GAUGES = [
 
 /** The serialized layout the dev mock answers `load_layout` with. */
 export function studioShotLayout(): string {
-	const [music] = starterMonitor().floating.filter(({ unit }) => unit.type === 'nowplaying');
+	const [music] = starterWidgets().filter(({ unit }) => unit.type === 'nowplaying');
 	const floating: Leaf[] = [
-		...desktopMonitorLayout(false).floating,
+		...stack(desktopWidgets(false)),
 		...GAUGES.flatMap(([style, sensor, label], i) =>
 			column(520 + i * 152, 128, [
 				{ type: 'gauge', id: `sg-g-${style}`, h: 128, sensor, config: { label, unit: '%', style } }
