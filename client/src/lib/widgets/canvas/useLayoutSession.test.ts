@@ -773,6 +773,9 @@ describe('answering a change by another window', () => {
 		const session = await conflicted();
 		act(() => session.current.undo());
 		expect([session.current.dirty, session.current.unwritten]).toEqual([false, true]);
+		// Nor when the file changes once more: it asks, and does not reload.
+		act(() => session.current.onForeignLayoutChangeRef.current());
+		expect([session.current.externalChange, session.current.unwritten]).toEqual([true, true]);
 		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 		await act(async () => void (await session.current.prepareClose()));
 		expect(confirm).toHaveBeenCalled();

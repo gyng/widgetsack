@@ -268,7 +268,7 @@ export function useLayoutSession({
 	const onForeignLayoutChange = useCallback(() => {
 		foreignChanges.current++;
 		const verdict = decideExternalChange({
-			dirty: dirtyRef.current,
+			dirty: dirtyRef.current || heldRef.current,
 			previewPending: previewPending(),
 			designing: stateRef.current.mode.kind !== 'layout'
 		});
