@@ -41,6 +41,12 @@ it('shows formatted replies, and what arrived before one broke off', () => {
 	expect(screen.getByRole('alert')).toHaveTextContent('lost');
 });
 
+it('still says what to set up after a question was asked without a provider', () => {
+	const error = 'AI provider not configured';
+	show({ turns: [talk[0]!, { id: 'a1', role: 'assistant', content: '', error }] });
+	expect(screen.getByRole('alert')).toHaveTextContent('Set up an AI provider');
+});
+
 it('sends with Enter, but not with Shift, a half typed word or a reply on its way', () => {
 	const { onSend, again } = show({ input: ' Hi ' });
 	fireEvent.keyDown(field(), { key: 'Enter', shiftKey: true });

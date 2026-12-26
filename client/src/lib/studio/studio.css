@@ -257,6 +257,15 @@
 	min-height: var(--st-row);
 	margin-bottom: 8px;
 }
+/* In a small window the longest translation of "Widgets" fits beside its button in one line. */
+@media (max-width: 1099px) {
+	.st-left .st-head {
+		gap: 8px;
+	}
+	.st-left .st-title {
+		font-size: 20px;
+	}
+}
 .st-mute {
 	color: var(--st-mute);
 }

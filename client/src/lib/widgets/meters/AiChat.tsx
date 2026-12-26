@@ -30,6 +30,9 @@ type Props = {
 /** Closer to the end than this still counts as reading along. */
 const END_PX = 24;
 
+/** What the backend answers without a provider (llm.rs). */
+const NOT_SET_UP = 'AI provider not configured';
+
 function Reply({ turn }: { turn: ChatTurn }) {
 	const { content, streaming, error } = turn;
 	return (
@@ -40,7 +43,11 @@ function Reply({ turn }: { turn: ChatTurn }) {
 			{!content && !streaming && !error && <p className="tool-hint">No reply.</p>}
 			{error && (
 				<p className="tool-error" role="alert">
-					{errorText(error)}
+					{error === NOT_SET_UP ? (
+						<SetupLink plugin="ai-provider">Set up an AI provider</SetupLink>
+					) : (
+						errorText(error)
+					)}
 				</p>
 			)}
 		</div>
