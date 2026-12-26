@@ -1,0 +1,44 @@
+/* World clock: a place, how far ahead it is, and its time, one per row. */
+.worldclock {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--np-gap, 4px);
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	list-style: none;
+	font-family: var(--np-font-display, 'Bahnschrift', 'Arial Narrow', sans-serif);
+	font-size: var(--np-text-body, 14px);
+	line-height: var(--np-line-body, 20px);
+	color: var(--np-fg, rgb(255, 255, 255));
+}
+.worldclock li {
+	display: flex;
+	align-items: baseline;
+	gap: calc(var(--np-gap, 4px) * 2);
+	min-width: 0;
+}
+.wc-place {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.wc-note {
+	font-size: var(--np-text-caption, 12px);
+	white-space: nowrap;
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+}
+.wc-time {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.worldclock [data-unknown] .wc-time {
+	font-weight: 400;
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+}

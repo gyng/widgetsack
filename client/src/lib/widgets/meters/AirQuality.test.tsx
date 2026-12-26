@@ -25,9 +25,12 @@ describe('AirQuality meter', () => {
 		expect(container.querySelector('.aq-band')?.textContent).toBe('Very poor');
 	});
 
-	it('dashes with no data', () => {
+	it('says what to set up with no data', () => {
 		const { container } = render(<AirQuality sensors={{}} />);
 		expect(container.querySelector('.aq-value')?.textContent).toBe('—');
+		expect(container.querySelector('.aq-band')?.textContent).toBe(
+			'Set your location in Plugins → Weather.'
+		);
 	});
 
 	it('applies a per-instance color as the --aq-accent CSS variable', () => {
@@ -55,4 +58,10 @@ describe('AirQuality meter', () => {
 		expect(detail).not.toContain('PM2.5');
 		expect(detail).toContain('UV');
 	});
+});
+
+it('says when the place has no readings', () => {
+	const status: SensorState = { value: { kind: 'text', value: 'connected' }, history: [] };
+	const { container } = render(<AirQuality sensors={{ status }} />);
+	expect(container.querySelector('.aq-band')?.textContent).not.toContain('Plugins');
 });

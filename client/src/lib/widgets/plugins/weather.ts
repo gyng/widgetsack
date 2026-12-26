@@ -97,7 +97,11 @@ export const registerWeatherPlugin = (): void =>
 					type: 'sunmoon',
 					category: 'Extras',
 					binds: 'none',
-					sensors: () => ({ rise: 'weather.sun.rise', set: 'weather.sun.set' }),
+					sensors: () => ({
+						status: 'weather.status',
+						rise: 'weather.sun.rise',
+						set: 'weather.sun.set'
+					}),
 					label: 'Sun & Moon',
 					description:
 						'Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.',
@@ -136,7 +140,12 @@ export const registerWeatherPlugin = (): void =>
 					type: 'airquality',
 					category: 'Weather and news',
 					binds: 'none',
-					sensors: () => ({ aqi: 'weather.air.aqi', pm25: 'weather.air.pm25', uv: 'weather.uv' }),
+					sensors: () => ({
+						status: 'weather.status',
+						aqi: 'weather.air.aqi',
+						pm25: 'weather.air.pm25',
+						uv: 'weather.uv'
+					}),
 					label: 'Air Quality',
 					description:
 						'Show the European Air Quality Index, PM2.5, and UV index for the configured weather location.',

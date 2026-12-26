@@ -12,10 +12,13 @@ import {
 	upcomingEvents,
 	formatEventWhen
 } from '../../core/agenda';
+import { feedNotice } from '../../core/feedNotice';
+import type { SensorState } from '../../core/telemetry';
 import { useSensor } from '../useSensor';
 import './Agenda.css';
 
 const LIST = 'agenda.list';
+const textOf = (s: SensorState): string | null => (s.value?.kind === 'text' ? s.value.value : null);
 
 type Props = { title?: string; maxRows?: number; color?: string };
 
@@ -24,6 +27,7 @@ export default function Agenda({ title = '', maxRows = 6, color }: Props) {
 	const now = useNow(60_000);
 	const list = useSensor(hub, LIST);
 	const state = useSensor(hub, 'agenda.parse');
+	const link = useSensor(hub, 'agenda.status');
 	const events = parseAgendaList(list.value?.kind === 'json' ? list.value.value : null);
 	const { warnings, pending } = parseAgendaFeedback(
 		state.value?.kind === 'json' ? state.value.value : null
@@ -47,7 +51,10 @@ export default function Agenda({ title = '', maxRows = 6, color }: Props) {
 						? 'Reading calendar…'
 						: warnings.length
 							? 'Calendar unavailable'
-							: 'No upcoming events'}
+							: feedNotice(list.value ? 'connected' : textOf(link), {
+									setup: 'Add your calendar in Plugins → Agenda.',
+									empty: 'No upcoming events'
+								})}
 				</div>
 			) : (
 				<ol className="ag-list" aria-label="Upcoming events" tabIndex={0}>

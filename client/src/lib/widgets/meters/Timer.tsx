@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { chime } from '../chime';
 import Icon from '../Icon';
 // Timer widget (binds:'none', interactive): a countdown timer or stopwatch with start / pause / reset.
 // Self-sourcing — the tick lives in useTimer; the presentation is the pure TimerView below.
@@ -88,6 +90,8 @@ type Props = {
 	loop?: boolean;
 	label?: string;
 	color?: string;
+	/** Play a sound when a countdown ends. */
+	sound?: boolean;
 };
 
 export default function Timer({
@@ -100,10 +104,11 @@ export default function Timer({
 	label = '',
 	color,
 	style = 'digital',
+	sound = true,
 	editMode = false,
 	previewMode = false
 }: Props) {
-	const { seconds, running, done, toggle, reset, setCountdown } = useTimer({
+	const { seconds, running, done, toggle, reset, setCountdown, finished } = useTimer({
 		mode,
 		duration:
 			style === 'dial' && mode === 'countdown' ? Math.max(0, Math.min(3600, duration)) : duration,
@@ -112,6 +117,13 @@ export default function Timer({
 		legacyStorageKey: widgetId ? `widgetsack.timer.${widgetId}` : undefined,
 		readOnly: editMode || previewMode
 	});
+	const silent = !sound || editMode || previewMode;
+	const rung = useRef(finished);
+	useEffect(() => {
+		if (finished === rung.current) return;
+		rung.current = finished;
+		if (!silent) chime();
+	}, [finished, silent]);
 	// A countdown shows the CEILING (4.2s left reads "00:05"); a stopwatch floors.
 	const shown = mode === 'countdown' ? Math.ceil(seconds) : seconds;
 	if (style === 'dial' && mode === 'countdown')

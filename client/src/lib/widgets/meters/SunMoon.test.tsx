@@ -28,10 +28,10 @@ describe('SunMoon meter', () => {
 		expect(container.querySelector('.sm-moon-illum')?.textContent).toContain('100% lit');
 	});
 
-	it('dashes the sun times before weather arrives', () => {
+	it('says what to set up before weather arrives', () => {
 		const { container } = render(<SunMoon sensors={{}} />);
 		const times = [...container.querySelectorAll('.sm-time')].map((e) => e.textContent);
-		expect(times).toEqual(['—', '—']);
+		expect(times).toEqual(['Set your location in Plugins → Weather.']);
 	});
 
 	it('applies the accent color as a CSS variable when set', () => {
@@ -58,4 +58,14 @@ describe('SunMoon meter', () => {
 		const after = container.querySelector('.sm-moon-illum')?.textContent;
 		expect(after).not.toBe(before);
 	});
+});
+
+it('marks the missing one of sunrise and sunset, and says when the day has neither', () => {
+	const times = (sensors: Record<string, SensorState>) => {
+		const { container } = render(<SunMoon sensors={sensors} />);
+		return [...container.querySelectorAll('.sm-time')].map((e) => e.textContent);
+	};
+	expect(times({ rise: tx('2026-06-14T05:12') })).toEqual(['05:12', '—']);
+	expect(times({ set: tx('2026-06-14T21:30') })).toEqual(['—', '21:30']);
+	expect(times({ status: tx('connected') })).toEqual(['No sunrise or sunset today']);
 });

@@ -548,6 +548,10 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DATA,
 				help: 'month/day names'
 			},
+			text('zone', 'city or time zone', {
+				group: DATA,
+				help: 'show the time somewhere else, e.g. Tokyo or Europe/Paris (blank = this computer)'
+			}),
 			text('label', 'label', { group: DATA, help: 'caption shown before the time' }),
 			color('color', 'color', { group: LOOK, help: 'text color (blank = theme)' })
 		]
@@ -669,6 +673,10 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'show a small disc where the hands meet'
 			},
+			text('zone', 'city or time zone', {
+				group: DATA,
+				help: 'show the time somewhere else, e.g. Tokyo or Europe/Paris (blank = this computer)'
+			}),
 			color('color', 'hands/ticks', { group: LOOK, help: 'hour + minute hands, ticks, ring' }),
 			color('accent', 'second hand', { group: LOOK, help: 'second hand color' }),
 			color('face', 'face', { group: LOOK, help: 'face fill (default transparent)' }),
@@ -688,14 +696,45 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		]
 	},
 	{
+		type: 'worldclock',
+		description: 'Show the time in several cities, and how far ahead or behind they are.',
+		binds: 'none',
+		label: 'World Clock',
+		category: 'Time and tasks',
+		defaultSize: { w: 240, h: 72 },
+		defaultConfig: { places: 'London, New York, Tokyo', format: 'HH:mm', showOffset: true },
+		fitHeight: (config) =>
+			Math.max(
+				1,
+				String(config.places ?? '')
+					.split(/[,;\n]/)
+					.filter((p) => p.trim()).length
+			) * 24,
+		configFields: [
+			text('places', 'cities', {
+				group: DATA,
+				help: 'cities or time zones, separated by commas, e.g. London, New York, Asia/Tokyo'
+			}),
+			text('format', 'format', { group: DATA, help: 'HH:mm for 24 hours, h:mm A for 12 hours' }),
+			{
+				key: 'showOffset',
+				label: 'time difference',
+				kind: 'toggle',
+				group: LOOK,
+				help: 'show the day and the hours ahead or behind'
+			}
+		]
+	},
+	{
 		// An action button: pressing it runs its `actions` macro (a sequence of {domain,service,data}
 		// calls — HA services or media transport) in order. interactive:true so it catches clicks in
 		// passive overlay mode (per-widget click-through). With no actions it's an inert label (also
 		// the click-through canary). See core/macro.ts + widgets/stage/control.ts (domain 'macro').
 		type: 'button',
-		description: 'Run Home Assistant service calls or media controls when you select the button.',
+		description:
+			'Open an app, folder or website, control media, or run Home Assistant actions with a click.',
 		binds: 'none',
-		label: 'Button / Macro',
+		label: 'Button',
 		category: 'Controls',
 		defaultSize: { w: 90, h: 44 },
 		defaultConfig: { label: 'Tap', actions: [], tray: false },
@@ -707,7 +746,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				label: 'actions (macro)',
 				kind: 'macro',
 				group: DO,
-				help: 'run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous)'
+				help: 'what a click does, in order. domain "open", service "target", data {"target": "https://…"} opens an app, folder or address; domain "media" is playpause, next or previous; anything else is a Home Assistant service (put entity_id in data)'
 			},
 			{
 				key: 'tray',
@@ -1447,6 +1486,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		category: 'Time and tasks',
 		defaultSize: { w: 160, h: 96 },
 		defaultConfig: {
+			sound: true,
 			mode: 'countdown',
 			style: 'digital',
 			duration: 300,
@@ -1483,6 +1523,14 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				help: 'time display format'
 			},
 			color('color', 'color', { group: LOOK, help: 'text color (blank = theme)' }),
+			{
+				key: 'sound',
+				label: 'sound',
+				kind: 'toggle',
+				default: true,
+				group: DO,
+				help: 'play a sound when a countdown ends'
+			},
 			{
 				key: 'loop',
 				label: 'loop',

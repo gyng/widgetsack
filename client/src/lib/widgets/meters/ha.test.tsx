@@ -217,7 +217,7 @@ describe('HaClimate', () => {
 		);
 		const btn = getByLabelText('Bedroom mode (tap to change)');
 		expect(btn.tagName).toBe('BUTTON');
-		expect(btn.textContent).toBe('off');
+		expect(btn.textContent).toBe('Off');
 		fireEvent.click(btn);
 		expect(detail).toEqual({
 			domain: 'climate',
@@ -236,7 +236,7 @@ describe('HaClimate', () => {
 		);
 		// Single-entry list → not a button, just a span.
 		expect(queryByLabelText('Bedroom mode (tap to change)')).toBeNull();
-		expect(getByText('heat').tagName).toBe('SPAN');
+		expect(getByText('Heat').tagName).toBe('SPAN');
 	});
 
 	it('selects an A/C fan mode from the dropdown', () => {

@@ -6,6 +6,7 @@
 import { type CSSProperties } from 'react';
 import { handAngles, updatePeriod } from './analogClockMath';
 import { useNow } from '../useNow';
+import { resolveZone } from '../../core/timeZones';
 import './AnalogClock.css';
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
 	color?: string; // hour + minute hands, ticks, ring  → --clock-fg
 	accent?: string; // second hand + centre cap          → --clock-accent
 	face?: string; // face fill (default transparent)    → --clock-face
+	zone?: string; // a city or time zone (blank = this computer's)
 	lineWidth?: number; // pixels; 0 keeps proportional dial strokes
 };
 
@@ -31,12 +33,13 @@ export default function AnalogClock({
 	color,
 	accent,
 	face,
+	zone = '',
 	lineWidth = 0
 }: Props) {
 	// The shared wall clock at this widget's redraw period (one timer per period per window).
 	const now = new Date(useNow(updatePeriod(updateMs)));
 
-	const a = handAngles(now);
+	const a = handAngles(now, resolveZone(zone));
 	// Config → CSS custom properties (only when set), so classes fall back to theme tokens otherwise.
 	const vars: Record<string, string> = {};
 	if (color) vars['--clock-fg'] = color;

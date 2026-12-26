@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, act, cleanup, within } from '@testing-library/react';
 import Timer, { TimerView } from './Timer';
+import { chime } from '../chime';
+
+vi.mock('../chime', () => ({ chime: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -174,5 +177,28 @@ describe('Timer (default, self-sourcing) wires useTimer to TimerView', () => {
 		expect(val(legacy.container)).toBe('00:02');
 		expect(localStorage.getItem('widgetsack.timer.lib-c/old')).not.toBeNull();
 		localStorage.clear();
+	});
+});
+
+describe('Timer sound', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: 1_000_000 });
+		vi.mocked(chime).mockClear();
+	});
+	afterEach(() => vi.useRealTimers());
+	const finish = (sound?: boolean) => {
+		const { getByLabelText } = render(<Timer duration={2} sound={sound} />);
+		fireEvent.click(getByLabelText('Start'));
+		act(() => vi.advanceTimersByTime(2500));
+	};
+
+	it('plays when a countdown ends', () => {
+		finish();
+		expect(chime).toHaveBeenCalledOnce();
+	});
+
+	it('stays silent when turned off', () => {
+		finish(false);
+		expect(chime).not.toHaveBeenCalled();
 	});
 });

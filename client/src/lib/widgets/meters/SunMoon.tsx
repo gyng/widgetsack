@@ -7,6 +7,7 @@ import { type CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
 import { moonInfo, moonPhase, sunTime } from '../../core/moon';
 import { useNow } from '../useNow';
+import { feedNotice } from '../../core/feedNotice';
 import './SunMoon.css';
 
 type Props = {
@@ -25,6 +26,10 @@ export default function SunMoon({ sensors = {}, showSun = true, showMoon = true,
 
 	const rise = sunTime(textOf(sensors.rise));
 	const set = sunTime(textOf(sensors.set));
+	const notice = feedNotice(textOf(sensors.status), {
+		setup: 'Set your location in Plugins → Weather.',
+		empty: 'No sunrise or sunset today'
+	});
 	const moon = moonInfo(moonPhase(now));
 	const vars = color ? ({ '--sm-accent': color } as CSSProperties) : undefined;
 
@@ -36,14 +41,16 @@ export default function SunMoon({ sensors = {}, showSun = true, showMoon = true,
 						<span className="sm-ico" role="img" aria-label="sunrise">
 							<Icon name="sunrise" />
 						</span>
-						<span className="sm-time">{rise ?? '—'}</span>
+						<span className="sm-time">{rise ?? (set ? '—' : notice)}</span>
 					</span>
-					<span className="sm-row">
-						<span className="sm-ico" role="img" aria-label="sunset">
-							<Icon name="sunset" />
+					{(rise || set) && (
+						<span className="sm-row">
+							<span className="sm-ico" role="img" aria-label="sunset">
+								<Icon name="sunset" />
+							</span>
+							<span className="sm-time">{set ?? '—'}</span>
 						</span>
-						<span className="sm-time">{set ?? '—'}</span>
-					</span>
+					)}
 				</div>
 			)}
 			{showMoon && (

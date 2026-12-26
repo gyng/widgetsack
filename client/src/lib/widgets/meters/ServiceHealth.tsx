@@ -1,5 +1,6 @@
 import type { ServiceHealth as Snapshot } from '../plugins/service-health-commands';
 import { serviceHealthLevel } from '../../core/serviceHealth';
+import { stateWords } from '../../core/haTileState';
 import './Dashboard.css';
 export default function ServiceHealth({
 	result,
@@ -22,10 +23,10 @@ export default function ServiceHealth({
 			<header>{label}</header>
 			<span title={url}>
 				{!url
-					? 'Set an HTTP or HTTPS endpoint in properties.'
+					? 'Set a web address to check in the settings.'
 					: !result
 						? 'Checking…'
-						: `${level.label} · ${result.status ?? 'no response'} · ${Math.round(result.latencyMs)} ms`}
+						: `${stateWords(level.label)} · ${result.status ?? 'no response'} · ${Math.round(result.latencyMs)} ms`}
 				{busy && result ? ' · checking' : ''}
 			</span>
 			{result?.certificateDays !== null && result?.certificateDays !== undefined && (

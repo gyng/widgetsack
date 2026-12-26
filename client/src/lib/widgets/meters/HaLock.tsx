@@ -3,7 +3,7 @@ import Icon from '../Icon';
 // (binds: 'json'); a tap emits onControl (lock.lock / lock.unlock) which stage/control.ts turns into
 // ha_call_service. Prop-only (AGENTS.md §6).
 import type { ControlEvent } from '../meterProps';
-import { haTileState } from '../../core/haTileState';
+import { haTileState, stateWords } from '../../core/haTileState';
 import HaTileNotice from './HaTileNotice';
 import './HaControls.css';
 
@@ -43,7 +43,7 @@ export default function HaLock({ value = null, haStatus, label, onControl }: Pro
 				{name}
 			</span>
 			<span className="state" data-part="state">
-				{state}
+				{stateWords(state)}
 			</span>
 		</button>
 	);

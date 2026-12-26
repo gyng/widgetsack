@@ -22,6 +22,7 @@ import AiUsageHost from './AiUsageHost';
 import Sparkline from './meters/Sparkline';
 import Text from './meters/Text';
 import Clock from './meters/Clock';
+import WorldClock from './meters/WorldClock';
 import Calendar from './meters/Calendar';
 import Countdown from './meters/Countdown';
 import AnalogClock from './meters/AnalogClock';
@@ -68,6 +69,7 @@ const components: Record<string, MeterComponent> = {
 	sparkline: asMeter(Sparkline),
 	text: asMeter(Text),
 	clock: asMeter(Clock),
+	worldclock: asMeter(WorldClock),
 	calendar: asMeter(Calendar),
 	countdown: asMeter(Countdown),
 	analogclock: asMeter(AnalogClock),

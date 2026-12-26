@@ -2,15 +2,18 @@
 // without a DOM). Angles are CLOCKWISE degrees from 12 o'clock (0 = straight up), applied as a CSS
 // `transform: rotate(angle)` on a hand drawn pointing up. Co-located tests in analogClockMath.test.ts.
 
+import { wallClock } from '../../core/timeZones';
+
 export type HandAngles = { hour: number; minute: number; second: number };
 
-/** Hour/minute/second hand angles for `d`. Every hand advances continuously (sub-second precision),
+/** Hour/minute/second hand angles for `date`, in `zone` if given. Every hand advances continuously (sub-second precision),
  * so how smooth the motion looks is purely a function of the sample/update rate: a 1000ms tick reads
  * as a per-second step, a fast tick sweeps. */
-export function handAngles(d: Date): HandAngles {
-	const s = d.getSeconds() + d.getMilliseconds() / 1000;
-	const min = d.getMinutes() + s / 60;
-	const h = (d.getHours() % 12) + min / 60;
+export function handAngles(date: Date, zone?: string | null): HandAngles {
+	const d = wallClock(date, zone);
+	const s = d.getUTCSeconds() + d.getUTCMilliseconds() / 1000;
+	const min = d.getUTCMinutes() + s / 60;
+	const h = (d.getUTCHours() % 12) + min / 60;
 	return {
 		hour: h * 30, // 30° per hour
 		minute: min * 6, // 6° per minute

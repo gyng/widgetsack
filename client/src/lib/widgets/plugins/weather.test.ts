@@ -25,13 +25,18 @@ describe('weather plugin', () => {
 	it('the sunmoon sensors resolver binds sunrise + sunset', () => {
 		const sensors = getMeta('sunmoon')?.sensors as () => Record<string, string>;
 		expect(typeof sensors).toBe('function');
-		expect(sensors()).toEqual({ rise: 'weather.sun.rise', set: 'weather.sun.set' });
+		expect(sensors()).toEqual({
+			status: 'weather.status',
+			rise: 'weather.sun.rise',
+			set: 'weather.sun.set'
+		});
 	});
 
 	it('the airquality sensors resolver binds aqi/pm25/uv', () => {
 		const sensors = getMeta('airquality')?.sensors as () => Record<string, string>;
 		expect(typeof sensors).toBe('function');
 		expect(sensors()).toEqual({
+			status: 'weather.status',
 			aqi: 'weather.air.aqi',
 			pm25: 'weather.air.pm25',
 			uv: 'weather.uv'

@@ -145,7 +145,7 @@ test('built-in templates keep their rows and columns', async ({ page }) => {
 	});
 	await test.step('tools: nothing runs while editing', async () => {
 		const chat = await addWidget(page, 'AI Chat');
-		await expect(chat.locator('.np-ai-chat')).toContainText('Configure it in Settings');
+		await expect(chat.locator('.np-ai-chat')).toContainText('Configure it in Plugins');
 		const command = await addWidget(page, 'CLI Command');
 		await expect(
 			command.locator('.np-command').getByRole('button', { name: 'Run', exact: true })

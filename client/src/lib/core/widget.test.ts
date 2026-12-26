@@ -47,6 +47,7 @@ describe('meta registry', () => {
 			'clock',
 			'calendar',
 			'analogclock',
+			'worldclock',
 			'button',
 			'cpu',
 			'system',
@@ -296,4 +297,10 @@ describe('field metadata: showWhen / group / help', () => {
 		expect(target.details).toBeTruthy();
 		expect(target.help!.length).toBeLessThan(120);
 	});
+});
+
+it('gives a world clock one row for each city, and at least one', () => {
+	const height = (places?: string) => getMeta('worldclock')!.fitHeight!({ places });
+	expect(height('Paris, Tokyo; Lima\n')).toBe(72);
+	expect(height()).toBe(24);
 });

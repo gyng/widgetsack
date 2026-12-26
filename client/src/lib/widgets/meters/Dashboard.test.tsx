@@ -40,7 +40,8 @@ describe('dashboard meters', () => {
 			onAdd,
 			onDraft,
 			onToggle,
-			onRemove
+			onRemove,
+			onClear: vi.fn()
 		};
 		const { rerender } = render(<Checklist {...props} />);
 		expect(screen.getByText('Today · 1/2')).toBeVisible();
@@ -48,6 +49,8 @@ describe('dashboard meters', () => {
 		expect(onToggle).toHaveBeenCalledWith('1');
 		fireEvent.click(screen.getByRole('button', { name: 'Remove Read' }));
 		expect(onRemove).toHaveBeenCalledWith('1');
+		fireEvent.click(screen.getByRole('button', { name: 'Clear finished' }));
+		expect(props.onClear).toHaveBeenCalledOnce();
 		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Learn' } });
 		expect(onDraft).toHaveBeenCalledWith('Learn');
 		fireEvent.submit(screen.getByRole('textbox').closest('form')!);
@@ -58,7 +61,7 @@ describe('dashboard meters', () => {
 	});
 	it('compares multiple histories with summaries and a threshold band', () => {
 		const { rerender } = render(<History />);
-		expect(screen.getByText('History · 0.0–1.0')).toBeVisible();
+		expect(screen.getByText('History · 0–1')).toBeVisible();
 		const sensors = {
 			CPU: { value: null, history: [0, 50, 100] },
 			GPU: { value: null, history: [10, 20] },
@@ -75,7 +78,7 @@ describe('dashboard meters', () => {
 	it('reports status, latency, certificate warnings, failures, and unconfigured health endpoints', () => {
 		const props = { result: null, label: 'NAS', url: '', slowMs: 1000, warnDays: 14, busy: false };
 		const { rerender } = render(<ServiceHealth {...props} />);
-		expect(screen.getByText(/Set an HTTP/)).toBeVisible();
+		expect(screen.getByText(/Set a web address/)).toBeVisible();
 		rerender(<ServiceHealth {...props} url="https://nas" />);
 		expect(screen.getByText('Checking…')).toBeVisible();
 		const result = { status: 200, latencyMs: 30, certificateDays: 10, error: null };
@@ -87,7 +90,7 @@ describe('dashboard meters', () => {
 			/>
 		);
 		expect(screen.getByLabelText('NAS')).toHaveAttribute('data-state', 'warning');
-		expect(screen.getByText(/redirect · 302/)).toBeVisible();
+		expect(screen.getByText(/Redirect · 302/)).toBeVisible();
 		rerender(<ServiceHealth {...props} url="https://nas" result={result} busy />);
 		expect(screen.getByLabelText('NAS')).toHaveAttribute('data-state', 'warning');
 		expect(screen.getByText('Certificate expires in 10 days')).toBeVisible();

@@ -15,7 +15,7 @@ import {
 	type ClimateAttrs
 } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
-import { haTileState } from '../../core/haTileState';
+import { haTileState, stateWords } from '../../core/haTileState';
 import HaTileNotice from './HaTileNotice';
 import './HaClimate.css';
 
@@ -111,11 +111,11 @@ export default function HaClimate({
 					aria-label={`${name} mode (tap to change)`}
 					onClick={cycleMode}
 				>
-					{mode}
+					{stateWords(mode)}
 				</button>
 			) : (
 				<span className="mode" data-part="mode">
-					{mode}
+					{stateWords(mode)}
 				</span>
 			)}
 			{canSetTemp && (
@@ -153,7 +153,7 @@ export default function HaClimate({
 					)}
 					{fanModes.map((m) => (
 						<option key={m} value={m}>
-							{m}
+							{stateWords(m)}
 						</option>
 					))}
 				</select>

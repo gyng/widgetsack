@@ -49,3 +49,7 @@ export function haTileState(status: string | null | undefined, sample: unknown):
 	if (s.state === 'unavailable') return { kind: 'unavailable', message: 'Entity unavailable' };
 	return { kind: 'ok' };
 }
+
+/** A Home Assistant state as people write it: `heat_cool` is "Heat cool". */
+export const stateWords = (state: string): string =>
+	state.charAt(0).toUpperCase() + state.slice(1).replace(/_/g, ' ');

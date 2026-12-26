@@ -28,7 +28,7 @@ export default function AudioSwitcher({ devices, currentId, onPick, busyId, colo
 			</div>
 			{rows.length === 0 ? (
 				<div className="as-empty" data-part="empty">
-					—
+					No output device found
 				</div>
 			) : (
 				<div className="as-list">

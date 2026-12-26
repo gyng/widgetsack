@@ -31,7 +31,7 @@ export default function AiChat({
 			<div className="tool-output" role="log" aria-label="Conversation">
 				{turns.length === 0 && (
 					<p className="tool-hint">
-						Ask your AI provider a question. Configure it in Settings → AI Provider. Chat is shared
+						Ask your AI provider a question. Configure it in Plugins → AI Provider. Chat is shared
 						within this window.
 					</p>
 				)}

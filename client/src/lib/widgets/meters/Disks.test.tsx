@@ -63,17 +63,17 @@ describe('Disks meter', () => {
 		expect(rows[0].querySelector('.disk-label')?.textContent).toBe('C:');
 	});
 
-	it('shows a dash before any disk sample arrives', async () => {
+	it('says it is reading before any disk sample arrives', async () => {
 		const hub = createTelemetryHub();
 		const { container } = renderWithHub(<Disks />, hub);
 		await act(async () => {});
-		expect(container.querySelector('.disk-empty')?.textContent).toBe('—');
+		expect(container.querySelector('.disk-empty')?.textContent).toBe('Reading drives…');
 	});
 
-	it('shows a dash (no rows) when there is no telemetry hub', async () => {
+	it('says it is reading (no rows) when there is no telemetry hub', async () => {
 		const { container } = renderWithHub(<Disks />, null);
 		await act(async () => {});
-		expect(container.querySelector('.disk-empty')?.textContent).toBe('—');
+		expect(container.querySelector('.disk-empty')?.textContent).toBe('Reading drives…');
 		expect(container.querySelectorAll('.disk-row')).toHaveLength(0);
 	});
 

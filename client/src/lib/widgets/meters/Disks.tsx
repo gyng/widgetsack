@@ -8,7 +8,7 @@ import { useContext, useEffect, useState, type CSSProperties } from 'react';
 import { TelemetryHubContext } from '../telemetryContext';
 import { diskLetters } from '../../core/disks';
 import { STALE_AFTER_MS } from '../../core/telemetry';
-import { formatBytes } from '../../core/format';
+import { formatBytesPair } from '../../core/format';
 import './Disks.css';
 
 type Vol = { letter: string; pct: number | null; used: number | null; total: number | null };
@@ -63,7 +63,7 @@ export default function Disks({ showBytes = true, color }: Props) {
 		<div className="disks np-disks" style={vars}>
 			{vols.length === 0 ? (
 				<div className="disk-empty" data-part="empty">
-					—
+					Reading drives…
 				</div>
 			) : (
 				vols.map((v) => {
@@ -84,7 +84,7 @@ export default function Disks({ showBytes = true, color }: Props) {
 							<span className="disk-meta">
 								{v.pct == null ? '' : `${Math.round(pct)}%`}
 								{showBytes && v.used != null && v.total != null
-									? ` · ${formatBytes(v.used, 0)}/${formatBytes(v.total, 0)}`
+									? ` · ${formatBytesPair(v.used, v.total)}`
 									: ''}
 							</span>
 						</div>

@@ -435,7 +435,7 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 		const { getByText, queryByLabelText } = render(
 			<HaMediaPlayer value={{ state: 'off', attributes: { friendly_name: 'Speaker' } }} />
 		);
-		expect(getByText('idle')).toBeTruthy();
+		expect(getByText('Idle')).toBeTruthy();
 		expect(queryByLabelText(/Play|Pause/)).toBeNull();
 	});
 
@@ -461,7 +461,7 @@ describe('HA control fallbacks (null value, default names, off/alt states)', () 
 			/>
 		);
 		// No media_title → shows the active state ('playing') then " · Spotify".
-		expect(getByText(/playing · Spotify/)).toBeTruthy();
+		expect(getByText(/Playing · Spotify/)).toBeTruthy();
 	});
 
 	it('HaMediaPlayer: muted shows 🔇 + "on" class; transport/volume are no-ops without onControl', () => {

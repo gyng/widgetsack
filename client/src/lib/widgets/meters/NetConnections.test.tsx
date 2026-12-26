@@ -65,10 +65,10 @@ describe('NetConnections meter', () => {
 		expect(shown.querySelectorAll('.nc-row')).toHaveLength(2);
 	});
 
-	it('shows a dash before any connection sample arrives', async () => {
+	it('says there are none before any connection sample arrives', async () => {
 		const hub = createTelemetryHub();
 		const c = await renderWith(hub);
-		expect(c.querySelector('.nc-empty')?.textContent).toBe('—');
+		expect(c.querySelector('.nc-empty')?.textContent).toBe('No connections');
 	});
 
 	it('renders nothing sensor-driven without a telemetry hub in context', async () => {
@@ -77,7 +77,7 @@ describe('NetConnections meter', () => {
 			container = render(<NetConnections />).container;
 		});
 		// The early `if (!hub) return` bails the effect — the dash-empty state still renders.
-		expect(container.querySelector('.nc-empty')?.textContent).toBe('—');
+		expect(container.querySelector('.nc-empty')?.textContent).toBe('No connections');
 	});
 
 	it('skips the re-render when a re-ingest produces an identical snapshot', async () => {

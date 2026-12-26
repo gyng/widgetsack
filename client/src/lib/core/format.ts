@@ -1,6 +1,8 @@
 // Framework-agnostic formatting helpers (no Svelte/Tauri). Pure and unit-tested;
 // reused as-is by a future React port.
 
+import { wallClock } from './timeZones';
+
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
 
 /** Human-readable bytes with binary (1024) scaling. */
@@ -303,29 +305,36 @@ const pad2 = (n: number): string => n.toString().padStart(2, '0');
 const CLOCK_TOKEN = /\[([^\]]*)\]|YYYY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|H|hh|h|mm|m|ss|s|A|a/g;
 
 /** Format a Date with a moment-like token string. Wrap literals in [brackets]. `locale` selects
- * the month/day names ('en' default; 'ja' renders Japanese weekday glyphs for ddd/dddd). */
-export function formatClock(date: Date, format: string, locale = 'en'): string {
+ * the month/day names ('en' default; 'ja' renders Japanese weekday glyphs for ddd/dddd), `zone` another
+ * time zone than this computer's. */
+export function formatClock(
+	date: Date,
+	format: string,
+	locale = 'en',
+	zone?: string | null
+): string {
+	const wall = wallClock(date, zone);
 	const names = LOCALES[locale] ?? LOCALES.en;
-	const h24 = date.getHours();
+	const h24 = wall.getUTCHours();
 	const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
 	const tokens: Record<string, string> = {
-		YYYY: date.getFullYear().toString(),
-		MMMM: names.months[date.getMonth()],
-		MMM: names.monthsShort[date.getMonth()],
-		MM: pad2(date.getMonth() + 1),
-		M: (date.getMonth() + 1).toString(),
-		dddd: names.days[date.getDay()],
-		ddd: names.daysShort[date.getDay()],
-		DD: pad2(date.getDate()),
-		D: date.getDate().toString(),
+		YYYY: wall.getUTCFullYear().toString(),
+		MMMM: names.months[wall.getUTCMonth()],
+		MMM: names.monthsShort[wall.getUTCMonth()],
+		MM: pad2(wall.getUTCMonth() + 1),
+		M: (wall.getUTCMonth() + 1).toString(),
+		dddd: names.days[wall.getUTCDay()],
+		ddd: names.daysShort[wall.getUTCDay()],
+		DD: pad2(wall.getUTCDate()),
+		D: wall.getUTCDate().toString(),
 		HH: pad2(h24),
 		H: h24.toString(),
 		hh: pad2(h12),
 		h: h12.toString(),
-		mm: pad2(date.getMinutes()),
-		m: date.getMinutes().toString(),
-		ss: pad2(date.getSeconds()),
-		s: date.getSeconds().toString(),
+		mm: pad2(wall.getUTCMinutes()),
+		m: wall.getUTCMinutes().toString(),
+		ss: pad2(wall.getUTCSeconds()),
+		s: wall.getUTCSeconds().toString(),
 		A: h24 < 12 ? 'AM' : 'PM',
 		a: h24 < 12 ? 'am' : 'pm'
 	};

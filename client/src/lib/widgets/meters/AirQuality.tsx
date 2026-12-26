@@ -5,6 +5,7 @@
 import type { CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
 import { aqiBand, uvBand } from '../../core/airQuality';
+import { feedNotice } from '../../core/feedNotice';
 import './AirQuality.css';
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
 	color?: string;
 };
 
+const textOf = (s?: SensorState): string | null =>
+	s?.value && s.value.kind === 'text' ? s.value.value : null;
 const scalar = (s?: SensorState): number | null =>
 	s?.value && s.value.kind === 'scalar' ? s.value.value : null;
 
@@ -25,6 +28,13 @@ export default function AirQuality({ sensors = {}, showPm = true, showUv = true,
 	const uvb = uvBand(uv);
 	const vars = color ? ({ '--aq-accent': color } as CSSProperties) : undefined;
 
+	const label =
+		aqi == null && uv == null
+			? feedNotice(textOf(sensors.status), {
+					setup: 'Set your location in Plugins → Weather.',
+					empty: 'No air quality for your location.'
+				})
+			: band.label;
 	return (
 		<div className="airquality np-airquality" style={vars} data-level={band.level}>
 			<div className="aq-head">
@@ -34,7 +44,7 @@ export default function AirQuality({ sensors = {}, showPm = true, showUv = true,
 				<span className="aq-value" data-part="value">
 					{aqi == null ? '—' : Math.round(aqi)}
 				</span>
-				<span className="aq-band">{band.label}</span>
+				<span className="aq-band">{label}</span>
 			</div>
 			{(showPm || showUv) && (aqi != null || uv != null) && (
 				<div className="aq-detail" data-part="detail">

@@ -65,7 +65,7 @@ export function nowSnapshot(periodMs: number): number {
 	const period = Math.round(periodMs);
 	if (period <= 0) return 0;
 	const clock = clockFor(period);
-	if (clock.timer === null && Date.now() - clock.now >= period) clock.now = Date.now();
+	if (clock.timer === null && Math.abs(Date.now() - clock.now) >= period) clock.now = Date.now();
 	return clock.now;
 }
 

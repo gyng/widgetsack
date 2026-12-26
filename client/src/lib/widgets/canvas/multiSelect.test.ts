@@ -15,7 +15,7 @@ describe('commonConfigFields', () => {
 			w('clock', { format: 'HH:mm' }),
 			w('clock', { format: 'HH:mm' })
 		]);
-		expect(fields.map((f) => f.field.key)).toEqual(['format', 'locale', 'label', 'color']);
+		expect(fields.map((f) => f.field.key)).toEqual(['format', 'locale', 'zone', 'label', 'color']);
 		expect(fields.every((f) => !f.mixed)).toBe(true);
 	});
 

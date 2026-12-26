@@ -68,8 +68,18 @@ describe('Agenda meter', () => {
 	it('shows an empty state with no upcoming events', async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2027, 0, 1, 13, 0, 0));
-		const c = await renderWith(createTelemetryHub());
-		expect(c.querySelector('.ag-empty')?.textContent).toBe('No upcoming events');
+		const hub = createTelemetryHub();
+		const c = await renderWith(hub);
+		const said = () => c.querySelector('.ag-empty')?.textContent;
+		expect(said()).toBe('Add your calendar in Plugins → Agenda.');
+		await act(async () =>
+			hub.ingestBatch([
+				{ sensor: 'agenda.status', ts_ms: 1, value: { kind: 'text', value: 'connecting' } }
+			])
+		);
+		expect(said()).toBe('Loading…');
+		await act(async () => hub.ingestBatch([list([])]));
+		expect(said()).toBe('No upcoming events');
 	});
 
 	it('renders a header with the configured title (and applies the accent var)', async () => {
@@ -104,7 +114,9 @@ describe('Agenda meter', () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2027, 0, 1, 13, 0, 0));
 		const c = await renderWith(null);
-		expect(c.querySelector('.ag-empty')?.textContent).toBe('No upcoming events');
+		expect(c.querySelector('.ag-empty')?.textContent).toBe(
+			'Add your calendar in Plugins → Agenda.'
+		);
 	});
 
 	it('re-evaluates the relative "when" labels on the minute tick', async () => {

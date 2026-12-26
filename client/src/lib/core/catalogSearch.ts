@@ -15,6 +15,7 @@ const WORDS: Record<string, string> = {
 	alerts: 'warning notification threshold',
 	clock: 'time date day hour today',
 	analogclock: 'time watch hands dial',
+	worldclock: 'time zone city abroad international travel',
 	calendar: 'date month week day',
 	agenda: 'calendar events meetings schedule appointments ics',
 	countdown: 'pomodoro deadline date timer',
@@ -39,7 +40,8 @@ const WORDS: Record<string, string> = {
 	aichat: 'assistant chatbot claude gpt llm ask',
 	assistant: 'prompt llm claude gpt summary',
 	transcribe: 'voice dictation speech microphone record',
-	button: 'action click shortcut media home assistant press',
+	button:
+		'action click shortcut media home assistant press launcher launch open app program folder website link macro',
 	command: 'terminal shell script run powershell zsh',
 	monitorswitch: 'display input screen kvm hdmi',
 	keepawake: 'caffeine sleep insomnia screen awake',

@@ -12,6 +12,8 @@ const COLORS = [
 	'#e5d46f',
 	'#ee8272'
 ];
+/** One decimal at most: 100, not 100.0. */
+const round = (n: number): number => Math.round(n * 10) / 10;
 export default function History({
 	sensors = {},
 	label = 'History',
@@ -49,7 +51,7 @@ export default function History({
 	return (
 		<section className="np-dashboard" aria-label={label}>
 			<header>
-				{label} · {lo.toFixed(1)}–{hi.toFixed(1)}
+				{label} · {round(lo)}–{round(hi)}
 			</header>
 			<div className="history-plot">
 				{showThreshold && (

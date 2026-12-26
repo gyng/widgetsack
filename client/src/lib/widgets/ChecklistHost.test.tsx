@@ -78,3 +78,14 @@ describe('checklist persistence', () => {
 		expect(screen.getByText('Today · 0/0')).toBeVisible();
 	});
 });
+
+it('clears the finished tasks', () => {
+	render(<ChecklistHost widgetId="one" />);
+	add('Read');
+	add('Write');
+	fireEvent.click(screen.getByRole('checkbox', { name: 'Read' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Clear finished' }));
+	expect(screen.queryByText('Read')).toBeNull();
+	expect(screen.getByText('Write')).toBeVisible();
+	expect(screen.queryByRole('button', { name: 'Clear finished' })).toBeNull();
+});

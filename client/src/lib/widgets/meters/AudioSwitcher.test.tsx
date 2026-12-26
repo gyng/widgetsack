@@ -55,11 +55,11 @@ describe('AudioSwitcher meter', () => {
 		).toBe('false');
 	});
 
-	it('shows a dash with no devices', () => {
+	it('says so with no devices', () => {
 		const { container } = render(
 			<AudioSwitcher devices={[]} currentId={null} onPick={() => undefined} />
 		);
-		expect(container.querySelector('.as-empty')?.textContent).toBe('—');
+		expect(container.querySelector('.as-empty')?.textContent).toBe('No output device found');
 	});
 
 	it('applies a per-instance color as the --as-accent CSS variable', () => {

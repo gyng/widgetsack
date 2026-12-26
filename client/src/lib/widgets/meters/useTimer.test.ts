@@ -222,6 +222,24 @@ describe('useTimer countdown', () => {
 		expect(result.current.seconds).toBe(0);
 	});
 
+	it('counts a countdown that ends while it is watched, not one that ended long ago', () => {
+		const { result } = renderHook(() => useTimer({ mode: 'countdown', duration: 2 }));
+		act(() => result.current.start());
+		advance(2500);
+		expect(result.current.finished).toBe(1);
+		localStorage.setItem(
+			'old',
+			JSON.stringify({
+				version: 1,
+				config: 'countdown:2:0',
+				runtime: { running: true, accumulatedMs: 0, startedAt: Date.now() - 60_000 }
+			})
+		);
+		const late = renderHook(() => useTimer({ mode: 'countdown', duration: 2, storageKey: 'old' }));
+		expect(late.result.current.done).toBe(true);
+		expect(late.result.current.finished).toBe(0);
+	});
+
 	it('loops back to the full duration when loop is set', () => {
 		const { result } = renderHook(() => useTimer({ mode: 'countdown', duration: 2, loop: true }));
 		act(() => result.current.start());

@@ -16,7 +16,7 @@ afterEach(() => {
 describe('service polling lifetime', () => {
 	it('treats malformed or blank URLs as unconfigured and trims valid targets', async () => {
 		const view = render(<ServiceHealthHost url={null} />);
-		expect(screen.getByText(/Set an HTTP/)).toBeVisible();
+		expect(screen.getByText(/Set a web address/)).toBeVisible();
 		view.rerender(<ServiceHealthHost url={123} />);
 		view.rerender(<ServiceHealthHost url="   " />);
 		expect(checkServiceHealth).not.toHaveBeenCalled();
@@ -26,7 +26,7 @@ describe('service polling lifetime', () => {
 	it('does not resurrect an earlier result when returning to a previously checked URL', async () => {
 		const view = render(<ServiceHealthHost url="https://one" />);
 		await act(async () => {});
-		expect(screen.getByText(/up · 200/)).toBeVisible();
+		expect(screen.getByText(/Up · 200/)).toBeVisible();
 		const pending: ((value: typeof good) => void)[] = [];
 		vi.mocked(checkServiceHealth).mockImplementation(
 			() =>
@@ -37,7 +37,7 @@ describe('service polling lifetime', () => {
 		view.rerender(<ServiceHealthHost url="https://two" />);
 		view.rerender(<ServiceHealthHost url="https://one" />);
 		expect(screen.getByText('Checking…')).toBeVisible();
-		expect(screen.queryByText(/up · 200/)).toBeNull();
+		expect(screen.queryByText(/Up · 200/)).toBeNull();
 		await act(async () => pending.forEach((finish) => finish(good)));
 	});
 	it('ignores a rejected request belonging to a disposed target', async () => {
@@ -56,7 +56,7 @@ describe('service polling lifetime', () => {
 		const { rerender } = render(<ServiceHealthHost />);
 		expect(checkServiceHealth).not.toHaveBeenCalled();
 		await act(async () => rerender(<ServiceHealthHost url="https://nas" interval={1} />));
-		expect(screen.getByText(/up · 200 · 42 ms/)).toBeVisible();
+		expect(screen.getByText(/Up · 200 · 42 ms/)).toBeVisible();
 		await act(async () => vi.advanceTimersByTimeAsync(15000));
 		expect(checkServiceHealth).toHaveBeenCalledTimes(2);
 	});

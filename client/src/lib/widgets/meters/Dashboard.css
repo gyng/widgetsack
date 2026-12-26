@@ -107,3 +107,10 @@
 .np-dashboard .dashboard-row button.row-remove:is(:hover, :focus-visible) {
 	opacity: 1;
 }
+.np-dashboard button.clear-done {
+	align-self: flex-start;
+	border-color: transparent;
+	background: none;
+	font-size: var(--np-text-caption, 12px);
+	color: var(--np-label, #9fb0bd);
+}

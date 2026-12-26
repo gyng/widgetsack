@@ -65,6 +65,7 @@ export default function ChecklistHost({
 				setDraft('');
 			}}
 			onToggle={(id) => save(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))}
+			onClear={() => save(tasks.filter((t) => !t.done))}
 			onRemove={(id) => save(tasks.filter((t) => t.id !== id))}
 		/>
 	);

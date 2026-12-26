@@ -22,6 +22,8 @@ export type TimerState = {
 	running: boolean;
 	/** A countdown has reached zero. */
 	done: boolean;
+	/** How many countdowns ended here while running, for a sound. */
+	finished: number;
 	start: () => void;
 	pause: () => void;
 	reset: () => void;
@@ -95,6 +97,7 @@ export function useTimer(cfg: TimerConfig): TimerState {
 		setModel({ identity, runtime: loadRuntime(cfg.storageKey, config, cfg.legacyStorageKey) });
 	}
 
+	const [finished, setFinished] = useState(0);
 	const runtime = model.identity === identity ? model.runtime : freshRuntime();
 	// The shared clock, ticking only while running (period 0 = unsubscribed). A shared tick can be up
 	// to one period older than a `startedAt` anchored just now, hence the clamp.
@@ -120,6 +123,8 @@ export function useTimer(cfg: TimerConfig): TimerState {
 				}
 			: { ...runtime, running: false, accumulatedMs: durationMs, startedAt: null };
 		setModel({ identity, runtime: next });
+		// One that ended while the computer slept or the app was closed says nothing now.
+		if (elapsedMs - durationMs < 5000) setFinished(finished + 1);
 	}
 
 	useEffect(() => {
@@ -232,5 +237,15 @@ export function useTimer(cfg: TimerConfig): TimerState {
 		[runtime.running, pause, start]
 	);
 
-	return { seconds, running: runtime.running, done, start, pause, reset, toggle, setCountdown };
+	return {
+		seconds,
+		running: runtime.running,
+		done,
+		finished,
+		start,
+		pause,
+		reset,
+		toggle,
+		setCountdown
+	};
 }

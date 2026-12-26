@@ -137,6 +137,7 @@ Show the date and time using a configurable format.
 | --- | --- | --- | --- | --- |
 | `format` | text | "HH:mm:ss" |  | moment-style tokens: YYYY MMMM MMM MM M dddd ddd DD D HH H hh h mm m ss s A a; literals in [brackets], e.g. HH:mm:ss or dddd D MMMM |
 | `locale` | select |  | `en`, `ja`, `zh` | month/day names |
+| `zone` | text |  |  | show the time somewhere else, e.g. Tokyo or Europe/Paris (blank = this computer) |
 | `label` | text |  |  | caption shown before the time |
 | `color` | color |  |  | text color (blank = theme) |
 
@@ -154,6 +155,7 @@ Show the time on an analog clock with hour, minute, and second hands.
 | `showTicks` | toggle | false |  | show minute / hour tick marks around the ring |
 | `showNumbers` | toggle | false |  | show the 12 hour numerals |
 | `showCap` | toggle | false |  | show a small disc where the hands meet |
+| `zone` | text |  |  | show the time somewhere else, e.g. Tokyo or Europe/Paris (blank = this computer) |
 | `color` | color |  |  | hour + minute hands, ticks, ring |
 | `accent` | color |  |  | second hand color |
 | `face` | color |  |  | face fill (default transparent) |
@@ -230,6 +232,7 @@ Use a countdown timer or stopwatch with start, pause, and reset controls. Drag t
 | `style` | select | "digital" | `digital`, `dial` | Dial: drag to set 0–60 minutes; release to start. Countdown only. Use a taller widget (about 220 × 280). |
 | `format` | select | "auto" | `auto`, `mm:ss`, `hh:mm:ss`, `ss` | time display format |
 | `color` | color | "" |  | text color (blank = theme) |
+| `sound` | toggle | true |  | play a sound when a countdown ends |
 | `loop` | toggle | false |  | restart automatically when a countdown reaches zero |
 
 ### Task Checklist — `checklist`
@@ -258,6 +261,18 @@ Enter a note on the overlay. The widget keeps the text across restarts.
 | --- | --- | --- | --- | --- |
 | `placeholder` | text | "Notes…" |  | shown when the note is empty |
 | `color` | color |  |  | the note’s left edge accent |
+
+### World Clock — `worldclock`
+
+Show the time in several cities, and how far ahead or behind they are.
+
+- **Default size:** 240×72
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `places` | text | "London, New York, Tokyo" |  | cities or time zones, separated by commas, e.g. London, New York, Asia/Tokyo |
+| `format` | text | "HH:mm" |  | HH:mm for 24 hours, h:mm A for 12 hours |
+| `showOffset` | toggle | true |  | show the day and the hours ahead or behind |
 
 ## Sound and media
 
@@ -354,9 +369,10 @@ Show the European Air Quality Index, PM2.5, and UV index for the configured weat
 
 <img src="img/widgets/rss.png" width="260" alt="RSS widget">
 
-Show headlines from the configured RSS or Atom feed.
+Headlines from the feeds you follow. Click one to read it.
 
 - **Default size:** 260×150
+- **Controls:** available on the desktop.
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
@@ -475,11 +491,11 @@ Run a saved prompt with live sensor readings, manually or on an interval or cron
 
 ## Controls
 
-### Button / Macro — `button`
+### Button — `button`
 
-<img src="img/widgets/button.png" width="260" alt="Button / Macro widget">
+<img src="img/widgets/button.png" width="260" alt="Button widget">
 
-Run Home Assistant service calls or media controls when you select the button.
+Open an app, folder or website, control media, or run Home Assistant actions with a click.
 
 - **Default size:** 90×44
 - **Controls:** available on the desktop.
@@ -487,7 +503,7 @@ Run Home Assistant service calls or media controls when you select the button.
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `label` | text | "Tap" |  | text on the button |
-| `actions` | macro | [] |  | run these calls in order on press — domain/service like Home Assistant (put entity_id in data), or domain "media" for now-playing transport (playpause/next/previous) |
+| `actions` | macro | [] |  | what a click does, in order. domain "open", service "target", data {"target": "https://…"} opens an app, folder or address; domain "media" is playpause, next or previous; anything else is a Home Assistant service (put entity_id in data) |
 | `tray` | toggle | false |  | adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
 
 ### Keep awake — `keepawake`

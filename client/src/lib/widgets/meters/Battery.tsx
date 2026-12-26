@@ -58,9 +58,9 @@ export default function Battery({ sensors = {}, showStatus = true, color }: Prop
 				<span className="bat-pct" data-part="value">
 					{percent == null ? '—' : `${Math.round(pct)}%`}
 				</span>
-				{showStatus && status && (
+				{showStatus && (status || percent == null) && (
 					<span className="bat-status" data-part="status">
-						{status}
+						{status || 'No battery'}
 					</span>
 				)}
 			</div>

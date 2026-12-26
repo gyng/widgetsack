@@ -64,7 +64,7 @@ export default function NetConnections({ showListening = false, maxRows = 8, col
 			</div>
 			{vis.length === 0 ? (
 				<div className="nc-empty" data-part="empty">
-					—
+					No connections
 				</div>
 			) : (
 				<div className="nc-list">

@@ -9,7 +9,8 @@ export default function Checklist({
 	onDraft,
 	onAdd,
 	onToggle,
-	onRemove
+	onRemove,
+	onClear
 }: {
 	tasks: Task[];
 	draft: string;
@@ -20,6 +21,8 @@ export default function Checklist({
 	onAdd: () => void;
 	onToggle: (id: string) => void;
 	onRemove: (id: string) => void;
+	/** Remove every finished task. */
+	onClear: () => void;
 }) {
 	return (
 		<section className="np-dashboard" aria-label={label}>
@@ -65,6 +68,11 @@ export default function Checklist({
 					Add
 				</button>
 			</form>
+			{tasks.some((t) => t.done) && (
+				<button className="clear-done" disabled={editMode} onClick={onClear}>
+					Clear finished
+				</button>
+			)}
 			{error && <span role="alert">{error}</span>}
 		</section>
 	);

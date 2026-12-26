@@ -5,7 +5,7 @@ import Icon from '../Icon';
 // set_cover_position) which stage/control.ts turns into ha_call_service. Prop-only (AGENTS.md §6).
 import { coverSetPosition } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
-import { haTileState } from '../../core/haTileState';
+import { haTileState, stateWords } from '../../core/haTileState';
 import HaSlider from './HaSlider';
 import HaTileNotice from './HaTileNotice';
 import './HaControls.css';
@@ -54,7 +54,7 @@ export default function HaCover({
 				{name}
 			</span>
 			<span className="state" data-part="state">
-				{hasPosition ? `${Math.round(position)}%` : state}
+				{hasPosition ? `${Math.round(position)}%` : stateWords(state)}
 			</span>
 			{showButtons && (
 				<div className="ha-cover-btns" data-part="controls">

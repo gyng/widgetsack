@@ -31,7 +31,7 @@ beforeEach(() => vi.resetAllMocks());
 
 it('adds a widget, sets it up, moves it and removes it', async () => {
 	await show();
-	await add('Button / Macro');
+	await add('Button');
 	expect(saved()).toEqual([
 		{ id: expect.any(String), type: 'button', config: { label: 'Button', tray: true } }
 	]);

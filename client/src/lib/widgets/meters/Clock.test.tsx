@@ -38,3 +38,13 @@ describe('Clock ticks on a 1s interval', () => {
 		expect(value()).toBe('10:00:02');
 	});
 });
+
+describe('Clock elsewhere', () => {
+	it('shows the time of a city, and says when it does not know it', () => {
+		const { container, rerender } = render(<Clock format="HH" zone="UTC" />);
+		const value = () => container.querySelector('[data-part="value"]')?.textContent;
+		expect(Number(value())).toBe(new Date().getUTCHours());
+		rerender(<Clock zone="Atlantis" />);
+		expect(value()).toBe('Unknown place');
+	});
+});

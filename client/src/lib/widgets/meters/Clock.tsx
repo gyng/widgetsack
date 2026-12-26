@@ -4,6 +4,7 @@
 // resolves it with a --np-fg/token fallback), so it stays fully restylable via the editable css.
 import { type CSSProperties } from 'react';
 import { formatClock } from '../../core/format';
+import { resolveZone } from '../../core/timeZones';
 import { useNow } from '../useNow';
 import './Clock.css';
 
@@ -13,12 +14,21 @@ type Props = {
 	color?: string;
 	// Month/day-name locale: 'en' (default) or 'ja' (ddd → 日月火水木金土 weekday glyphs).
 	locale?: string;
+	/** A city or time zone (blank = this computer's). */
+	zone?: string;
 };
 
-export default function Clock({ format = 'HH:mm', label = '', color, locale = 'en' }: Props) {
+export default function Clock({
+	format = 'HH:mm',
+	label = '',
+	color,
+	locale = 'en',
+	zone = ''
+}: Props) {
 	const now = new Date(useNow(1000));
 
-	const display = formatClock(now, format, locale);
+	const there = resolveZone(zone);
+	const display = zone.trim() && !there ? 'Unknown place' : formatClock(now, format, locale, there);
 	const vars = color ? ({ '--clock-color': color } as CSSProperties) : undefined;
 
 	return (

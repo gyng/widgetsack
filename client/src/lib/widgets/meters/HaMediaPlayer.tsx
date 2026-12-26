@@ -7,7 +7,7 @@ import Icon from '../Icon';
 // is resolved by the sibling HaMediaPlayerHost (entity_picture → ha_media_art → art-scheme URL).
 import { mediaVolumeSet } from '../../core/haControls';
 import type { ControlEvent } from '../meterProps';
-import { haTileState } from '../../core/haTileState';
+import { haTileState, stateWords } from '../../core/haTileState';
 import HaSlider from './HaSlider';
 import HaTileNotice from './HaTileNotice';
 import './HaControls.css';
@@ -68,7 +68,7 @@ export default function HaMediaPlayer({
 					{name}
 				</span>
 				<span className="now" data-part="value">
-					{title ?? (active ? state : 'idle')}
+					{title ?? stateWords(active ? state : 'idle')}
 					{artist ? ` · ${artist}` : ''}
 				</span>
 				{showTransport && active && (
