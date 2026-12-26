@@ -14,6 +14,7 @@ import { procWatchSensors } from './procWatch';
 import { dashboardMetas } from './dashboardMetas';
 import { aiUsageMeta } from './aiUsageMeta';
 import { customHtmlMeta } from './customHtmlMeta';
+import { LAUNCHER_META } from './launcher';
 import { READINGS_META } from './readings';
 import { SYSTEM_META } from './systemMeta';
 import { cityList, resolveZone } from './timeZones';
@@ -88,7 +89,9 @@ export type ConfigField =
 	// Up to `max` sensors, stored as comma-separated ids (core/sensorList.ts `sensorList`).
 	| ({ key: string; label: string; kind: 'sensors'; max: number } & FieldMeta)
 	// The readings of a Readings widget (core/readings.ts).
-	| ({ key: string; label: string; kind: 'readings' } & FieldMeta);
+	| ({ key: string; label: string; kind: 'readings' } & FieldMeta)
+	// The items of an App Launcher (core/launcher.ts).
+	| ({ key: string; label: string; kind: 'launcher' } & FieldMeta);
 
 export type SensorKind = 'scalar' | 'series' | 'text' | 'json' | 'none';
 
@@ -854,6 +857,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	},
 	SYSTEM_META,
 	READINGS_META,
+	LAUNCHER_META,
 	{
 		// Battery indicator (laptops). Multi-sensor (binds:'none') — reads the battery.* family via the
 		// `sensors` map; WidgetHost resolves it (useSensorMap) and passes a props-only `sensors` snapshot.

@@ -11,6 +11,7 @@ Notable changes per release. Older releases are described by their auto-generate
   stay, unless you turn on **Hide widgets behind full-screen apps**. Windows only.
 - Switch layouts automatically: at a time of day, while an app is open or full screen, with a shortcut, or from the
   tray. Set it up under **Switch layouts** in **Saved and shared**. Your own layout stays as it is.
+- **App Launcher** widget: your apps, folders and websites as a row or grid of icons.
 
 ### Fixed
 

@@ -53,6 +53,7 @@ import MonitorSwitchHost from './MonitorSwitchHost';
 import KeepAwakeHost from './KeepAwakeHost';
 import VolumeHost from './VolumeHost';
 import ImageHost from './ImageHost';
+import LauncherHost from './LauncherHost';
 import './meters/Interactive.css';
 
 export type { MeterComponent };
@@ -77,6 +78,7 @@ const components: Record<string, MeterComponent> = {
 	analogclock: asMeter(AnalogClock),
 	bar: asMeter(Bar),
 	button: asMeter(ButtonHost),
+	launcher: asMeter(LauncherHost),
 	cpu: asMeter(Cpu),
 	system: asMeter(SystemMonitor),
 	readings: asMeter(Readings),

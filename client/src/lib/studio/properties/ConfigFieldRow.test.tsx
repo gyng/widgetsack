@@ -55,6 +55,17 @@ it('edits the readings of a Readings widget', () => {
 	expect(patched()).toEqual({ rows: [] });
 });
 
+it('edits the items of an App Launcher', async () => {
+	show(
+		{ key: 'items', label: 'Items', kind: 'launcher' },
+		{ items: [{ id: 'a', name: 'Files', target: 'explorer' }] }
+	);
+	fireEvent.click(screen.getByRole('button', { name: 'Files' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Remove item' }));
+	expect(patched()).toEqual({ items: [] });
+	expect(await screen.findByText(/could not be listed/)).toBeVisible();
+});
+
 it('shows the icon of a widget, takes a new one, and goes back to the usual one', async () => {
 	const field: ConfigField = { key: 'iconOn', label: 'icon', kind: 'icon', default: '' };
 	show(field, { iconOn: 'data:image/png;base64,AA' });

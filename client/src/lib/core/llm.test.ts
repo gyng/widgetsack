@@ -494,6 +494,18 @@ describe('sanitizeAssistantConfig', () => {
 		]);
 	});
 
+	it('takes the items of a launcher, or says what they need', () => {
+		const items = (value: unknown) => sanitizeAssistantConfig('launcher', { items: value });
+		expect(items([{ name: 'Files', target: 'explorer' }])).toEqual({
+			config: { items: [{ id: 'item', name: 'Files', target: 'explorer' }] },
+			errors: []
+		});
+		expect(items(['explorer'])).toEqual({
+			config: {},
+			errors: [expect.stringContaining('"target"')]
+		});
+	});
+
 	it('takes a place with its position only', () => {
 		registerMeta({
 			type: 'placed',

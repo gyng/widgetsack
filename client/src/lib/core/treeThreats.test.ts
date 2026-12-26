@@ -532,4 +532,16 @@ describe('buttons that open things', () => {
 		const app = scanTreeThreats(button('target', 'calc') as unknown as LayoutNode);
 		expect(treeThreatSummary(app)).toContain('1 button that opens an app or file');
 	});
+	it('warns about each app in a launcher, not about web pages', () => {
+		const items = [
+			{ name: 'Music', target: 'C:\\tools\\run.exe' },
+			{ target: 'https://example.com' },
+			{ target: ' ' }
+		];
+		const launcher = button('target', '');
+		const unit = { ...launcher.unit, type: 'launcher', config: { items } };
+		expect(scanTreeThreats({ ...launcher, unit } as unknown as LayoutNode)).toEqual([
+			{ kind: 'open-app', id: 'b', detail: 'Music: C:\\tools\\run.exe' }
+		]);
+	});
 });

@@ -22,6 +22,7 @@ use crate::event::emit_to_bridge;
 use crate::state::updater;
 
 mod app_sensors;
+mod apps;
 pub mod art;
 pub mod audio;
 pub mod audio_mixer;
@@ -424,6 +425,7 @@ async fn main() -> Result<(), ()> {
         .manage(command::windows::OverlayEditState::default())
         .manage(hotkey::EditHotkeyState::default())
         .manage(fullscreen::Covered::default())
+        .manage(apps::Icons::default())
         .manage(layout_switch::LayoutSwitch::default())
         .manage(command::windows::QuitFlush::default())
         .manage(control::ControlState::default())
@@ -532,6 +534,8 @@ async fn main() -> Result<(), ()> {
             ddc::set_monitor_input,
             ddc::set_monitor_volume,
             fullscreen::covered_overlays,
+            apps::installed_apps,
+            apps::app_icon,
             layout_switch::shown_layouts,
             layout_switch::layout_rules,
             layout_switch::set_layout_rules,

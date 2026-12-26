@@ -11,6 +11,7 @@ import { sensorName, sensorNeeds, sensorSubject, sensorWords } from './sensorNam
 import { builtinName, BUILTIN_THEMES } from './builtinThemes';
 import { didYouMean } from './closest';
 import type { Library } from './layoutTree';
+import { MAX_LAUNCHER_ITEMS } from './launcher';
 import { MAX_READINGS, READING_DISPLAYS, READING_FORMATS } from './readings';
 import { displaySensorValue } from './sensorList';
 import type { SensorValue } from './telemetry';
@@ -37,6 +38,17 @@ export type CatalogRequest = {
 const LIMIT = 40;
 const TOPICS = ['sensors', 'themes', 'theming', 'templating', 'effects'] as const;
 const short = (value: string | undefined) => value?.split(/(?<=\.)\s/)[0] ?? '';
+
+/** How to write the items of an App Launcher. `launcherProblem` checks them. */
+const LAUNCHER_GUIDE = {
+	most: MAX_LAUNCHER_ITEMS,
+	target: 'an app by name or path, a file, a folder, or a web address',
+	name: 'optional; named after the target',
+	example: [
+		{ name: 'Files', target: 'explorer' },
+		{ name: 'News', target: 'https://example.com' }
+	]
+};
 
 /** How to write the readings of a Readings widget. `readingProblems` checks them. */
 const READING_GUIDE = {
@@ -70,6 +82,7 @@ const field = (f: ConfigField, meta: WidgetMeta) => {
 			? { options: 'devices of this computer; leave it out for the usual one' }
 			: {}),
 		...(f.kind === 'readings' ? { rows: READING_GUIDE } : {}),
+		...(f.kind === 'launcher' ? { items: LAUNCHER_GUIDE } : {}),
 		...(details ? { help: [f.help, details].filter(Boolean).join(' ') } : {})
 	};
 };

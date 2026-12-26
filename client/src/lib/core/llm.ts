@@ -12,6 +12,7 @@
 // contract) and with llm-types.ts (the adapter mirror).
 
 import { parsePlace } from './weatherPlace';
+import { launcherItems, launcherProblem } from './launcher';
 import { readingProblems, readingRows } from './readings';
 import { didYouMean } from './closest';
 import type { WidgetInstance } from './layout';
@@ -448,6 +449,8 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			const problems = readingProblems(value);
 			return problems.length ? `a list of readings: ${problems.join('; ')}` : null;
 		}
+		case 'launcher':
+			return launcherProblem(value);
 		case 'select':
 			// A catalog fills its options at run time, so only a fixed list can be checked.
 			return typeof value === 'string' && (field.catalog || field.options.includes(value))
@@ -505,7 +508,9 @@ export function sanitizeAssistantConfig(
 					? normalizeMacro(value)
 					: field.kind === 'readings'
 						? readingRows(value)
-						: value;
+						: field.kind === 'launcher'
+							? launcherItems(value)
+							: value;
 			continue;
 		}
 		if (Object.hasOwn(defaults, key)) {

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Library } from './layoutTree';
+import { launcherProblem } from './launcher';
 import { readingProblems } from './readings';
 import { describeWidget, studioCatalog, type CatalogContext } from './studioCatalog';
 import { listTemplateGroups } from './templates';
@@ -94,6 +95,12 @@ it('teaches the rows of a Readings widget with an example that is valid', () => 
 	const { config } = describeWidget(getMeta('readings')!);
 	const { rows } = config.find((f) => f.key === 'rows') as { rows: { example: unknown } };
 	expect(readingProblems(rows.example)).toEqual([]);
+});
+
+it('teaches the items of an App Launcher the same way', () => {
+	const { config } = describeWidget(getMeta('launcher')!);
+	const { items } = config.find((f) => f.key === 'items') as { items: { example: unknown } };
+	expect(launcherProblem(items.example)).toBeNull();
 });
 
 it('starts with the few widgets that most requests need, of those this computer has', async () => {

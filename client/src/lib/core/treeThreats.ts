@@ -22,6 +22,7 @@ import {
 	isLeaf
 } from './layoutTree';
 import { isRemoteTarget, scanCssThreats, type CssThreat } from './cssThreats';
+import { isWebPage, itemName, launcherItems } from './launcher';
 import { normalizeMacro, openedBy, opensApp } from './macro';
 import { usageProviders } from './aiUsage';
 
@@ -34,7 +35,7 @@ export type TreeThreatKind =
 	| 'remote-background' // a monitor wallpaper (`background.src`) that is a remote URL
 	| 'service-check' // a configured HTTP endpoint contacted automatically by Service Health
 	| 'ping' // a host contacted for as long as the widget shows
-	| 'open-app' // a button that starts an app or opens a file
+	| 'open-app' // a button or launcher item that starts an app or opens a file
 	| 'button-macro' // a button carrying service calls (domain.service list)
 	| 'shell-command'
 	| 'parameter-controls'
@@ -158,6 +159,10 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 			if (isRemoteUrl(cfg.src)) add('remote-image', unit.id, snippet(cfg.src));
 		} else if (unit.type === 'servicehealth') {
 			if (isRemoteUrl(cfg.url)) add('service-check', unit.id, snippet(cfg.url));
+		} else if (unit.type === 'launcher') {
+			for (const item of launcherItems(cfg.items))
+				if (item.target.trim() && !isWebPage(item.target))
+					add('open-app', unit.id, snippet(`${itemName(item)}: ${item.target}`));
 		} else if (unit.type === 'button') {
 			const macro = normalizeMacro(cfg.actions);
 			for (const action of macro.filter(opensApp))
@@ -216,6 +221,8 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 						'command',
 						'providers',
 						'actions',
+						'items',
+						'target',
 						'entity',
 						'sources',
 						'volumeTarget',

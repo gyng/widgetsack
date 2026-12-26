@@ -1,0 +1,97 @@
+.np-launcher {
+	width: 100%;
+	height: 100%;
+	display: grid;
+	grid-template-columns: var(
+		--launcher-cols,
+		repeat(auto-fill, minmax(calc(var(--launcher-icon) + 12px), 1fr))
+	);
+	align-content: start;
+	gap: 6px;
+	color: var(--np-fg, #fff);
+	font-family: var(--np-font-body, 'Bahnschrift', 'Arial Narrow', sans-serif);
+	overflow: hidden;
+}
+
+/* Room for a name of ordinary length. */
+.np-launcher[data-labels] {
+	grid-template-columns: var(
+		--launcher-cols,
+		repeat(auto-fill, minmax(max(calc(var(--launcher-icon) + 12px), 68px), 1fr))
+	);
+}
+
+.np-launcher-item {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 5px;
+	padding: 6px 2px;
+	border: 0;
+	border-radius: var(--np-radius, 6px);
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	transition: background 0.12s ease;
+}
+
+.np-launcher-item:hover {
+	background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.np-launcher-item:active .np-launcher-icon {
+	transform: scale(0.94);
+}
+
+.np-launcher-item:focus-visible {
+	outline: 2px solid var(--np-accent, currentColor);
+	outline-offset: -2px;
+}
+
+.np-launcher-item:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.np-launcher-icon {
+	flex: none;
+	width: var(--launcher-icon);
+	height: var(--launcher-icon);
+	object-fit: contain;
+}
+
+.np-launcher-letter {
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+	border-radius: 22%;
+	font-size: calc(var(--launcher-icon) * 0.45);
+	line-height: 1;
+}
+
+/* Its picture is on the way: no letter that is gone a moment later. */
+.np-launcher-letter[data-loading] {
+	color: transparent;
+	border-color: transparent;
+}
+
+.np-launcher-name {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--np-text-caption, 11px);
+	line-height: 1.2;
+}
+
+.np-launcher-empty {
+	height: 100%;
+	display: grid;
+	place-items: center;
+	text-align: center;
+	color: var(--np-muted, rgba(255, 255, 255, 0.6));
+	font-size: var(--np-text-body, 13px);
+}

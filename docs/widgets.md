@@ -553,6 +553,22 @@ Run a saved prompt with live sensor readings, manually or on an interval or cron
 
 ## Controls
 
+### App Launcher — `launcher`
+
+<img src="img/widgets/launcher.png" width="260" alt="App Launcher widget">
+
+Your apps, folders and websites as a row or grid of icons. Click one to open it.
+
+- **Default size:** 320×84
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `items` | launcher | [] |  | what to show, in order |
+| `size` | number | 48 | min 16, max 128, step 4 | in pixels |
+| `cols` | number | 0 | min 0, max 40, step 1 | 0 = as many as fit |
+| `labels` | toggle | true |  | under each icon |
+
 ### Button — `button`
 
 <img src="img/widgets/button.png" width="260" alt="Button widget">

@@ -19,7 +19,7 @@ use objc2_app_kit::{
     NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplicationActivationOptions,
     NSApplicationActivationPolicy, NSAutoresizingMaskOptions, NSBitmapImageFileType,
     NSBitmapImageRep, NSFont, NSFontWeightBold, NSFontWeightMedium, NSFontWeightRegular,
-    NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSRunningApplication, NSScreen,
+    NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSImageRep, NSRunningApplication, NSScreen,
     NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
@@ -482,13 +482,36 @@ pub fn snapshot(
 }
 
 fn png(image: &NSImage) -> Option<String> {
-    let bitmap = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
+    encoded(&*NSBitmapImageRep::imageRepWithData(
+        &*image.TIFFRepresentation()?,
+    )?)
+}
+
+/// A bitmap as a PNG (base64).
+fn encoded(bitmap: &NSBitmapImageRep) -> Option<String> {
     // SAFETY: the properties dictionary is empty, so there are no values of a wrong type in it.
     let data = unsafe {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
     }?;
     let text = data.base64EncodedStringWithOptions(NSDataBase64EncodingOptions::empty());
     Some(text.to_string())
+}
+
+/// The icon of an app, a file or a folder, as a PNG data URL. `side` = the fewest pixels to look sharp.
+pub fn file_icon(path: &std::path::Path, side: u32) -> Option<String> {
+    let path = NSString::from_str(path.to_str()?);
+    let image = NSWorkspace::sharedWorkspace().iconForFile(&path);
+    // It holds the same picture in several sizes.
+    let sizes = NSBitmapImageRep::imageRepsWithData(&*image.TIFFRepresentation()?);
+    let wide = |rep: &Retained<NSImageRep>| rep.pixelsWide();
+    let sizes: Vec<_> = sizes.iter().collect();
+    let best = sizes
+        .iter()
+        .filter(|rep| wide(rep) >= side as isize)
+        .min_by_key(|rep| wide(rep))
+        .or_else(|| sizes.iter().max_by_key(|rep| wide(rep)))?;
+    let bitmap = best.clone().downcast::<NSBitmapImageRep>().ok()?;
+    Some(format!("data:image/png;base64,{}", encoded(&bitmap)?))
 }
 
 /// The menu bar menu. Tauri's default one quits and closes behind the app's back; here Quit lets every

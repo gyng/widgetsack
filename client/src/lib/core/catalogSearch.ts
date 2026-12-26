@@ -47,6 +47,7 @@ const WORDS: Record<string, string> = {
 	transcribe: 'voice dictation speech microphone record',
 	button:
 		'action click shortcut media home assistant press launcher launch open app program folder website link macro',
+	launcher: 'dock shortcuts apps programs folders games start menu icons website bookmarks',
 	command: 'terminal shell script run powershell zsh',
 	monitorswitch: 'display input screen kvm hdmi',
 	keepawake: 'caffeine sleep insomnia screen awake',

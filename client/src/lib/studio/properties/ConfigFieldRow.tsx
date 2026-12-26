@@ -15,6 +15,7 @@ import { Action, Field, Input, Label, Switch, TextArea } from '../kit';
 import { differs } from './dirty';
 import IconField from './IconField';
 import FormulaRow, { type Formula } from './FormulaRow';
+import LauncherEditor from './LauncherEditor';
 import ReadingsEditor from './ReadingsEditor';
 import SensorsEditor from './SensorsEditor';
 import { optionLabel, sentence, textOf } from './text';
@@ -115,6 +116,10 @@ export default function ConfigFieldRow({
 						options={context.sensorChoices}
 						onChange={(next, typed) => setConfig(key, next, typed)}
 					/>
+				);
+			case 'launcher':
+				return block(
+					<LauncherEditor value={value} onChange={(next, typed) => setConfig(key, next, typed)} />
 				);
 			case 'sensors':
 				return block(

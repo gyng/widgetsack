@@ -48,6 +48,7 @@ const STRUCTURED = new Set([
 	'place',
 	'usageProviders',
 	'readings',
+	'launcher',
 	'icon'
 ]);
 const MIXED = { value: '', label: 'Mixed' };
