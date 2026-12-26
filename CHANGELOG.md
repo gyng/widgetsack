@@ -3,7 +3,9 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
-## Unreleased
+## 0.0.84
+
+**Nine languages, a Stream Deck plugin, layouts that switch by themselves, and four new widgets.**
 
 ### Added
 

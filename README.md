@@ -71,12 +71,16 @@ See the [showcase](docs/showcase.md) for these and how to turn them on.
 - **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps, and a switch that keeps it awake.
   NVIDIA cards also show their power, clock and fan. CPU temperature needs [LibreHardwareMonitor](docs/sensors.md#cpu-temperature).
 - **Your day:** clocks, calendar, weather, agenda, tasks, timers and news.
-- **Your music:** what is playing in Spotify and other players, with controls, volume and audio outputs. A
+- **Your music:** what is playing in Spotify and other players, with controls, lyrics, volume and audio outputs. A
   spectrum, tempo, key and pitch for [anything that plays](docs/sensors.md#sound).
 - **Your home:** Home Assistant sensors, lights and climate, and MQTT.
+- **Your controls:** an app launcher, monitor brightness, and a [Stream Deck plugin](docs/stream-deck.md).
 - **Anything else:** stocks, AI usage, web pages, or [your own HTML](docs/custom-html.md).
 
 Connect services under **Plugins** in Studio. Passwords and keys are stored encrypted on your computer.
+
+In English, German, Spanish, French, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese. AI made the
+translations: [corrections are welcome](docs/translating.md).
 
 ## Let your AI agent build it
 
