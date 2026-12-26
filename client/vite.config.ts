@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { pack } from '../streamdeck/pack.mjs';
+import app from './package.json' with { type: 'json' };
 
 // Which environment a unit test gets. Building a DOM costs far more than most tests, so only files
 // that need one pay for it: every *.test.tsx, plus the *.test.ts below (React hooks, and modules that
@@ -32,7 +34,21 @@ const REGISTERS =
 const CORE_TESTS = `src/lib/core/!(${REGISTERS}).test.ts`;
 
 export default defineConfig({
-	plugins: [react()],
+	plugins: [
+		react(),
+		{
+			// Installed from Settings → Stream Deck (widgetsack/src/streamdeck.rs).
+			name: 'stream-deck-plugin',
+			apply: 'build',
+			generateBundle() {
+				this.emitFile({
+					type: 'asset',
+					fileName: 'widgetsack.streamDeckPlugin',
+					source: pack(app.version)
+				});
+			}
+		}
+	],
 	// Dedicated, fixed dev port so the Tauri studio always loads THIS app. `strictPort` makes
 	// a clash fail loudly instead of silently moving to 5174 and letting Tauri (which points
 	// at the fixed devUrl) load whatever else holds the default port. Keep in sync with

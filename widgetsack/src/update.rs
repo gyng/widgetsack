@@ -67,6 +67,8 @@ pub struct AppPrefs {
     pub layout_rules: Vec<crate::layout_switch::LayoutRule>,
     /// macOS: Claude Code's login may be read from the Keychain (claude_keychain_macos.rs).
     pub claude_keychain: bool,
+    /// The Stream Deck plugin may connect (streamdeck.rs).
+    pub stream_deck: bool,
 }
 
 impl Default for AppPrefs {
@@ -78,6 +80,7 @@ impl Default for AppPrefs {
             tray_widgets: Vec::new(),
             layout_rules: Vec::new(),
             claude_keychain: false,
+            stream_deck: false,
         }
     }
 }

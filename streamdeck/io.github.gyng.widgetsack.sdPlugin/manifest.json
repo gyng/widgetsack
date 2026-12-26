@@ -1,0 +1,112 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "widgetsack",
+	"UUID": "io.github.gyng.widgetsack",
+	"Version": "0.0.0.0",
+	"Author": "gyng",
+	"Description": "Play and seek music, change volume and monitor brightness, switch layouts and keep the computer awake, from your keys and dials. Needs widgetsack on this computer.",
+	"URL": "https://github.com/gyng/widgetsack",
+	"Icon": "images/plugin",
+	"Category": "widgetsack",
+	"CategoryIcon": "images/studio",
+	"CodePath": "plugin.mjs",
+	"PropertyInspectorPath": "inspector.html",
+	"SDKVersion": 2,
+	"Nodejs": { "Version": "24" },
+	"Software": { "MinimumVersion": "7.1" },
+	"OS": [
+		{ "Platform": "windows", "MinimumVersion": "10" },
+		{ "Platform": "mac", "MinimumVersion": "13" }
+	],
+	"Actions": [
+		{
+			"UUID": "io.github.gyng.widgetsack.play",
+			"Name": "Play and seek",
+			"Tooltip": "Key: play or pause. Dial: turn to seek, press to play or pause, tap for the next track.",
+			"Icon": "images/play",
+			"Controllers": ["Keypad", "Encoder"],
+			"DisableAutomaticStates": true,
+			"States": [
+				{ "Image": "images/key-play", "Name": "Paused" },
+				{ "Image": "images/key-pause", "Name": "Playing" }
+			],
+			"Encoder": {
+				"layout": "$B1",
+				"Icon": "images/dial-play",
+				"TriggerDescription": { "Rotate": "Seek", "Push": "Play or pause", "Touch": "Next track" }
+			}
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.next",
+			"Name": "Next track",
+			"Icon": "images/next",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/key-next" }]
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.previous",
+			"Name": "Previous track",
+			"Icon": "images/previous",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/key-previous" }]
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.volume",
+			"Name": "Volume",
+			"Tooltip": "Key: up, down or mute. Dial: turn to change, press to mute.",
+			"Icon": "images/volume",
+			"Controllers": ["Keypad", "Encoder"],
+			"DisableAutomaticStates": true,
+			"States": [{ "Image": "images/key-volume", "TitleAlignment": "bottom" }],
+			"Encoder": {
+				"layout": "$B1",
+				"Icon": "images/dial-volume",
+				"TriggerDescription": { "Rotate": "Change the volume", "Push": "Mute", "Touch": "Mute" }
+			}
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.brightness",
+			"Name": "Monitor brightness",
+			"Tooltip": "Key: a brightness you choose. Dial: turn to change. Windows only.",
+			"Icon": "images/brightness",
+			"Controllers": ["Keypad", "Encoder"],
+			"States": [{ "Image": "images/key-brightness", "TitleAlignment": "bottom" }],
+			"Encoder": {
+				"layout": "$B1",
+				"Icon": "images/dial-brightness",
+				"TriggerDescription": { "Rotate": "Change the brightness", "Push": "Your brightness" }
+			}
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.layout",
+			"Name": "Switch layout",
+			"Tooltip": "Shows one of the layouts you listed under Switch layouts in Studio, or goes back.",
+			"Icon": "images/layout",
+			"Controllers": ["Keypad"],
+			"DisableAutomaticStates": true,
+			"States": [
+				{ "Image": "images/key-layout", "TitleAlignment": "bottom", "Name": "Off" },
+				{ "Image": "images/key-layout-on", "TitleAlignment": "bottom", "TitleColor": "#10202a", "Name": "On" }
+			]
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.awake",
+			"Name": "Keep awake",
+			"Tooltip": "Stops the computer from falling asleep.",
+			"Icon": "images/awake",
+			"Controllers": ["Keypad"],
+			"DisableAutomaticStates": true,
+			"States": [
+				{ "Image": "images/key-awake", "Name": "Off" },
+				{ "Image": "images/key-awake-on", "Name": "On" }
+			]
+		},
+		{
+			"UUID": "io.github.gyng.widgetsack.studio",
+			"Name": "Open Studio",
+			"Icon": "images/studio",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "images/key-studio" }]
+		}
+	]
+}

@@ -126,6 +126,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - run: node --test ../streamdeck/plugin.test.mjs
       # Coverage-gated (replaces plain test:unit): vite.config's ratchet thresholds fail this
       # job on regression, so coverage can never silently drift again (it slid 99.4→97.7
       # unnoticed because CI only ran the tests, never the thresholds).

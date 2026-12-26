@@ -31,6 +31,7 @@ import DiagnosticsPanel from './DiagnosticsPanel';
 import LaunchAtLogin from './LaunchAtLogin';
 import ReportProblem from './ReportProblem';
 import Select from './Select';
+import StreamDeckSettings from './StreamDeckSettings';
 import MenuBarSettings from './MenuBarSettings';
 import mascotUrl from '../../assets/mascot.png';
 import {
@@ -300,6 +301,7 @@ export default function StudioSettingsPanel({ tab, overlay, controls, appVersion
 			</>
 		),
 		controls: () => <ControlsPanel {...controls} />,
+		streamdeck: () => <StreamDeckSettings />,
 		help: () => <Help {...overlay} appVersion={appVersion} onOpen={onOpen} />,
 		about: () => <About appVersion={appVersion} />
 	};

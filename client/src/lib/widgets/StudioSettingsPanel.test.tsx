@@ -178,6 +178,10 @@ it('shows one page, under its own name', async () => {
 	expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tray');
 	expect(screen.getByRole('list', { name: 'Show in the tray' })).toHaveTextContent('main icon');
 	expect(screen.queryByRole('group', { name: 'Widget layer' })).toBeNull();
+	props.tab = 'streamdeck';
+	again();
+	await flush();
+	expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stream Deck');
 });
 
 describe('overlay', () => {

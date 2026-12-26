@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>widgetsack</title>
+		<style>
+			body {
+				margin: 0;
+				padding: 8px 12px;
+				background: #2d2d2d;
+				color: #d8d8d8;
+				font: 12px/1.4 'Segoe UI', system-ui, sans-serif;
+			}
+			label {
+				display: grid;
+				grid-template-columns: 96px 1fr;
+				align-items: center;
+				gap: 8px;
+				margin-bottom: 8px;
+			}
+			[hidden] {
+				display: none !important;
+			}
+			select,
+			input {
+				box-sizing: border-box;
+				width: 100%;
+				height: 28px;
+				padding: 0 6px;
+				border: 1px solid #4a4a4a;
+				border-radius: 4px;
+				background: #1f1f1f;
+				color: inherit;
+				font: inherit;
+			}
+			:focus-visible {
+				outline: 2px solid #9ec5ff;
+			}
+			p {
+				margin: 0 0 8px;
+			}
+			#off {
+				color: #ffc46b;
+			}
+		</style>
+	</head>
+	<body>
+		<p id="off" hidden>
+			widgetsack isn’t connected. Start it, then turn on Settings → Stream Deck in Studio.
+		</p>
+		<label data-for="volume" data-on="Keypad" hidden>
+			Pressing it
+			<select name="does">
+				<option value="mute">Mutes</option>
+				<option value="up">Turns it up</option>
+				<option value="down">Turns it down</option>
+			</select>
+		</label>
+		<label data-for="brightness" hidden>
+			Monitor
+			<select name="monitor">
+				<option value="">Main monitor</option>
+			</select>
+		</label>
+		<label data-for="brightness" hidden>
+			Set to (%)
+			<input name="level" type="number" min="0" max="100" placeholder="50" />
+		</label>
+		<label data-for="volume" hidden>
+			Step (%)
+			<input name="step" type="number" min="1" max="25" placeholder="2" />
+		</label>
+		<label data-for="brightness" data-on="Encoder" hidden>
+			Step (%)
+			<input name="step" type="number" min="1" max="25" placeholder="2" />
+		</label>
+		<label data-for="play" data-on="Encoder" hidden>
+			Step (seconds)
+			<input name="step" type="number" min="1" max="60" placeholder="5" />
+		</label>
+		<label data-for="layout" hidden>
+			Layout
+			<select name="layout">
+				<option value="">Choose one</option>
+			</select>
+		</label>
+		<p data-for="layout" hidden>
+			Layouts come from Saved and shared → Switch layouts in Studio.
+		</p>
+		<label data-for="awake" hidden>
+			Turn off after (minutes)
+			<input name="minutes" type="number" min="0" max="10080" placeholder="Never" />
+		</label>
+		<script src="inspector.js"></script>
+	</body>
+</html>

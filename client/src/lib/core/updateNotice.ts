@@ -22,6 +22,8 @@ export type AppPrefs = {
 	tray_widgets: TrayWidget[];
 	/** macOS: Claude Code's login may be read from the Keychain. */
 	claude_keychain: boolean;
+	/** The Stream Deck plugin may connect. */
+	stream_deck: boolean;
 };
 
 /** Defaults when the backend can't be reached. The same as in update.rs. */
@@ -30,7 +32,8 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
 	edit_hotkey: DEFAULT_EDIT_HOTKEY,
 	tray_hidden: [],
 	tray_widgets: [],
-	claude_keychain: false
+	claude_keychain: false,
+	stream_deck: false
 };
 
 export type AppUpdateWire = {

@@ -47,7 +47,7 @@ pub struct ControlState {
 
 /// A per-launch CSPRNG token (256 bits → 64 hex). `getrandom` uses the OS RNG.
 /// Falls back to a time+pid mix only if the OS RNG is somehow unavailable.
-fn gen_token() -> String {
+pub(crate) fn gen_token() -> String {
     let mut bytes = [0u8; 32];
     if getrandom::fill(&mut bytes).is_err() {
         let seed = (std::time::SystemTime::now()
@@ -274,13 +274,15 @@ pub(crate) async fn read_request(stream: &mut TcpStream) -> Option<(Head, Vec<u8
     Some((head, body))
 }
 
+/// Bounds the whole read, so a stalled / slow-loris connection can't park its task forever.
+pub(crate) async fn read_in_time(stream: &mut TcpStream) -> Option<(Head, Vec<u8>)> {
+    tokio::time::timeout(READ_TIMEOUT, read_request(stream))
+        .await
+        .ok()?
+}
+
 async fn handle_conn<R: Runtime>(app: AppHandle<R>, token: String, mut stream: TcpStream) {
-    // Bound the whole request read so a stalled / slow-loris connection can't park this task forever.
-    let parsed = match tokio::time::timeout(READ_TIMEOUT, read_request(&mut stream)).await {
-        Ok(r) => r,
-        Err(_) => return, // timed out reading the request
-    };
-    let Some((head, body)) = parsed else {
+    let Some((head, body)) = read_in_time(&mut stream).await else {
         return;
     };
 
@@ -414,6 +416,17 @@ async fn run_control_server<R: Runtime>(app: AppHandle<R>, listener: TcpListener
         .field("url", &url)
         .emit();
 
+    serve(listener, move |stream| {
+        handle_conn(app.clone(), token.clone(), stream)
+    })
+    .await;
+}
+
+/// Answer each connection in a task of its own, until aborted.
+pub(crate) async fn serve<F>(listener: TcpListener, answer: impl Fn(TcpStream) -> F)
+where
+    F: Future<Output = ()> + Send + 'static,
+{
     let sem = Arc::new(Semaphore::new(MAX_CONNS));
     loop {
         match listener.accept().await {
@@ -423,11 +436,10 @@ async fn run_control_server<R: Runtime>(app: AppHandle<R>, listener: TcpListener
                 let Ok(permit) = sem.clone().acquire_owned().await else {
                     continue; // semaphore closed (never, in practice)
                 };
-                let app2 = app.clone();
-                let token2 = token.clone();
+                let answered = answer(stream);
                 tauri::async_runtime::spawn(async move {
                     let _permit = permit; // released when the connection is done
-                    handle_conn(app2, token2, stream).await;
+                    answered.await;
                 });
             }
             Err(e) => {

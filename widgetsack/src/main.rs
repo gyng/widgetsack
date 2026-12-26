@@ -79,6 +79,7 @@ pub mod process_diag;
 mod process_job;
 pub mod service_health;
 pub mod state;
+mod streamdeck;
 pub mod telemetry;
 mod tray_items;
 pub mod update;
@@ -131,11 +132,12 @@ fn open_or_focus_studio(app: &tauri::AppHandle) {
     build_studio_window(app);
 }
 
-/// Open the studio for a second launch, once the plugin's callback has returned. On Windows the callback
+/// Open the studio from a thread that isn't the main one, or for a second launch: once the plugin's
+/// callback has returned. On Windows the callback
 /// runs inside the `WM_COPYDATA` message the second process is waiting on, and creating a WebView2
 /// there can hang the main thread for good. `run_on_main_thread` runs at once when it is called on
 /// the main thread, so another thread has to queue it.
-fn open_studio_after_second_launch(app: &tauri::AppHandle) {
+fn open_studio_from_any_thread(app: &tauri::AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let handle = app.clone();
@@ -297,7 +299,7 @@ async fn main() -> Result<(), ()> {
         builder
     } else {
         builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            open_studio_after_second_launch(app);
+            open_studio_from_any_thread(app);
         }))
     };
     // WebKit reports a dead renderer through this app-wide hook; WebView2 needs a per-webview
@@ -434,6 +436,7 @@ async fn main() -> Result<(), ()> {
         .manage(layout_switch::LayoutSwitch::default())
         .manage(command::windows::QuitFlush::default())
         .manage(control::ControlState::default())
+        .manage(streamdeck::StreamDeck::default())
         .manage(mcp::McpState::new(browser_port))
         .manage(llm::LlmState::default())
         .manage(audio::SpectrumState::default())
@@ -622,6 +625,8 @@ async fn main() -> Result<(), ()> {
             mcp::mcp_studio_reply,
             control::control_start,
             control::control_stop,
+            streamdeck::set_stream_deck,
+            streamdeck::install_stream_deck_plugin,
             process_diag::process_diagnostics,
             autostart::get_autostart_enabled,
             autostart::set_autostart_enabled
@@ -680,6 +685,8 @@ async fn main() -> Result<(), ()> {
                 let state = control_handle.state::<control::ControlState>();
                 control::start_if_enabled(control_handle.clone(), &state).await;
             });
+
+            tauri::async_runtime::spawn(streamdeck::start(app.handle().clone()));
 
             if let Err(err) = command::layouts::watch_layout(app.handle().clone()) {
                 log::error("startup", "failed to start layout watcher")

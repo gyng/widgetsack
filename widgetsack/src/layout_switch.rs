@@ -408,6 +408,42 @@ pub fn clicked(app: &AppHandle, id: &str) -> bool {
     true
 }
 
+/// The layouts to switch to by hand, for the Stream Deck plugin.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Listed {
+    id: String,
+    name: String,
+    on: bool,
+}
+
+impl State {
+    /// PURE SEAM: the rules, and whether a monitor follows each.
+    fn listed(&self) -> Vec<Listed> {
+        let on: BTreeSet<&str> = self.winners().values().map(|r| r.id.as_str()).collect();
+        self.rules
+            .iter()
+            .map(|rule| Listed {
+                id: rule.id.clone(),
+                name: rule.layout.clone(),
+                on: on.contains(rule.id.as_str()),
+            })
+            .collect()
+    }
+}
+
+pub fn listed(app: &AppHandle) -> Vec<Listed> {
+    app.state::<LayoutSwitch>().lock().listed()
+}
+
+/// Switch a rule on or off by hand. False when there is none with this id.
+pub fn switch_by_hand(app: &AppHandle, id: &str) -> bool {
+    let known = listed(app).iter().any(|rule| rule.id == id);
+    if known {
+        toggle(app, id);
+    }
+    known
+}
+
 /// The tray's "Layouts" submenu, on the main thread, where menus live.
 fn redraw(app: &AppHandle) {
     let handle = app.clone();
@@ -623,6 +659,9 @@ mod tests {
         state.toggle("b");
         state.update();
         assert_eq!(state.shown["default"], "b layout");
+        let listed = state.listed();
+        let listed: Vec<_> = listed.iter().map(|l| (l.name.as_str(), l.on)).collect();
+        assert_eq!(listed, [("a layout", false), ("b layout", true)]);
         state.toggle("b");
         assert!(state.update() && state.shown.is_empty());
         assert!(!state.waits());

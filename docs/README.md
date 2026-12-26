@@ -12,6 +12,7 @@ Use these guides to configure Widgetsack and arrange widgets in Studio.
 - [Design presets](design-presets.md): ready-made spacing and type for widgets.
 - [GPU effects](effects.md): write a shader that draws behind the widgets.
 - [Templates and formulas](templating.md): calculated values and formatted text.
+- [Stream Deck](stream-deck.md): music, volume, brightness and layouts on keys and dials.
 - [Plugins](plugins.md): connections and package installation.
 - [Window zones](window-zones.md): position application windows.
 - [Custom HTML](custom-html.md): draw a widget yourself.

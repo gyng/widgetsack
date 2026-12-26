@@ -214,6 +214,8 @@ client/                     React frontend
       stores.ts             mediaStore + TS types mirroring Rust + handle* reducers
       createStore.ts        external-store adapter (useSyncExternalStore) — replaces svelte/store
 Cargo.toml                  Workspace root (widgetsack, crates/*) and build profiles
+streamdeck/                 The Stream Deck plugin (plain Node, no packages) and its packer; the client's build
+                            puts it into the app, widgetsack/src/streamdeck.rs is what it talks to
 site/                       The project page (GitHub Pages), published with each release
 docs/                       User guides and developer references (dev/architecture.md, dev/ideas.md)
 .github/workflows/          CI: test.yml (build+test+clippy+client), build.yml (release)
@@ -262,6 +264,7 @@ for the Tauri commands below.
 |------|---------|
 | Build | `cargo build` |
 | Test (all crates) | `cargo test`; one crate: `cargo test -p widgetsack-telemetry` |
+| Test the Stream Deck plugin | `node --test streamdeck/plugin.test.mjs` |
 | Lint | `cargo clippy` |
 | Format (check / fix) | `cargo fmt --check` / `cargo fmt` (default rustfmt) |
 | Run full app (dev) | `cargo tauri dev` |

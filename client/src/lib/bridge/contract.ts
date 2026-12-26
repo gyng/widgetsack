@@ -62,6 +62,9 @@ export const COMMANDS = {
 	menubarReadings: 'menubar_readings',
 	claudeNeedsKeychain: 'claude_needs_keychain',
 	setClaudeKeychain: 'set_claude_keychain',
+	// the Stream Deck plugin (streamdeck.rs)
+	setStreamDeck: 'set_stream_deck',
+	installStreamDeckPlugin: 'install_stream_deck_plugin',
 	mcpStatus: 'mcp_status',
 	mcpSetPreferences: 'mcp_set_preferences',
 	mcpStudioClaim: 'mcp_studio_claim',

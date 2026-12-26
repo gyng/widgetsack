@@ -312,6 +312,10 @@ export function installDevMock(opts: MockOptions = {}): void {
 				const url = `https://github.com/gyng/widgetsack/releases/tag/v${latest}`;
 				return latest && { current: '0.0.0', latest, url, update_available: true };
 			}
+			case COMMANDS.setStreamDeck:
+				return (args as { on: boolean }).on;
+			case COMMANDS.installStreamDeckPlugin:
+				return null;
 			case COMMANDS.getAppPrefs:
 			case COMMANDS.setUpdateCheck:
 				return { ...DEFAULT_APP_PREFS, tray_widgets: trayWidgets };
