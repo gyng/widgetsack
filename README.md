@@ -65,10 +65,13 @@ See the [showcase](docs/showcase.md) for these and how to turn them on.
 
 ## What it can show
 
+- **On any screen:** a [Rainmeter](https://www.rainmeter.net/) alternative with a visual editor, and
+  one for Übersicht and GeekTool on a Mac. Use it on your main monitor, an ultrawide, or as a sensor panel on a small
+  second screen such as the Corsair Xeneon Edge.
 - **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps, and a switch that keeps it awake.
   GPU readings need an NVIDIA card.
 - **Your day:** clocks, calendar, weather, agenda, tasks, timers and news.
-- **Your music:** what is playing, with controls, volume and audio outputs.
+- **Your music:** what is playing in Spotify and other players, with controls, volume and audio outputs.
 - **Your home:** Home Assistant sensors, lights and climate, and MQTT.
 - **Anything else:** stocks, AI usage, web pages, or [your own HTML](docs/custom-html.md).
 
@@ -76,7 +79,7 @@ Connect services under **Plugins** in Studio. Passwords and keys are stored encr
 
 ## Let your AI agent build it
 
-Describe what you want, and your own agent builds it in Studio while you watch:
+Describe what you want, and your own agent, such as Claude Code or Codex, builds it in Studio while you watch:
 
 > Put a system panel in the top right: CPU, memory and GPU, with a small clock above it.
 
