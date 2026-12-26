@@ -18,6 +18,12 @@ const rows = [['CPU', cpu], ['GPU', gpu], ['Memory', ram]];
 $('system').innerHTML = rows
 	.map(([name]) => `<div class="row"><span>${name}</span><b></b><i class="bar"><i></i></i></div>`)
 	.join('');
+$('dials').innerHTML = [['CPU', cpu], ['GPU', gpu], ['RAM', ram]]
+	.map(([name]) => `<div><svg viewBox="0 0 76 76">${'<circle cx="38" cy="38" r="35" pathLength="100"/>'.repeat(2)}</svg><b></b><span>${name}</span></div>`)
+	.join('');
+const net = reading(35, 26);
+all.push(net);
+const past = Array.from({ length: 34 }, () => (step(net), net.now));
 // Text that is glitching: where its letters are, and how to put the text back.
 const glitching = new Map();
 /** Glitch the words, bars and pictures in an element, as the app's title does. With `change`, they go through it from
@@ -73,7 +79,16 @@ function show() {
 		const value = percent(rows[i][1]);
 		row.querySelector('b').textContent = value;
 		row.querySelector('.bar i').style.width = value;
+		const dial = $('dials').children[i];
+		dial.querySelector('b').textContent = value;
+		dial.style.setProperty('--v', rows[i][1].now);
 	}
+	past.push(net.now);
+	past.shift();
+	const line = `M${past.map((v, i) => `${((i / 33) * 272).toFixed(1)} ${(82 - v * 0.8).toFixed(1)}`).join('L')}`;
+	$('line').setAttribute('d', line);
+	$('area').setAttribute('d', `${line}V84H0Z`);
+	$('rate').textContent = `${(net.now / 7).toFixed(1)} MB/s`;
 }
 show();
 setInterval(() => {
@@ -108,19 +123,31 @@ if (window.IntersectionObserver) {
 	}, { threshold: 0.3 }).observe(reel);
 }
 less.addEventListener('change', () => less.matches && reel.pause());
+/** The scope's beam: CPU pulls it sideways, GPU up and down. */
+let beam = 0;
+const trace = (now) => {
+	const a = 40 + cpu.now * 0.7, b = 40 + gpu.now * 0.6;
+	const points = Array.from({ length: 121 }, (_, i) => {
+		const t = (i / 120) * Math.PI * 2;
+		return `${(a * Math.sin(3 * t + now / 1900)).toFixed(1)} ${(b * Math.sin(2 * t)).toFixed(1)}`;
+	});
+	$('beam').setAttribute('d', `M${points.join('L')}Z`);
+	beam = seen && !still && document.body.dataset.look === 'vectorscope' ? requestAnimationFrame(trace) : 0;
+};
 /** Run the vector displays only while they are seen. */
 const film = document.querySelector('.tubes');
 let seen = true;
 const tubes = () => {
-	if (seen && document.body.dataset.look === 'vector' && !still && !document.hidden) film.play().catch(() => undefined);
+	if (seen && ['mix', 'vector'].includes(document.body.dataset.look) && !still && !document.hidden) film.play().catch(() => undefined);
 	else film.pause();
+	if (document.body.dataset.look === 'vectorscope') beam ||= requestAnimationFrame(trace);
 };
 document.addEventListener('visibilitychange', tubes);
 if (window.IntersectionObserver)
 	new IntersectionObserver((entries) => {
 		seen = entries.at(-1).isIntersecting;
 		tubes();
-	}).observe(film);
+	}).observe(side);
 less.addEventListener('change', () => {
 	still = less.matches;
 	tubes();

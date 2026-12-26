@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="page.css">
 <script src="widgets.js" defer></script>
 </head>
-<body data-look="hairline">
+<body data-look="mix">
 <div class="sky" aria-hidden="true"><i></i><i class="scope"></i><i class="synth"></i><i class="amber"></i><i class="black"></i><b></b></div>
 <main>
 	<h1>widgetsack</h1>
@@ -69,16 +69,17 @@
 </main>
 
 <div class="looks" role="group" aria-label="Look of the sample widgets">
-	<button data-look="hairline" aria-pressed="true">Hairline</button>
+	<button data-look="mix" aria-pressed="true">Mix</button>
+	<button data-look="hairline">Hairline</button>
+	<button data-look="vector">Vector display</button>
 	<button data-look="pixel">Pixel</button>
 	<button data-look="vectorscope">Vectorscope</button>
-	<button data-look="vector">Vector display</button>
 	<button data-look="synthwave">Synthwave</button>
 	<button data-look="amber">Amber</button>
 	<button data-look="glass">Liquid glass</button>
 </div>
 
-<!-- Sample widgets. They repeat what the page says, so screen readers skip them. -->
+<!-- Sample widgets: each look shows some of them (page.css). They repeat what the page says, so screen readers skip them. -->
 <div class="side" aria-hidden="true">
 	<section class="w clock"><div class="time" id="time">00:00</div><div id="date"></div></section>
 	<section class="w music">
@@ -86,6 +87,10 @@
 		<div><b>Midnight Drive</b><span>The Violet Hour</span><i class="bar"><i id="song"></i></i><small><span id="at">1:12</span><span>3:48</span></small></div>
 	</section>
 	<section class="w system" id="system"></section>
+	<section class="w scope"><svg viewBox="-100 -100 200 200"><circle r="96"/><path d="M-96 0H96M0-96V96"/><path id="beam"/></svg></section>
+	<section class="w dials" id="dials"></section>
+	<section class="w graph"><div class="row"><span>Download</span><b id="rate"></b></div><svg viewBox="0 0 272 84" preserveAspectRatio="none"><path id="area"/><path id="line"/></svg></section>
+	<section class="w weather"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.100 9.600 4.250 4.250 0 0 0 7 18z"/></svg><div><b>12°</b><span>Overcast</span></div><small>↑ 15°<br>↓ 8°</small></section>
 	<!-- The app's Vector displays: client/scripts/readme-films.mjs films them. -->
 	<video class="w tubes" src="vector.mp4" poster="vector.jpg" width="272" height="770" muted loop playsinline preload="none"></video>
 </div>
