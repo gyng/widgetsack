@@ -87,6 +87,11 @@ export function useLayoutSession({
 
 	// Raised by onForeignLayoutChange, resolved by Reload, Keep mine or Save.
 	const [externalChange, setExternalChange] = useState(false);
+	/** What was here when it was raised. An edit that was written before and is undone since is not a
+	 * change to what was saved, but the file still has it. */
+	const [conflict, setConflict] = useState({ edited: false, saveSeq: 0 });
+	const held = externalChange && (conflict.edited || state.saveSeq !== conflict.saveSeq);
+	const heldRef = useRef(held); // mirrored in the effect below
 	/** Goes up with every change by another window, so that one is not answered for the next. */
 	const foreignChanges = useRef(0);
 
@@ -161,7 +166,7 @@ export function useLayoutSession({
 		// The layout never loaded, so nothing here can be saved (commitSave refuses): don't trap the
 		// window open — the user was already told edits are not being saved.
 		if (!stateRef.current.savedBaseline) return true;
-		const hasDraft = dirtyRef.current;
+		const hasDraft = dirtyRef.current || heldRef.current;
 		// "Layout changed on disk" is up: saving now would be an implicit Keep mine over the other
 		// writer's change. Ask — keep mine (save), discard (close, the file stays), or stay open.
 		let discard = false;
@@ -224,7 +229,7 @@ export function useLayoutSession({
 		// The file changed under us ("Layout changed on disk"): discarding means adopting it, not
 		// writing the old baseline over the other writer's change.
 		if (holdPreview.current) {
-			reloadExternalRef.current();
+			await reloadExternalRef.current();
 			return;
 		}
 		if (!(await revertDraftToDisk())) return;
@@ -272,27 +277,25 @@ export function useLayoutSession({
 			setExternalChange(false);
 			void reloadLayout();
 		} else {
+			if (!holdPreview.current)
+				setConflict({
+					edited: dirtyRef.current || previewPending(),
+					saveSeq: stateRef.current.saveSeq
+				});
 			holdPreview.current = true;
 			clearPreviewWrite(); // a still-debouncing edit is kept in memory, not written over it
 			setAsking(null); // its question comes first
 			setExternalChange(true);
 		}
 	}, [previewPending, reloadLayout, clearPreviewWrite, stateRef, holdPreview]);
-	const reloadExternal = useCallback(() => {
-		foreignChanges.current++;
+	const reloadExternal = useCallback(async () => {
+		const answers = ++foreignChanges.current;
+		clearPreviewWrite(); // don't let a debouncing edit overwrite what we're about to load
+		// It replaces everything at once, or nothing. Until then the question stays, and edits are held.
+		if (!(await reloadLayout()) || answers !== foreignChanges.current) return;
 		holdPreview.current = false;
 		setExternalChange(false);
-		clearPreviewWrite(); // don't let a debouncing edit overwrite what we're about to load
-		// Leave any open def edit / template preview first: the reload replaces `monitor` wholesale.
-		dispatch({
-			type: 'patch',
-			patch: {
-				mode: { kind: 'layout' },
-				selectedId: null,
-				selectedIds: []
-			}
-		});
-		void reloadLayout();
+		dispatch({ type: 'patch', patch: { selectedId: null, selectedIds: [] } });
 	}, [clearPreviewWrite, dispatch, reloadLayout, holdPreview]);
 	// Keep mine: the next preview write / Save reasserts this editor's state over the external edit.
 	const keepMine = useCallback(async () => {
@@ -309,6 +312,7 @@ export function useLayoutSession({
 	useEffect(() => {
 		commitSaveRef.current = commitSave;
 		dirtyRef.current = dirty;
+		heldRef.current = held;
 		onForeignLayoutChangeRef.current = onForeignLayoutChange;
 		reloadExternalRef.current = reloadExternal;
 		switchUiRef.current = onMonitorSwitch;
@@ -321,7 +325,7 @@ export function useLayoutSession({
 		commitSave,
 		prepareClose,
 		/** Edits are not written as they are made: a write failed, or another window changed the file. */
-		unwritten: writeFailed || (externalChange && dirty),
+		unwritten: writeFailed || held,
 		asking,
 		setAsking,
 		cancelEdits,

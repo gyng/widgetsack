@@ -751,3 +751,43 @@ describe('layout changed on disk', () => {
 		}
 	);
 });
+
+describe('answering a change by another window', () => {
+	const conflicted = async () => {
+		invoke.mockImplementation(async (command: string) =>
+			command === 'load_layout' ? document('a', 'saved') : undefined
+		);
+		const { result } = renderHook(() => useSession('a'));
+		await act(async () => void (await result.current.reloadLayout()));
+		act(() =>
+			result.current.commitOp(() => ({
+				monitor: { root: container('mine', 'row', []), floating: [] }
+			}))
+		);
+		await act(async () => void (await result.current.flushPreviewWrite()));
+		act(() => result.current.onForeignLayoutChangeRef.current());
+		return result;
+	};
+
+	it('does not take an undone edit for saved: the file still has it', async () => {
+		const session = await conflicted();
+		act(() => session.current.undo());
+		expect([session.current.dirty, session.current.unwritten]).toEqual([false, true]);
+		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+		await act(async () => void (await session.current.prepareClose()));
+		expect(confirm).toHaveBeenCalled();
+		const last = invoke.mock.calls.filter(([command]) => command === 'save_layout').at(-1)![1];
+		expect(JSON.parse(last.contents).monitors.a.root.id).toBe('saved');
+	});
+
+	it('keeps everything as it is when the file cannot be read', async () => {
+		const session = await conflicted();
+		invoke.mockRejectedValueOnce(new Error('locked'));
+		await act(async () => session.current.reloadExternal());
+		expect(session.current.externalChange).toBe(true);
+		expect(session.current.state.monitor.root.id).toBe('mine');
+		await act(async () => session.current.reloadExternal());
+		expect(session.current.externalChange).toBe(false);
+		expect(session.current.state.monitor.root.id).toBe('saved');
+	});
+});
