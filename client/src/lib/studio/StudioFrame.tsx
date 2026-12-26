@@ -9,9 +9,11 @@ import type { useLayoutSession } from '../widgets/canvas/useLayoutSession';
 import type { PaneSizing } from '../widgets/canvas/usePaneSizes';
 import { Banner, BottomBar, TopBar, type StageControls } from './Frame';
 import { Action } from './kit';
+import type { SwitchLanguage } from './useLanguageSwitch';
 
 type Props = {
 	session: ReturnType<typeof useLayoutSession>;
+	onLanguage: SwitchLanguage;
 	/** The welcome has its own Save. */
 	welcoming: boolean;
 	/** Absent on pages without a canvas. */
@@ -46,7 +48,7 @@ export default function StudioFrame(props: Props) {
 
 	return (
 		<div className="st">
-			<TopBar dev={dev} version={version} window={nativeWindow} />
+			<TopBar dev={dev} version={version} onLanguage={props.onLanguage} window={nativeWindow} />
 			<BottomBar
 				stage={props.stage}
 				dirty={session.dirty}

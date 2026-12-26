@@ -34,13 +34,13 @@ test('a delayed section keeps the frame mounted and can be left immediately', as
 		await openSection(page, 'background');
 		await expect(chrome).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Studio sections' })).toBeVisible();
-		await expect(studioPage(page).getByText('Loading background…', { exact: true })).toBeVisible();
+		await expect(studioPage(page).getByText('Loading Background…', { exact: true })).toBeVisible();
 		// The title is already where it will be.
 		await expect(page.getByRole('heading', { name: 'Background', level: 1 })).toBeVisible();
 		await page.screenshot({ path: 'test-results/pane-loading-section.png' });
 		await openSection(page, 'layouts');
 		await expect(page.getByRole('tree', { name: 'Layout outline' })).toBeVisible();
-		await expect(studioPage(page).getByText('Loading background…', { exact: true })).toHaveCount(0);
+		await expect(studioPage(page).getByText('Loading Background…', { exact: true })).toHaveCount(0);
 	} finally {
 		release();
 	}

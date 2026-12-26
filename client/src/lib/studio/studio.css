@@ -968,6 +968,23 @@
 .st-monitor {
 	width: 280px;
 }
+.st-language {
+	display: flex;
+	align-items: center;
+	color: var(--st-mute);
+}
+.st-language .np-select .np-select-trigger:not(:hover) {
+	border-color: transparent;
+}
+.st-language .np-select .np-select-trigger {
+	gap: 4px;
+	padding: 0 6px;
+	color: inherit;
+}
+.st-language:hover,
+.st-language:focus-within {
+	color: var(--st-fg);
+}
 .st-window {
 	display: flex;
 	gap: 4px;

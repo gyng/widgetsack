@@ -16,6 +16,7 @@ afterEach(() => {
 const top = (over: Partial<Parameters<typeof TopBar>[0]> = {}) => ({
 	dev: false,
 	version: null,
+	onLanguage: vi.fn(),
 	window: { minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn() },
 	...over
 });

@@ -81,6 +81,7 @@ import { useAgentStudio } from './useAgentStudio';
 import { useCatalogDrop } from './useCatalogDrop';
 import { usePluginStudio } from './usePluginStudio';
 import { useInbox } from './useInbox';
+import { useLanguageSwitch } from './useLanguageSwitch';
 import { useStudioDevices } from './useStudioDevices';
 import { useShowWallpaper } from './useShowWallpaper';
 import { useStudioNav } from './useStudioNav';
@@ -151,6 +152,7 @@ export default function Studio() {
 		applyTheme,
 		onMonitorSwitch: () => closeMenuRef.current()
 	});
+	const onLanguage = useLanguageSwitch(session);
 	const { switchMonitor, monitorRef, stateRef, myMonitorRef } = session;
 
 	// The canvas and its columns wait for the layout and the themes.
@@ -688,6 +690,7 @@ export default function Studio() {
 					<>
 						<StudioFrame
 							session={session}
+							onLanguage={onLanguage}
 							welcoming={editable && welcoming}
 							stage={
 								onStage && !previewing
@@ -716,7 +719,7 @@ export default function Studio() {
 						/>
 						{drag.hint && <DragHint {...drag.hint} />}
 						{preview && (
-							<DefBanner doing="Previewing" name={preview.name} size={size}>
+							<DefBanner previewing name={preview.name} size={size}>
 								<Action onClick={defs.clonePreview}>Clone to edit</Action>
 								<Action tone="quiet" onClick={defs.closePreview}>
 									Close
@@ -724,7 +727,7 @@ export default function Studio() {
 							</DefBanner>
 						)}
 						{panel && (
-							<DefBanner doing="Editing" name={panel.name} size={size}>
+							<DefBanner name={panel.name} size={size}>
 								<Action
 									onClick={() => {
 										foldOpenDef();
@@ -736,12 +739,7 @@ export default function Studio() {
 							</DefBanner>
 						)}
 						{openDefId && (
-							<DefBanner
-								doing="Editing"
-								name={openDef?.name ?? openDefId}
-								size={size}
-								usage={usage.label}
-							>
+							<DefBanner name={openDef?.name ?? openDefId} size={size} usage={usage.label}>
 								<Action tone="quiet" onClick={() => finishWidget('layouts')}>
 									Back to layout
 								</Action>
@@ -795,6 +793,7 @@ export default function Studio() {
 								prefs={prefs}
 								setPrefs={setPrefs}
 								controls={controls}
+								onLanguage={onLanguage}
 								ops={ops}
 								onOp={handleOp}
 							/>

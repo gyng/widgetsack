@@ -32,6 +32,7 @@ import { SECTIONS } from '../widgets/canvas/studioSections';
 import { Head, Loading } from './kit';
 import MonitorPicker from './MonitorPicker';
 import { useAppVersion } from './useAppVersion';
+import type { SwitchLanguage } from './useLanguageSwitch';
 import type { StudioNav } from './useStudioNav';
 
 const ThemesPage = lazy(() => import('./pages/ThemesPage'));
@@ -62,6 +63,7 @@ type Props = {
 	prefs: OverlayPrefs;
 	setPrefs: (patch: Partial<OverlayPrefs>) => void;
 	controls: Controls;
+	onLanguage: SwitchLanguage;
 	ops: EditorOps;
 	onOp: (op: LayoutOp) => void;
 };
@@ -278,6 +280,7 @@ export default function StudioPages(props: Props) {
 					onResetAll: props.controls.resetAll
 				}}
 				appVersion={appVersion}
+				onLanguage={props.onLanguage}
 				onOpen={(place) => {
 					if (place === 'layer') return props.openSettings('general');
 					if (place === 'plugins') nav.setPluginId(null);
@@ -300,9 +303,7 @@ export default function StudioPages(props: Props) {
 						<>
 							{/* The title is where it will be, so that nothing moves. */}
 							{name && <Head title={name} />}
-							<Loading>
-								{name?.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) ?? 'this page'}
-							</Loading>
+							<Loading>{name ?? 'the settings'}</Loading>
 						</>
 					}
 				>

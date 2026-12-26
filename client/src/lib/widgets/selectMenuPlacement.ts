@@ -13,7 +13,7 @@ export function selectMenuPlacement(
 	return {
 		left,
 		width,
-		maxHeight: Math.min(248, flip ? above : below),
+		maxHeight: Math.min(336, flip ? above : below),
 		...(flip
 			? { bottom: Math.max(margin, viewport.h - rect.top + 2) }
 			: { top: Math.max(margin, rect.bottom + 2) })

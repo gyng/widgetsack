@@ -117,6 +117,7 @@ const baseProps = (over: Partial<Parameters<typeof StudioSettingsPanel>[0]> = {}
 		},
 		controls: { overrides: {}, onRebind: vi.fn(), onReset: vi.fn(), onResetAll: vi.fn() },
 		appVersion: '1.2.3',
+		onLanguage: vi.fn(),
 		onOpen: vi.fn(),
 		...over
 	};

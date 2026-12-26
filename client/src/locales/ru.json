@@ -999,7 +999,6 @@
 	"Listening…": "Слушаю…",
 	"Live on your desktop until you save or revert": "Уже на рабочем столе, пока вы не сохраните или не вернёте как было",
 	"Living room": "Гостиная",
-	"Load Studio again": "Перезагрузить Studio",
 	"Loaded layout {0} — {1} restores the previous layout.": "Загружен макет {0} — {1} вернёт прежний.",
 	"Loaded {0} model{1}": {
 		"one": "Загружена {0} модель",
@@ -1498,6 +1497,7 @@
 	"Save and apply": "Сохранить и применить",
 	"Save and start": "Сохранить и начать",
 	"Save its layout to use it again, or export it to a file in Downloads. A file includes settings such as web addresses, so check it before you share it.": "Сохраните его макет, чтобы использовать снова, или экспортируйте в файл в «Загрузках». В файл попадают и настройки, например веб-адреса, так что проверьте его, прежде чем делиться.",
+	"Save the layout and change the language?": "Сохранить макет и сменить язык?",
 	"Save these items as one reusable widget": "Сохранить эти элементы как один виджет для повторного использования",
 	"Save to My widgets": "Сохранить в «Мои виджеты»",
 	"Save your changes to the widget \"{0}\" and leave the designer?": "Сохранить изменения в виджете «{0}» и выйти из конструктора?",
@@ -1704,7 +1704,6 @@
 	"Stored as comma-separated sensor IDs.": "Хранятся как ID датчиков через запятую.",
 	"Stream Deck": "Stream Deck",
 	"Stretch": "Растянуть",
-	"Studio changes when it loads again. Save your work first.": "Studio сменит язык после перезагрузки. Сначала сохраните работу.",
 	"Studio sections": "Разделы Studio",
 	"Style": "Стиль",
 	"Subscribed topics": "Топики в подписке",

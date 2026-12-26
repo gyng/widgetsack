@@ -7,17 +7,21 @@ import { useAppUpdate } from '../appUpdate';
 import { updateBadge } from '../core/updateNotice';
 import { SECTIONS, type SectionId } from '../widgets/canvas/studioSections';
 import { Action, Item } from './kit';
+import LanguageMenu from './LanguageMenu';
 import ModeChoice from './ModeChoice';
+import type { SwitchLanguage } from './useLanguageSwitch';
 import { Wordmark } from './Wordmark';
 
 export function TopBar({
 	dev,
 	version,
+	onLanguage,
 	window: win
 }: {
 	dev: boolean;
 	/** Null until it is known. */
 	version: string | null;
+	onLanguage: SwitchLanguage;
 	window: { minimize: () => void; toggleMaximize: () => void; close: () => void };
 }) {
 	return (
@@ -40,6 +44,7 @@ export function TopBar({
 				</span>
 			)}
 			<span className="st-gap" data-tauri-drag-region />
+			<LanguageMenu onChoose={onLanguage} />
 			<span className="st-window">
 				<button type="button" aria-label="Minimize" onClick={win.minimize}>
 					<svg viewBox="0 0 10 10" aria-hidden="true">

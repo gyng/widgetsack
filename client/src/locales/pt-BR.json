@@ -989,7 +989,6 @@
 	"Listening…": "Ouvindo…",
 	"Live on your desktop until you save or revert": "Visível na área de trabalho até você salvar ou reverter",
 	"Living room": "Sala de estar",
-	"Load Studio again": "Recarregar o Studio",
 	"Loaded layout {0} — {1} restores the previous layout.": "Layout {0} carregado. {1} restaura o layout anterior.",
 	"Loaded {0} model{1}": {
 		"one": "{0} modelo carregado",
@@ -1486,6 +1485,7 @@
 	"Save and apply": "Salvar e aplicar",
 	"Save and start": "Salvar e começar",
 	"Save its layout to use it again, or export it to a file in Downloads. A file includes settings such as web addresses, so check it before you share it.": "Salve o layout para usá-lo de novo ou exporte-o para um arquivo em Downloads. O arquivo inclui configurações como endereços da web; confira antes de compartilhar.",
+	"Save the layout and change the language?": "Salvar o layout e mudar o idioma?",
 	"Save these items as one reusable widget": "Salvar estes itens como um só widget reutilizável",
 	"Save to My widgets": "Salvar em Meus widgets",
 	"Save your changes to the widget \"{0}\" and leave the designer?": "Salvar suas alterações no widget \"{0}\" e sair do criador?",
@@ -1692,7 +1692,6 @@
 	"Stored as comma-separated sensor IDs.": "Guardados como IDs de sensores separados por vírgula.",
 	"Stream Deck": "Stream Deck",
 	"Stretch": "Esticar",
-	"Studio changes when it loads again. Save your work first.": "O Studio muda quando for carregado de novo. Salve seu trabalho antes.",
 	"Studio sections": "Seções do Studio",
 	"Style": "Estilo",
 	"Subscribed topics": "Tópicos assinados",

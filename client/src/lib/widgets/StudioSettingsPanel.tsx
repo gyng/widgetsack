@@ -30,6 +30,7 @@ import TrayAdder from './TrayAdder';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import LanguageSetting from './LanguageSetting';
+import type { SwitchLanguage } from '../studio/useLanguageSwitch';
 import LaunchAtLogin from './LaunchAtLogin';
 import ReportProblem from './ReportProblem';
 import Select from './Select';
@@ -287,13 +288,20 @@ type Props = {
 		onResetAll: () => void;
 	};
 	appVersion: string | null;
+	onLanguage: SwitchLanguage;
 	/** Help: go to where something is put right. */
 	onOpen: (place: HelpPlace) => void;
 };
 
-export default function StudioSettingsPanel({ tab, overlay, controls, appVersion, onOpen }: Props) {
+export default function StudioSettingsPanel(props: Props) {
+	const { tab, overlay, controls, appVersion, onLanguage, onOpen } = props;
 	const pages: Record<SettingsTab, () => ReactNode> = {
-		general: () => <General {...overlay} />,
+		general: () => (
+			<>
+				<LanguageSetting onChoose={onLanguage} />
+				<General {...overlay} />
+			</>
+		),
 		gpu: () => <GpuLimits {...overlay} />,
 		menubar: () => (
 			<>
@@ -320,7 +328,6 @@ const layerFailed = (status: string) => status.includes('FAILED');
 function General({ prefs, setPrefs, layerStatus }: Props['overlay']) {
 	return (
 		<>
-			<LanguageSetting />
 			<Label>Desktop</Label>
 			<Radios
 				label="Widget layer"
