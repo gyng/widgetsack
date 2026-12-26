@@ -1327,6 +1327,8 @@ mod capture {
         // Only while something shows the tempo, note or key.
         let mut listener: Option<Listener> = None;
         let mut last_sound = Instant::now();
+        // Whether the listener has heard something since it was made: a new one has nothing to forget.
+        let mut heard_sound = false;
 
         let poll = Duration::from_millis(4);
         let mut last_emit = Instant::now();
@@ -1381,6 +1383,7 @@ mod capture {
                 let silent = level < SILENCE_RMS;
                 if !silent {
                     last_sound = Instant::now();
+                    heard_sound = true;
                 }
                 if first || !silent || elapsed >= SILENT_INTERVAL_MS {
                     first = false;
@@ -1418,7 +1421,8 @@ mod capture {
                         listener = Some(Listener::new(SAMPLE_RATE));
                     }
                     // Nothing arrives while nothing plays, so silence has to be told.
-                    if silent && elapsed >= SILENT_INTERVAL_MS && last_sound.elapsed() > FORGET {
+                    if silent && heard_sound && last_sound.elapsed() > FORGET {
+                        heard_sound = false;
                         listener = listener.map(|_| Listener::new(SAMPLE_RATE));
                     }
                     let music = listener.as_ref().map(Listener::now);
