@@ -127,7 +127,6 @@ export type WidgetCatalogProps = {
 	paletteSetup?: Record<string, ReactNode>;
 	addInto?: string | null;
 	addTargetName?: string | null;
-	addDest?: string;
 	onClearAddTarget?: () => void;
 	onOp?: (op: LayoutOp) => void;
 	onDeleteDef?: (id: string, name: string) => void;
@@ -154,7 +153,6 @@ export default function WidgetCatalog({
 	paletteSetup = {},
 	addInto,
 	addTargetName,
-	addDest = 'floating',
 	onClearAddTarget,
 	onOp,
 	onDeleteDef,
@@ -466,7 +464,7 @@ export default function WidgetCatalog({
 					</Action>
 				</div>
 			) : (
-				addDest !== 'floating' && <Note>Adding {addDest}</Note>
+				addInto && <Note>Adding into {addInto}</Note>
 			)}
 			<div className="st-scroll" onWheel={hidePreview}>
 				{starred.length > 0 && (

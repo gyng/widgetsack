@@ -1,4 +1,4 @@
-import { t } from '../../core/i18n';
+import { dateTag, t } from '../../core/i18n';
 import {
 	usageSourceKey,
 	usageMetricItem,
@@ -146,15 +146,15 @@ export default function AiUsage({
 								<span
 									className="usage-reset-short"
 									key={m.id}
-									title={`${m.label}: ${new Date(m.resetsAt!).toLocaleString()}`}
+									title={`${m.label}: ${new Date(m.resetsAt!).toLocaleString(dateTag())}`}
 								>
 									{m.resetsAt! <= now
 										? 'due'
 										: dense || resetOptions.resetDisplay === 'countdown'
 											? usageResetText(m.resetsAt!, now)
 											: resetOptions.resetDisplay === 'date'
-												? new Date(m.resetsAt!).toLocaleString()
-												: `${usageResetText(m.resetsAt!, now)} · ${new Date(m.resetsAt!).toLocaleString()}`}
+												? new Date(m.resetsAt!).toLocaleString(dateTag())
+												: `${usageResetText(m.resetsAt!, now)} · ${new Date(m.resetsAt!).toLocaleString(dateTag())}`}
 								</span>
 							))}
 						</div>
@@ -191,7 +191,7 @@ export default function AiUsage({
 										? dense
 											? 'idle'
 											: 'Rate: idle'
-										: `${number(trend.rate!)} ${m.unit}/h${trend.etaHours !== undefined ? (trend.resetFirst ? ' · reset expected first' : ` · ~${usageResetText(now + trend.etaHours * 3600000, now)}`) : ''}`}
+										: `${number(trend.rate!)} ${m.unit}/h${trend.etaHours !== undefined ? (trend.resetFirst ? t(' · reset expected first') : ` · ~${usageResetText(now + trend.etaHours * 3600000, now)}`) : ''}`}
 							</small>
 						);
 					};
@@ -396,7 +396,9 @@ export default function AiUsage({
 									{reading.snapshot.bankedResets.expiresAt !== undefined && (
 										<small>
 											Next expiry{' '}
-											{new Date(reading.snapshot.bankedResets.expiresAt).toLocaleDateString()}
+											{new Date(reading.snapshot.bankedResets.expiresAt).toLocaleDateString(
+												dateTag()
+											)}
 										</small>
 									)}
 								</div>

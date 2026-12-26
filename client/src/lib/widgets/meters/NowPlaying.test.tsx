@@ -245,7 +245,7 @@ describe('NowPlaying — transport controls', () => {
 		);
 		const btn = container.querySelector('[data-part="repeat"]') as HTMLElement;
 		expect(btn.getAttribute('data-mode')).toBe('None');
-		expect(btn.getAttribute('aria-label')).toBe('Repeat: None');
+		expect(btn.getAttribute('aria-label')).toBe('Repeat: off');
 		expect(btn.querySelector('[data-icon="repeat"]')).toBeTruthy();
 		fireEvent.click(btn);
 		expect(onControl).toHaveBeenCalledWith({

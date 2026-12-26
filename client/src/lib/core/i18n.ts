@@ -39,6 +39,12 @@ let rules = new Intl.PluralRules('en');
 let chosen: Language = 'en';
 export const language = (): Language => chosen;
 
+/** For `toLocaleString`: how this computer writes dates, or the app's language where that is another one. */
+export function dateTag(): string | undefined {
+	const system = new Intl.DateTimeFormat().resolvedOptions().locale;
+	return languageFor([system]) === chosen ? undefined : chosen;
+}
+
 export function setMessages(tag: Language, next: Messages): void {
 	chosen = tag;
 	messages = next;

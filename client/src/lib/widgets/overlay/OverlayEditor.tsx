@@ -179,12 +179,12 @@ export default function OverlayEditor(props: Props) {
 			)}
 			{drag.hint && <DragHint {...drag.hint} />}
 			{panel && (
-				<DefBanner doing="Editing" name={panel.name} size={panel.rect}>
+				<DefBanner name={panel.name} size={panel.rect}>
 					<Action onClick={foldOpenDef}>Done</Action>
 				</DefBanner>
 			)}
 			{editingDefId && (
-				<DefBanner doing="Editing" name={def?.name ?? editingDefId} size={def?.size ?? size}>
+				<DefBanner name={def?.name ?? editingDefId} size={def?.size ?? size}>
 					<Action tone="quiet" onClick={finishWidget}>
 						Back to layout
 					</Action>

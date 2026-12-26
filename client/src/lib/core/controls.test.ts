@@ -368,6 +368,8 @@ describe('formatTrigger', () => {
 		[{ type: 'key', code: 'F13' }, ''],
 		[{ type: 'pointer', button: 'middle', kind: 'drag', target: 'any' }, 'Middle-drag'],
 		[{ type: 'pointer', button: 'right', kind: 'click', target: 'any' }, 'Right-click'],
+		[{ type: 'pointer', button: 'middle', kind: 'click', target: 'any' }, 'Middle-click'],
+		[{ type: 'pointer', button: 'right', kind: 'drag', target: 'any' }, 'Right-drag'],
 		[{ type: 'pointer', button: 'right', kind: 'drag', target: 'widget' }, 'Right-drag'],
 		[
 			{ type: 'pointer', button: 'left', kind: 'drag', target: 'canvas', shift: true },

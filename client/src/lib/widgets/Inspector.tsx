@@ -114,6 +114,7 @@ type Props = {
 };
 
 const KIND_LABEL: Record<Container['kind'], string> = { row: 'Row', col: 'Column', grid: 'Grid' };
+const THIS_KIND: typeof KIND_LABEL = { row: 'this row', col: 'this column', grid: 'this grid' };
 
 // Home Assistant ids for the action editor, from the `ha.<id>` sensors (not the `.state` values, nor
 // `ha.status`, which is the connection).
@@ -179,7 +180,7 @@ export default function Inspector({
 	// Where a new widget lands: the selected container, else the one chosen with "Add inside", else it
 	// floats. Same order as editorOps.currentContainer, so the catalog names the real destination.
 	const addTargetName = addTarget ? (addTargetLabel ?? addTarget) : null;
-	const addInto = container ? `this ${KIND_LABEL[container.kind].toLowerCase()}` : addTargetName;
+	const addInto = container ? THIS_KIND[container.kind] : addTargetName;
 
 	// The catalog when nothing is selected, the properties on a selection.
 	const [addOpen, setAddOpen] = useState(!selected);
@@ -332,7 +333,6 @@ export default function Inspector({
 					paletteSetup={paletteSetup}
 					addInto={addInto}
 					addTargetName={addTargetName}
-					addDest={addInto ? `into ${addInto}` : 'floating'}
 					onClearAddTarget={onClearAddTarget}
 					onOp={onOp}
 					onDeleteDef={onDeleteDef}

@@ -65,7 +65,13 @@ export function useDefinitionUsage(
 			? 'Checking widget usage…'
 			: !placements && !ready.incomplete
 				? 'Not in a layout yet'
-				: `${ready.incomplete ? 'Usage partly unavailable · ' : ''}Used in ${locations.length} layout${locations.length === 1 ? '' : 's'} · ${placements} placement${placements === 1 ? '' : 's'}`;
+				: [
+						ready.incomplete && 'Usage partly unavailable',
+						`Used in ${locations.length} layout${locations.length === 1 ? '' : 's'}`,
+						`${placements} placement${placements === 1 ? '' : 's'}`
+					]
+						.filter(Boolean)
+						.join(' · ');
 	return {
 		locations,
 		label,

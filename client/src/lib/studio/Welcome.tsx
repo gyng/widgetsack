@@ -96,7 +96,7 @@ export default function Welcome({ welcome, onSave, onAgent }: Props) {
 				<Note>
 					Select a widget to change it.{' '}
 					{hotkey && `${anyAppKeys(hotkey)} edits widgets right on the desktop. `}
-					Reopen Studio from the {desktopWords(onMac).home} icon.
+					{desktopWords(onMac).reopen}
 				</Note>
 				<Link onClick={onAgent}>Let your AI agent build widgets</Link>
 			</div>

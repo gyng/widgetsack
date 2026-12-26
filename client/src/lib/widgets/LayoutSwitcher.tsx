@@ -1,7 +1,7 @@
 // When a saved layout takes the place of a monitor's own, on the Saved and shared page. Every change is
 // saved at once; the backend follows the rules (layout_switch.rs), and the user's own layouts stay as
 // they are.
-import { t } from '../core/i18n';
+import { dateTag, t } from '../core/i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
 	layoutRules,
@@ -39,7 +39,7 @@ const KINDS: { value: LayoutWhen['kind']; label: string }[] = [
 /** From Sunday, 2023-01-01. */
 const DAYS = [0, 1, 2, 3, 4, 5, 6].map((day) => {
 	const name = (weekday: 'short' | 'long') =>
-		new Date(2023, 0, 1 + day).toLocaleDateString(undefined, { weekday });
+		new Date(2023, 0, 1 + day).toLocaleDateString(dateTag(), { weekday });
 	return { day, short: name('short'), long: name('long') };
 });
 const NO_KEYS = 'None';

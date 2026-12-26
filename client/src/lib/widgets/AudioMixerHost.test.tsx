@@ -164,7 +164,7 @@ describe('audio mixer host', () => {
 			fireEvent.change(screen.getByRole('slider'), { target: { value: '75' } })
 		);
 		expect(setAudioSession).toHaveBeenCalledWith('session', 0.75, null);
-		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Player mute' })));
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mute Player' })));
 		expect(setAudioSession).toHaveBeenCalledWith('session', null, true);
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mute mic' })));
 		expect(setMicrophoneMute).toHaveBeenCalledWith(true);
@@ -195,7 +195,7 @@ describe('audio mixer host', () => {
 		expect(screen.getByRole('alert')).toHaveTextContent('Unavailable');
 		await act(async () => vi.advanceTimersByTimeAsync(3000));
 		vi.mocked(setAudioSession).mockRejectedValueOnce(new Error('Session ended'));
-		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Player mute' })));
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mute Player' })));
 		expect(screen.getByRole('alert')).toHaveTextContent('Session ended');
 		const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
 		const count = vi.mocked(getAudioMixer).mock.calls.length;

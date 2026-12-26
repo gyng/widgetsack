@@ -1,3 +1,4 @@
+import { t } from '../../core/i18n';
 import Icon from '../Icon';
 // Props-only media meter: renders the now-playing track it is GIVEN. The wiring — booting the GSMTC
 // feed, subscribing to mediaStore, picking the active session (priority sort), fetching transport
@@ -58,6 +59,12 @@ type ArtLayer = { id: number; url: string; loaded: boolean; leaving?: boolean };
 const fmtTime = (v: number): string => {
 	const s = Math.max(0, Math.floor(v));
 	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+const REPEAT: Record<string, string> = {
+	None: t('Repeat: off'),
+	Track: t('Repeat: this track'),
+	List: t('Repeat: the list')
 };
 
 export default function NowPlaying({
@@ -379,7 +386,7 @@ export default function NowPlaying({
 								type="button"
 								className="np-playpause"
 								data-part="playpause"
-								aria-label="Play/pause"
+								aria-label={t('Play/pause')}
 								onClick={(e) => act(e, 'playpause')}
 							>
 								<Icon name={playing ? 'pause' : 'play'} />
@@ -413,7 +420,7 @@ export default function NowPlaying({
 								className="np-repeat"
 								data-part="repeat"
 								data-mode={repeatMode}
-								aria-label={`Repeat: ${repeatMode}`}
+								aria-label={REPEAT[repeatMode]}
 								onClick={(e) => act(e, 'repeat', nextRepeat)}
 							>
 								<Icon name={repeatMode === 'Track' ? 'repeat-one' : 'repeat'} />

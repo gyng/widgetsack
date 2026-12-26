@@ -6,6 +6,7 @@
 //     tree, asks the model for edit ops, applies them to the editor via the plugin's StudioApi slot,
 //     llm-studio.ts), and
 //   - a quick streaming CHAT tester (useLlmChat).
+import { t } from '../../core/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import {
@@ -518,9 +519,8 @@ function LayoutAssistant({ sensorIds }: { sensorIds: () => string[] }) {
 			}
 			const res = target.apply(parsed.ops);
 			const tail = res.errors.length ? ` (${res.errors.join('; ')})` : '';
-			setMsg(
-				`${parsed.summary || 'Done'} — ${res.applied} change${res.applied === 1 ? '' : 's'}${tail}`
-			);
+			const changes = `${res.applied} change${res.applied === 1 ? '' : 's'}`;
+			setMsg(`${parsed.summary || t('Done')} — ${changes}${tail}`);
 			if (res.applied) setPrompt('');
 		});
 	};

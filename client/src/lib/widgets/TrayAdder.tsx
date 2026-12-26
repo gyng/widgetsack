@@ -1,6 +1,5 @@
 // Puts a widget in the tray (on a Mac, the menu bar) without one on the desktop. Every change is saved and
 // shown at once; the main overlay runs them (overlay/TrayWidgets.tsx).
-import { t } from '../core/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { getAppPrefs } from '../appUpdate';
 import { setTrayWidgets } from '../bridge/trayItems';
@@ -18,7 +17,7 @@ import ReorderList from '../studio/properties/ReorderList';
 import Select from './Select';
 import WidgetConfig from './WidgetConfig';
 
-const place = onMac ? t('menu bar') : t('tray');
+const ADD_TO = onMac ? 'Add to the menu bar' : 'Add to the tray';
 const kinds = Object.keys(TRAY_WIDGETS) as TrayWidgetType[];
 const nameOf = (type: string) => getMeta(type)!.label!;
 
@@ -47,10 +46,10 @@ export default function TrayAdder() {
 	if (!widgets) return null;
 	return (
 		<>
-			<Label>Add to the {place}</Label>
+			<Label>{ADD_TO}</Label>
 			{error && <Note tone="error">Not saved: {error}</Note>}
 			<ReorderList
-				label={`Only in the ${place}`}
+				label={onMac ? 'Only in the menu bar' : 'Only in the tray'}
 				noun="item"
 				items={widgets.map(({ id, type, config }) => ({
 					id,
@@ -92,7 +91,7 @@ export default function TrayAdder() {
 					setOpen(next.at(-1)!.id);
 					save(next);
 				}}
-				aria-label={`Add to the ${place}`}
+				aria-label={ADD_TO}
 			/>
 			<Note>These need no widget on your desktop.</Note>
 		</>

@@ -46,7 +46,7 @@ describe('built-in widgets', () => {
 	});
 	it('says where a click adds, and can clear a pinned target', () => {
 		const onClearAddTarget = vi.fn();
-		const { view } = show({ addDest: 'into this row', addInto: 'this row' });
+		const { view } = show({ addInto: 'this row' });
 		expect(screen.getByText('Adding into this row')).toBeVisible();
 		expect(screen.getByRole('button', { name: /^Gauge —/ })).toHaveAccessibleDescription(
 			/Click to add into this row/

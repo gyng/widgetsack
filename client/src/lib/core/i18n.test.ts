@@ -1,5 +1,5 @@
-import { afterEach, expect, it } from 'vitest';
-import { isLanguage, language, languageFor, setMessages, t } from './i18n';
+import { afterEach, expect, it, vi } from 'vitest';
+import { dateTag, isLanguage, language, languageFor, setMessages, t } from './i18n';
 
 afterEach(() => setMessages('en', {}));
 
@@ -64,4 +64,15 @@ it('has another word where English has one for two things', () => {
 	expect([t('Clear'), t('Clear ## weather')]).toEqual(['Leeren', 'Klar']);
 	setMessages('en', {});
 	expect(t('Clear ## weather')).toBe('Clear');
+});
+
+it('writes dates as this computer does, unless the app speaks another language', () => {
+	const system = new Intl.DateTimeFormat().resolvedOptions();
+	const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+	spy.mockReturnValue({ ...system, locale: 'en-GB' });
+	setMessages('de', {});
+	expect(dateTag()).toBe('de');
+	setMessages('en', {});
+	expect(dateTag()).toBeUndefined();
+	spy.mockRestore();
 });

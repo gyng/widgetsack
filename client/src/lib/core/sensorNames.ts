@@ -148,7 +148,10 @@ const OTHER = t('Other');
 export function sensorName(id: string): string | undefined {
 	if (Object.hasOwn(NAMES, id)) return NAMES[id];
 	const core = /^cpu\.core\.(\d+)(\.freq)?$/.exec(id);
-	if (core) return `CPU thread ${Number(core[1]) + 1}${core[2] ? ' speed' : ''}`;
+	if (core) {
+		const thread = Number(core[1]) + 1;
+		return core[2] ? `CPU thread ${thread} speed` : `CPU thread ${thread}`;
+	}
 	const disk = /^disk\.(.+)\.(\w+)$/.exec(id);
 	if (disk && Object.hasOwn(DISK, disk[2])) {
 		const drive = disk[1].length === 1 ? `Disk ${disk[1].toUpperCase()}` : `Disk ${disk[1]}`;
@@ -198,10 +201,10 @@ const WORDS: Record<string, string> = {
 
 /** What has to be there before a sensor has a value, for those that most computers lack. */
 export function sensorNeeds(id: string): string | undefined {
-	if (id === 'cpu.temp') return 'needs LibreHardwareMonitor with its web server on (Windows)';
-	if (id.startsWith('sound.')) return 'heard only while a widget shows it and something plays';
+	if (id === 'cpu.temp') return t('needs LibreHardwareMonitor with its web server on (Windows)');
+	if (id.startsWith('sound.')) return t('heard only while a widget shows it and something plays');
 	if (id === 'bluetooth.lowest')
-		return 'needs a connected Bluetooth device that reports its battery';
+		return t('needs a connected Bluetooth device that reports its battery');
 	return undefined;
 }
 

@@ -31,8 +31,10 @@ const MORE_PROPERTIES = {
 	'core/welcome.ts': ['name'],
 	'core/widgetContext.ts': ['row', 'col', 'grid'],
 	'core/widgetPresentation.ts': ['name'],
+	'plugins/agenda.ts': ['name'],
 	'plugins/index.ts': ['name'],
 	'plugins/stocks.ts': ['name'],
+	'plugins/weather.ts': ['name'],
 	'properties/ReadingsEditor.tsx': [
 		'number',
 		'bar',
@@ -45,23 +47,32 @@ const MORE_PROPERTIES = {
 	'pages/InboxPage.tsx': ['name', 'action', 'busy'],
 	'studio/ModeChoice.tsx': ['name'],
 	'canvas/ContextMenu.tsx': ['row', 'col', 'grid'],
-	'widgets/BackgroundPanel.tsx': ['image', 'video', 'cover', 'contain', 'fill', 'center', 'tile'],
+	'widgets/BackgroundPanel.tsx': [
+		'color',
+		'image',
+		'video',
+		'cover',
+		'contain',
+		'fill',
+		'center',
+		'tile'
+	],
 	'widgets/ControlsPanel.tsx': ['edit', 'selection', 'view', 'navigation', 'file', 'widget'],
 	'widgets/Inspector.tsx': ['row', 'col', 'grid'],
 	'widgets/LogPanel.tsx': ['trace', 'debug', 'info', 'warn', 'error'],
 	'widgets/PreviewSample.tsx': ['name'],
 	'widgets/UsageProvidersEditor.tsx': ['session', 'week', 'tokens', 'credits', 'graph'],
 	'meters/HaBinarySensor.tsx': ['CLASS_WORDS'],
-	'canvas/DefBanner.tsx': ['doing'],
 	'plugins/LlmSettings.tsx': ['starting', 'recording', 'processing'],
 	'widgets/LayoutSwitcher.tsx': ['name'],
 	'widgets/MultiInspector.tsx': ['text']
 };
 /** Words that mean something else in one file than in the others. Other languages have two words there. */
 const MEANINGS = {
-	'core/fontFace.ts': { Light: 'font weight' },
+	'core/airQuality.ts': { Moderate: 'air' },
+	'core/fontFace.ts': { Light: 'font weight', Medium: 'font weight' },
 	'core/gpu.ts': { Clock: 'speed' },
-	'core/sensorNames.ts': { Download: 'amount' },
+	'core/sensorNames.ts': { Download: 'amount', used: 'share of a disk' },
 	'core/weather.ts': { Clear: 'weather' },
 	'meters/AiUsage.tsx': { left: 'remaining', Left: 'remaining' },
 	'meters/Countdown.tsx': { Work: 'timer' },
@@ -69,16 +80,24 @@ const MEANINGS = {
 		Clear: 'nothing detected',
 		Home: 'person',
 		Low: 'battery',
+		Off: 'device',
+		On: 'device',
 		Open: 'state'
 	},
 	'meters/HaCover.tsx': { Cover: 'blind' },
-	'meters/HaLight.tsx': { Light: 'lamp' },
+	'meters/HaFan.tsx': { On: 'device', Off: 'device' },
+	'meters/HaInput.tsx': { On: 'device', Off: 'device' },
+	'meters/HaLight.tsx': { Light: 'lamp', On: 'device', Off: 'device' },
+	'meters/HaSwitch.tsx': { On: 'device', Off: 'device' },
 	'properties/AppearanceFields.tsx': { Clear: 'glass' },
+	'studio/Frame.tsx': { Fit: 'zoom' },
+	'widgets/UsageItemSettingsEditor.tsx': { left: 'remaining' },
+	'widgets/WidgetCatalog.tsx': { Saved: 'widgets' },
 	'widgets/themeTokens.ts': { muted: 'color' }
 };
 /** For agents and authors of code, who get it in English. */
 const ENGLISH =
-	/\.test\.|\.d\.ts$|testHub|devMock|monitorInputs|builtinThemes|earlierWidgets|bundledFonts|studioVerification|studioTheme|useAgentStudio|inboxActions|formula\/|core\/(llm|calendar(Feed|Dates|Processor)|aiUsage|templateFns|studioCatalog|\w*Docs|\w*Guide|customHtmlApi|studioOps|studioOutline|studioMenuBar)\.ts|\/llm\/|bridge\/contract|cssEditor|shaderEditor/;
+	/\.test\.|\.d\.ts$|testHub|devMock|monitorInputs|builtinThemes|earlierWidgets|bundledFonts|studioVerification|studioTheme|catalogGroups|useAgentStudio|inboxActions|formula\/|core\/(llm|calendar(Feed|Dates|Processor)|aiUsage|templateFns|studioCatalog|\w*Docs|\w*Guide|customHtmlApi|studioOps|studioOutline|studioMenuBar)\.ts|\/llm\/|bridge\/contract|cssEditor|shaderEditor/;
 /** What components call their own helpers that take the text of a control. */
 const HELPERS = new Set(
 	'act cell choice does field list number opItem option text to track'.split(' ')

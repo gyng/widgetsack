@@ -1,7 +1,6 @@
 // What differs on macOS, as pure data. The backend is Windows-first: widgets whose data or action has
 // no macOS implementation yet are kept out of the palette there. A layout that already contains one
 // (imported, synced) still renders it, and it simply shows no data.
-import { t } from './i18n';
 
 /** Whether a webview user agent is the macOS app's (WKWebView). Chromium on a Mac is not: that is the
  *  studio in a plain browser, with the Windows-shaped dev mock behind it. */
@@ -30,7 +29,7 @@ export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 export function desktopWords(mac: boolean) {
 	return mac
 		? {
-				home: t('menu bar'),
+				reopen: 'Reopen Studio from the menu bar icon.',
 				login: 'Starts with widgets only. Open Studio from the menu bar.',
 				workArea: 'Keep clear of the Dock and menu bar',
 				layers: {
@@ -41,7 +40,7 @@ export function desktopWords(mac: boolean) {
 				}
 			}
 		: {
-				home: t('tray'),
+				reopen: 'Reopen Studio from the tray icon.',
 				login: 'Starts with widgets only. Open Studio from the tray.',
 				workArea: 'Keep clear of the taskbar',
 				layers: {

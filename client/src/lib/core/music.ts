@@ -1,5 +1,7 @@
 // What the backend hears in the music. Mirrors `Music` in crates/telemetry/src/music.rs.
 
+import { t } from './i18n';
+
 export type Music = {
 	/** Beats per minute, once it is steady. */
 	bpm: number | null;
@@ -14,7 +16,7 @@ export type Music = {
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
 export const keyName = (key: number): string =>
-	`${NOTES[key % 12]} ${key < 12 ? 'major' : 'minor'}`;
+	key < 12 ? t('{0} major', NOTES[key]) : t('{0} minor', NOTES[key - 12]);
 
 /** The note a pitch is closest to, and how far off it is in cents (-50..50). `a4` is what it is tuned to. */
 export function noteOf(hz: number, a4 = 440): { name: string; octave: number; cents: number } {

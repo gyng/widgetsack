@@ -70,7 +70,7 @@ export default function AudioMixer({
 							className="mixer-mute"
 							aria-pressed={s.muted}
 							disabled={busy || editMode}
-							aria-label={`${s.name} ${s.muted ? 'unmute' : 'mute'}`}
+							aria-label={s.muted ? `Unmute ${s.name}` : `Mute ${s.name}`}
 							onClick={() => onMute(s.id, !s.muted)}
 						>
 							{s.muted ? 'Unmute' : 'Mute'}

@@ -268,6 +268,13 @@ describe('formatClock', () => {
 		expect(formatClock(d, '[on] dddd')).toBe('on Monday');
 	});
 
+	it('uses the form of a month that goes with a day, where there is one', () => {
+		const date = new Date(2026, 5, 8);
+		expect(formatClock(date, 'dddd, D MMMM', 'ru')).toBe('понедельник, 8 июня');
+		expect(formatClock(date, 'MMMM YYYY', 'ru')).toBe('июнь 2026');
+		expect(formatClock(date, 'dddd MMMM', 'ru')).toBe('понедельник июнь');
+		expect(formatClock(date, 'MMMM D', 'ko')).toBe('6월 8');
+	});
 	it('renders Japanese weekday/month names for locale ja', () => {
 		// Monday → 月 (ddd) / 月曜日 (dddd); June → 6月
 		expect(formatClock(d, 'ddd', 'ja')).toBe('月');

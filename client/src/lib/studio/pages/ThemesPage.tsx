@@ -109,7 +109,12 @@ export default function ThemesPage({
 					{lock && (
 						<Field
 							label="One theme for all monitors"
-							help={!lock.on && `This theme is only for ${lock.monitor || 'this monitor'}.`}
+							help={
+								!lock.on &&
+								(lock.monitor
+									? `This theme is only for ${lock.monitor}.`
+									: 'This theme is only for this monitor.')
+							}
 						>
 							<Switch checked={lock.on} onChange={(e) => lock.onChange(e.currentTarget.checked)} />
 						</Field>

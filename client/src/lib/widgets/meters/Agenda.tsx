@@ -90,11 +90,7 @@ export default function Agenda({ title = '', maxRows = 6, color }: Props) {
 					{warnings.join(' ')}
 				</div>
 			)}
-			{more > 0 && (
-				<div className="ag-more">
-					+{more} more {more === 1 ? 'event' : 'events'}
-				</div>
-			)}
+			{more > 0 && <div className="ag-more">{`+${more} more event${more === 1 ? '' : 's'}`}</div>}
 		</div>
 	);
 }

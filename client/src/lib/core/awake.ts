@@ -1,5 +1,5 @@
 // Keep awake: the computer doesn't fall asleep by itself. The app holds the request (widgetsack/src/awake.rs).
-import { t } from './i18n';
+import { dateTag, t } from './i18n';
 
 /** Mirrors `Status` in widgetsack/src/awake.rs. */
 export type AwakeStatus = {
@@ -16,7 +16,11 @@ export const ASLEEP: AwakeStatus = { active: false, screen: false, until_ms: nul
 export const KEEP_AWAKE_ITEM = 'app:keepawake';
 
 /** What the widget says beside its name. Another day than today is named. */
-export function awakeText({ active, until_ms }: AwakeStatus, now: Date, locale?: string): string {
+export function awakeText(
+	{ active, until_ms }: AwakeStatus,
+	now: Date,
+	locale = dateTag()
+): string {
 	if (!active) return t('Off');
 	if (until_ms === null) return t('On');
 	const end = new Date(until_ms);

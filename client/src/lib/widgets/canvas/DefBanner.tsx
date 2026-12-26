@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 
 /** Over the stage while a custom widget is open on it. */
 export default function DefBanner({
-	doing,
+	previewing,
 	name,
 	size,
 	usage,
 	children
 }: {
-	doing: 'Editing' | 'Previewing';
+	/** Only looked at, not edited. */
+	previewing?: boolean;
 	name: string;
 	size: { w: number; h: number };
 	usage?: string;
@@ -16,9 +17,9 @@ export default function DefBanner({
 	children: ReactNode;
 }) {
 	return (
-		<div className="st def-banner" data-preview={doing === 'Previewing' || undefined}>
+		<div className="st def-banner" data-preview={previewing || undefined}>
 			<span>
-				{doing} {name}
+				{previewing ? `Previewing ${name}` : `Editing ${name}`}
 				<span className="st-mute">
 					{' '}
 					· {size.w}×{size.h}

@@ -6,6 +6,8 @@
 // from the SAME registry, so they can no longer drift from real behavior. Co-located tests in
 // controls.test.ts. Mirrors the register()-style registry of core/plugin.ts.
 
+import { t } from './i18n';
+
 export type ControlScope = 'global' | 'studio' | 'widget';
 export type ControlGroup = 'edit' | 'view' | 'selection' | 'navigation' | 'file' | 'widget';
 
@@ -322,7 +324,7 @@ export function formatTrigger(trigger: Trigger): string {
 		if (trigger.ctrl) mods.push('Ctrl');
 		if (trigger.shift) mods.push('Shift');
 		if (trigger.alt) mods.push('Alt');
-		return withMods(mods, 'Scroll');
+		return withMods(mods, t('Scroll'));
 	}
 	// pointer
 	const mods: string[] = [];
@@ -332,10 +334,11 @@ export function formatTrigger(trigger: Trigger): string {
 	if (trigger.meta) mods.push('Cmd');
 	if (trigger.spaceHeld) mods.push('Space');
 	if (trigger.button === 'middle' || trigger.button === 'right') {
-		const btn = trigger.button === 'middle' ? 'Middle' : 'Right';
-		return withMods(mods, `${btn}-${trigger.kind}`); // 'Middle-drag', 'Right-click'
+		const middle = trigger.button === 'middle';
+		if (trigger.kind === 'drag') return withMods(mods, middle ? t('Middle-drag') : t('Right-drag'));
+		return withMods(mods, middle ? t('Middle-click') : t('Right-click'));
 	}
-	return withMods(mods, trigger.kind === 'drag' ? 'Drag' : 'Click');
+	return withMods(mods, trigger.kind === 'drag' ? t('Drag') : t('Click'));
 }
 
 /** Derive the studio powerbar hints from the effective controls + context. Only controls with a
@@ -348,8 +351,8 @@ export function deriveHints(
 ): { key: string; label: string }[] {
 	if (ctx.panning) {
 		return [
-			{ key: 'Drag', label: 'panning view' },
-			{ key: 'Release', label: 'done' }
+			{ key: t('Drag'), label: 'panning view' },
+			{ key: t('Release'), label: 'done' }
 		];
 	}
 	const advertised = controls.filter((c) => {

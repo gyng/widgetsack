@@ -43,9 +43,13 @@ export default function Battery({ sensors = {}, showStatus = true, color }: Prop
 			<div
 				className="bat-icon"
 				role="img"
-				aria-label={`Battery ${percent == null ? 'unknown' : `${Math.round(pct)}%`}${
-					charging ? ', charging' : ''
-				}`}
+				aria-label={
+					percent == null
+						? 'Battery level unknown'
+						: charging
+							? `Battery ${Math.round(pct)}%, charging`
+							: `Battery ${Math.round(pct)}%`
+				}
 			>
 				<span className="bat-fill" />
 				{charging && (

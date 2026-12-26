@@ -1493,9 +1493,11 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DO,
 				help: 'adds a cup to the tray (on a Mac, the menu bar); click it to turn this on or off'
 			},
-			...(['On', 'Off'] as const).map((state) => ({
-				key: `icon${state}`,
-				label: `icon while ${state.toLowerCase()}`,
+			...[
+				{ key: 'iconOn', label: 'icon while on' },
+				{ key: 'iconOff', label: 'icon while off' }
+			].map((icon) => ({
+				...icon,
 				kind: 'icon' as const,
 				group: DO,
 				help: 'your own picture, or SVG code from an agent (blank = a cup); a Mac tints one-color shapes, Windows shows it as it is',

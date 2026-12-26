@@ -265,7 +265,14 @@ const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Localized month/day names (Sunday-first, matching Date.getDay()). `ddd` in 'ja' gives the
 // single-kanji weekday glyph (日月火水木金土) the DateTime skin used. Extend with more
 // locales as needed; an unknown locale falls back to English.
-type LocaleNames = { months: string[]; monthsShort: string[]; days: string[]; daysShort: string[] };
+type LocaleNames = {
+	months: string[];
+	monthsShort: string[];
+	days: string[];
+	daysShort: string[];
+	/** The months beside a day, where that has another form: "8 июня", but "июнь". */
+	dated?: { months: string[]; monthsShort: string[] };
+};
 const MONTHS_JA = [
 	'1月',
 	'2月',
@@ -311,11 +318,22 @@ function namesOf(locale: string): LocaleNames {
 		return Array.from({ length: count }, (_, i) => format.format(at(i)));
 	};
 	const month = (i: number) => new Date(2023, i, 1);
+	const besideDay = (style: 'long' | 'short', alone: string[]) => {
+		const format = new Intl.DateTimeFormat(known, { day: 'numeric', month: style });
+		return alone.map((name, i) => {
+			const part = format.formatToParts(month(i)).find(({ type }) => type === 'month')!;
+			// Korean gives only the number.
+			return /\p{L}/u.test(part.value) ? part.value : name;
+		});
+	};
+	const months = names(12, { month: 'long' }, month);
+	const monthsShort = names(12, { month: 'short' }, month);
 	// 1 January 2023 was a Sunday.
 	const day = (i: number) => new Date(2023, 0, 1 + i);
 	return (LOCALES[known] = {
-		months: names(12, { month: 'long' }, month),
-		monthsShort: names(12, { month: 'short' }, month),
+		months,
+		monthsShort,
+		dated: { months: besideDay('long', months), monthsShort: besideDay('short', monthsShort) },
 		days: names(7, { weekday: 'long' }, day),
 		daysShort: names(7, { weekday: 'short' }, day)
 	});
@@ -343,6 +361,8 @@ export function localeDayNames(locale = 'auto', style: 'short' | 'long' = 'short
 
 const pad2 = (n: number): string => n.toString().padStart(2, '0');
 
+/** The day of the month, and not of the week. */
+const DAY_TOKEN = /(?<![D\w])DD?(?!D)/;
 const CLOCK_TOKEN = /\[([^\]]*)\]|YYYY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|H|hh|h|mm|m|ss|s|A|a/g;
 
 /** Format a Date with a moment-like token string. Wrap literals in [brackets]. `locale` selects
@@ -356,12 +376,13 @@ export function formatClock(
 ): string {
 	const wall = wallClock(date, zone);
 	const names = namesOf(locale);
+	const { months, monthsShort } = (DAY_TOKEN.test(format) && names.dated) || names;
 	const h24 = wall.getUTCHours();
 	const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
 	const tokens: Record<string, string> = {
 		YYYY: wall.getUTCFullYear().toString(),
-		MMMM: names.months[wall.getUTCMonth()],
-		MMM: names.monthsShort[wall.getUTCMonth()],
+		MMMM: months[wall.getUTCMonth()],
+		MMM: monthsShort[wall.getUTCMonth()],
 		MM: pad2(wall.getUTCMonth() + 1),
 		M: (wall.getUTCMonth() + 1).toString(),
 		dddd: names.days[wall.getUTCDay()],

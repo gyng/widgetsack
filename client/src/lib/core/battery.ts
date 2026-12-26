@@ -12,7 +12,9 @@ export function batteryStatusText(state: string | null, timeSeconds: number | nu
 		case 'ac':
 			return 'Plugged in';
 		case 'discharging':
-			return timeSeconds && timeSeconds > 0 ? `${formatDuration(timeSeconds)} left` : 'On battery';
+			return timeSeconds && timeSeconds > 0
+				? t('{0} left', formatDuration(timeSeconds))
+				: 'On battery';
 		default:
 			return '';
 	}

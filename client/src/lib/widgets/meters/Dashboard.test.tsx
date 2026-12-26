@@ -130,7 +130,7 @@ describe('dashboard meters', () => {
 		rerender(<AudioMixer {...props} snapshot={snapshot} />);
 		fireEvent.change(screen.getByRole('slider'), { target: { value: '80' } });
 		expect(onLevel).toHaveBeenCalledWith('s1', 0.8);
-		fireEvent.click(screen.getByRole('button', { name: 'Player mute' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Mute Player' }));
 		expect(onMute).toHaveBeenCalledWith('s1', true);
 		fireEvent.click(screen.getByRole('button', { name: 'Mute mic' }));
 		expect(onMicrophone).toHaveBeenCalledWith(true);
@@ -143,7 +143,7 @@ describe('dashboard meters', () => {
 				}}
 			/>
 		);
-		fireEvent.click(screen.getByRole('button', { name: 'Player unmute' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Unmute Player' }));
 		expect(onMute).toHaveBeenCalledWith('s1', false);
 		fireEvent.click(screen.getByRole('button', { name: 'Unmute mic' }));
 		expect(onMicrophone).toHaveBeenCalledWith(false);

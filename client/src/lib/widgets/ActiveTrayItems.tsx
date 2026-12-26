@@ -10,11 +10,12 @@ import { onMac } from '../keyNames';
 import { Label, Note, Switch } from '../studio/kit';
 import { Line, Lines } from './settingsRows';
 
-const place = onMac ? t('menu bar') : t('tray');
+const SHOW_IN = onMac ? 'Show in the menu bar' : 'Show in the tray';
+const whereOf = (icon: boolean) => (icon ? t('own icon') : t('right-click menu'));
 
 function about({ id, label, icon }: ActiveTrayItem): string {
 	const widget = id === KEEP_AWAKE_ITEM ? 'Keep awake' : 'Button';
-	const where = icon ? 'own icon' : 'right-click menu';
+	const where = whereOf(icon);
 	return widget === label ? where : `${widget}, ${where}`;
 }
 
@@ -48,8 +49,8 @@ export default function ActiveTrayItems() {
 	}, []);
 	return (
 		<>
-			<Label>Show in the {place}</Label>
-			<Lines aria-label={`Show in the ${place}`}>
+			<Label>{SHOW_IN}</Label>
+			<Lines aria-label={SHOW_IN}>
 				<Line name="widgetsack" meta="main icon" />
 				{items.map((item, i) => (
 					<Line
@@ -58,7 +59,7 @@ export default function ActiveTrayItems() {
 						meta={about(item)}
 						end={
 							<Switch
-								aria-label={`Show ${item.label}, ${item.icon ? 'own icon' : 'right-click menu'}`}
+								aria-label={`Show ${item.label}, ${whereOf(item.icon)}`}
 								checked={item.shown}
 								onChange={(e) => void show(item, e.currentTarget.checked)}
 							/>

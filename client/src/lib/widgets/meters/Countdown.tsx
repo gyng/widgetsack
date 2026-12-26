@@ -2,6 +2,7 @@
 // or runs an auto-cycling Pomodoro rhythm — both driven by the wall clock on a 1s tick, like Clock.
 // Distinct from the manual Timer widget (which has start/pause controls). The time math is pure
 // (core/countdown.ts); this just ticks and renders. BARE DOM, styled via --np-* / --cd-* tokens.
+import { t } from '../../core/i18n';
 import { useState, type CSSProperties } from 'react';
 import { useNow } from '../useNow';
 import {
@@ -56,7 +57,7 @@ export default function Countdown({
 		if (targetMs == null) {
 			value = '—';
 			phase = 'idle';
-			sub = 'set a target date';
+			sub = t('set a target date');
 		} else {
 			const remaining = targetMs - now;
 			if (remaining > 0) {
