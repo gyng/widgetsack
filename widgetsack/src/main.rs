@@ -27,6 +27,7 @@ pub mod audio;
 pub mod audio_mixer;
 pub mod autostart;
 mod awake;
+mod browser_watch;
 pub mod clickthrough;
 pub mod command;
 pub mod control;
@@ -42,6 +43,8 @@ pub mod diag;
 pub mod display;
 pub mod displaywatch;
 pub mod event;
+#[cfg(windows)]
+mod frameless;
 mod fullscreen;
 pub mod hotkey;
 mod icon_image;
@@ -698,6 +701,7 @@ async fn main() -> Result<(), ()> {
             // Main-thread stall watchdog: logs when the UI thread stops answering (the 2026-09-18
             // HDMI-switch hang left no trace — WER saw it, the app log didn't). See watchdog.rs.
             watchdog::run_main_thread_watchdog(app.handle().clone());
+            browser_watch::run(app.handle().clone());
 
             // Background update check (no auto-install): polls GitHub releases 30s after boot, then
             // every 6h; feeds the tray "Update available" item + the studio badge. See update.rs.

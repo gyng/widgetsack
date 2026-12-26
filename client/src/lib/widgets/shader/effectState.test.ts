@@ -80,7 +80,7 @@ it('tries again when the user comes back', () => {
 	hidden.mockRestore();
 });
 
-it('keeps one off that loses the graphics card twice in a minute', () => {
+it('keeps one off that loses the graphics card three times in a row', () => {
 	vi.useFakeTimers();
 	for (const [id, store] of [
 		['f', true],
@@ -90,7 +90,11 @@ it('keeps one off that loses the graphics card twice in a minute', () => {
 		vi.advanceTimersByTime(2000);
 		expect(effectProblem(id)).toBeUndefined();
 		reportTrouble(id, 'lost', 'Lost.', store);
-		expect(effectBlocked(id)).toContain('twice');
+		expect(effectBlocked(id)).toBeUndefined();
+		vi.advanceTimersByTime(5 * 60_000);
+		expect(effectProblem(id)).toBeUndefined();
+		reportTrouble(id, 'lost', 'Lost.', store);
+		expect(effectBlocked(id)).toContain('three times');
 		expect(stored().includes(`"${id}"`)).toBe(store);
 	}
 });

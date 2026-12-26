@@ -88,7 +88,7 @@ sharp picture shows through.
 - One pass. No other textures, files or network.
 - The user sets the frame rate and resolution of all GPU themes. A theme can ask for less with `--fx-fps: 10` in `:root`.
 - A still effect is drawn again when the picture, the widgets, a setting or a sensor changes, and every five minutes.
-- An effect that stays above 33 ms per frame rests for five minutes or more and then tries again. One that hangs the app, or loses the graphics card twice in a minute, is off until its source changes. The widgets then show the theme without it.
+- An effect that stays above 33 ms per frame rests for five minutes or more and then tries again. One that loses the graphics card comes back after two seconds, and after five minutes if that happens again right away. After a third time in a row, or if it hangs the app, it is off until its source changes. The widgets then show the theme without it.
 - When the user keeps widgets above other windows, effects show in Studio only.
 
 ## In a stylesheet

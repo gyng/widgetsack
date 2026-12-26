@@ -1,6 +1,6 @@
 // Which effects are off, and why. One that hung the app or keeps losing the graphics card is stored, so
 // every window and the next start leave it alone. A compile error counts for this session, and a slow
-// spell or a single loss for a while (`judge`). Editing an effect gives it a new hash, and so a clean slate.
+// spell or a first loss for a while (`judge`). Editing an effect gives it a new hash, and so a clean slate.
 import { createStore, useStore } from '../../../stores/createStore';
 import { createPersistedStore } from '../../../stores/persist';
 import {
@@ -58,7 +58,7 @@ export function reportTrouble(hash: string, event: TroubleEvent, why: string, st
 			histories.set(hash, [...history, { event, at, until: verdict.until }].slice(-10));
 		resting.update((list) => turnOff(list, hash, `${why} It tries again by itself.`));
 		rest(hash, verdict.until);
-	} else (store ? blockEffect : failEffect)(hash, `${why} That happened twice in a minute.`);
+	} else (store ? blockEffect : failEffect)(hash, `${why} That happened three times in a row.`);
 }
 export function retryEffect(hash: string): void {
 	histories.delete(hash);

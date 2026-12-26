@@ -54,10 +54,20 @@ export function judge(event: TroubleEvent | 'seen', now: number, history: Troubl
 	}
 	// The same incident, reported by another canvas.
 	if (last && now < last.until) return { do: 'pause', until: last.until };
-	if (event === 'lost')
-		return history.some((t) => t.event === 'lost' && now - t.at < LOST_AGAIN)
+	if (event === 'lost') {
+		// Losses in a row, each soon after it was back. A driver that fails a few times in a row should be done
+		// by the end of a rest; an effect that brings the card down does so again.
+		let again = 0;
+		let back = now;
+		for (const t of [...history].reverse()) {
+			if (t.event !== 'lost' || back - t.until >= LOST_AGAIN) break;
+			again++;
+			back = t.at;
+		}
+		return again > 1
 			? { do: 'block' }
-			: { do: 'pause', until: now + REBUILD_AFTER };
+			: { do: 'pause', until: now + (again ? REST : REBUILD_AFTER) };
+	}
 	const before = history.filter((t) => t.event === 'slow' && now - t.at < FORGET_AFTER).length;
 	return { do: 'pause', until: now + Math.min(LONGEST_REST, REST * 2 ** before) };
 }

@@ -53,9 +53,12 @@ describe('trouble', () => {
 		expect(rest(['slow', 0], ['slow', 6], ['slow', 17], ['slow', 38], ['slow', 80])).toBe(60);
 		expect(rest(['slow', 0], ['slow', 200])).toBe(5); // long ago
 	});
-	it('rebuilds after one loss and blocks after another within a minute', () => {
+	it('rebuilds after a loss, rests after another and blocks after a third in a row', () => {
 		expect(after(['lost', 0]).verdict).toEqual({ do: 'pause', until: 2000 });
-		expect(rest(['lost', 0], ['lost', 0.5])).toBe('block');
+		expect(rest(['lost', 0], ['lost', 0.5])).toBe(5);
+		expect(rest(['lost', 0], ['lost', 0.5], ['lost', 6])).toBe('block');
+		// It ran for longer than a minute in between, so the count starts over.
+		expect(after(['lost', 0], ['lost', 0.5], ['lost', 7]).verdict.do).toBe('pause');
 		expect(after(['lost', 0], ['lost', 5]).verdict.do).toBe('pause');
 		expect(after(['slow', 0], ['lost', 5.1]).verdict.do).toBe('pause');
 	});

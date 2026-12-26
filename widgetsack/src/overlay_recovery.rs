@@ -6,7 +6,9 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tauri::Manager;
 
-const BACKOFF: [u64; 3] = [1, 3, 10];
+/// Seconds before each attempt, and then the last again and again: a computer that is out of memory can take
+/// many minutes to let a window open again.
+const BACKOFF: [u64; 5] = [1, 3, 10, 30, 120];
 const QUIET: Duration = Duration::from_secs(120);
 
 #[derive(Debug, PartialEq)]
@@ -75,8 +77,8 @@ impl Recovery {
             *self.pending.entry(label.into()).or_default() |= browser;
             return None;
         }
-        let delay = *BACKOFF.get(self.attempts)?;
-        self.attempts += 1;
+        let delay = BACKOFF[self.attempts.min(BACKOFF.len() - 1)];
+        self.attempts = (self.attempts + 1).min(BACKOFF.len());
         self.ticket += 1;
         self.pending
             .insert(label.into(), browser || self.rebuilding);
@@ -127,13 +129,11 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
     let recovery = recovery_of(label);
     let mut state = recovery.lock().unwrap();
     let plan = state.fail(label, browser, Instant::now());
-    let exhausted = state.pending.is_empty();
     drop(state);
     widgetsack_core::log::warn("overlay", reason)
         .field("label", label)
         .field("rebuild", browser)
         .field("delay_s", plan.map_or(0, |(_, delay)| delay.as_secs()))
-        .field("recovery_exhausted", exhausted)
         .emit();
     let Some((ticket, delay)) = plan else { return };
     let handle = app.clone();
@@ -276,7 +276,12 @@ pub fn watch(webview: tauri::Webview) {
     let label = webview.label().to_owned();
     recovery_of(&label).lock().unwrap().ready(&label);
     #[cfg(windows)]
-    subscribe(&webview, label);
+    {
+        if overlay(&label) {
+            crate::frameless::watch(&webview);
+        }
+        subscribe(&webview, label);
+    }
 }
 
 /// WebKit's renderer-exit hook. There is no shared browser process to lose, so a reload is enough. It
@@ -369,6 +374,21 @@ mod tests {
     }
 
     #[test]
+    fn never_gives_up_while_every_attempt_fails() {
+        let mut state = Recovery::default();
+        let mut now = Instant::now();
+        for spent in [true, false] {
+            for _ in 0..50 {
+                let (ticket, delay) = state.fail("main", true, now).unwrap();
+                assert_eq!(state.take(ticket), Some(Action::Rebuild));
+                if spent {
+                    now += delay;
+                }
+            }
+        }
+    }
+
+    #[test]
     fn studio_and_the_overlays_recover_apart() {
         for label in ["main", "overlay-2"] {
             assert!(std::ptr::eq(recovery_of(label), &*RECOVERY));
@@ -413,10 +433,10 @@ mod tests {
     }
 
     #[test]
-    fn backs_off_then_stops_until_quiet_or_manual_refresh() {
+    fn backs_off_and_starts_over_when_quiet_or_refreshed() {
         let mut state = Recovery::default();
         let now = Instant::now();
-        for seconds in [1, 3, 10] {
+        for seconds in BACKOFF {
             let (ticket, delay) = state.fail("main", false, now).unwrap();
             assert_eq!(delay, Duration::from_secs(seconds));
             assert_eq!(
@@ -424,7 +444,9 @@ mod tests {
                 Some(Action::Reload(vec!["main".into()]))
             );
         }
-        assert_eq!(state.fail("main", true, now), None);
+        let (_, delay) = state.fail("main", true, now).unwrap();
+        assert_eq!(delay, Duration::from_secs(120));
+        state.closed("main");
         let later = now + Duration::from_secs(120);
         let (old, delay) = state.fail("main", true, later).unwrap();
         assert_eq!(delay, Duration::from_secs(1));
@@ -441,12 +463,11 @@ mod tests {
         let now = Instant::now();
         state.begin_rebuild();
         assert!(state.ignore_exit(now));
-        for _ in 0..3 {
+        for _ in BACKOFF {
             let (ticket, _) = state.fail("main", true, now).unwrap();
             state.take(ticket);
             state.begin_rebuild();
         }
-        assert_eq!(state.fail("main", true, now), None);
         let later = now + QUIET;
         assert!(!state.ignore_exit(later));
         let (ticket, _) = state.fail("overlay-2", false, later).unwrap();
@@ -454,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn keepalive_cannot_bypass_failed_rebuild_limit() {
+    fn keepalive_cannot_hurry_failed_rebuilds() {
         let mut state = Recovery::default();
         assert!(!state.rebuilding);
         let first = state.begin_rebuild();
@@ -462,13 +483,14 @@ mod tests {
         assert!(!state.should_spawn(first));
         assert!(state.should_spawn(second));
         let now = Instant::now();
-        for _ in 0..3 {
+        for _ in BACKOFF {
             let (ticket, _) = state.fail("main", true, now).unwrap();
             state.closed("main");
             assert_eq!(state.take(ticket), Some(Action::Rebuild));
             state.begin_rebuild();
         }
-        assert_eq!(state.fail("main", true, now), None);
+        let (_, delay) = state.fail("main", true, now).unwrap();
+        assert_eq!(delay, Duration::from_secs(120));
         assert!(state.rebuilding);
         state.ready("main");
         assert!(!state.rebuilding);

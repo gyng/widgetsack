@@ -144,6 +144,8 @@ widgetsack/                 The Tauri app
     control.rs              Opt-in localhost agent-control HTTP endpoint (media/HA actuation)
     clickthrough.rs         Per-widget interactive rects + click-through cursor watcher
     process_diag.rs         Host-process CPU/mem snapshot for the studio Diagnostics panel
+    browser_watch.rs        Ends WebView2's browser process or a page that stopped without exiting; overlay_recovery.rs
+                            then opens the windows again
     watchdog.rs             Main-thread stall watchdog → warn lines in the log when the UI thread stops answering
     command.rs / command/   Capability-specific Tauri handlers (layouts, themes, packages, windows, …)
   tauri.conf.json           Window config, build hooks, bundle settings (product "widgetsack")

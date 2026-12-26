@@ -10,6 +10,14 @@ Notable changes per release. Older releases are described by their auto-generate
 - Widgets hide and stop using the computer while a game or video fills their monitor. Widgets that are always on top
   stay, unless you turn on **Hide widgets behind full-screen apps**. Windows only.
 
+### Fixed
+
+- Widgets and Studio come back by themselves when their browser process or their page stops responding, for example
+  after the computer ran out of memory. widgetsack also keeps trying when a window can't be opened again yet. Windows only.
+- An old-style Windows title bar no longer shows on the main monitor's widgets after their window was opened again.
+- A background effect is no longer turned off for good when the graphics card fails twice in a minute. It rests for
+  five minutes and tries again.
+
 ## 0.0.83
 
 **Studio's recovery from a crash is more reliable.**
