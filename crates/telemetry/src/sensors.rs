@@ -14,7 +14,8 @@
 //!   (bytes). Swap mirrors this: `swap.used` (%), `swap.total` / `swap.used.bytes` / `swap.free`.
 //!   Windows commit/cache/kernel (gated): `mem.commit.{used,limit,peak}` / `mem.cached` /
 //!   `mem.kernel.{paged,nonpaged}` (bytes).
-//! - Network: `net.down` / `net.up` / `net.total` (bytes/s), `net.down.total` / `net.up.total`
+//! - Network: `net.down` / `net.up` / `net.total` (bytes/s), `net.*.today` / `net.*.month` (data_use.rs),
+//!   `net.down.total` / `net.up.total`
 //!   (cumulative bytes from the adapters' OS counters — they reset when an adapter resets or Windows restarts).
 //!   Primary-adapter detail (Windows, gated): `net.linkspeed.{rx,tx}` (bytes/s), `net.adapter`
 //!   (text), `net.state` (text).
@@ -42,6 +43,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
+use crate::data_use::DataUse;
 use nvml_wrapper::{
     Nvml,
     enum_wrappers::device::{Clock, TemperatureSensor},
@@ -994,6 +996,7 @@ pub async fn run(t: Telemetry) {
         #[cfg(windows)]
         windows_gpu_retry_at: None,
         recyclebin_cadence: crate::recyclebin::PollCadence::default(),
+        data_use: DataUse::open(t.plugin_config("data_use").ok()),
     });
     // The sample in progress (the sampler's state travels with it and comes back on completion).
     let mut in_flight: Option<tokio::task::JoinHandle<Sampler>> = None;
@@ -1094,6 +1097,7 @@ struct Sampler {
     #[cfg(windows)]
     windows_gpu_retry_at: Option<std::time::Instant>,
     recyclebin_cadence: crate::recyclebin::PollCadence,
+    data_use: DataUse,
 }
 
 impl Sampler {
@@ -1129,6 +1133,7 @@ impl Sampler {
             #[cfg(windows)]
             windows_gpu_retry_at,
             recyclebin_cadence,
+            data_use,
         } = self;
         let logical_cores = *logical_cores;
         let physical_cores = *physical_cores;
@@ -1154,12 +1159,17 @@ impl Sampler {
         let used_swap = sys.used_swap();
 
         let (mut down, mut up, mut down_total, mut up_total) = (0u64, 0u64, 0u64, 0u64);
+        let mut counters = Vec::new();
         for (name, data) in networks.iter() {
             if counted_interface(&name.to_string_lossy(), cfg!(target_os = "macos")) {
                 down += data.received();
                 up += data.transmitted();
                 down_total += data.total_received();
                 up_total += data.total_transmitted();
+                counters.push((
+                    name.to_string_lossy().into_owned(),
+                    [data.total_received(), data.total_transmitted()],
+                ));
             }
         }
 
@@ -1185,6 +1195,7 @@ impl Sampler {
             SensorSample::scalar("net.down.total", ts, down_total as f64),
             SensorSample::scalar("net.up.total", ts, up_total as f64),
         ];
+        batch.extend(data_use.sample(ts, &counters));
 
         if let Ok(uptime) = System::uptime() {
             batch.push(SensorSample::scalar("host.uptime", ts, uptime as f64));

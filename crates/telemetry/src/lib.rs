@@ -11,6 +11,7 @@ pub mod agenda;
 pub mod ai_usage;
 pub mod bluetooth;
 pub mod cpu_temp;
+mod data_use;
 pub mod demand;
 mod feed;
 pub mod ha;

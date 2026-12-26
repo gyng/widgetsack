@@ -39,6 +39,13 @@ export const KNOWN_SENSORS = [
 	'net.total',
 	'net.down.total',
 	'net.up.total',
+	// Counted by the app since it first ran, for the whole computer (data_use.rs)
+	'net.down.today',
+	'net.up.today',
+	'net.today',
+	'net.down.month',
+	'net.up.month',
+	'net.month',
 	'net.linkspeed.rx',
 	'net.linkspeed.tx',
 	'net.adapter',

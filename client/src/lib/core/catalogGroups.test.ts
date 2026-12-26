@@ -106,7 +106,7 @@ describe('catalogGroups', () => {
 			);
 		expect(rows('Time and tasks')).toEqual(['clock(analogclock)']);
 		expect(rows('AI')).toEqual(['aiusage(ai-usage-minimal,ai-usage-compact,ai-usage-detailed)']);
-		expect(rows('Network')).toEqual(['network(network-inline)']);
+		expect(rows('Network')).toEqual(['network(network-inline)', 'data-use']);
 		expect(rows('Time and tasks', true)).toEqual(['clock', 'analogclock']);
 		expect(rows('Extras')).toContain('clock-jp');
 		expect(rows('Legacy')[0]).toBe('bar');

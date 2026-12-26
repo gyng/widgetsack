@@ -16,6 +16,7 @@ import type {
 	WidgetInstance
 } from './layoutTree';
 import { container, isContainer, isGroup, leaf } from './layoutTree';
+import { readingsHeight, type ReadingRow } from './readings';
 import { applyParams } from './solve';
 import { NOWPLAYING_DEFAULT_CSS, createWidget, metaCategory } from './widget';
 import { dashboardMetas } from './dashboardMetas';
@@ -200,6 +201,13 @@ function systemTree(showSparklines = false): Container {
 		{ align: 'stretch', gap: 4 }
 	);
 }
+
+const DATA_USE_ROWS: ReadingRow[] = [
+	{ id: 'down-today', show: 'number', sensor: 'net.down.today', label: 'Downloaded today' },
+	{ id: 'up-today', show: 'number', sensor: 'net.up.today', label: 'Uploaded today' },
+	{ id: 'down-month', show: 'number', sensor: 'net.down.month', label: 'Downloaded this month' },
+	{ id: 'up-month', show: 'number', sensor: 'net.up.month', label: 'Uploaded this month' }
+];
 
 // Download over upload: each its rate, then its chart.
 const NET_RATE_H = 20;
@@ -596,6 +604,24 @@ export const TEMPLATES: Template[] = [
 			}
 		],
 		tree: networkTree
+	},
+	{
+		id: 'data-use',
+		category: 'Network',
+		name: 'Data use',
+		description:
+			'How much this computer downloaded and uploaded today and this month, counted from when widgetsack first ran.',
+		size: { w: 240, h: readingsHeight({ rows: DATA_USE_ROWS }) },
+		tree: () =>
+			lf(
+				prim(
+					'data-use',
+					'readings',
+					{ rows: structuredClone(DATA_USE_ROWS) },
+					{ w: 240, h: readingsHeight({ rows: DATA_USE_ROWS }) }
+				),
+				{ fr: 1 }
+			)
 	},
 	{
 		id: 'network-inline',

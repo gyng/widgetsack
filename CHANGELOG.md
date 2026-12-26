@@ -14,6 +14,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - **App Launcher** widget: your apps, folders and websites as a row or grid of icons.
 - **Lyrics** widget: the words of the song that is playing, in time with the music. It finds them on lrclib.net once
   you turn that on; until then nothing is sent.
+- **Data use** widget and sensors: how much this computer downloaded and uploaded today and this month. Counting starts
+  when this version first runs.
 
 ### Fixed
 

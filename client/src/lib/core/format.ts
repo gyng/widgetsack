@@ -201,9 +201,10 @@ export function guessSensorFormat(id: string): string {
 	if (INTEGER_SENSOR_IDS.has(id)) return 'integer';
 	if (PERCENT_SENSOR_IDS.has(id) || id.startsWith('cpu.core.')) return 'percent';
 	if (BYTE_SENSOR_IDS.has(id)) return 'bytes';
-	// byte-valued absolutes: *.total, *.free, *.available, *.used, *.used.bytes (disk/mem/swap/vram).
+	// byte-valued absolutes: *.total, *.free, *.available, *.used, *.used.bytes (disk/mem/swap/vram),
+	// net.*.today, net.*.month.
 	if (
-		/\.(total|free|available|used)$/.test(id) ||
+		/\.(total|free|available|used)$|^net\.(.+\.)?(today|month)$/.test(id) ||
 		/^proc\..+\.bytes$|^proc\.watch\..+\.mem$|\.used\.bytes$/.test(id)
 	)
 		return 'bytes';

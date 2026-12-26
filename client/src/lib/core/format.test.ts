@@ -141,7 +141,10 @@ describe('guessSensorFormat', () => {
 			'disk.c.free',
 			'disk.c.used',
 			'net.down.total',
-			'net.up.total'
+			'net.up.total',
+			'net.down.today',
+			'net.today',
+			'net.month'
 		]) {
 			expect(guessSensorFormat(id)).toBe('bytes');
 		}

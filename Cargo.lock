@@ -4882,6 +4882,7 @@ name = "widgetsack-telemetry"
 version = "0.0.0"
 dependencies = [
  "futures-util",
+ "libc",
  "native-tls",
  "nvml-wrapper",
  "objc2",

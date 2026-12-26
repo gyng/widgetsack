@@ -135,6 +135,7 @@ describe('templates', () => {
 	});
 	it('every template is a flow tree of known widget types, with a positive size', () => {
 		const known = new Set([
+			'readings',
 			'alerts',
 			'servicehealth',
 			'audiomixer',

@@ -37,6 +37,10 @@ tokio-tungstenite = { version = "0.30", features = ["connect", "handshake", "nat
 [dev-dependencies]
 tokio = { version = "1", features = ["io-util", "test-util"] }
 
+[target.'cfg(unix)'.dependencies]
+# data_use.rs: the local date.
+libc = "0.2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSObject", "NSString", "NSURL", "NSValue"] }
@@ -50,6 +54,8 @@ windows = { version = "0.62", features = [
     "Win32_System_ProcessStatus",
     # netconn.rs: pid → exe name.
     "Win32_System_Diagnostics_ToolHelp",
+    # data_use.rs: the local date.
+    "Win32_System_Time",
     # host.idle: GetTickCount64 + GetLastInputInfo.
     "Win32_System_SystemInformation",
     "Win32_UI_Input_KeyboardAndMouse",
