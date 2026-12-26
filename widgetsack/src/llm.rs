@@ -72,7 +72,7 @@ pub struct LlmConfig {
     /// default — this opens a token-guarded 127.0.0.1 endpoint (see control.rs).
     #[serde(default)]
     pub agent_control: bool,
-    /// Speech-to-text model (whisper-style); blank → the provider default (`whisper-1`).
+    /// Speech-to-text model (whisper-style); blank → `default_stt_model`.
     #[serde(default)]
     pub stt_model: String,
     /// Text-to-speech model (OpenAI-style `/audio/speech`); blank → the provider default (`tts-1`).
@@ -373,6 +373,15 @@ fn mime_ext(mime: &str) -> &'static str {
     }
 }
 
+/// The form field for the spoken language: OpenAI's newer models take a list.
+fn language_field(model: &str) -> &'static str {
+    if model == "gpt-transcribe" {
+        "languages[]"
+    } else {
+        "language"
+    }
+}
+
 /// Pull the transcript text out of a transcription response (`{ "text": "..." }`).
 fn parse_transcription(v: &Value) -> Option<String> {
     v["text"]
@@ -419,18 +428,39 @@ pub struct LlmAudio {
 /// user configures the real one). Names drift, so this is best-effort, not authoritative.
 fn default_model(provider: &str) -> &'static str {
     match provider {
-        "anthropic" => "claude-sonnet-4-5",
+        "anthropic" => "claude-sonnet-5-6",
         "ollama" => "llama3.2",
-        _ => "gpt-4o-mini",
+        _ => "gpt-6-luna",
     }
 }
 
-fn model_or_default(cfg: &LlmConfig) -> String {
-    if cfg.model.trim().is_empty() {
-        default_model(&cfg.provider).to_string()
+/// Speech to text when none is picked. Other OpenAI-style servers know Whisper's name.
+fn default_stt_model(cfg: &LlmConfig) -> &'static str {
+    if on_default_server(cfg) {
+        "gpt-transcribe"
     } else {
-        cfg.model.trim().to_string()
+        "whisper-1"
     }
+}
+
+/// What earlier versions wrote into the settings as the default. Their makers retire them (OpenAI's in
+/// January and February 2027), so on the maker's own server they stand for today's default.
+const FORMER_DEFAULTS: [&str; 3] = ["claude-sonnet-4-5", "gpt-4o-mini", "whisper-1"];
+
+fn on_default_server(cfg: &LlmConfig) -> bool {
+    effective_base(cfg) == default_base_url(&cfg.provider)
+}
+
+fn picked_model<'a>(cfg: &LlmConfig, model: &'a str) -> Option<&'a str> {
+    let model = model.trim();
+    let former = FORMER_DEFAULTS.contains(&model) && on_default_server(cfg);
+    (!model.is_empty() && !former).then_some(model)
+}
+
+fn model_or_default(cfg: &LlmConfig) -> String {
+    picked_model(cfg, &cfg.model)
+        .unwrap_or_else(|| default_model(&cfg.provider))
+        .to_string()
 }
 
 /// Map the incoming messages to a provider's wire array. For anthropic, system turns are EXCLUDED
@@ -474,13 +504,19 @@ fn build_chat_body(
         "anthropic" => {
             let mut body = json!({
                 "model": model,
-                "max_tokens": max_tokens,
-                // Anthropic caps temperature at 1.0 (the UI allows up to 2 for OpenAI) — clamp so an
-                // Anthropic user who raised it past 1 doesn't get a hard 400 on every request.
-                "temperature": temperature.min(1.0),
                 "stream": stream,
                 "messages": messages_json(provider, messages),
             });
+            if claude_takes_temperature(model) {
+                body["max_tokens"] = json!(max_tokens);
+                // The API's limit is 1; the setting goes up to 2 for OpenAI.
+                body["temperature"] = json!(temperature.min(1.0));
+            } else {
+                body["max_tokens"] = json!(max_tokens.saturating_add(THINKING_ROOM));
+                if max_tokens < SHORT_ANSWER {
+                    body["output_config"] = json!({ "effort": "low" });
+                }
+            }
             let sys = system_text(messages);
             if !sys.is_empty() {
                 body["system"] = json!(sys);
@@ -503,7 +539,7 @@ fn build_chat_body(
                 // Next-gen / reasoning OpenAI models (gpt-5*, o-series) REJECT the legacy `max_tokens`
                 // ("use max_completion_tokens instead") and also reject a non-default `temperature`, so
                 // send the new field and omit temperature — otherwise every request 400s.
-                body["max_completion_tokens"] = json!(max_tokens);
+                body["max_completion_tokens"] = json!(max_tokens.saturating_add(THINKING_ROOM));
             } else {
                 body["temperature"] = json!(temperature);
                 body["max_tokens"] = json!(max_tokens);
@@ -513,12 +549,54 @@ fn build_chat_body(
     }
 }
 
+/// Models that think count it against the same limit as the reply. Without room for it, a short limit
+/// is used up before the first word.
+const THINKING_ROOM: u32 = 4096;
+/// Below this limit a caller wants a line or two, which needs little thinking.
+const SHORT_ANSWER: u32 = 512;
+
+/// Whether a Claude model still accepts `temperature`: the 4.6 generation and older. Newer ones refuse
+/// the whole request, and so may any name that isn't known here.
+fn claude_takes_temperature(model: &str) -> bool {
+    let m = model.trim();
+    [
+        "claude-2",
+        "claude-3",
+        "claude-opus-4-0",
+        "claude-opus-4-1",
+        "claude-opus-4-2025",
+        "claude-opus-4-5",
+        "claude-opus-4-6",
+        "claude-sonnet-4",
+        "claude-haiku-4",
+    ]
+    .iter()
+    .any(|known| m.starts_with(known))
+}
+
 /// Whether an OpenAI-style model needs `max_completion_tokens` (and no custom temperature) instead of
-/// the legacy `max_tokens`. True for the reasoning o-series (o1/o3/o4…) and the gpt-5 family; older
-/// models (gpt-4o…) and most OpenAI-compatible servers still take `max_tokens`.
+/// the legacy `max_tokens`: the o-series, and GPT-5 and later. Older models (gpt-4o…) and most
+/// OpenAI-compatible servers still take `max_tokens`.
 fn uses_completion_tokens(model: &str) -> bool {
     let m = model.trim();
-    m.starts_with("gpt-5") || m.starts_with("o1") || m.starts_with("o3") || m.starts_with("o4")
+    let number = |rest: &str| -> Option<u32> {
+        let digits = rest.find(|c: char| !c.is_ascii_digit());
+        rest[..digits.unwrap_or(rest.len())].parse().ok()
+    };
+    m.strip_prefix("gpt-")
+        .and_then(number)
+        .is_some_and(|n| n >= 5)
+        || m.strip_prefix('o').and_then(number).is_some()
+}
+
+/// Why a reply holds nothing usable, when the model says so.
+fn refusal(provider: &str, v: &Value) -> Option<String> {
+    let refused = match provider {
+        "anthropic" => v["stop_reason"] == "refusal" || v["delta"]["stop_reason"] == "refusal",
+        "ollama" => false,
+        _ => v["choices"][0]["finish_reason"] == "content_filter",
+    };
+    refused.then(|| "the model declined to answer this".to_string())
 }
 
 /// Extract the assistant's reply text from a non-streamed response body, per provider.
@@ -625,6 +703,9 @@ fn stream_event_from_line(provider: &str, line: &str) -> StreamEvent {
     };
     if let Some(message) = provider_error(&v) {
         return StreamEvent::Error(message);
+    }
+    if let Some(declined) = refusal(provider, &v) {
+        return StreamEvent::Error(declined);
     }
     if provider == "anthropic" {
         match v["type"].as_str() {
@@ -803,6 +884,9 @@ async fn chat_once(cfg: &LlmConfig, messages: &[ChatMessage]) -> Result<String, 
         return Err(msg);
     }
     let v: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+    if let Some(declined) = refusal(&cfg.provider, &v) {
+        return Err(declined);
+    }
     parse_chat_text(&cfg.provider, &v).ok_or_else(|| "the model returned no text".into())
 }
 
@@ -1267,16 +1351,12 @@ pub async fn llm_transcribe<R: Runtime>(
     }
     let base = effective_base(&cfg);
     let url = transcribe_endpoint(&base);
-    // Resolve the model: an explicit arg wins, else the provider's saved stt_model, else whisper-1.
-    // Trim + treat empty as unset, so a blank model never reaches the API.
-    let nonempty = |s: &str| {
-        let t = s.trim();
-        (!t.is_empty()).then(|| t.to_string())
-    };
-    let model = model
-        .and_then(|m| nonempty(&m))
-        .or_else(|| nonempty(&cfg.stt_model))
-        .unwrap_or_else(|| "whisper-1".to_string());
+    // The widget's own model wins, then the one in the settings.
+    let model = picked_model(&cfg, model.as_deref().unwrap_or_default())
+        .or_else(|| picked_model(&cfg, &cfg.stt_model))
+        .unwrap_or_else(|| default_stt_model(&cfg))
+        .to_string();
+    let language_field = language_field(&model);
     let mime = mime.unwrap_or_else(|| "audio/webm".to_string());
     let part = reqwest::multipart::Part::bytes(audio)
         .file_name(format!("audio.{}", mime_ext(&mime)))
@@ -1289,7 +1369,7 @@ pub async fn llm_transcribe<R: Runtime>(
     if let Some(lang) = language {
         let lang = lang.trim();
         if !lang.is_empty() && !lang.eq_ignore_ascii_case("auto") {
-            form = form.text("language", lang.to_string());
+            form = form.text(language_field, lang.to_string());
         }
     }
     let client = llm_http_client(cfg.insecure)?;
@@ -1735,7 +1815,6 @@ mod tests {
         ];
         let body = build_chat_body("anthropic", "claude", &messages, 0.5, 200, false);
         assert_eq!(body["system"], "you are terse");
-        assert_eq!(body["max_tokens"], 200);
         let arr = body["messages"].as_array().unwrap();
         // system is lifted out, so only the two non-system turns remain
         assert_eq!(arr.len(), 2);
@@ -1745,11 +1824,72 @@ mod tests {
 
     #[test]
     fn anthropic_clamps_temperature_to_one() {
-        let body = build_chat_body("anthropic", "claude", &[msg("user", "hi")], 1.7, 200, false);
+        let old = "claude-sonnet-4-6";
+        let body = build_chat_body("anthropic", old, &[msg("user", "hi")], 1.7, 200, false);
         assert_eq!(body["temperature"], 1.0);
+        assert_eq!(body["max_tokens"], 200);
         // OpenAI is NOT clamped (it accepts up to 2).
         let oai = build_chat_body("openai", "gpt", &[msg("user", "hi")], 1.7, 200, false);
         assert_eq!(oai["temperature"], 1.7);
+    }
+
+    #[test]
+    fn newer_claude_models_get_no_temperature_and_room_to_think() {
+        for model in ["claude-sonnet-5-6", "claude-opus-4-8", "claude-haiku-5-5"] {
+            let ask =
+                |max| build_chat_body("anthropic", model, &[msg("user", "hi")], 0.4, max, false);
+            assert!(ask(200).get("temperature").is_none(), "{model}");
+            assert_eq!(ask(200)["max_tokens"], 200 + THINKING_ROOM);
+            assert_eq!(ask(200)["output_config"]["effort"], "low");
+            assert!(ask(2000).get("output_config").is_none());
+        }
+        for model in [
+            "claude-opus-4-6",
+            "claude-haiku-4-5",
+            "claude-3-5-haiku-latest",
+        ] {
+            assert!(claude_takes_temperature(model), "{model}");
+        }
+    }
+
+    #[test]
+    fn a_former_default_stands_for_the_new_one_on_its_makers_server() {
+        let mut cfg = LlmFile::empty().resolve("openai");
+        cfg.model = "gpt-4o-mini".into();
+        assert_eq!(model_or_default(&cfg), "gpt-6-luna");
+        assert_eq!(picked_model(&cfg, "whisper-1"), None);
+        assert_eq!(default_stt_model(&cfg), "gpt-transcribe");
+        assert_eq!(picked_model(&cfg, " gpt-6-sol "), Some("gpt-6-sol"));
+        cfg.base_url = "https://api.groq.com/openai/v1".into();
+        assert_eq!(model_or_default(&cfg), "gpt-4o-mini");
+        assert_eq!(picked_model(&cfg, "whisper-1"), Some("whisper-1"));
+        assert_eq!(default_stt_model(&cfg), "whisper-1");
+        assert_eq!(language_field("gpt-transcribe"), "languages[]");
+        assert_eq!(language_field("whisper-1"), "language");
+    }
+
+    #[test]
+    fn a_declined_reply_says_so() {
+        let declined = StreamEvent::Error("the model declined to answer this".into());
+        assert_eq!(
+            stream_event_from_line(
+                "anthropic",
+                r#"data: {"type":"message_delta","delta":{"stop_reason":"refusal"}}"#
+            ),
+            declined
+        );
+        assert_eq!(
+            stream_event_from_line(
+                "openai",
+                r#"data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}"#
+            ),
+            declined
+        );
+        let whole = serde_json::json!({ "content": [], "stop_reason": "refusal" });
+        assert!(refusal("anthropic", &whole).is_some());
+        let fine = serde_json::json!({ "content": [], "stop_reason": "end_turn" });
+        assert!(refusal("anthropic", &fine).is_none());
+        assert!(refusal("ollama", &whole).is_none());
     }
 
     #[test]
@@ -1801,6 +1941,8 @@ mod tests {
             "gpt-5",
             "gpt-5-nano",
             "gpt-5.1",
+            "gpt-6-luna",
+            "gpt-10",
             "o1",
             "o1-mini",
             "o3-mini",
@@ -1811,7 +1953,15 @@ mod tests {
                 "{m} should use max_completion_tokens"
             );
         }
-        for m in ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "llama3.2", ""] {
+        for m in [
+            "gpt-4o",
+            "gpt-4o-mini",
+            "gpt-4-turbo",
+            "gpt-oss:20b",
+            "olmo",
+            "llama3.2",
+            "",
+        ] {
             assert!(!uses_completion_tokens(m), "{m} should keep max_tokens");
         }
     }
@@ -1829,7 +1979,7 @@ mod tests {
         assert!(legacy.get("max_completion_tokens").is_none());
         // Next-gen model: max_completion_tokens, and NO max_tokens / NO temperature (both 400 there).
         let next = build_chat_body("openai", "gpt-5-nano", &msgs, 0.5, 100, false);
-        assert_eq!(next["max_completion_tokens"], 100);
+        assert_eq!(next["max_completion_tokens"], 100 + THINKING_ROOM);
         assert!(next.get("max_tokens").is_none());
         assert!(next.get("temperature").is_none());
     }
