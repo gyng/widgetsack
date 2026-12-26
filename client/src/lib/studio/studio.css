@@ -1261,6 +1261,34 @@
 	background: var(--ui-raised);
 }
 
+/* What is not saved yet. A long list scrolls, and the buttons stay. */
+.st-changes {
+	max-height: min(320px, 40vh);
+	margin: 8px -8px 16px;
+	padding: 0 8px;
+	overflow: hidden auto;
+}
+.st-changes ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.st-changes section + section {
+	margin-top: 12px;
+}
+.st-changes li {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 4px 0;
+}
+.st-changes li > :first-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 /* --- On the desktop itself (overlay edit mode) ------------------------------------------------------ */
 .st-float {
 	position: absolute;
@@ -1375,6 +1403,10 @@
 @media (max-width: 1080px) {
 	.canvas.studio {
 		--rail-l: 220px !important;
+	}
+	/* All of it fits in German too. */
+	.st-bottom {
+		gap: 14px;
 	}
 	/* Still announced: this is the only place saving is reported. */
 	.st-status {

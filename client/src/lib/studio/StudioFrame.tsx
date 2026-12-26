@@ -55,7 +55,8 @@ export default function StudioFrame(props: Props) {
 				justSaved={session.savedFlash}
 				noSave={props.welcoming}
 				onSave={session.commitSave}
-				onRevert={() => session.setAskRevert(true)}
+				onChanges={() => session.setAsking('see')}
+				onRevert={() => session.setAsking('revert')}
 			/>
 			{externalChange && (
 				<Banner

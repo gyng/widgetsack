@@ -212,10 +212,10 @@ export function useLayoutSession({
 		return () => scope.dispose();
 	}, [prepareClose]);
 
-	/** Revert was pressed: its dialog asks first. */
-	const [askRevert, setAskRevert] = useState(false);
+	/** The dialog with the unsaved changes: only to see them, or to discard them too. */
+	const [asking, setAsking] = useState<'see' | 'revert' | null>(null);
 	const cancelEdits = useCallback(async () => {
-		setAskRevert(false);
+		setAsking(null);
 		if (!dirtyRef.current || !stateRef.current.savedBaseline) return;
 		// The file changed under us ("Layout changed on disk"): discarding means adopting it, not
 		// writing the old baseline over the other writer's change.
@@ -314,8 +314,8 @@ export function useLayoutSession({
 		externalChange,
 		commitSave,
 		prepareClose,
-		askRevert,
-		setAskRevert,
+		asking,
+		setAsking,
 		cancelEdits,
 		switchMonitor,
 		reloadExternal,

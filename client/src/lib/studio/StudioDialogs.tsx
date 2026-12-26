@@ -4,8 +4,7 @@ import { lazy, Suspense } from 'react';
 import type { Effect, EffectTrial } from '../core/effect';
 import type { Rect } from '../core/layout';
 import type { Solved } from '../core/solve';
-import Dialog from './Dialog';
-import { Action, Actions, Note } from './kit';
+import ChangesDialog from './ChangesDialog';
 import SharedWidgetEditDialog from '../widgets/SharedWidgetEditDialog';
 import { lookup } from '../widgets/canvas/editorOps';
 import type { EditorState, MonitorOption } from '../widgets/canvas/types';
@@ -20,13 +19,18 @@ const ArrangeSelectionDialog = lazy(() => import('../widgets/ArrangeSelectionDia
 const ThemeEditorDialog = lazy(() => import('./pages/ThemeEditorDialog'));
 
 type Props = {
-	session: Pick<ReturnType<typeof useLayoutSession>, 'askRevert' | 'setAskRevert' | 'cancelEdits'>;
+	session: Pick<
+		ReturnType<typeof useLayoutSession>,
+		'asking' | 'setAsking' | 'cancelEdits' | 'commitSave'
+	>;
 	state: EditorState;
 	stateRef: React.RefObject<EditorState>;
 	solved: Solved;
 	ops: EditorOps;
 	editor: StageEditor;
 	monitors: MonitorOption[];
+	/** The one being edited. */
+	monitorKey: string;
 	usage: ReturnType<typeof useDefinitionUsage>;
 	/** The custom widget to ask about. */
 	sharedEdit: string | null;
@@ -65,18 +69,19 @@ export default function StudioDialogs(props: Props) {
 
 	return (
 		<Suspense fallback={null}>
-			{session.askRevert && (
-				<Dialog title="Discard all unsaved changes?" onClose={() => session.setAskRevert(false)}>
-					<Note>Your layout goes back to how you last saved it, on every monitor.</Note>
-					<Actions>
-						<Action tone="quiet" onClick={() => session.setAskRevert(false)}>
-							Cancel
-						</Action>
-						<Action tone="primary" onClick={session.cancelEdits}>
-							Discard changes
-						</Action>
-					</Actions>
-				</Dialog>
+			{session.asking && (
+				<ChangesDialog
+					state={state}
+					open={props.monitorKey}
+					monitors={props.monitors}
+					revert={session.asking === 'revert'}
+					onClose={() => session.setAsking(null)}
+					onSave={() => {
+						session.setAsking(null);
+						void session.commitSave();
+					}}
+					onDiscard={session.cancelEdits}
+				/>
 			)}
 			{shared && (
 				<SharedWidgetEditDialog

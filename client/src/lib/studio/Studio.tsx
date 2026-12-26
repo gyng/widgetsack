@@ -769,6 +769,7 @@ export default function Studio() {
 						)}
 						<StudioDialogs
 							session={session}
+							monitorKey={monitorKey}
 							state={state}
 							stateRef={stateRef}
 							solved={solved}

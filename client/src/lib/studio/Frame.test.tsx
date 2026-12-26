@@ -62,7 +62,7 @@ describe('BottomBar', () => {
 		zoomToContent: vi.fn(),
 		selection: false
 	});
-	const save = { justSaved: false, onSave: vi.fn(), onRevert: vi.fn() };
+	const save = { justSaved: false, onSave: vi.fn(), onChanges: vi.fn(), onRevert: vi.fn() };
 
 	it('offers Save and Revert only while something would be lost', () => {
 		const view = render(<BottomBar dirty={false} {...save} />);
@@ -79,7 +79,9 @@ describe('BottomBar', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 		fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
 		expect(save.onSave).toHaveBeenCalledOnce();
+		fireEvent.click(screen.getByRole('button', { name: 'See changes' }));
 		expect(save.onRevert).toHaveBeenCalledOnce();
+		expect(save.onChanges).toHaveBeenCalledOnce();
 	});
 
 	it('switches how widgets are arranged', () => {

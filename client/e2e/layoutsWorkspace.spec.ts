@@ -2,6 +2,7 @@ import { test, expect, type Locator } from '@playwright/test';
 import {
 	addWidget,
 	gotoStudio,
+	gotoStudioWithButton,
 	leftColumn,
 	openCatalog,
 	openPart,
@@ -257,7 +258,7 @@ test('a wide window has the details beside the list, and Revert asks in a dialog
 	page
 }) => {
 	await page.setViewportSize({ width: 1500, height: 900 });
-	await gotoStudio(page);
+	await gotoStudioWithButton(page);
 	const box = async (what: Locator) => (await what.boundingBox())!;
 	const details = page.locator('.st-right');
 	const stage = page.locator('.canvas.studio');
@@ -274,20 +275,30 @@ test('a wide window has the details beside the list, and Revert asks in a dialog
 	expect((await box(details)).width).toBe(right.width + 8);
 
 	const widgets = page.locator('.widget');
-	const before = await widgets.count();
+	await expect(widgets).toHaveCount(2);
 	await widgets.first().click();
 	await page.keyboard.press('Delete');
-	await expect.poll(() => widgets.count()).toBeLessThan(before);
-	const left = await widgets.count();
+	await expect(widgets).toHaveCount(1);
 	await page.getByRole('button', { name: 'Revert', exact: true }).click();
 	const ask = page.getByRole('dialog', { name: 'Discard all unsaved changes?' });
+	await expect(ask.getByRole('listitem').filter({ hasText: 'Removed' })).toHaveCount(1);
 	await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
-	await expect(widgets).toHaveCount(left);
+	await expect(widgets).toHaveCount(1);
 	await page.getByRole('button', { name: 'Revert', exact: true }).click();
 	await ask.getByRole('button', { name: 'Discard changes', exact: true }).click();
-	await expect(widgets).toHaveCount(before);
+	await expect(widgets).toHaveCount(2);
 	await expect(page.locator('.st-status')).toHaveText('Saved');
 	await expect(ask).toHaveCount(0);
+
+	// The same list, only to look at, with Save.
+	await widgets.first().click();
+	await page.keyboard.press('Delete');
+	await page.getByRole('button', { name: 'See changes', exact: true }).click();
+	const see = page.getByRole('dialog', { name: 'Unsaved changes' });
+	await expect(see.getByRole('listitem').filter({ hasText: 'Removed' })).toHaveCount(1);
+	await see.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(see).toHaveCount(0);
+	await expect(page.locator('.st-status')).toHaveText(/saved/i);
 
 	await page.setViewportSize({ width: 1200, height: 800 });
 	await expect.poll(async () => (await box(details)).x).toBeGreaterThan(700);

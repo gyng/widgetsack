@@ -135,6 +135,7 @@ export function BottomBar({
 	justSaved,
 	noSave,
 	onSave,
+	onChanges,
 	onRevert
 }: {
 	/** Absent on pages without a canvas. */
@@ -144,6 +145,8 @@ export function BottomBar({
 	/** Saving is offered elsewhere on the page. */
 	noSave?: boolean;
 	onSave: () => void;
+	/** Show what is not saved yet. */
+	onChanges: () => void;
 	onRevert: () => void;
 }) {
 	return (
@@ -214,6 +217,9 @@ export function BottomBar({
 			</span>
 			{dirty && !noSave && (
 				<>
+					<Action tone="quiet" title="List what is not saved yet" onClick={onChanges}>
+						See changes
+					</Action>
 					<Action tone="quiet" title="Go back to the last saved layout" onClick={onRevert}>
 						Revert
 					</Action>

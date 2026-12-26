@@ -13,12 +13,13 @@ Notable changes per release. Older releases are described by their auto-generate
   of load on every CPU thread, and a turbine with a blade for each. They also show memory, network and disk activity.
 - Choose how long the light lingers, the phosphor's color, drawn or pixel lettering, and glass or a clear background.
 - A sensor with the busiest apps, `proc.list`, for your own widgets.
+- **See changes**, beside Revert and Save in Studio, lists what you haven't saved yet.
 
 ### Changed
 
 - Studio opens large enough for the list of widgets to have its own column. A size you chose stays.
 - In a wide Studio window, a widget's details and the widgets to add are beside the list, not across the screen.
-- Revert asks in Studio's own dialog before it discards your changes.
+- Revert lists what you would lose, in Studio's own dialog.
 - The Add button above the list of widgets ends where the list does.
 
 ### Fixed
