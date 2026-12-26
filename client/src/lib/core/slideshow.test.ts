@@ -22,6 +22,17 @@ describe('slideshow', () => {
 		expect(round(2)).toEqual(rounds[2]);
 	});
 
+	it('gives every picture a turn in each place of a round', () => {
+		const names = ['a', 'b', 'c', 'd'];
+		const start = 150_000_000 * names.length * 3000; // in 2027
+		for (const place of [0, 1, 2, 3]) {
+			const shown = Array.from({ length: 40 }, (_, round) =>
+				pictureAt(names, start + (round * names.length + place) * 3000, 3000, true)
+			);
+			expect([...new Set(shown)].sort()).toEqual(names);
+		}
+	});
+
 	it('keeps a sensible pace', () => {
 		expect([slideMs(60), slideMs(0.1), slideMs(''), slideMs(1e9)]).toEqual([
 			60_000, 3000, 30_000, 86_400_000

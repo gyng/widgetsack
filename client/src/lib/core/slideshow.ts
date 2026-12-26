@@ -13,10 +13,11 @@ export const slideMs = (seconds: unknown): number =>
 /** The order of one round of `count` pictures, other for each round. */
 function shuffled(count: number, round: number): number[] {
 	const order = Array.from({ length: count }, (_, i) => i);
-	let seed = (round + 1) * 2_654_435_761;
+	let seed = Math.imul(round + 1, 2_654_435_761);
 	for (let i = count - 1; i > 0; i--) {
 		seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
-		const other = seed % (i + 1);
+		// The low bits of such a number hardly change.
+		const other = (seed >>> 16) % (i + 1);
 		[order[i], order[other]] = [order[other], order[i]];
 	}
 	return order;
