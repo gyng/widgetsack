@@ -15,6 +15,7 @@ import { dashboardMetas } from './dashboardMetas';
 import { aiUsageMeta } from './aiUsageMeta';
 import { customHtmlMeta } from './customHtmlMeta';
 import { LAUNCHER_META } from './launcher';
+import { LYRICS_META } from './lyrics';
 import { READINGS_META } from './readings';
 import { SYSTEM_META } from './systemMeta';
 import { cityList, resolveZone } from './timeZones';
@@ -858,6 +859,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	SYSTEM_META,
 	READINGS_META,
 	LAUNCHER_META,
+	LYRICS_META,
 	{
 		// Battery indicator (laptops). Multi-sensor (binds:'none') — reads the battery.* family via the
 		// `sensors` map; WidgetHost resolves it (useSensorMap) and passes a props-only `sensors` snapshot.

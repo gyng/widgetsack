@@ -35,6 +35,7 @@ export type TreeThreatKind =
 	| 'remote-background' // a monitor wallpaper (`background.src`) that is a remote URL
 	| 'service-check' // a configured HTTP endpoint contacted automatically by Service Health
 	| 'ping' // a host contacted for as long as the widget shows
+	| 'song-lookup' // tells a lyrics service which songs are played
 	| 'open-app' // a button or launcher item that starts an app or opens a file
 	| 'button-macro' // a button carrying service calls (domain.service list)
 	| 'shell-command'
@@ -159,6 +160,8 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 			if (isRemoteUrl(cfg.src)) add('remote-image', unit.id, snippet(cfg.src));
 		} else if (unit.type === 'servicehealth') {
 			if (isRemoteUrl(cfg.url)) add('service-check', unit.id, snippet(cfg.url));
+		} else if (unit.type === 'lyrics') {
+			if (cfg.online) add('song-lookup', unit.id, 'lrclib.net');
 		} else if (unit.type === 'launcher') {
 			for (const item of launcherItems(cfg.items))
 				if (item.target.trim() && !isWebPage(item.target))
@@ -222,6 +225,7 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 						'providers',
 						'actions',
 						'items',
+						'online',
 						'target',
 						'entity',
 						'sources',
@@ -290,6 +294,15 @@ export function treeThreatSummary(threats: readonly TreeThreat[]): string {
 	const macros = n('button-macro');
 	if (macros)
 		bits.push(plural(macros, 'button that runs service calls', 'buttons that run service calls'));
+	const songs = n('song-lookup');
+	if (songs)
+		bits.push(
+			plural(
+				songs,
+				'widget that sends the names of the songs you play to a lyrics service',
+				'widgets that send the names of the songs you play to a lyrics service'
+			)
+		);
 	const apps = n('open-app');
 	if (apps)
 		bits.push(plural(apps, 'button that opens an app or file', 'buttons that open apps or files'));

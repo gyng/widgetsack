@@ -107,6 +107,7 @@ export const COMMANDS = {
 	wallpaperPath: 'wallpaper_path',
 	openTarget: 'open_target',
 	installedApps: 'installed_apps',
+	songLyrics: 'song_lyrics',
 	appIcon: 'app_icon',
 	openWallpapersDir: 'open_wallpapers_dir',
 	// sacks (command/)

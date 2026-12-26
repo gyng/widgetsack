@@ -12,6 +12,8 @@ Notable changes per release. Older releases are described by their auto-generate
 - Switch layouts automatically: at a time of day, while an app is open or full screen, with a shortcut, or from the
   tray. Set it up under **Switch layouts** in **Saved and shared**. Your own layout stays as it is.
 - **App Launcher** widget: your apps, folders and websites as a row or grid of icons.
+- **Lyrics** widget: the words of the song that is playing, in time with the music. It finds them on lrclib.net once
+  you turn that on; until then nothing is sent.
 
 ### Fixed
 

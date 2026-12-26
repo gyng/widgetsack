@@ -284,8 +284,12 @@ const styleCss = [
 function Stage({ inst, shot = inst.type }: { inst: WidgetInstance; shot?: string }) {
 	return (
 		<div className="stage" data-shot={`widget-${shot}`}>
-			{/* Sample icons: the real ones belong to the apps of a computer. */}
-			<WidgetHost hub={hub} instance={inst} previewMode={inst.type === 'launcher'} />
+			{/* These have nothing of their own to show here. */}
+			<WidgetHost
+				hub={hub}
+				instance={inst}
+				previewMode={['launcher', 'lyrics'].includes(inst.type)}
+			/>
 		</div>
 	);
 }

@@ -1,0 +1,49 @@
+.np-lyrics {
+	position: relative;
+	container-type: size;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	color: var(--np-fg, #fff);
+	font-family: var(--np-font-body, 'Bahnschrift', 'Arial Narrow', sans-serif);
+}
+
+.np-lyrics-line {
+	--row: calc(100cqh / var(--lyrics-count));
+	position: absolute;
+	inset: 0 0 auto;
+	height: var(--row);
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	/* Leaves room between lines, and fits a long one. */
+	font-size: min(calc(var(--row) * 0.62), 7cqw);
+	line-height: var(--row);
+	transform: translateY(calc(var(--lyrics-row) * var(--row)));
+	opacity: max(0.15, calc(0.62 - var(--lyrics-away) * 0.14));
+	transition:
+		transform 0.35s ease,
+		opacity 0.35s ease;
+}
+
+.np-lyrics-line[data-part='current'] {
+	color: var(--np-accent, currentColor);
+	font-weight: 600;
+	opacity: 1;
+}
+
+.np-lyrics-notice {
+	height: 100%;
+	display: grid;
+	place-items: center;
+	text-align: center;
+	color: var(--np-muted, rgba(255, 255, 255, 0.6));
+	font-size: var(--np-text-body, 13px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.np-lyrics-line {
+		transition: none;
+	}
+}

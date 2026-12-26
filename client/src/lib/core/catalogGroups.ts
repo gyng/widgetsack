@@ -35,7 +35,7 @@ const groupRank = (name: string): number => {
 const TYPES = (
 	'readings history gpu disks battery bluetooth topproc procwatch recyclebin alerts ' +
 	'clock analogclock calendar agenda countdown timer sunmoon checklist note ' +
-	'nowplaying volume audioswitch audiomixer spectrum tempo pitch levels weather airquality rss ticker ' +
+	'nowplaying lyrics volume audioswitch audiomixer spectrum tempo pitch levels weather airquality rss ticker ' +
 	'netconn ping wifi servicehealth aiusage aichat assistant transcribe ' +
 	'launcher button command monitorswitch keepawake ' +
 	'text image gauge iframe customhtml zone spacer bar sparkline'

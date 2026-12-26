@@ -532,6 +532,15 @@ describe('buttons that open things', () => {
 		const app = scanTreeThreats(button('target', 'calc') as unknown as LayoutNode);
 		expect(treeThreatSummary(app)).toContain('1 button that opens an app or file');
 	});
+	it('warns about lyrics that are looked up', () => {
+		const lyrics = (online: boolean) => {
+			const leaf = button('target', '');
+			return { ...leaf, unit: { ...leaf.unit, type: 'lyrics', config: { online } } };
+		};
+		expect(scanTreeThreats(lyrics(false) as unknown as LayoutNode)).toEqual([]);
+		const threats = scanTreeThreats(lyrics(true) as unknown as LayoutNode);
+		expect(treeThreatSummary(threats)).toContain('songs you play');
+	});
 	it('warns about each app in a launcher, not about web pages', () => {
 		const items = [
 			{ name: 'Music', target: 'C:\\tools\\run.exe' },

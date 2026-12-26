@@ -305,6 +305,21 @@ The song or video playing now, with its cover, progress and buttons.
 | `showArt` | toggle | true |  | show the cover above the title |
 | `label` | text |  |  | text shown while nothing is playing |
 
+### Lyrics — `lyrics`
+
+<img src="img/widgets/lyrics.png" width="260" alt="Lyrics widget">
+
+The words of the song that is playing, line by line in time with the music.
+
+- **Default size:** 360×170
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `online` | toggle | false |  | sends the artist, title, album and length of each song to lrclib.net, a free lyrics service |
+| `offset` | number | 0 | min -10, max 10, step 0.1 | in seconds; more than 0 shows each line later |
+| `lines` | number | 5 | min 1, max 15, step 1 | how many to show, with the current one in the middle |
+| `align` | select | "center" | `left`, `center`, `right` | where the lines are |
+
 ### Volume — `volume`
 
 <img src="img/widgets/volume.png" width="260" alt="Volume widget">

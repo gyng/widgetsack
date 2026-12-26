@@ -485,6 +485,7 @@ export function installDevMock(opts: MockOptions = {}): void {
 					name,
 					target: `shell:AppsFolder\\${name}`
 				}));
+			case COMMANDS.songLyrics:
 			case COMMANDS.appIcon:
 				return null;
 			case COMMANDS.openTarget:

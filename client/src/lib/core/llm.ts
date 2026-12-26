@@ -544,6 +544,7 @@ const AGENT_REFUSED = new Set<TreeThreatKind>([
 	'remote-image',
 	'service-check',
 	'open-app',
+	'song-lookup',
 	'shell-command'
 ]);
 // The config value each refused threat is derived from (treeThreats scanUnit).
@@ -560,6 +561,7 @@ const RISK_KEY: Partial<Record<TreeThreatKind, string>> = {
 	'remote-image': 'src',
 	'service-check': 'url',
 	'open-app': 'actions',
+	'song-lookup': 'online',
 	'shell-command': 'command'
 };
 

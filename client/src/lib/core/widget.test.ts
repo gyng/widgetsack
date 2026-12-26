@@ -53,6 +53,7 @@ describe('meta registry', () => {
 			'system',
 			'readings',
 			'launcher',
+			'lyrics',
 			'battery',
 			'gpu',
 			'disks',

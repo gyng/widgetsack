@@ -54,6 +54,7 @@ mod layout_grants;
 mod layout_switch;
 pub mod listener;
 pub mod llm;
+mod lyrics;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -426,6 +427,7 @@ async fn main() -> Result<(), ()> {
         .manage(hotkey::EditHotkeyState::default())
         .manage(fullscreen::Covered::default())
         .manage(apps::Icons::default())
+        .manage(lyrics::Service::default())
         .manage(layout_switch::LayoutSwitch::default())
         .manage(command::windows::QuitFlush::default())
         .manage(control::ControlState::default())
@@ -536,6 +538,7 @@ async fn main() -> Result<(), ()> {
             fullscreen::covered_overlays,
             apps::installed_apps,
             apps::app_icon,
+            lyrics::song_lyrics,
             layout_switch::shown_layouts,
             layout_switch::layout_rules,
             layout_switch::set_layout_rules,
