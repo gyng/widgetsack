@@ -326,3 +326,9 @@ it('offers peak caps only where there are bars', () => {
 	const modes = [undefined, 'mirror', 'ring'];
 	expect(modes.map((mode) => fieldVisible(caps, { mode }))).toEqual([true, true, false]);
 });
+
+it('tells an agent which city it does not know', () => {
+	const places = getMeta('worldclock')!.configFields!.find((field) => field.key === 'places')!;
+	expect(places.needs!('London, Asia/Tokyo')).toBeNull();
+	expect(places.needs!('London, Atlantis')).toContain('for Atlantis, use a zone');
+});

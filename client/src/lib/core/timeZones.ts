@@ -96,10 +96,7 @@ export type WorldTime = { name: string; zone: string | null; day: string; ahead:
 
 /** What to say beside each place's time: another day than here, and how many hours ahead. */
 export function worldTimes(places: string, now: Date): WorldTime[] {
-	const names = places
-		.split(/[,;\n]/)
-		.map((p) => p.trim())
-		.filter(Boolean);
+	const names = cityList(places);
 	const here = wallClock(now);
 	const dayOf = (d: Date): number => Math.floor(d.getTime() / 86_400_000);
 	return names.map((place) => {
@@ -117,3 +114,10 @@ export function worldTimes(places: string, now: Date): WorldTime[] {
 		};
 	});
 }
+
+/** The places in a list a person typed. */
+export const cityList = (places: string): string[] =>
+	places
+		.split(/[,;\n]/)
+		.map((place) => place.trim())
+		.filter(Boolean);

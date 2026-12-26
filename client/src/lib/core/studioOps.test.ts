@@ -438,10 +438,21 @@ it('lists the sensors a batch binds', () => {
 			decodeStudioOps([
 				{ op: 'insert', node: { kind: 'row', children: [{ type: 'gauge', sensor: 'a' }] } },
 				{ op: 'setSensor', id: 'x', sensor: 'b' },
+				{
+					op: 'setConfig',
+					id: 'y',
+					config: { rows: [{ sensor: 'c' }, { show: 'cores' }] }
+				},
+				{
+					op: 'setCondition',
+					id: 'z',
+					condition: { kind: 'sensor', sensorId: 'd', op: '<', value: '20' }
+				},
+				{ op: 'setCondition', id: 'z', condition: null },
 				{ op: 'clear' }
 			])
 		)
-	).toEqual(['a', 'b']);
+	).toEqual(['a', 'b', 'c', 'd']);
 });
 
 it('rejects setStyle CSS that reaches outside the app however it is spelled', () => {

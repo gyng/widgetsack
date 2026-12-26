@@ -16,6 +16,7 @@ import { aiUsageMeta } from './aiUsageMeta';
 import { customHtmlMeta } from './customHtmlMeta';
 import { READINGS_META } from './readings';
 import { SYSTEM_META } from './systemMeta';
+import { cityList, resolveZone } from './timeZones';
 
 // A typed config field, so the inspector can render a real input instead of raw JSON. `help` is a
 // one-line description surfaced in the inspector; `default` is the field's own reset value (falls
@@ -35,6 +36,8 @@ type FieldMeta = {
 	default?: unknown;
 	group?: FieldGroup;
 	showWhen?: (config: Record<string, unknown>) => boolean;
+	/** What a text needs instead, or null when it is fine. An agent is told; a person sees it in the widget. */
+	needs?: (value: string) => string | null;
 };
 export type ConfigField =
 	| ({
@@ -716,17 +719,17 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		category: 'Time and tasks',
 		defaultSize: { w: 240, h: 72 },
 		defaultConfig: { places: 'London, New York, Tokyo', format: 'HH:mm', showOffset: true },
-		fitHeight: (config) =>
-			Math.max(
-				1,
-				String(config.places ?? '')
-					.split(/[,;\n]/)
-					.filter((p) => p.trim()).length
-			) * 24,
+		fitHeight: (config) => Math.max(1, cityList(String(config.places ?? '')).length) * 24,
 		configFields: [
 			text('places', 'cities', {
 				group: DATA,
-				help: 'cities or time zones, separated by commas, e.g. London, New York, Asia/Tokyo'
+				help: 'cities or time zones, separated by commas, e.g. London, New York, Asia/Tokyo',
+				needs: (value) => {
+					const unknown = cityList(value).filter((place) => !resolveZone(place));
+					return unknown.length
+						? `cities or time zones it knows; for ${unknown.join(', ')}, use a zone such as Asia/Tokyo`
+						: null;
+				}
 			}),
 			text('format', 'format', { group: DATA, help: 'HH:mm for 24 hours, h:mm A for 12 hours' }),
 			{

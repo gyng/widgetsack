@@ -1,6 +1,7 @@
 // The edits an agent can make over MCP. `decodeStudioOps` checks a batch against one table of fields
 // and says exactly what is wrong; `applyStudioOps` applies it to a copy of the layout. Both are pure.
 // The table must match the schema agents see (widgetsack/src/mcp/tools.json; tested).
+import { didYouMeanWidget } from './catalogSearch';
 import { didYouMean } from './closest';
 import { definitionReaches } from './groupReferences';
 import { parseCondition } from './condition';
@@ -543,7 +544,7 @@ export function applyStudioOps(
 		if (spec.type) {
 			if (!getMeta(spec.type)) {
 				const types = listMetas().map((m) => m.type);
-				fail(`there is no widget type "${spec.type}".${didYouMean(spec.type, types)}`);
+				fail(`there is no widget type "${spec.type}".${didYouMeanWidget(spec.type, types)}`);
 				return null;
 			}
 			let unit = createWidget(spec.type, name(makeId(spec.type)));
@@ -1075,13 +1076,26 @@ export function applyStudioOps(
 /** Sensor ids a batch binds, for a check against the ones that exist. */
 export function sensorsIn(ops: StudioOp[]): string[] {
 	const found = new Set<string>();
+	/** The rows of a Readings widget name theirs in its config. */
+	const inConfig = (config?: Record<string, unknown>) => {
+		if (!Array.isArray(config?.rows)) return;
+		for (const row of config.rows) if (typeof row?.sensor === 'string') found.add(row.sensor);
+	};
+	const inCondition = (condition: unknown) => {
+		const parsed = parseCondition(condition);
+		if (parsed?.kind === 'sensor') found.add(parsed.sensorId);
+	};
 	const walk = (node: NodeSpec) => {
 		if (node.sensor) found.add(node.sensor);
+		inConfig(node.config);
+		inCondition(node.condition);
 		node.children?.forEach(walk);
 	};
 	for (const op of ops) {
 		if (op.op === 'setSensor') found.add(op.sensor);
 		if (op.op === 'insert') walk(op.node);
+		if (op.op === 'setConfig') inConfig(op.config);
+		if (op.op === 'setCondition') inCondition(op.condition);
 	}
 	return [...found];
 }

@@ -903,6 +903,9 @@ async function windowStateHints(): Promise<WindowGeometryHint[]> {
 	}
 }
 
+/** The last account of which monitor an old layout went to. */
+let lastMappingLine = '';
+
 /** Primary window only: reconcile per-monitor overlays against the saved layout. A NON-primary
  * monitor gets a click-through overlay (carrying its stable device key as `?monitor=<key>`) only
  * if its layout has widgets; an overlay whose monitor became empty is closed. Legacy layouts keyed
@@ -947,18 +950,17 @@ async function reconcileOverlaysOnce(): Promise<void> {
 	if (Object.keys(legacyMapping.keys).length > 0) {
 		// Which evidence decided each legacy key is worth a line: a wrong guess here is what puts a
 		// layout on the wrong monitor after an upgrade.
-		logClient(
-			'info',
-			'overlay',
-			`legacy key mapping (hints: ${
-				hints
-					.filter((h) => h.label.startsWith(OVERLAY_LABEL_PREFIX))
-					.map((h) => `${h.label} ${h.width}x${h.height}@${h.x ?? '?'},${h.y ?? '?'}`)
-					.join(', ') || 'none'
-			}) → ${Object.entries(legacyMapping.keys)
-				.map(([a, b]) => `${a}→${b}${legacyMapping.evidence.has(a) ? ' (by window geometry)' : ''}`)
-				.join(', ')}`
-		);
+		// This runs again and again, so say it once.
+		const line = `legacy key mapping (hints: ${
+			hints
+				.filter((h) => h.label.startsWith(OVERLAY_LABEL_PREFIX))
+				.map((h) => `${h.label} ${h.width}x${h.height}@${h.x ?? '?'},${h.y ?? '?'}`)
+				.join(', ') || 'none'
+		}) → ${Object.entries(legacyMapping.keys)
+			.map(([a, b]) => `${a}→${b}${legacyMapping.evidence.has(a) ? ' (by window geometry)' : ''}`)
+			.join(', ')}`;
+		if (line !== lastMappingLine) logClient('info', 'overlay', line);
+		lastMappingLine = line;
 	}
 	const presence = await monitorKeyPresence(legacyMapping);
 	if (presence === null) {

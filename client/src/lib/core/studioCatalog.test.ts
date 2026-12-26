@@ -113,3 +113,18 @@ it('files widgets that something replaces under Legacy, and says what to use', a
 		Legacy: { 'cat-old': 'Replaced by cat-dial; use that for new widgets.' }
 	});
 });
+
+it('says that a list of devices is filled on the computer', () => {
+	const sound = getMeta('tempo')!;
+	expect(describeWidget(sound).config[0]).toMatchObject({
+		key: 'device',
+		options: expect.stringContaining('leave it out')
+	});
+});
+
+it('says why a sensor has no value, and puts the closest match first', async () => {
+	const sensorIds = ['net.down', 'cpu.total', 'cpu.temp'];
+	const { sensors } = await ask({ query: 'show me the cpu temperature please' }, { sensorIds });
+	expect(Object.keys(sensors)).toEqual(['cpu.temp', 'cpu.total']);
+	expect(sensors['cpu.temp']).toContain('no value yet; needs LibreHardwareMonitor');
+});

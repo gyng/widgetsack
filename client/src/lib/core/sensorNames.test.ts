@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { bySubject, relabel, sensorName, sensorSubject, sensorWords } from './sensorNames';
+import {
+	bySubject,
+	relabel,
+	sensorName,
+	sensorNeeds,
+	sensorSubject,
+	sensorWords
+} from './sensorNames';
 import { KNOWN_SENSORS } from './sensors';
 
 it('has a plain name for every built-in sensor', () => {
@@ -57,4 +64,11 @@ it('renames a widget with its sensor unless someone named it', () => {
 	});
 	expect(relabel({ config: { label: 'Mine' } }, 'cpu.total')).toEqual({});
 	expect(relabel({ sensor: 'my.thing' }, 'cpu.total')).toEqual({});
+});
+
+it('says what a sensor needs before it has a value', () => {
+	expect(sensorNeeds('cpu.temp')).toContain('LibreHardwareMonitor');
+	expect(sensorNeeds('sound.bpm')).toContain('something plays');
+	expect(sensorNeeds('bluetooth.lowest')).toContain('Bluetooth');
+	expect(sensorNeeds('cpu.total')).toBeUndefined();
 });

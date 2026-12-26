@@ -127,7 +127,7 @@
 											"description": "Container: nodes of this same shape"
 										},
 										"condition": {
-											"description": "Show a container only when {\"kind\":\"sensor\",\"sensorId\":\"battery.pct\",\"op\":\"<\",\"value\":\"20\"} or {\"kind\":\"appOpen\",\"matchExe\":\"…\"} holds. \"negate\":true flips it; null removes it."
+											"description": "Show a container only when {\"kind\":\"sensor\",\"sensorId\":\"battery.percent\",\"op\":\"<\",\"value\":\"20\"} or {\"kind\":\"appOpen\",\"matchExe\":\"…\"} holds. \"negate\":true flips it; null removes it."
 										},
 										"type": {
 											"type": "string",
@@ -428,7 +428,7 @@
 									}
 								},
 								"condition": {
-									"description": "Show a container only when {\"kind\":\"sensor\",\"sensorId\":\"battery.pct\",\"op\":\"<\",\"value\":\"20\"} or {\"kind\":\"appOpen\",\"matchExe\":\"…\"} holds. \"negate\":true flips it; null removes it."
+									"description": "Show a container only when {\"kind\":\"sensor\",\"sensorId\":\"battery.percent\",\"op\":\"<\",\"value\":\"20\"} or {\"kind\":\"appOpen\",\"matchExe\":\"…\"} holds. \"negate\":true flips it; null removes it."
 								},
 								"style": {
 									"type": "string",

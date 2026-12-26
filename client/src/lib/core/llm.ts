@@ -461,7 +461,7 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			return value === '' || parsePlace(value) ? null : 'a place such as "51.51,-0.13 London"';
 		default:
 			// text / sensors / color / expr / monitorSources all hold a string
-			return typeof value === 'string' ? null : `a ${field.kind}`;
+			return typeof value === 'string' ? (field.needs?.(value) ?? null) : `a ${field.kind}`;
 	}
 }
 

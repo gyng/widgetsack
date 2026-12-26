@@ -1,7 +1,13 @@
 // What an agent can build with, in pieces small enough to read: an overview first, then the details of
 // the widgets it picked, or a search. Pure; the caller supplies what is live.
-import { searchableWidget, searchWords, wordsFound, type Searchable } from './catalogSearch';
-import { sensorName, sensorSubject, sensorWords } from './sensorNames';
+import {
+	askedFor,
+	didYouMeanWidget,
+	searchableWidget,
+	wordsFound,
+	type Searchable
+} from './catalogSearch';
+import { sensorName, sensorNeeds, sensorSubject, sensorWords } from './sensorNames';
 import { builtinName, BUILTIN_THEMES } from './builtinThemes';
 import { didYouMean } from './closest';
 import type { Library } from './layoutTree';
@@ -54,11 +60,15 @@ const READING_GUIDE = {
 };
 
 const field = (f: ConfigField, meta: WidgetMeta) => {
-	const { showWhen: _hidden, group: _group, details, ...rest } = f;
+	const { showWhen: _hidden, needs: _needs, group: _group, details, ...rest } = f;
 	const value = meta.defaultConfig?.[f.key] ?? f.default;
 	return {
 		...rest,
 		...(value === undefined ? {} : { default: value }),
+		// Filled when the widget runs, so an agent can't choose from it.
+		...(f.kind === 'select' && f.catalog
+			? { options: 'devices of this computer; leave it out for the usual one' }
+			: {}),
 		...(f.kind === 'readings' ? { rows: READING_GUIDE } : {}),
 		...(details ? { help: [f.help, details].filter(Boolean).join(' ') } : {})
 	};
@@ -109,7 +119,9 @@ const allThemes = (context: CatalogContext) => [
 ];
 const reading = (context: CatalogContext, id: string) => {
 	const value = context.readSensor(id);
-	return value ? displaySensorValue(id, value) : 'no value yet';
+	if (value) return displaySensorValue(id, value);
+	const needs = sensorNeeds(id);
+	return needs ? `no value yet; ${needs}` : 'no value yet';
 };
 const readings = (context: CatalogContext, ids: string[]) =>
 	Object.fromEntries(ids.map((id) => [id, reading(context, id)]));
@@ -139,7 +151,7 @@ function overview(context: CatalogContext) {
 }
 
 function search(context: CatalogContext, query: string) {
-	const words = searchWords(query);
+	const words = askedFor(query);
 	const all = find(context, words, 'every');
 	const any = words.length > 1 && all.count < 3;
 	// Few things match "cpu temperature" as a whole; what matches a part of it is still a lead.
@@ -150,19 +162,26 @@ function search(context: CatalogContext, query: string) {
 }
 
 function find(context: CatalogContext, words: string[], how: 'every' | 'some') {
-	const hit = (item: Searchable) => {
-		const found = wordsFound(words, item);
-		return how === 'every' ? found === words.length : found > 0;
-	};
-	const widgets = metasOf(context).filter((m) => hit(searchableWidget(m.type, metaCategory(m))));
-	const templates = allTemplates().filter((t) =>
-		hit({ name: t.name, id: t.id, about: [t.description, t.category] })
-	);
-	const sensors = context.sensorIds.filter((id) =>
-		hit({ name: sensorName(id) ?? id, about: [id, sensorSubject(id), sensorWords(id)] })
-	);
-	const themes = allThemes(context).filter((t) => hit({ name: t.name, about: [t.group] }));
-	const saved = (context.library?.defs ?? []).filter((d) => hit({ name: d.name }));
+	const enough = how === 'every' ? words.length : 1;
+	/** What the words find, those that match most of them first. */
+	const matches = <T>(items: T[], as: (item: T) => Searchable): T[] =>
+		items
+			.map((item) => ({ item, found: wordsFound(words, as(item)) }))
+			.filter(({ found }) => found >= enough)
+			.sort((x, y) => y.found - x.found)
+			.map(({ item }) => item);
+	const widgets = matches(metasOf(context), (m) => searchableWidget(m.type, metaCategory(m)));
+	const templates = matches(allTemplates(), (t) => ({
+		name: t.name,
+		id: t.id,
+		about: [t.description, t.category]
+	}));
+	const sensors = matches([...context.sensorIds], (id) => ({
+		name: sensorName(id) ?? id,
+		about: [id, sensorSubject(id), sensorWords(id)]
+	}));
+	const themes = matches(allThemes(context), (t) => ({ name: t.name, about: [t.group] }));
+	const saved = matches(context.library?.defs ?? [], (d) => ({ name: d.name }));
 	const cut = <T>(items: T[]) => items.slice(0, LIMIT);
 	const count = [widgets, templates, sensors, themes, saved].reduce((n, l) => n + l.length, 0);
 	const found = {
@@ -184,7 +203,7 @@ export async function studioCatalog(request: CatalogRequest, context: CatalogCon
 			const meta = context.types.includes(type) ? getMeta(type) : undefined;
 			if (!meta)
 				throw new Error(
-					`There is no widget type "${type}" on this computer.${didYouMean(type, context.types)}`
+					`There is no widget type "${type}" on this computer.${didYouMeanWidget(type, context.types)}`
 				);
 			return describeWidget(meta);
 		});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatClock } from './format';
-import { resolveZone, wallClock, worldTimes, zoneOffset } from './timeZones';
+import { cityList, resolveZone, wallClock, worldTimes, zoneOffset } from './timeZones';
 
 const NOON = new Date('2026-06-08T12:00:00.250Z');
 
@@ -53,4 +53,12 @@ describe('worldTimes', () => {
 		const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		expect(worldTimes(here.includes('/') ? here : 'UTC', NOON)[0].ahead).toBe('Same time');
 	});
+});
+
+it('reads a list of places however it is separated', () => {
+	expect(cityList('London, New York;\n Asia/Tokyo ,')).toEqual([
+		'London',
+		'New York',
+		'Asia/Tokyo'
+	]);
 });

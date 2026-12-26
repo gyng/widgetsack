@@ -184,8 +184,20 @@ const WORDS: Record<string, string> = {
 	host: 'computer',
 	ai: 'ai usage quota limit plan tokens anthropic openai',
 	audio: 'speaker headphones mute loudness device',
+	sound: 'music song beat note tuner bpm',
+	bluetooth: 'headphones earbuds mouse keyboard wireless',
 	awake: 'caffeine sleep'
 };
+
+/** What has to be there before a sensor has a value, for those that most computers lack. */
+export function sensorNeeds(id: string): string | undefined {
+	if (id === 'cpu.temp') return 'needs LibreHardwareMonitor with its web server on (Windows)';
+	if (id.startsWith('sound.')) return 'heard only while a widget shows it and something plays';
+	if (id === 'bluetooth.lowest')
+		return 'needs a connected Bluetooth device that reports its battery';
+	return undefined;
+}
+
 export const sensorWords = (id: string): string => WORDS[id.split('.')[0]] ?? '';
 
 const unitOf = (id: string): string =>

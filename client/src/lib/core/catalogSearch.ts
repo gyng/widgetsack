@@ -1,4 +1,5 @@
 // Finding a widget or template by the words people use for it. The Add list and the MCP catalog share it.
+import { didYouMean } from './closest';
 import { getMeta } from './widget';
 
 /** Other words for a widget or template, by type or template id. */
@@ -114,3 +115,24 @@ export const searchableWidget = (type: string, group?: string): Searchable => {
 	const meta = getMeta(type);
 	return { name: meta?.label ?? type, id: type, about: [meta?.description, group] };
 };
+
+/** Words people put around what they look for. */
+const FILLER = new Set(
+	'a an and any are at can for from give have i in is it like me my of on or please show some that the this to want what widget with you'.split(
+		' '
+	)
+);
+/** The words of a request that say what it is about. */
+export const askedFor = (query: string): string[] => {
+	const words = searchWords(query);
+	const about = words.filter((word) => !FILLER.has(word));
+	return about.length ? about : words;
+};
+
+/** For a widget type that doesn't exist: what the word finds, or else the closest name. */
+export function didYouMeanWidget(type: string, types: readonly string[]): string {
+	const found = types.filter((known) => finds(type, searchableWidget(known))).slice(0, 3);
+	return found.length
+		? ` Did you mean ${found.map((name) => `"${name}"`).join(' or ')}?`
+		: didYouMean(type, types);
+}
