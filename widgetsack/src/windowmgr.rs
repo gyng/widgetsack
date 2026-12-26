@@ -797,8 +797,8 @@ fn snap(hwnd: i64, zone: ScreenRect) -> Result<(), String> {
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowRect, IsIconic, IsZoomed, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-        ShowWindow,
+        GetWindowRect, IsIconic, IsWindow, IsZoomed, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER,
+        SetWindowPos, ShowWindow,
     };
 
     let hwnd_id = hwnd;
@@ -843,11 +843,12 @@ fn snap(hwnd: i64, zone: ScreenRect) -> Result<(), String> {
 
         // Remember the pre-snap outer size so dragging the window OUT of its zone restores it
         // (restore_on_drag_out). `or_insert` keeps the ORIGINAL size across re-snaps into other zones.
-        SNAPPED
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        let mut snapped = SNAPPED.lock().unwrap_or_else(|e| e.into_inner());
+        snapped.retain(|&id, _| IsWindow(Some(HWND(id as isize as *mut c_void))).as_bool());
+        snapped
             .entry(hwnd_id)
             .or_insert((rc.right - rc.left, rc.bottom - rc.top));
+        drop(snapped);
 
         let mut fb = RECT::default();
         let frame = DwmGetWindowAttribute(
