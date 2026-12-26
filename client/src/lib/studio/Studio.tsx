@@ -768,6 +768,7 @@ export default function Studio() {
 							</DefBanner>
 						)}
 						<StudioDialogs
+							session={session}
 							state={state}
 							stateRef={stateRef}
 							solved={solved}

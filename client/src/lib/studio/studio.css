@@ -659,7 +659,7 @@
 	--part: calc((100% - 2 * var(--edge)) / var(--of));
 	position: fixed;
 	bottom: calc(var(--bar-b) + 12px);
-	left: calc((100vw + var(--rail-l) - var(--rail-r)) / 2);
+	left: calc((100vw + var(--from-l, var(--rail-l)) - var(--from-r, var(--rail-r))) / 2);
 	z-index: 8;
 	display: grid;
 	grid-auto-columns: 1fr;
@@ -1350,6 +1350,20 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
+	}
+	/* A widget's details, and what can be added, are beside the list they belong to. */
+	.canvas.studio {
+		--from-l: calc(var(--rail-l) + var(--rail-r));
+		--from-r: 24px;
+	}
+	.st-right {
+		right: auto;
+		left: var(--rail-l);
+		padding-left: 8px;
+	}
+	.canvas.studio .pane-resize.right {
+		right: auto;
+		left: calc(var(--from-l) - 4px);
 	}
 	/* The navigation alone keeps its width. */
 	.canvas.studio:not(.listed) .pane-resize.left {

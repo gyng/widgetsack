@@ -4,11 +4,14 @@ import { lazy, Suspense } from 'react';
 import type { Effect, EffectTrial } from '../core/effect';
 import type { Rect } from '../core/layout';
 import type { Solved } from '../core/solve';
+import Dialog from './Dialog';
+import { Action, Actions, Note } from './kit';
 import SharedWidgetEditDialog from '../widgets/SharedWidgetEditDialog';
 import { lookup } from '../widgets/canvas/editorOps';
 import type { EditorState, MonitorOption } from '../widgets/canvas/types';
 import type { useDefinitionUsage } from '../widgets/canvas/useDefinitionUsage';
 import type { EditorOps } from '../widgets/canvas/useEditorModel';
+import type { useLayoutSession } from '../widgets/canvas/useLayoutSession';
 import type { StageEditor } from '../widgets/canvas/useStageEditor';
 import type { Themes } from '../widgets/canvas/useThemes';
 import { makeIndependentCopy } from '../widgets/canvas/widgetReuse';
@@ -17,6 +20,7 @@ const ArrangeSelectionDialog = lazy(() => import('../widgets/ArrangeSelectionDia
 const ThemeEditorDialog = lazy(() => import('./pages/ThemeEditorDialog'));
 
 type Props = {
+	session: Pick<ReturnType<typeof useLayoutSession>, 'askRevert' | 'setAskRevert' | 'cancelEdits'>;
 	state: EditorState;
 	stateRef: React.RefObject<EditorState>;
 	solved: Solved;
@@ -36,7 +40,7 @@ type Props = {
 };
 
 export default function StudioDialogs(props: Props) {
-	const { state, stateRef, ops, editor, usage, sharedEdit, themes } = props;
+	const { session, state, stateRef, ops, editor, usage, sharedEdit, themes } = props;
 	const { library, monitor, selectedId } = state;
 	const { defs } = editor;
 	const shared = library?.defs.find((def) => def.id === sharedEdit);
@@ -61,6 +65,19 @@ export default function StudioDialogs(props: Props) {
 
 	return (
 		<Suspense fallback={null}>
+			{session.askRevert && (
+				<Dialog title="Discard all unsaved changes?" onClose={() => session.setAskRevert(false)}>
+					<Note>Your layout goes back to how you last saved it, on every monitor.</Note>
+					<Actions>
+						<Action tone="quiet" onClick={() => session.setAskRevert(false)}>
+							Cancel
+						</Action>
+						<Action tone="primary" onClick={session.cancelEdits}>
+							Discard changes
+						</Action>
+					</Actions>
+				</Dialog>
+			)}
 			{shared && (
 				<SharedWidgetEditDialog
 					name={shared.name}

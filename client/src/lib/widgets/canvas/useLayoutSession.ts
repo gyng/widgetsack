@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { monitorChanged } from '../../core/editorMode';
 import { disposalScope } from '../../core/disposalScope';
 import { monitorHasWidgets } from '../../core/layoutTree';
-import { changedMonitors } from '../../core/monitors';
+import { changedMonitors, sameContent } from '../../core/monitors';
 import {
 	onStudioCloseRequested,
 	mainWindowExists,
@@ -37,7 +37,7 @@ export function useLayoutSession({
 	applyTheme,
 	onMonitorSwitch
 }: LayoutSessionOptions) {
-	const { library, selectedTheme, themeLock, tokenOverrides, savedBaseline } = state;
+	const { monitor, mode, library, selectedTheme, themeLock, tokenOverrides, savedBaseline } = state;
 	const file = useLayoutDocument({ state, myMonitor, dispatch, stateThemeRef, adoptTheme });
 	const { reloadLayout, loadRevision, stateRef, myMonitorRef, noteSaved } = file;
 	const {
@@ -51,18 +51,24 @@ export function useLayoutSession({
 		revertDraftToDisk
 	} = useLayoutDraft(state, myMonitor, dispatch, file);
 	const switchUiRef = useRef(onMonitorSwitch);
-	// dirty (item 2): immutable edits reassign these to new objects, so reference inequality = unsaved.
+	// Compared by what is in them: a widget moved there and back leaves nothing to save.
+	const layoutChanged = useMemo(
+		() =>
+			savedBaseline != null &&
+			(monitorChanged({ mode, monitor }, savedBaseline.monitor) ||
+				!sameContent(library, savedBaseline.library) ||
+				!sameContent(tokenOverrides, savedBaseline.tokens)),
+		[mode, monitor, library, tokenOverrides, savedBaseline]
+	);
 	const othersChanged = useMemo(
 		() => changedMonitors(state.others, savedBaseline?.others).length > 0,
 		[state.others, savedBaseline?.others]
 	);
 	const dirty =
 		savedBaseline != null &&
-		(monitorChanged(state, savedBaseline.monitor) ||
-			library !== savedBaseline.library ||
+		(layoutChanged ||
 			selectedTheme !== savedBaseline.theme ||
 			themeLock !== savedBaseline.themeLock ||
-			tokenOverrides !== savedBaseline.tokens ||
 			othersChanged);
 
 	// Transient "✓ saved" confirmation in the powerbar after an explicit Save reaches disk — positive
@@ -206,9 +212,11 @@ export function useLayoutSession({
 		return () => scope.dispose();
 	}, [prepareClose]);
 
+	/** Revert was pressed: its dialog asks first. */
+	const [askRevert, setAskRevert] = useState(false);
 	const cancelEdits = useCallback(async () => {
+		setAskRevert(false);
 		if (!dirtyRef.current || !stateRef.current.savedBaseline) return;
-		if (!window.confirm('Discard all unsaved changes since the last save?')) return;
 		// The file changed under us ("Layout changed on disk"): discarding means adopting it, not
 		// writing the old baseline over the other writer's change.
 		if (holdPreview.current) {
@@ -306,6 +314,8 @@ export function useLayoutSession({
 		externalChange,
 		commitSave,
 		prepareClose,
+		askRevert,
+		setAskRevert,
 		cancelEdits,
 		switchMonitor,
 		reloadExternal,

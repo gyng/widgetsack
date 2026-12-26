@@ -130,12 +130,24 @@ describe('an open group', () => {
 		expect(closed.monitor).toBe(after.savedBaseline!.monitor);
 		const moved = run(
 			state,
-			edit((m) => ({ ...m }))
+			edit((m) => ({ ...m, theme: 'other' }))
 		);
 		expect(monitorChanged(open(moved, 'two'), saved)).toBe(true);
 		const definition = { id: 'd', name: 'd', size: rect, child: text('x') };
 		const looking = run(state, { type: 'previewTemplate', definition });
 		expect(monitorChanged(looking, saved)).toBe(false);
+	});
+
+	it('has nothing to save once everything is back as it was, also as a copy', () => {
+		const state = start();
+		const saved = state.savedBaseline!.monitor;
+		const copied = run(
+			state,
+			edit((m) => structuredClone(m))
+		);
+		expect(copied.monitor).not.toBe(saved);
+		expect(monitorChanged(copied, saved)).toBe(false);
+		expect(monitorChanged(open(copied, 'two'), saved)).toBe(false);
 	});
 
 	it('counts as saved after the two steps of a real save, with or without a move to another monitor', () => {

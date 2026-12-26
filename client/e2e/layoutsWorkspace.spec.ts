@@ -165,8 +165,8 @@ test('preview tiles use a wider column, remember their view and keep insertion r
 	const second = (await tiles.nth(1).boundingBox())!;
 	expect(second.y).toBe(first.y);
 	expect(Math.abs(first.width - second.width)).toBeLessThan(1);
-	const left = (await leftColumn(page).boundingBox())!;
-	expect((await pane.boundingBox())!.x - left.x - left.width).toBeGreaterThanOrEqual(400);
+	// The monitor keeps room.
+	expect((await page.locator('.canvas.studio').boundingBox())!.width).toBeGreaterThanOrEqual(400);
 	await page.reload();
 	await openCatalog(page);
 	await expect(previews).toHaveAttribute('aria-pressed', 'true');
@@ -251,4 +251,44 @@ test('Templates and My widgets share the widgets’ card spacing in list and pre
 		).toBeVisible();
 		await more.click();
 	}
+});
+
+test('a wide window has the details beside the list, and Revert asks in a dialog of its own', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1500, height: 900 });
+	await gotoStudio(page);
+	const box = async (what: Locator) => (await what.boundingBox())!;
+	const details = page.locator('.st-right');
+	const stage = page.locator('.canvas.studio');
+	const [list, right, canvas] = [
+		await box(page.locator('.st-list')),
+		await box(details),
+		await box(stage)
+	];
+	expect(right.x).toBeGreaterThanOrEqual(list.x + list.width);
+	expect(canvas.x).toBeGreaterThanOrEqual(right.x + right.width - 1);
+	// Its divider is on its right, so moving that to the right makes it wider.
+	const divider = page.getByRole('separator', { name: /^Resize the details/ });
+	await divider.press('ArrowRight');
+	expect((await box(details)).width).toBe(right.width + 8);
+
+	const widgets = page.locator('.widget');
+	const before = await widgets.count();
+	await widgets.first().click();
+	await page.keyboard.press('Delete');
+	await expect.poll(() => widgets.count()).toBeLessThan(before);
+	const left = await widgets.count();
+	await page.getByRole('button', { name: 'Revert', exact: true }).click();
+	const ask = page.getByRole('dialog', { name: 'Discard all unsaved changes?' });
+	await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(widgets).toHaveCount(left);
+	await page.getByRole('button', { name: 'Revert', exact: true }).click();
+	await ask.getByRole('button', { name: 'Discard changes', exact: true }).click();
+	await expect(widgets).toHaveCount(before);
+	await expect(page.locator('.st-status')).toHaveText('Saved');
+	await expect(ask).toHaveCount(0);
+
+	await page.setViewportSize({ width: 1200, height: 800 });
+	await expect.poll(async () => (await box(details)).x).toBeGreaterThan(700);
 });

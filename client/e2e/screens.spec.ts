@@ -140,8 +140,8 @@ test('keeps the changes to one screen while another is edited, and reverts them 
 	await page.getByRole('option', { name: /Mock-side/ }).click();
 	await expect(inOpen(page, 'two')).toBeVisible();
 	await expect(button(page, 'Save')).toBeVisible();
-	page.on('dialog', (dialog) => void dialog.accept());
 	await button(page, 'Revert').click();
+	await button(page, 'Discard changes').click();
 	await expect(inScreen(page, 'default', 'one')).toBeAttached();
 	await expect(button(page, 'Save')).toHaveCount(0);
 });

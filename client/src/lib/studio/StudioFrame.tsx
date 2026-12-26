@@ -55,7 +55,7 @@ export default function StudioFrame(props: Props) {
 				justSaved={session.savedFlash}
 				noSave={props.welcoming}
 				onSave={session.commitSave}
-				onRevert={session.cancelEdits}
+				onRevert={() => session.setAskRevert(true)}
 			/>
 			{externalChange && (
 				<Banner
@@ -105,7 +105,11 @@ export default function StudioFrame(props: Props) {
 					className={`pane-resize ${edge}`}
 					role="separator"
 					aria-orientation="vertical"
-					aria-label={`Resize the ${edge} column (arrow keys; Shift for a larger step)`}
+					aria-label={
+						edge === 'left'
+							? 'Resize the list (arrow keys; Shift for a larger step)'
+							: 'Resize the details (arrow keys; Shift for a larger step)'
+					}
 					tabIndex={0}
 					title="Drag to resize"
 					onPointerDown={(e) => props.startResize(edge, e)}

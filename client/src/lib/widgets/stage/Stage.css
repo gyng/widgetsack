@@ -32,9 +32,10 @@
 	--rail-l: var(--list-l);
 	--rail-r: 336px;
 	top: var(--bar-h);
-	right: var(--rail-r);
+	/* --from-l and -r: when both columns are on the left (studio.css). */
+	right: var(--from-r, var(--rail-r));
 	bottom: var(--bar-b);
-	left: var(--rail-l);
+	left: var(--from-l, var(--rail-l));
 	/* Not even the focus scrolls it: a screen can lie outside. */
 	overflow: clip;
 	background: var(--ui-bg);

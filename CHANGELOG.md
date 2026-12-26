@@ -17,7 +17,13 @@ Notable changes per release. Older releases are described by their auto-generate
 ### Changed
 
 - Studio opens large enough for the list of widgets to have its own column. A size you chose stays.
+- In a wide Studio window, a widget's details and the widgets to add are beside the list, not across the screen.
+- Revert asks in Studio's own dialog before it discards your changes.
 - The Add button above the list of widgets ends where the list does.
+
+### Fixed
+
+- After Revert, Studio could still say that there are changes to save.
 
 ## 0.0.86
 

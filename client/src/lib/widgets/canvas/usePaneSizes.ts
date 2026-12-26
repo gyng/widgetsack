@@ -30,11 +30,20 @@ export function clampPane(edge: Edge, value: number): number {
 	return Math.max(lo, Math.min(hi, Math.round(value)));
 }
 
-/** New sizes after dragging `edge` by `dx` px from `startVal` (the right rail grows leftward, so its
- * width increases as the divider moves left → `startVal - dx`). Other widths are untouched. Pure. */
-export function applyDelta(sizes: PaneSizes, edge: Edge, startVal: number, dx: number): PaneSizes {
+/** In a wide window both columns are on the left (studio.css), so both grow to the right. */
+const bothLeft = () => window.matchMedia('(min-width: 1400px)').matches;
+
+/** New sizes after dragging `edge` by `dx` px from `startVal`. On the right side the details grow
+ * leftward, so their width increases as the divider moves left. Other widths are untouched. Pure. */
+export function applyDelta(
+	sizes: PaneSizes,
+	edge: Edge,
+	startVal: number,
+	dx: number,
+	onLeft = false
+): PaneSizes {
 	if (edge === 'left') return { ...sizes, railL: clampPane('left', startVal + dx) };
-	return { ...sizes, railR: clampPane('right', startVal - dx) };
+	return { ...sizes, railR: clampPane('right', onLeft ? startVal + dx : startVal - dx) };
 }
 
 function load(): PaneSizes {
@@ -66,8 +75,9 @@ export function usePaneSizes(): PaneSizing {
 		const s = sizesRef.current;
 		const startVal = edge === 'left' ? s.railL : s.railR;
 		const startX = e.clientX;
+		const onLeft = bothLeft();
 		const onMove = (ev: globalThis.PointerEvent) => {
-			setSizes((cur) => applyDelta(cur, edge, startVal, ev.clientX - startX));
+			setSizes((cur) => applyDelta(cur, edge, startVal, ev.clientX - startX, onLeft));
 		};
 		const onUp = () => {
 			window.removeEventListener('pointermove', onMove);
@@ -87,7 +97,7 @@ export function usePaneSizes(): PaneSizing {
 		e.stopPropagation(); // the arrows also nudge the selected widget
 		const now = sizesRef.current;
 		const from = edge === 'left' ? now.railL : now.railR;
-		const next = applyDelta(now, edge, from, step * (e.shiftKey ? 40 : 8));
+		const next = applyDelta(now, edge, from, step * (e.shiftKey ? 40 : 8), bothLeft());
 		setSizes(next);
 		writeJson(KEY, next);
 	}, []);

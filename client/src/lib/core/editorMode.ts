@@ -13,6 +13,7 @@ import {
 	type MonitorLayout,
 	type WidgetDef
 } from './layoutTree';
+import { sameContent } from './monitors';
 
 /** The canvas is the active editing surface. Non-layout modes retain the desktop separately. */
 export type EditorMode =
@@ -82,8 +83,11 @@ export function monitorChanged(
 	{ mode, monitor }: { mode: EditorMode; monitor: MonitorLayout },
 	saved: MonitorLayout
 ): boolean {
-	if (mode.kind === 'layout') return monitor !== saved;
-	return (mode.kind !== 'preview' && monitor !== mode.baseline) || mode.desktop !== saved;
+	if (mode.kind === 'layout') return !sameContent(monitor, saved);
+	return (
+		(mode.kind !== 'preview' && !sameContent(monitor, mode.baseline)) ||
+		!sameContent(mode.desktop, saved)
+	);
 }
 
 export function editingDefinitionId(mode: EditorMode): string | null {

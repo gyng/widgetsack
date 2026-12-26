@@ -25,6 +25,10 @@ describe('applyDelta', () => {
 		expect(applyDelta(PANE_DEFAULTS, 'right', 264, 50).railR).toBe(280);
 	});
 
+	it('widens the details to the right when they are on the left', () => {
+		expect(applyDelta(PANE_DEFAULTS, 'right', 300, 50, true).railR).toBe(350);
+	});
+
 	it('only touches the dragged edge', () => {
 		const out = applyDelta(PANE_DEFAULTS, 'left', 250, 40);
 		expect(out.railR).toBe(PANE_DEFAULTS.railR);
