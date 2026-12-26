@@ -3,6 +3,33 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.85
+
+**AI widgets work with current Claude models again, and widgets that need setting up take you there.**
+
+### Added
+
+- A widget that isn't set up yet shows a link, such as **Choose apps** or **Set up an AI provider**. On the desktop it
+  opens Studio at the right settings.
+- Copy buttons on the messages of **AI Chat** and on what **Transcribe** wrote.
+- The language can be changed in Studio's title bar.
+
+### Changed
+
+- **AI Chat**, **AI Prompt** and **Transcribe** have a calmer, simpler look.
+- The default AI models are Claude Sonnet 5.6 and OpenAI's gpt-6-luna and gpt-transcribe, as OpenAI retires the ones
+  used before in early 2027. A model you picked yourself stays.
+- About 700 corrected translations, and common error messages are translated too.
+- Windows shows widgetsack as the publisher instead of "github", and widget windows are no longer called "Tauri App".
+  Studio's icon is sharp on scaled displays.
+
+### Fixed
+
+- AI Chat, AI Prompt and the Studio assistant failed with newer Claude models, from Claude Opus 4.7 on.
+- Transcribe keeps the last text when a new recording fails.
+- The names of the built-in widgets follow the language. So does the menu bar on a Mac.
+- "Widgets" no longer breaks in the middle of the word in a small Studio window.
+
 ## 0.0.84
 
 **Nine languages, a Stream Deck plugin, layouts that switch by themselves, and four new widgets.**
