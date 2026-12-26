@@ -9,6 +9,7 @@ import type { MonitorLayout } from '../core/layoutTree';
 import { sourceCatalogIds } from '../core/plugin';
 import { collectSensorRefs, sensorActivity } from '../core/sensorActivity';
 import { SYSTEM_GROUP } from '../core/sensorList';
+import type { Solved } from '../core/solve';
 import { sensorCatalog } from '../core/sensors';
 import type { TelemetryHub } from '../core/telemetry';
 import { themeOptionEdit, themeSettings } from '../core/themeOptions';
@@ -53,6 +54,7 @@ type Props = {
 	hub: TelemetryHub;
 	plugins: Plugin[];
 	state: EditorState;
+	solved: Solved;
 	editingDefId: string | null;
 	monitorRef: RefObject<MonitorLayout>;
 	monitor: { key: string; name: string; size: { w: number; h: number } };
@@ -126,8 +128,11 @@ export default function StudioPages(props: Props) {
 	const plugged = useMemo(() => (onSensors ? pluginSensorNames() : null), [onSensors]);
 	const sensorRefs = useMemo(
 		() =>
-			collectSensorRefs(onSensors ? [{ key: props.monitor.key, layout: monitor }] : [], library),
-		[onSensors, props.monitor.key, monitor, library]
+			collectSensorRefs(
+				onSensors ? [{ key: props.monitor.key, layout: monitor, solved: props.solved }] : [],
+				library
+			),
+		[onSensors, props.monitor.key, monitor, library, props.solved]
 	);
 	const activityFor = useCallback(
 		(id: string) => sensorActivity(id, sensorRefs.get(id)),

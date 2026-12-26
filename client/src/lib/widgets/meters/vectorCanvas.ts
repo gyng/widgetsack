@@ -1,4 +1,10 @@
-import { decay, settings, type Readings } from '../../core/vectorDisplay';
+import {
+	decay,
+	fittedWidth,
+	LONGEST_GAP_MS,
+	settings,
+	type Readings
+} from '../../core/vectorDisplay';
 import { PIXEL_FONT } from '../../core/bundledFonts';
 import { face } from '../../core/vectorFaces';
 import { radarRadius, smooth } from '../../core/vectorPlots';
@@ -153,7 +159,8 @@ type Echo = { at: number; layer: Layer };
 export function vectorCanvas(
 	canvas: HTMLCanvasElement,
 	ctx: CanvasRenderingContext2D,
-	options: Options
+	options: Options,
+	onSensorSize?: (size: { w: number; h: number }) => void
 ) {
 	const { display, seconds, ink, tail, fps } = options;
 	const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -164,6 +171,10 @@ export function vectorCanvas(
 	const background = options.glass ? glass(fixed, display === 'radar') : null;
 	const scan = display === 'radar' ? sweep(ctx, options) : null;
 	let data: Readings;
+	// Measure once at mount and on resize. Subscription and drawing use the same CSS pixels.
+	let cw = canvas.clientWidth,
+		ch = canvas.clientHeight;
+	onSensorSize?.({ w: cw, h: ch });
 	let timer: ReturnType<typeof setTimeout>;
 	let scene: Scene | undefined;
 	let pending = false;
@@ -201,12 +212,7 @@ export function vectorCanvas(
 	}
 	function draw() {
 		clearTimeout(timer);
-		if (
-			document.visibilityState !== 'visible' ||
-			!isShown(canvas) ||
-			!canvas.clientWidth ||
-			!canvas.clientHeight
-		) {
+		if (document.visibilityState !== 'visible' || !isShown(canvas) || !cw || !ch) {
 			reset();
 			return;
 		}
@@ -216,8 +222,8 @@ export function vectorCanvas(
 			timer = setTimeout(draw, Math.ceil(last + interval - now));
 			return;
 		}
-		const w = Math.round(canvas.clientWidth * window.devicePixelRatio),
-			h = Math.round(canvas.clientHeight * window.devicePixelRatio);
+		const w = Math.round(cw * window.devicePixelRatio),
+			h = Math.round(ch * window.devicePixelRatio);
 		if (canvas.width !== w || canvas.height !== h || !cache.width) {
 			reset();
 			canvas.width = w;
@@ -226,7 +232,7 @@ export function vectorCanvas(
 			cache.height = h;
 		}
 		const scale = Math.min(w / 1200, h / 800);
-		const width = (scale * 1200) / window.devicePixelRatio;
+		const width = fittedWidth(cw, ch);
 		const left = (w - 1200 * scale) / 2,
 			top = (h - 800 * scale) / 2;
 		const fading = animated && seconds > 0;
@@ -302,11 +308,12 @@ export function vectorCanvas(
 		draw();
 	}
 	const observer = new ResizeObserver(() => {
-		if (
-			canvas.width !== Math.round(canvas.clientWidth * window.devicePixelRatio) ||
-			canvas.height !== Math.round(canvas.clientHeight * window.devicePixelRatio)
-		)
-			draw();
+		const { clientWidth: w, clientHeight: h } = canvas;
+		if (w === cw && h === ch) return;
+		cw = w;
+		ch = h;
+		onSensorSize?.({ w, h });
+		restart();
 	});
 	observer.observe(canvas);
 	canvas.addEventListener('previewshown', draw);
@@ -315,6 +322,12 @@ export function vectorCanvas(
 	if (options.lettering === 'pixel') void loadLettering();
 	return {
 		update(next: Readings) {
+			if (
+				data?.timestamp != null &&
+				next.timestamp != null &&
+				next.timestamp - data.timestamp > LONGEST_GAP_MS
+			)
+				reset();
 			data = next;
 			pending = true;
 			draw();

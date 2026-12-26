@@ -248,13 +248,18 @@ fn process_share(
     cpu_ms: u64,
     processors: usize,
 ) -> Option<f64> {
-    let previous = previous?;
-    let elapsed = now.duration_since(previous.at);
-    // PID zero is System Idle Process. Don't average across a pause in sampling.
-    if id.0 == 0 || elapsed.is_zero() || elapsed > Duration::from_secs(5) {
+    // Only System Idle Process is excluded. Memory counts even without a usable CPU delta.
+    if id.0 == 0 {
         return None;
     }
-    let delta = cpu_ms.checked_sub(*previous.cpu_ms.get(&id)?)?;
+    let Some(previous) = previous else {
+        return Some(0.0);
+    };
+    let elapsed = now.duration_since(previous.at);
+    if elapsed.is_zero() || elapsed > Duration::from_secs(5) {
+        return Some(0.0);
+    }
+    let delta = cpu_ms.saturating_sub(*previous.cpu_ms.get(&id).unwrap_or(&cpu_ms));
     let capacity_ms = elapsed.as_secs_f64() * 1000.0 * processors as f64;
     Some(100.0 * delta as f64 / capacity_ms)
 }
@@ -2035,7 +2040,7 @@ mod tests {
     }
 
     #[test]
-    fn process_share_needs_two_recent_samples_of_the_same_process() {
+    fn process_share_keeps_new_instances_for_memory_but_excludes_pid_zero() {
         let at = std::time::Instant::now();
         let previous = ProcessTimes {
             at,
@@ -2050,14 +2055,23 @@ mod tests {
                 128,
             )
         };
-        assert_eq!(process_share(None, at, (42, 1), 200, 128), None);
+        // The second renderer has no previous sample, but its memory already counts.
+        let rows = [(42, 3200, 10), (43, 300, 20)]
+            .into_iter()
+            .filter_map(|(pid, ms, bytes)| {
+                share((pid, 1), ms, 1500).map(|pct| ("web".to_owned(), pct, bytes))
+            });
+        assert_eq!(
+            process_list(rows),
+            serde_json::json!([{"name":"web", "pct":1.5625, "bytes":30}])
+        );
+        assert_eq!(process_share(None, at, (42, 1), 200, 128), Some(0.0));
         assert_eq!(share((42, 1), 3200, 1500), Some(1.5625));
         assert_eq!(share((42, 1), 200, 5000), Some(0.0));
-        assert_eq!(share((42, 1), 199, 1000), None);
-        assert_eq!(share((42, 1), 300, 0), None);
-        assert_eq!(share((42, 1), 300, 5001), None);
-        assert_eq!(share((42, 2), 300, 1000), None);
-        assert_eq!(share((43, 1), 300, 1000), None);
+        assert_eq!(share((42, 1), 199, 1000), Some(0.0));
+        assert_eq!(share((42, 1), 300, 0), Some(0.0));
+        assert_eq!(share((42, 1), 300, 5001), Some(0.0));
+        assert_eq!(share((42, 2), 300, 1000), Some(0.0));
         assert_eq!(share((0, 1), 80000, 1000), None);
     }
 

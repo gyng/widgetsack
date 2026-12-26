@@ -9,6 +9,7 @@ import {
 	type WidgetInstance
 } from './layoutTree';
 import { conditionRefs } from './condition';
+import { insetPad, resolveGroup, type Solved } from './solve';
 import { exprFieldsOf, getMeta } from './widget';
 import { exprRefs, templateRefs } from './textTemplate';
 
@@ -73,7 +74,7 @@ export type SensorRef = {
  * `sensor` field plus all `{expr}` references in its formula/template config fields — paired with the
  * referencing widget. Group leaves are resolved through the library (or their inline child). Pure. */
 export function collectSensorRefs(
-	monitors: { key: string; layout: MonitorLayout }[],
+	monitors: { key: string; layout: MonitorLayout; solved?: Solved }[],
 	library?: Library
 ): Map<string, SensorRef[]> {
 	const out = new Map<string, SensorRef[]>();
@@ -85,11 +86,11 @@ export function collectSensorRefs(
 		else out.set(sensor, [ref]);
 	};
 
-	const visit = (inst: WidgetInstance, monitorKey: string): void => {
+	const visit = (inst: WidgetInstance, monitorKey: string, size: WidgetInstance['rect']): void => {
 		const meta = getMeta(inst.type);
 		const bound = new Set([
 			inst.sensor,
-			...Object.values(meta?.sensors?.(inst.config, inst.rect) ?? {})
+			...Object.values(meta?.sensors?.(inst.config, size) ?? {})
 		]);
 		for (const sensor of bound) {
 			if (sensor)
@@ -108,7 +109,7 @@ export function collectSensorRefs(
 		}
 	};
 
-	const walk = (node: LayoutNode, monitorKey: string): void => {
+	const walk = (node: LayoutNode, monitorKey: string, solved?: Solved, prefix = ''): void => {
 		if (isContainer(node)) {
 			for (const sensor of node.condition ? conditionRefs(node.condition) : [])
 				add(sensor, {
@@ -117,21 +118,22 @@ export function collectSensorRefs(
 					monitorKey,
 					via: 'visibility'
 				});
-			for (const c of node.children) walk(c, monitorKey);
+			for (const c of node.children) walk(c, monitorKey, solved, prefix);
 			return;
 		}
 		const unit = node.unit;
+		const id = prefix + node.id;
 		if (isGroup(unit)) {
-			const child = unit.def ? library?.defs.find((d) => d.id === unit.def)?.child : unit.child;
-			if (child) walk(child, monitorKey);
+			walk(resolveGroup(unit, library).child, monitorKey, solved, id + '/');
 			return;
 		}
-		visit(unit, monitorKey);
+		const slot = solved?.get(id);
+		visit(unit, monitorKey, slot ? insetPad(slot, node.pad) : unit.rect);
 	};
 
-	for (const { key, layout } of monitors) {
-		walk(layout.root, key);
-		for (const lf of layout.floating) walk(lf, key);
+	for (const { key, layout, solved } of monitors) {
+		walk(layout.root, key, solved);
+		for (const lf of layout.floating) walk(lf, key, solved);
 	}
 	return out;
 }

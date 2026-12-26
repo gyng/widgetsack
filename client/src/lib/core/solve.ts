@@ -523,7 +523,7 @@ function intrinsicContainer(
 
 // ---- pad ------------------------------------------------------------------
 
-function insetPad(box: Rect, pad: Container['pad']): Rect {
+export function insetPad(box: Rect, pad: Container['pad']): Rect {
 	const p = resolvePad(pad);
 	// Clamp the LEADING inset to the box so an oversized pad (e.g. a pad larger than the widget's own
 	// size in the designer) collapses the content to zero AT the far edge instead of pushing its

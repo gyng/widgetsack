@@ -798,6 +798,7 @@ export default function Studio() {
 							/>
 							<StudioPages
 								open={!onStage}
+								solved={solved}
 								nav={nav}
 								inbox={inbox}
 								openSettings={openSettings}

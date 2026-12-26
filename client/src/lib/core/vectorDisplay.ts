@@ -40,6 +40,8 @@ export const displays = [
 ] as const;
 export type Display = (typeof displays)[number]['display'];
 export const LARGE_WIDTH = 750;
+// Match the canvas's integer CSS dimensions before scaling to the backing store.
+export const fittedWidth = (w: number, h: number) => Math.min(Math.round(w), Math.round(h) * 1.5);
 const defaultSize = { w: 600, h: 400 };
 const displayFor = (name: unknown) => displays.find((d) => d.display === name) ?? displays[0];
 const auto = t('Suits the display');
@@ -58,7 +60,7 @@ export const VECTOR_META = {
 		glass: true
 	},
 	sensors: (config, { w, h } = defaultSize) => {
-		const large = Math.min(w, h * 1.5) >= LARGE_WIDTH;
+		const large = fittedWidth(w, h) >= LARGE_WIDTH;
 		const ids: Record<string, string> = {
 			cpu: 'cpu.total',
 			gpu: 'gpu.util',
@@ -172,7 +174,7 @@ export type Job = { name: string; pct: number; bytes: number };
 export type Readings = ReturnType<typeof readings>;
 
 // Nine one-second samples span eight seconds. A busy computer misses a few, but not more than this.
-const LONGEST_GAP_MS = 3.5 * BASE_INTERVAL_MS;
+export const LONGEST_GAP_MS = 3.5 * BASE_INTERVAL_MS;
 export function vectorHistory({ history, historyTs: ts }: SensorState) {
 	const end = history.length - 1;
 	let start = Math.max(0, end - 8);
@@ -218,6 +220,7 @@ export function readings(
 	const ram = get('ram'),
 		total = get('total');
 	return {
+		timestamp,
 		jobs,
 		threads: threads.filter((row) => Number.isFinite(row.at(-1))),
 		cpu: get('cpu'),

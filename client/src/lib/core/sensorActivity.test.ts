@@ -133,6 +133,39 @@ describe('collectSensorRefs', () => {
 		expect(r.get('disk.c.read')?.[0].widgetId).toBe('w');
 	});
 
+	it('uses the measured content of stretched slots and each copy of a group', () => {
+		const terrain = (id: string) =>
+			leaf(
+				inst(id, 'vectordisplay', {
+					config: { display: 'terrain' },
+					rect: { x: 0, y: 0, w: 600, h: 400 }
+				})
+			);
+		const size = { w: 600, h: 400 };
+		const inner = terrain('inner');
+		const copy = (id: string) => leaf(group(id, size, inner, { def: 'def' }));
+		const library: Library = {
+			version: 1,
+			defs: [{ id: 'def', name: 'Monitor', size, child: inner }]
+		};
+		const root = container('r', 'col', [
+			terrain('flow'),
+			copy('small'),
+			{ ...terrain('padded'), pad: 10 }
+		]);
+		const layout = { root, floating: [copy('large')] };
+		const big = { x: 0, y: 0, w: 900, h: 600 };
+		const solved = new Map([
+			['flow', big],
+			['small/inner', { ...big, ...size }],
+			['large/inner', big],
+			['padded', { ...big, w: 760, h: 510 }]
+		]);
+		const refs = collectSensorRefs([{ key: 'default', layout, solved }], library);
+		for (const sensor of ['proc.list', 'disk.c.read', 'disk.c.write'])
+			expect(refs.get(sensor)?.map((r) => r.widgetId)).toEqual(['flow', 'inner']);
+	});
+
 	it('resolves a def-backed group through the library', () => {
 		const def = {
 			id: 'def1',

@@ -4,6 +4,7 @@ import { createTelemetryHub } from '../../core/telemetry';
 import { readings } from '../../core/vectorDisplay';
 import { TelemetryHubContext } from '../telemetryContext';
 import VectorDisplayHost from '../VectorDisplayHost';
+import WidgetHost from '../WidgetHost';
 import PaletteThumb from '../PaletteThumb';
 import VectorDisplay from './VectorDisplay';
 
@@ -125,6 +126,49 @@ it('paints a seeded catalog thumbnail when measurement ends without a resize or 
 	view.unmount();
 });
 
+it('sizes terrain subscriptions and the process footer from the same canvas inside the slot', () => {
+	const hub = createTelemetryHub();
+	hub.ingest({
+		sensor: 'proc.list',
+		ts_ms: 1000,
+		value: { kind: 'json', value: [{ name: '作業', pct: 4, bytes: 1024 }] }
+	});
+	const instance = {
+		id: 'v',
+		type: 'vectordisplay',
+		config: { display: 'terrain' },
+		rect: { x: 0, y: 0, w: 600, h: 400 }
+	};
+	const slot = (w: number, h: number) => (
+		<WidgetHost flow hub={hub} instance={instance} rect={{ x: 0, y: 0, w, h }} />
+	);
+	const gated = () =>
+		hub
+			.activeSensorIds()
+			.filter((id) => /^(proc|disk)\./.test(id))
+			.sort();
+	width = 740;
+	const height = vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(490);
+	const view = render(slot(760, 510));
+	expect(gated()).toEqual([]);
+	expect(view.getByRole('img')).not.toHaveAccessibleName(/作業/);
+	// The browser rounds the fractional slot to 750 CSS pixels before backing-store scaling.
+	vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1.25);
+	width = 750;
+	height.mockReturnValue(500);
+	view.rerender(slot(749.75, 500));
+	act(() => resize([], {} as ResizeObserver));
+	tick(150);
+	expect(gated()).toEqual(['disk.c.read', 'disk.c.write', 'proc.list']);
+	expect(fixed.fillText.mock.calls.some(([word]) => word === '作業')).toBe(true);
+	width = 749;
+	act(() => resize([], {} as ResizeObserver));
+	tick(150);
+	expect(gated()).toEqual([]);
+	expect(view.getByRole('img')).not.toHaveAccessibleName(/作業/);
+	view.unmount();
+});
+
 it('removes a silent process list from the radar and its accessible name as CPU samples advance', () => {
 	const hub = createTelemetryHub();
 	hub.ingest({
@@ -196,6 +240,30 @@ it('continues with strokes after a load failure and ignores a late success on di
 	expect(fixed.fillText).not.toHaveBeenCalled();
 	expect(ctx.drawImage).toHaveBeenCalledTimes(2);
 });
+it('drops echoes and interpolation across a sample gap even when the scope stays visible', () => {
+	const scope = (value: number, ts: number) => (
+		<VectorDisplay
+			display="scope"
+			persistence={6}
+			data={readings(
+				{
+					cpu: { value: { kind: 'scalar', value }, history: [value], historyTs: [ts] }
+				},
+				[]
+			)}
+		/>
+	);
+	const view = render(scope(10, 0));
+	view.rerender(scope(40, 3500));
+	tick(200);
+	expect(ctx.drawImage.mock.calls.length).toBeGreaterThan(2);
+	ctx.drawImage.mockClear();
+	view.rerender(scope(70, 7001));
+	tick(1000);
+	expect(ctx.drawImage).toHaveBeenCalledOnce();
+	view.unmount();
+});
+
 it('coalesces burst readings without replaying an unchanged trace', () => {
 	const view = render(<VectorDisplay display="scope" data={sample(30)} />);
 	view.rerender(<VectorDisplay display="scope" data={sample(70)} />);

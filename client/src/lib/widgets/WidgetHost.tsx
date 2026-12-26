@@ -4,6 +4,7 @@
 import {
 	memo,
 	useMemo,
+	useState,
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,
 	type MouseEvent as ReactMouseEvent
@@ -120,14 +121,17 @@ function WidgetHost({
 	// Config-driven multi-sensor binding (WidgetMeta.sensors): resolve the named id map from the
 	// instance config and subscribe to each — the meter receives a `sensors` prop (name →
 	// SensorState) and stays props-only (AGENTS.md §6). Undefined for single/no-sensor types.
+	// A meter with size-dependent bindings reports its content box from its own resize observer.
+	const [sensorSize, onSensorSize] = useState<{ w: number; h: number }>();
+	const { w, h } = sensorSize ?? rect;
 	const sensorIds = useMemo(
-		() => getMeta(instance.type)?.sensors?.(instance.config, { w: rect.w, h: rect.h }),
-		[instance.type, instance.config, rect.w, rect.h]
+		() => getMeta(instance.type)?.sensors?.(instance.config, { w, h }),
+		[instance.type, instance.config, w, h]
 	);
 	const sensorMap = useSensorMap(hub, sensorIds);
 	// Only passed when the meta declares the binding — never collide with a config key `sensors`
 	// (e.g. the AI Briefing's sensor-id CSV) on types that don't.
-	const multiSensorProps = sensorIds ? { sensors: sensorMap } : undefined;
+	const multiSensorProps = sensorIds ? { sensors: sensorMap, onSensorSize } : undefined;
 	const Comp = registry[instance.type];
 	// How this widget binds to its sensor drives the meter's value-shape (Phase 8).
 	const binds = getMeta(instance.type)?.binds ?? 'scalar';
