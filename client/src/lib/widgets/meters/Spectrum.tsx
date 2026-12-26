@@ -12,7 +12,10 @@ import { SpectrumContext } from '../spectrumContext';
 import type { SpectrumFrame } from '../../audio/source';
 import {
 	groupBands,
+	levelled,
 	linePoints,
+	loudestOf,
+	loudestWave,
 	magnitudeColor,
 	mirrored,
 	pipPositions,
@@ -28,6 +31,8 @@ type Props = {
 	mode?: 'bars' | 'mirror' | 'line' | 'ring' | 'wave' | 'spectrogram';
 	/** Caps that stay for a moment where a bar was. */
 	peaks?: boolean;
+	/** Fill the height whatever the volume. */
+	autoLevel?: boolean;
 	bars?: number;
 	gap?: number;
 	color?: string;
@@ -50,16 +55,17 @@ export default function Spectrum({
 	device = '',
 	scale = 'log',
 	pips = false,
-	peaks = false
+	peaks = false,
+	autoLevel = false
 }: Props) {
 	const source = useContext(SpectrumContext);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	// Live config read by the draw without re-subscribing the stream. `device`/`scale` are NOT here —
 	// they're effect deps, so changing them re-acquires the stream for the new config.
 	// Written in a commit effect (not during render) so the draw callbacks read the latest values.
-	const cfg = useRef({ mode, bars, gap, color, pips, peaks });
+	const cfg = useRef({ mode, bars, gap, color, pips, peaks, autoLevel });
 	useEffect(() => {
-		cfg.current = { mode, bars, gap, color, pips, peaks };
+		cfg.current = { mode, bars, gap, color, pips, peaks, autoLevel };
 	});
 
 	const view = mode === 'wave' ? 'wave' : '';
@@ -79,6 +85,8 @@ export default function Spectrum({
 		let freshCanvas = true;
 		let caps: number[] = [];
 		let cappedAt = 0;
+		let loudest = 0;
+		let levelledAt = 0;
 
 		const resolveColor = (): string => {
 			if (cfg.current.color) return cfg.current.color;
@@ -140,6 +148,7 @@ export default function Spectrum({
 				cappedAt = frame.ts_ms;
 				const thick = baseline * 2;
 				for (const r of shape(caps)) {
+					if (r.h < 1) continue;
 					ctx.fillRect(r.x, r.y - thick, r.w, thick);
 					if (cfg.current.mode === 'mirror') ctx.fillRect(r.x, r.y + r.h, r.w, thick);
 				}
@@ -223,8 +232,22 @@ export default function Spectrum({
 			}
 		};
 
-		const render = (frame: SpectrumFrame): void => {
+		const atLevel = (frame: SpectrumFrame): SpectrumFrame => {
+			if (!cfg.current.autoLevel) return frame;
+			const wave = frame.wave;
+			const seconds = (frame.ts_ms - levelledAt) / 1000;
+			loudest = wave
+				? loudestWave(loudest, wave, seconds)
+				: loudestOf(loudest, frame.bands, seconds);
+			levelledAt = frame.ts_ms;
+			return wave
+				? { ...frame, wave: wave.map((v) => (v / loudest) * 0.9) }
+				: { ...frame, bands: levelled(frame.bands, loudest) };
+		};
+
+		const render = (heard: SpectrumFrame): void => {
 			if (!ctx) return;
+			const frame = atLevel(heard);
 			const { w, h } = fit();
 			if (cfg.current.mode === 'spectrogram') drawSpectrogramColumn(frame, w, h);
 			else if (cfg.current.mode === 'ring') drawRing(frame, w, h);

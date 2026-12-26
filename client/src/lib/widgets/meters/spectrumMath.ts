@@ -136,3 +136,20 @@ export function linePoints(
 /** The caps above the bars: each stays where its bar reached, and sinks by `fall`. */
 export const sinkCaps = (caps: number[], bands: number[], fall: number): number[] =>
 	bands.map((v, i) => Math.max(v, (caps[i] ?? 0) - fall));
+
+/** How much of the height the loudest band of the last seconds takes with auto level on. */
+const AUTO_TOP = 0.92;
+/** Below this it is noise, which auto level must not blow up to a full picture. */
+const AUTO_QUIET = 0.15;
+
+/** The loudest of late: up at once, and down by a tenth of the height a second. */
+export const loudestOf = (before: number, values: number[], seconds: number): number =>
+	Math.max(before - 0.1 * Math.max(0, seconds), ...values.map(Math.abs), AUTO_QUIET);
+
+/** The same for a waveform, whose height is not on a dB scale: it halves in two seconds. */
+export const loudestWave = (before: number, wave: number[], seconds: number): number =>
+	Math.max(before * 0.5 ** (Math.max(0, seconds) / 2), ...wave.map(Math.abs), 0.001);
+
+/** Bands brought to a level that fills the picture. */
+export const levelled = (bands: number[], loudest: number): number[] =>
+	bands.map((v) => (v * AUTO_TOP) / loudest);

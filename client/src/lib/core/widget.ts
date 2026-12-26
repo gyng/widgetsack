@@ -1118,7 +1118,15 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		label: 'Spectrum',
 		category: 'Sound and media',
 		defaultSize: { w: 220, h: 90 },
-		defaultConfig: { mode: 'bars', bars: 48, gap: 0.15, device: '', scale: 'log', pips: false },
+		defaultConfig: {
+			mode: 'bars',
+			bars: 48,
+			gap: 0.15,
+			device: '',
+			scale: 'log',
+			pips: false,
+			autoLevel: true
+		},
 		configFields: [
 			{
 				key: 'device',
@@ -1144,6 +1152,13 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				options: ['bars', 'mirror', 'line', 'ring', 'wave', 'spectrogram'],
 				group: LOOK,
 				help: 'mirror grows from the middle; wave is the sound itself; spectrogram scrolls'
+			},
+			{
+				key: 'autoLevel',
+				label: 'auto level',
+				kind: 'toggle',
+				group: LOOK,
+				help: 'fill the height however quietly the music plays'
 			},
 			{
 				key: 'peaks',

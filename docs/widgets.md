@@ -344,6 +344,7 @@ Draw what the computer plays as bars, a line, a ring, a waveform or a scrolling 
 | `device` | select | "" | (runtime list) — from `audioOutputs` | which audio output to visualise (blank = system default) |
 | `scale` | select | "log" | `log`, `linear` | log spreads the low frequencies (musical, default); linear is even Hz/bar |
 | `mode` | select | "bars" | `bars`, `mirror`, `line`, `ring`, `wave`, `spectrogram` | mirror grows from the middle; wave is the sound itself; spectrogram scrolls |
+| `autoLevel` | toggle | true |  | fill the height however quietly the music plays |
 | `peaks` | toggle |  |  | a cap stays for a moment where each bar was |
 | `pips` | toggle | false |  | gridline markers at 100 Hz / 1 kHz / 10 kHz |
 | `bars` | number | 48 | min 8, max 128, step 1 | number of frequency bars |
@@ -351,6 +352,8 @@ Draw what the computer plays as bars, a line, a ring, a waveform or a scrolling 
 | `color` | color |  |  | blank = theme accent; the spectrogram has its own colors |
 
 ### BPM and Key — `tempo`
+
+<img src="img/widgets/tempo.png" width="260" alt="BPM and Key widget">
 
 Show the tempo and key of the music that is playing, with a dot that beats along.
 
@@ -364,6 +367,8 @@ Show the tempo and key of the music that is playing, with a dot that beats along
 
 ### Note and Pitch — `pitch`
 
+<img src="img/widgets/pitch.png" width="260" alt="Note and Pitch widget">
+
 Show the note that is playing and how far off it is, like a tuner. Works for one voice or instrument at a time.
 
 - **Default size:** 180×80
@@ -375,6 +380,8 @@ Show the note that is playing and how far off it is, like a tuner. Works for one
 | `showHz` | toggle | true |  | 100 cents are a semitone |
 
 ### Level Meter — `levels`
+
+<img src="img/widgets/levels.png" width="260" alt="Level Meter widget">
 
 Show how loud the left and right channel are, with the recent peak.
 

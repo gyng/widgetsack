@@ -8,7 +8,10 @@ import {
 	linePoints,
 	mirrored,
 	ringSpokes,
-	sinkCaps
+	sinkCaps,
+	levelled,
+	loudestOf,
+	loudestWave
 } from './spectrumMath';
 
 describe('groupBands', () => {
@@ -136,5 +139,29 @@ describe('other shapes of the spectrum', () => {
 
 	it('lets caps sink to their bar', () => {
 		expect(sinkCaps([0.9, 0.2], [0.5, 0.4, 0.1], 0.1)).toEqual([0.8, 0.4, 0.1]);
+	});
+});
+
+describe('auto level', () => {
+	it('fills the picture at any volume, and comes down slowly', () => {
+		const loudest = loudestOf(0, [0.2, 0.5], 0);
+		expect(loudest).toBe(0.5);
+		expect(levelled([0.5, 0.1, 0], loudest)).toEqual([
+			expect.closeTo(0.92),
+			expect.closeTo(0.184),
+			0
+		]);
+		expect(loudestOf(loudest, [0.1], 1)).toBeCloseTo(0.4);
+	});
+
+	it('follows a waveform down to a whisper', () => {
+		expect(loudestWave(0, [-0.02, 0.01], 0)).toBe(0.02);
+		expect(loudestWave(0.02, [0], 2)).toBe(0.01);
+		expect(loudestWave(0.02, [0], 60)).toBe(0.001);
+	});
+
+	it('leaves silence flat', () => {
+		expect(loudestOf(0, [], 0)).toBe(0.15);
+		expect(levelled([0], 0.15)).toEqual([0]);
 	});
 });

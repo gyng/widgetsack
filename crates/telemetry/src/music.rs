@@ -58,8 +58,11 @@ const PITCH_MAX: f32 = 1200.0;
 const PITCH_CLEAR: f32 = 0.9;
 
 /// Quieter than this is silence, and after this many seconds of it everything starts over.
-const SILENCE: f32 = 1.0e-4;
+const SILENCE: f32 = 1.0e-5;
 const FORGET_AFTER: f32 = 2.0;
+/// The loudest of the last seconds is brought to this, so that the volume makes no difference.
+const LOUD: f32 = 0.5;
+const LOUD_FADES: f32 = 5.0;
 
 struct Spectrum {
     fft: Arc<dyn RealToComplex<f32>>,
@@ -99,6 +102,7 @@ pub struct Listener {
     /// Samples heard since the start, to know when each part is due.
     heard: usize,
     quiet: usize,
+    loudest: f32,
     onset: Spectrum,
     before: Vec<f32>,
     onsets: VecDeque<f32>,
@@ -121,6 +125,7 @@ impl Listener {
             samples: std::iter::repeat_n(0.0, KEY_FFT).collect(),
             heard: 0,
             quiet: 0,
+            loudest: 0.0,
             onset: Spectrum::new(ONSET_FFT),
             before: vec![0.0; ONSET_FFT / 2 + 1],
             onsets: VecDeque::new(),
@@ -140,9 +145,11 @@ impl Listener {
 
     /// Hear the next samples (one channel).
     pub fn hear(&mut self, samples: &[f32]) {
+        let fade = 1.0 - 1.0 / (self.rate * LOUD_FADES);
         for sample in samples {
+            self.loudest = (self.loudest * fade).max(sample.abs()).max(SILENCE);
             self.samples.pop_front();
-            self.samples.push_back(*sample);
+            self.samples.push_back(sample / self.loudest * LOUD);
             self.quiet = if sample.abs() < SILENCE {
                 self.quiet + 1
             } else {
@@ -489,9 +496,9 @@ mod tests {
 
     #[test]
     fn it_finds_the_tempo_and_the_beat() {
-        for bpm in [72.0, 100.0, 128.0, 150.0] {
+        for (bpm, volume) in [(72.0, 1.0), (100.0, 0.1), (128.0, 0.001), (150.0, 1.0)] {
             let mut listener = Listener::new(RATE);
-            let sound = drums(bpm, 12.0);
+            let sound: Vec<f32> = drums(bpm, 12.0).iter().map(|s| s * volume).collect();
             // The app hands over uneven pieces.
             sound.chunks(777).for_each(|piece| listener.hear(piece));
             let found = listener.now();
@@ -523,7 +530,10 @@ mod tests {
     fn it_finds_the_note_to_within_a_few_cents() {
         for hz in [82.41, 220.0, 440.0, 452.0, 987.77] {
             let mut listener = Listener::new(RATE);
-            listener.hear(&tones(&[hz], 0.5));
+            // After something louder, and quietly itself.
+            listener.hear(&drums(120.0, 1.0));
+            let quiet: Vec<f32> = tones(&[hz], 0.5).iter().map(|s| s * 0.01).collect();
+            listener.hear(&quiet);
             let found = listener.now().pitch.unwrap_or(1.0);
             let cents = 1200.0 * (found / hz).log2();
             assert!(cents.abs() < 5.0, "{hz}: {found} ({cents} cents)");
@@ -575,5 +585,30 @@ mod tests {
         let start = std::time::Instant::now();
         listener.hear(&sound);
         println!("10 s of sound: {:?}", start.elapsed());
+    }
+
+    /// What it hears in a 48 kHz, 16-bit stereo recording, each second.
+    #[test]
+    #[ignore = "needs a recording: WIDGETSACK_WAV=file.wav"]
+    fn hears_a_recording() {
+        let bytes = std::fs::read(std::env::var("WIDGETSACK_WAV").unwrap()).unwrap();
+        let samples = bytes[44..].as_chunks::<2>().0.iter();
+        let samples: Vec<f32> = samples
+            .map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0)
+            .collect();
+        let mono = samples
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|s| (s[0] + s[1]) / 2.0);
+        let mut listener = Listener::new(RATE);
+        for (second, sound) in mono.collect::<Vec<f32>>().chunks(RATE as usize).enumerate() {
+            listener.hear(sound);
+            let Music {
+                bpm, pitch, key, ..
+            } = listener.now();
+            let (note, key) = (pitch.map(note_name), key.map(key_name));
+            println!("{second:3} s: {bpm:?} BPM, {note:?}, {key:?}");
+        }
     }
 }
