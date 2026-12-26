@@ -138,7 +138,7 @@ describe('testing', () => {
 		render(<Editor />);
 		vi.mocked(readAiUsage).mockRejectedValueOnce(new Error('Offline'));
 		await test(open('Codex'));
-		expect(screen.getByText('Error: Offline')).toBeVisible();
+		expect(screen.getByText('Offline')).toBeVisible();
 		expect(wake).not.toHaveBeenCalled();
 		await test(open('Codex'));
 		expect(wake).toHaveBeenCalledTimes(1);

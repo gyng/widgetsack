@@ -4,6 +4,7 @@
 // the text; the pure meters/Assistant meter just renders what it's given. Pure logic lives
 // elsewhere — the schedule math in core/schedule.ts, the prompt in core/llm.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { errorText } from '../core/errorText';
 import { useTelemetryHub } from './telemetryContext';
 import { useSensors } from './useSensors';
 import type { SensorValue, TelemetryHub } from '../core/telemetry';
@@ -117,7 +118,7 @@ export function useAssistant(cfg: AssistantConfig): AssistantState {
 			setText(trimmed);
 			if (cfgRef.current.speak) stopSpeech.current = speakOwned(trimmed);
 		} catch (e) {
-			if (mounted.current) setError(String(e));
+			if (mounted.current) setError(errorText(e));
 		} finally {
 			if (mounted.current) setBusy(false);
 		}

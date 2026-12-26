@@ -3,6 +3,7 @@
 // SELECTED theme name itself stays in the editor model (it persists with the layout); this hook
 // owns the side-effects around it — resolving CSS, the themes/ file I/O, and the editor draft.
 import { t } from '../../core/i18n';
+import { errorText } from '../../core/errorText';
 import { alwaysMoves } from '../../core/effect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -143,7 +144,7 @@ export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 				}
 			} catch (error) {
 				if (request === editorRequestRef.current)
-					window.alert(`Could not open theme "${target}": ${String(error)}`);
+					window.alert(`Could not open theme "${target}": ${errorText(error)}`);
 				return;
 			}
 			if (request !== editorRequestRef.current) return;
@@ -171,7 +172,7 @@ export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 		try {
 			existing = await listThemes(true);
 		} catch (error) {
-			window.alert(`Could not check existing themes: ${String(error)}`);
+			window.alert(`Could not check existing themes: ${errorText(error)}`);
 			return;
 		}
 		if (request !== editorRequestRef.current) return;
@@ -187,7 +188,7 @@ export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 		try {
 			await saveThemeCss(name, themeDraft, inPlace || exists);
 		} catch (err) {
-			window.alert(`Could not save theme "${name}": ${String(err)}`);
+			window.alert(`Could not save theme "${name}": ${errorText(err)}`);
 			return;
 		}
 		if (request !== editorRequestRef.current) return;
@@ -222,7 +223,7 @@ export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 				await saveThemeCss(candidate, css, false);
 			} catch (err) {
 				if (request === editorRequestRef.current)
-					window.alert(`Could not duplicate theme "${name}": ${String(err)}`);
+					window.alert(`Could not duplicate theme "${name}": ${errorText(err)}`);
 				return;
 			}
 			if (request !== editorRequestRef.current) return;
@@ -241,7 +242,7 @@ export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 			try {
 				await deleteThemeCss(name);
 			} catch (err) {
-				window.alert(`Could not delete theme "${name}": ${String(err)}`);
+				window.alert(`Could not delete theme "${name}": ${errorText(err)}`);
 				return;
 			}
 			setThemeList(await listThemes());

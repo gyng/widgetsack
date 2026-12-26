@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { errorText } from '../core/errorText';
 import { COMMANDS } from './contract';
 
 // --- WebView2 browser args ---
@@ -58,8 +59,6 @@ export async function checkAppUpdate(): Promise<AppUpdate> {
 /** The outcome of an autostart read/write: the state as re-read from the OS, and the reason if the
  * requested change (or the read) failed. */
 export type AutostartResult = { enabled: boolean; error: string | null };
-
-const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** Whether the app is registered to launch at login (false + the reason when unreadable). */
 export async function isAutostartEnabled(): Promise<AutostartResult> {

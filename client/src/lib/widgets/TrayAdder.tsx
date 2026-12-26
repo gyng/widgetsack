@@ -1,6 +1,7 @@
 // Puts a widget in the tray (on a Mac, the menu bar) without one on the desktop. Every change is saved and
 // shown at once; the main overlay runs them (overlay/TrayWidgets.tsx).
 import { useEffect, useRef, useState } from 'react';
+import { errorText } from '../core/errorText';
 import { getAppPrefs } from '../appUpdate';
 import { setTrayWidgets } from '../bridge/trayItems';
 import { moveItem } from '../core/reorder';
@@ -40,7 +41,7 @@ export default function TrayAdder() {
 			.then(() => setTrayWidgets(next))
 			.then(
 				() => setError(''),
-				(err) => setError(String(err))
+				(err) => setError(errorText(err))
 			);
 	};
 	if (!widgets) return null;

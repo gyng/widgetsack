@@ -10,6 +10,7 @@
 // folder registers nothing until the user flips its toggle.
 
 import { createStore } from '../../../stores/createStore';
+import { errorText } from '../../core/errorText';
 import { createPersistedStore } from '../../../stores/persist';
 import { scanCssThreats, threatSummary } from '../../core/cssThreats';
 import { registerSource, unregisterSource, type SensorCatalogEntry } from '../../core/plugin';
@@ -498,7 +499,7 @@ async function installPackageNow(source: string): Promise<PackageOpResult> {
 	try {
 		installed = await installPluginPackage(source);
 	} catch (err) {
-		return { ok: false, error: String(err) };
+		return { ok: false, error: errorText(err) };
 	}
 	await refreshPackagesNow();
 	bumpRevision(installed.id); // a reinstall over an enabled package must reach the overlays
@@ -522,7 +523,7 @@ export async function checkPackageUpdate(id: string): Promise<PackageUpdateStatu
 			updateAvailable: versionsDiffer(r.current, r.latest)
 		};
 	} catch (err) {
-		return { ok: false, error: String(err) };
+		return { ok: false, error: errorText(err) };
 	}
 }
 
@@ -540,7 +541,7 @@ async function updatePackageNow(id: string): Promise<PackageOpResult> {
 		await installPluginPackage(reinstallSource(d.install), id);
 	} catch (err) {
 		await refreshPackagesNow(); // restore the (still enabled) old version's registration
-		return { ok: false, error: String(err) };
+		return { ok: false, error: errorText(err) };
 	}
 	await refreshPackagesNow();
 	// If the update CHANGED the hosts list (or dropped the source), the stored network consent is
@@ -586,7 +587,7 @@ async function removePackageNow(id: string): Promise<PackageOpResult> {
 	} catch (err) {
 		// The directory still exists: preserve enabled state and both approvals byte-for-byte.
 		await refreshPackagesNow();
-		return { ok: false, error: String(err) };
+		return { ok: false, error: errorText(err) };
 	}
 	if (d) await applyPackage(d, false);
 	enabledPackages.update((ids) => ids.filter((x) => x !== id));

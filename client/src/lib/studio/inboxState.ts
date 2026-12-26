@@ -1,5 +1,6 @@
 // What Studio remembers about the Inbox until it is closed.
 import { createStore } from '../../stores/createStore';
+import { errorText } from '../core/errorText';
 
 /** Put away until Studio is next opened. */
 export const dismissedStore = createStore<readonly string[]>([]);
@@ -33,7 +34,7 @@ export async function runItem(id: string, run: () => unknown): Promise<string> {
 		set(false);
 		return '';
 	} catch (err) {
-		const why = err instanceof Error ? err.message : String(err);
+		const why = errorText(err);
 		set(false, why);
 		return why;
 	}

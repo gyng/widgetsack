@@ -2,6 +2,7 @@
 // saved at once; the backend follows the rules (layout_switch.rs), and the user's own layouts stay as
 // they are.
 import { dateTag, t } from '../core/i18n';
+import { errorText } from '../core/errorText';
 import { useEffect, useRef, useState } from 'react';
 import {
 	layoutRules,
@@ -78,7 +79,7 @@ export default function LayoutSwitcher({ layoutNames, monitors }: LayoutSwitcher
 					setTaken(busy);
 					setError('');
 				},
-				(err) => setError(String(err))
+				(err) => setError(errorText(err))
 			);
 	};
 	if (!rules) return null;

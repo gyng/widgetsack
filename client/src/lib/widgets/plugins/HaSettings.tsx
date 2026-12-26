@@ -5,6 +5,7 @@
 // through the hub, the same path meters use. Phase 1: connection config + Test + status; the entity
 // browser (Phase 2) mounts below this.
 import { useEffect, useMemo, useState } from 'react';
+import { errorText } from '../../core/errorText';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
 import { useStore } from '../../../stores/createStore';
@@ -252,7 +253,7 @@ export default function HaSettings() {
 			},
 			(err) => {
 				setTesting(false);
-				setTest({ kind: 'err', msg: String(err) });
+				setTest({ kind: 'err', msg: errorText(err) });
 			}
 		);
 	};

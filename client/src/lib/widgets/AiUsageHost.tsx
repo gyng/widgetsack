@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { errorText } from '../core/errorText';
 import {
 	usageProviders,
 	usagePollingSpec,
@@ -102,7 +103,7 @@ export default function AiUsageHost({
 						const history = saveUsageHistory(p, snapshot, at);
 						update(p, snapshot, history, '', false, at);
 					} catch (err) {
-						update(p, undefined, undefined, String(err), false);
+						update(p, undefined, undefined, errorText(err), false);
 					}
 				})
 			);

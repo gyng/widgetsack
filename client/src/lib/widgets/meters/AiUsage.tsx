@@ -1,4 +1,5 @@
 import { dateTag, t } from '../../core/i18n';
+import { errorText } from '../../core/errorText';
 import {
 	usageSourceKey,
 	usageMetricItem,
@@ -291,7 +292,11 @@ export default function AiUsage({
 								)}
 								{stale && <span>{staleLabel}</span>}
 								{reading?.error ? (
-									<span className="usage-inline-status" role="status" title={reading.error}>
+									<span
+										className="usage-inline-status"
+										role="status"
+										title={errorText(reading.error)}
+									>
 										No reading
 									</span>
 								) : !metrics.length ? (
@@ -426,7 +431,7 @@ export default function AiUsage({
 								</div>
 							)}
 							{reading?.error && (
-								<div className="usage-error" role="status" title={reading.error}>
+								<div className="usage-error" role="status" title={errorText(reading.error)}>
 									?
 								</div>
 							)}

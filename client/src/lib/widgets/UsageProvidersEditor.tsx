@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { errorText } from '../core/errorText';
 import {
 	usageProviders,
 	usageItems,
@@ -99,7 +100,7 @@ export default function UsageProvidersEditor({
 				snapshot: result
 			});
 		} catch (err) {
-			setTest({ key, text: String(err), busy: false });
+			setTest({ key, text: errorText(err), busy: false });
 		}
 	};
 	const add = () => {

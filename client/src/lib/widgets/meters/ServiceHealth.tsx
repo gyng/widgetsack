@@ -1,4 +1,5 @@
 import type { ServiceHealth as Snapshot } from '../plugins/service-health-commands';
+import { errorText } from '../../core/errorText';
 import { serviceHealthLevel } from '../../core/serviceHealth';
 import { stateWords } from '../../core/haTileState';
 import './Dashboard.css';
@@ -32,7 +33,7 @@ export default function ServiceHealth({
 			{result?.certificateDays !== null && result?.certificateDays !== undefined && (
 				<span>Certificate expires in {result.certificateDays} days</span>
 			)}
-			{result?.error && <span role="alert">{result.error}</span>}
+			{result?.error && <span role="alert">{errorText(result.error)}</span>}
 		</section>
 	);
 }

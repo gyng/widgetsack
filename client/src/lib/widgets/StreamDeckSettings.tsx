@@ -1,5 +1,6 @@
 // Settings → Stream Deck: install the plugin (streamdeck/) and let it connect.
 import { useEffect, useState } from 'react';
+import { errorText } from '../core/errorText';
 import { getAppPrefs } from '../appUpdate';
 import { installStreamDeckPlugin, setStreamDeck } from '../bridge/streamDeck';
 import { Action, Actions, Field, Note, Switch } from '../studio/kit';
@@ -25,7 +26,7 @@ export default function StreamDeckSettings() {
 		try {
 			await work();
 		} catch (failure) {
-			setError(String(failure));
+			setError(errorText(failure));
 		}
 		setBusy(false);
 	};

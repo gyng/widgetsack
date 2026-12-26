@@ -7,6 +7,7 @@
 //     llm-studio.ts), and
 //   - a quick streaming CHAT tester (useLlmChat).
 import { t } from '../../core/i18n';
+import { errorText } from '../../core/errorText';
 import { useEffect, useRef, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import {
@@ -245,7 +246,7 @@ export default function LlmSettings() {
 			'test',
 			() => llmTestConnection(provider, baseUrl.trim(), apiKey, model.trim(), insecure),
 			(r) => setTest({ kind: 'ok', msg: `${r.model} replied: “${r.reply}”` }),
-			(err) => setTest({ kind: 'err', msg: String(err) })
+			(err) => setTest({ kind: 'err', msg: errorText(err) })
 		);
 	};
 	// List the provider's models for the CURRENT form (provider/url/key/insecure), so refresh works for
@@ -264,7 +265,7 @@ export default function LlmSettings() {
 						: { kind: 'err', msg: `${meta.label} returned no models (type the id manually)` }
 				);
 			},
-			(err) => setModelsState({ kind: 'err', msg: `Could not list models: ${String(err)}` })
+			(err) => setModelsState({ kind: 'err', msg: `Could not list models: ${errorText(err)}` })
 		);
 	};
 	// Auto-load the model list when the active provider changes (or its saved key becomes usable), so the
@@ -612,7 +613,7 @@ function ChatTester({ ready, activeLabel }: { ready: boolean; activeLabel?: stri
 								>
 									<span className="sr-only">{t.role === 'user' ? 'You: ' : 'AI: '}</span>
 									{t.error ? (
-										<Note tone="error">{t.error}</Note>
+										<Note tone="error">{errorText(t.error)}</Note>
 									) : (
 										t.content || (t.streaming ? '…' : '')
 									)}

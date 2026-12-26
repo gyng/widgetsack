@@ -4,6 +4,7 @@
 // I/O around it and funnels the import through ONE commit (one undo step). Theme side-effects go
 // through the useThemes seam (adoptTheme / setThemeList) so the live CSS can't drift.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorText } from '../../core/errorText';
 import { invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from '../../bridge/contract';
 import { safeFileStem, unusedFileName } from '../../core/fileNames';
@@ -180,7 +181,7 @@ export function useSacks({
 		try {
 			existing = await listSacks(true);
 		} catch (error) {
-			setNotice({ tone: 'error', text: `Could not check existing sacks: ${String(error)}` });
+			setNotice({ tone: 'error', text: `Could not check existing sacks: ${errorText(error)}` });
 			return;
 		}
 		const exists = existing.some((saved) => saved.toLowerCase() === name.toLowerCase());
@@ -199,7 +200,10 @@ export function useSacks({
 				};
 		} catch (error) {
 			if (!(error instanceof ThemeNotFoundError)) {
-				setNotice({ tone: 'error', text: `Could not read the theme for export: ${String(error)}` });
+				setNotice({
+					tone: 'error',
+					text: `Could not read the theme for export: ${errorText(error)}`
+				});
 				return;
 			}
 			missingTheme = themeLabel(selectedTheme);
@@ -252,7 +256,7 @@ export function useSacks({
 				try {
 					await saveThemeCss(themeName, sack.theme.css, false);
 				} catch (err) {
-					window.alert(`Could not import theme "${themeName}": ${String(err)}`);
+					window.alert(`Could not import theme "${themeName}": ${errorText(err)}`);
 					return;
 				}
 				const names = await listThemes();
@@ -296,7 +300,7 @@ export function useSacks({
 				})
 				.catch((error: unknown) => {
 					if (current())
-						setNotice({ tone: 'error', text: `Could not import the sack: ${String(error)}` });
+						setNotice({ tone: 'error', text: `Could not import the sack: ${errorText(error)}` });
 				});
 			importQueue.current = pending;
 			return pending;

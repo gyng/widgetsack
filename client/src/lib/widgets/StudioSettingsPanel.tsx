@@ -4,6 +4,7 @@
 // launch at login). Lazy-loaded like the other studio panels (studio/StudioPages.tsx), so the overlay
 // never fetches it.
 import { t } from '../core/i18n';
+import { errorText } from '../core/errorText';
 import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
 import { desktopWords } from '../core/platform';
 import { anyAppKeys, onMac } from '../keyNames';
@@ -149,7 +150,7 @@ function AppUpdateCheck() {
 			setAutoCheck((await setUpdateCheck(enabled)).update_check);
 		} catch (err) {
 			setAutoCheck(!enabled);
-			setState({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+			setState({ kind: 'error', message: errorText(err) });
 		}
 	};
 	const onCheck = async () => {
@@ -158,7 +159,7 @@ function AppUpdateCheck() {
 			appUpdateStore.set(await checkAppUpdate());
 			setState({ kind: 'idle' });
 		} catch (err) {
-			setState({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+			setState({ kind: 'error', message: errorText(err) });
 		}
 	};
 	return (
@@ -226,7 +227,7 @@ function EditHotkeySetting() {
 		try {
 			setStatus(await setEditHotkey(hotkey));
 		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+			setError(errorText(err));
 		} finally {
 			setBusy(false);
 		}
@@ -262,7 +263,7 @@ function EditHotkeySetting() {
 			) : (
 				status?.error && (
 					<Note tone="error">
-						Couldn’t register {status.hotkey}: {status.error}. No edit shortcut is active.
+						Couldn’t register {status.hotkey}: {errorText(status.error)}. No edit shortcut is active.
 					</Note>
 				)
 			)}

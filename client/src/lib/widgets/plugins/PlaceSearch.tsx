@@ -1,5 +1,6 @@
 // Finds a place by name, for the weather. The lookup only happens when asked for.
 import { useState, type FormEvent } from 'react';
+import { errorText } from '../../core/errorText';
 import { Action, Field, Input, Item, Note } from '../../studio/kit';
 import { findPlaces, type Place } from './weather-commands';
 
@@ -25,7 +26,7 @@ export default function PlaceSearch({
 		try {
 			setPlaces(await findPlaces(query));
 		} catch (error) {
-			setError(String(error));
+			setError(errorText(error));
 		} finally {
 			setFinding(false);
 		}

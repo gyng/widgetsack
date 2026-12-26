@@ -5,6 +5,7 @@
 // a confirm(). Reads the live monitor via the editor's monitorRef so a save mid-render captures the
 // committed tree, not a stale closure.
 import { keys } from '../../keyNames';
+import { errorText } from '../../core/errorText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeFileStem } from '../../core/fileNames';
 import type { Rect } from '../../core/layout';
@@ -107,7 +108,7 @@ export function useSavedLayouts({
 			try {
 				existing = await listLayouts(true);
 			} catch (error) {
-				setStatus({ kind: 'error', message: `Could not check saved layouts: ${String(error)}` });
+				setStatus({ kind: 'error', message: `Could not check saved layouts: ${errorText(error)}` });
 				return;
 			}
 			const exists = existing.some((saved) => saved.toLowerCase() === name.toLowerCase());
@@ -143,7 +144,7 @@ export function useSavedLayouts({
 				const path = await exportLayout(name, JSON.stringify(layout, null, '\t'));
 				setStatus({ kind: 'ok', message: `Exported to ${path}` });
 			} catch (error) {
-				setStatus({ kind: 'error', message: `Could not export the layout: ${String(error)}` });
+				setStatus({ kind: 'error', message: `Could not export the layout: ${errorText(error)}` });
 			}
 		},
 		[editingDefId, monitorRef, library]

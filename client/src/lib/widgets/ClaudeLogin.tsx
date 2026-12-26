@@ -1,6 +1,7 @@
 // macOS: Claude usage needs Claude Code's login, which is in the Keychain. Off until the user turns it on;
 // macOS then asks them too (claude_keychain_macos.rs).
 import { useEffect, useState } from 'react';
+import { errorText } from '../core/errorText';
 import { getAppPrefs, setClaudeKeychain } from '../appUpdate';
 import { requestUsageRefresh } from './plugins/ai-usage-source';
 import { Busy, Field, Label, Note, Switch } from '../studio/kit';
@@ -23,7 +24,7 @@ export default function ClaudeLogin() {
 			setOn(await setClaudeKeychain(next));
 			requestUsageRefresh(); // the widgets that show it, now rather than at their next reading
 		} catch (err) {
-			setError(String(err));
+			setError(errorText(err));
 		}
 		setBusy(false);
 	};

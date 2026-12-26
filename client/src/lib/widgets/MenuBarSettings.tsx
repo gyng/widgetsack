@@ -1,6 +1,7 @@
 // Settings → Menu bar (macOS): the readings beside the icon and the widgets in the panel under it.
 // Every change is saved and shown at once.
 import { useContext, useEffect, useRef, useState } from 'react';
+import { errorText } from '../core/errorText';
 import { listThemes } from '../bridge/themes';
 import { loadMenuBarConfig, saveMenuBarConfig } from '../bridge/menubar';
 import { BUILTIN_THEMES, builtinName } from '../core/builtinThemes';
@@ -62,7 +63,7 @@ export default function MenuBarSettings() {
 	const sensors = claude
 		? allSensors
 		: allSensors.filter(({ value }) => !value.startsWith('ai.claude.'));
-	const failed = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
+	const failed = (err: unknown) => setError(errorText(err));
 
 	useEffect(() => {
 		let current = true;

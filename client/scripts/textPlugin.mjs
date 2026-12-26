@@ -22,6 +22,7 @@ const PROPERTIES = new Set(
 /** Files where more properties hold text, or all those of a constant. */
 const MORE_PROPERTIES = {
 	'core/designPresets.ts': ['name'],
+	'core/errorText.ts': ['ERRORS'],
 	'core/moon.ts': ['name'],
 	'core/nodeName.ts': ['KIND_NAME'],
 	'core/sensorNames.ts': ['NAMES', 'DISK', 'SUBJECTS'],
@@ -320,6 +321,11 @@ export function textsOf(file, source) {
 		}
 		if (node.type === 'VariableDeclarator' && more.includes(node.id.name)) {
 			const made = node.init?.expression ?? node.init;
+			// A list is looked up in later.
+			if (made?.type === 'ArrayExpression') {
+				for (const { value, start } of made.elements) found(value, start);
+				return;
+			}
 			if (made?.type === 'ObjectExpression') {
 				for (const property of made.properties) walk(property.value, property, true);
 				return;

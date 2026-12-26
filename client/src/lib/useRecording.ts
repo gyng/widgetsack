@@ -1,5 +1,6 @@
 // React ownership of microphone acquisition, recording, and post-stop processing.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorText } from './core/errorText';
 import { startRecording, type Recorder, type Recording } from './stt';
 
 type Consume = (recording: Recording, current: () => boolean) => Promise<void>;
@@ -46,7 +47,7 @@ export function useRecording(consume: Consume, deviceId?: string) {
 			session.recorder?.cancel();
 			session.recorder = null;
 			if (current()) {
-				setError(String(err));
+				setError(errorText(err));
 			}
 		} finally {
 			session.locked = false;

@@ -1,5 +1,6 @@
 // The AI Chat meter: questions in bubbles, replies as plain formatted text, one field to write in.
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { errorText } from '../../core/errorText';
 import { type ChatTurn, chatRounds } from '../../core/llm';
 import IconButton, { CopyButton, type OnCopy } from './IconButton';
 import Markdown from './Markdown';
@@ -39,7 +40,7 @@ function Reply({ turn }: { turn: ChatTurn }) {
 			{!content && !streaming && !error && <p className="tool-hint">No reply.</p>}
 			{error && (
 				<p className="tool-error" role="alert">
-					{error}
+					{errorText(error)}
 				</p>
 			)}
 		</div>

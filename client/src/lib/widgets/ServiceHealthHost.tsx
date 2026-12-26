@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { errorText } from '../core/errorText';
 import {
 	checkServiceHealth,
 	type ServiceHealth as Snapshot
@@ -52,7 +53,7 @@ export default function ServiceHealthHost({
 				if (alive)
 					setSnapshot({
 						url: endpoint,
-						result: { status: null, latencyMs: 0, certificateDays: null, error: String(e) }
+						result: { status: null, latencyMs: 0, certificateDays: null, error: errorText(e) }
 					});
 			} finally {
 				running = false;

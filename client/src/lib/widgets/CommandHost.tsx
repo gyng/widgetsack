@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { errorText } from '../core/errorText';
 import { runWidgetCommand, type CommandResult } from './plugins/command-commands';
 import { commandValues } from '../core/sharedSensors';
 import Command from './meters/Command';
@@ -36,7 +37,7 @@ export default function CommandHost({
 			const value = await runWidgetCommand(command);
 			if (mounted.current) setResult(value);
 		} catch (err) {
-			if (mounted.current) setError(String(err));
+			if (mounted.current) setError(errorText(err));
 		} finally {
 			running.current = false;
 			if (mounted.current) setBusy(false);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { errorText } from '../core/errorText';
 import {
 	getAudioMixer,
 	setAudioSession,
@@ -39,7 +40,7 @@ export default function AudioMixerHost({
 					setError('');
 				}
 			} catch (e) {
-				if (alive && version === generation.current) setError(String(e));
+				if (alive && version === generation.current) setError(errorText(e));
 			} finally {
 				running = false;
 			}
@@ -82,7 +83,7 @@ export default function AudioMixerHost({
 		} catch (e) {
 			if (mounted.current && version === generation.current) {
 				setSnapshot(confirmed.current);
-				setError(String(e));
+				setError(errorText(e));
 			}
 		} finally {
 			if (mounted.current && version === generation.current) setBusy(false);

@@ -580,7 +580,7 @@ describe('duplicateTheme', () => {
 			await result.current.duplicateTheme('base');
 		});
 
-		expect(alert).toHaveBeenCalledWith('Could not duplicate theme "base": Error: disk full');
+		expect(alert).toHaveBeenCalledWith('Could not duplicate theme "base": disk full');
 		expect(result.current.themeEditorOpen).toBe(false);
 		expect(listThemes).toHaveBeenCalledWith(true);
 	});

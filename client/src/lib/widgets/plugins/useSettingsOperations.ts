@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorText } from '../../core/errorText';
 
 /** Own async feedback for one editable settings form. Work may finish after an edit,
  * but only results for the current revision may change the form or its feedback. */
@@ -47,7 +48,7 @@ export function useSettingsOperations() {
 					setSaved(true);
 				}
 			} catch (err) {
-				if (current()) setError(err instanceof Error ? err.message : String(err));
+				if (current()) setError(errorText(err));
 			} finally {
 				busy.current = false;
 				if (alive.current) setSaving(false);

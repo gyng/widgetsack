@@ -1,6 +1,7 @@
 // What widgets have in the tray (on a Mac, the menu bar) now, with a switch to hide each. The rest is set
 // up in the widget.
 import { t } from '../core/i18n';
+import { errorText } from '../core/errorText';
 import { useEffect, useState } from 'react';
 import { listTrayItems, onTrayChanged, showTrayItem } from '../bridge/trayItems';
 import { KEEP_AWAKE_ITEM } from '../core/awake';
@@ -28,7 +29,7 @@ export default function ActiveTrayItems() {
 				setError('');
 				setItems(now);
 			},
-			(err) => setError(String(err))
+			(err) => setError(errorText(err))
 		);
 	useEffect(() => {
 		const scope = disposalScope((err) => console.warn('tray list cleanup failed', err));
