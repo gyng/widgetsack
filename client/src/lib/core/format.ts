@@ -318,13 +318,11 @@ function namesOf(locale: string): LocaleNames {
 		return Array.from({ length: count }, (_, i) => format.format(at(i)));
 	};
 	const month = (i: number) => new Date(2023, i, 1);
-	const besideDay = (style: 'long' | 'short', alone: string[]) => {
+	const besideDay = (style: 'long' | 'short') => {
 		const format = new Intl.DateTimeFormat(known, { day: 'numeric', month: style });
-		return alone.map((name, i) => {
-			const part = format.formatToParts(month(i)).find(({ type }) => type === 'month')!;
-			// Korean gives only the number.
-			return /\p{L}/u.test(part.value) ? part.value : name;
-		});
+		const nameOf = (i: number) =>
+			format.formatToParts(month(i)).find(({ type }) => type === 'month')!.value;
+		return Array.from({ length: 12 }, (_, i) => nameOf(i));
 	};
 	const months = names(12, { month: 'long' }, month);
 	const monthsShort = names(12, { month: 'short' }, month);
@@ -333,7 +331,7 @@ function namesOf(locale: string): LocaleNames {
 	return (LOCALES[known] = {
 		months,
 		monthsShort,
-		dated: { months: besideDay('long', months), monthsShort: besideDay('short', monthsShort) },
+		dated: { months: besideDay('long'), monthsShort: besideDay('short') },
 		days: names(7, { weekday: 'long' }, day),
 		daysShort: names(7, { weekday: 'short' }, day)
 	});

@@ -274,6 +274,7 @@ describe('formatClock', () => {
 		expect(formatClock(date, 'MMMM YYYY', 'ru')).toBe('июнь 2026');
 		expect(formatClock(date, 'dddd MMMM', 'ru')).toBe('понедельник июнь');
 		expect(formatClock(date, 'MMMM D', 'ko')).toBe('6월 8');
+		expect(formatClock(date, 'MMMM D', 'zh')).toBe('6月 8');
 	});
 	it('renders Japanese weekday/month names for locale ja', () => {
 		// Monday → 月 (ddd) / 月曜日 (dddd); June → 6月
