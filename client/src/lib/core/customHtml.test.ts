@@ -65,3 +65,17 @@ describe('custom HTML contract', () => {
 		expect(doc).toContain('window.widgetsack');
 	});
 });
+
+it('lets an agent change a launcher only as long as it opens the same things', () => {
+	const launcher = (target: string, size: number) => ({
+		id: 'l',
+		type: 'launcher',
+		rect: { x: 0, y: 0, w: 1, h: 1 },
+		config: { items: [{ name: 'Game', target }], size }
+	});
+	const long = `C:\\${'folder\\'.repeat(40)}`;
+	const own = launcher(`${long}game.exe`, 48);
+	expect(agentUnitRefusal(own)).toContain('open-app');
+	expect(agentUnitRefusal(launcher(`${long}game.exe`, 64), own)).toBeNull();
+	expect(agentUnitRefusal(launcher(`${long}other.exe`, 48), own)).toContain('open-app');
+});

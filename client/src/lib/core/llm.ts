@@ -548,7 +548,11 @@ const AGENT_REFUSED = new Set<TreeThreatKind>([
 ]);
 // The config value each refused threat is derived from (treeThreats scanUnit).
 const riskKey = (kind: TreeThreatKind, type: string): string | undefined =>
-	kind === 'shell-command' && type === 'aiusage' ? 'providers' : RISK_KEY[kind];
+	RISK_KEY_OF[`${type} ${kind}`] ?? RISK_KEY[kind];
+const RISK_KEY_OF: Record<string, string> = {
+	'aiusage shell-command': 'providers',
+	'launcher open-app': 'items'
+};
 const RISK_KEY: Partial<Record<TreeThreatKind, string>> = {
 	iframe: 'url',
 	'iframe-unsandboxed': 'sandbox',
