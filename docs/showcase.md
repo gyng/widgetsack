@@ -33,7 +33,7 @@ of the page.
 
 ## Vector displays
 
-<img src="https://github.com/user-attachments/assets/d26550d6-fc18-477c-824c-1c824ab15aac" width="900" alt="A radar of busy apps, an oscilloscope loop, a terrain of cpu load and a turbine, drawn in glowing lines on black glass">
+<img src="https://github.com/user-attachments/assets/390eb041-ae53-429e-b8b6-56d1c03c6095" width="900" alt="A radar of busy apps, an oscilloscope loop, a terrain of cpu load and a turbine, drawn in glowing lines on black glass">
 
 Your computer's readings on the screens of an old lab: a radar that finds busy apps, a scope whose loop follows
 CPU and GPU load, a terrain of every CPU thread, and a turbine. The light fades like real phosphor.

@@ -2,13 +2,14 @@
 
 Live widgets on your desktop: system readings, clocks, music, weather and your home.
 
-| Basic | Fancy |
-| --- | --- |
-| <a href="docs/getting-started.md"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-basic.jpg"><img src="https://github.com/user-attachments/assets/a64d4414-5f51-4929-8c5f-1b06e2b8a87b" width="430" alt="Basic: a clock, network graphs, three dials, music and weather in thin white lines"></picture></a> | <a href="docs/showcase.md#overdrive"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-fancy.jpg"><img src="https://github.com/user-attachments/assets/3e9be03e-e441-4530-bbd8-3f740899101a" width="430" alt="Fancy: the same widgets with an aurora behind them and sparks flying off the dials"></picture></a> |
-| **Vector** | **Glass** |
-| <a href="docs/showcase.md#vector-displays"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-vector.jpg"><img src="https://github.com/user-attachments/assets/d26550d6-fc18-477c-824c-1c824ab15aac" width="430" alt="Vector: a radar of busy apps, an oscilloscope loop, a terrain of CPU load and a turbine, drawn in glowing lines on black glass"></picture></a> | <a href="docs/showcase.md#liquid-glass"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-glass.jpg"><img src="https://github.com/user-attachments/assets/7878b396-bc88-45cc-bf42-7b3c80855419" width="430" alt="Glass: the same widgets on panes of clear glass that bend the wallpaper"></picture></a> |
+<p align="center">
+  <a href="https://github.com/gyng/widgetsack/issues/85"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/reel.jpg">
+    <img src="https://github.com/user-attachments/assets/a71693e1-70f8-4c07-a27b-29af36ba7690" width="900" alt="A desktop with a clock, dials, music and weather. In Studio, a weather widget is dragged beside the clock, a vector display is added and the theme is changed. Then the same desktop in glass, with effects, and four glowing vector displays">
+  </picture></a>
+</p>
 
-[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [**Download for Mac**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md) · [Watch the clips larger](https://github.com/gyng/widgetsack/issues/85)
+[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [**Download for Mac**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md) · [Watch it larger](https://github.com/gyng/widgetsack/issues/85)
 
 Widgets sit on your wallpaper and stay out of the way: clicks pass through to the desktop, except on
 buttons and controls. Free and open source.

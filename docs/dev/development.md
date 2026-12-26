@@ -70,12 +70,18 @@ Run these commands from `client/`:
 | `npm run check:docs`  | Check reference freshness                         |
 | `npm run gen:shots`   | Update widget screenshots                         |
 | `npm run gen:gallery` | Update widget screenshots and references          |
-| `npm run gen:readme`  | Update the README's pictures and clips            |
+| `npm run gen:readme`  | Update the README's pictures and Studio clip      |
+| `npm run gen:films`   | Film the README's reel and the project page's look |
 | `npm run audit:ui`    | Photograph and measure the interface              |
 
-The README's pictures and its two clips come from the real overlay and Studio, with sample data, in a
-headless browser. `-- --only=hero` makes only the files whose names start with that. Scenes are in
+The README's pictures and clips come from the real overlay and Studio, with sample data, in a
+headless browser. `-- --only=studio` makes only the files whose names start with that. Scenes are in
 `client/gallery/scenes.ts`. Clips are animated WebP, written by `scripts/webp.mjs`.
+
+The reel at the top is too large to keep in the repository, so GitHub keeps it as an attachment of
+[issue 85](https://github.com/gyng/widgetsack/issues/85). To replace it, run `npm run gen:films` (it needs an
+ffmpeg with libx264 and libwebp; on a Mac, `brew install ffmpeg-full`), upload the files with
+`gh issue edit 85 --attach` (GitHub CLI 2.99 or later), and put the new addresses in `README.md` and `docs/showcase.md`.
 If Playwright's own browser isn't installed, set `AUDIT_BROWSER` to a Chromium executable.
 
 Edit generators or registry metadata before regenerating references.

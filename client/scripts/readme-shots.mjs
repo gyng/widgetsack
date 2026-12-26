@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { hand } from './hand.mjs';
 import { animate } from './webp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -109,101 +110,38 @@ const clips = {
 	),
 	/** Filmed frame by frame on a clock of our own, so a busy computer cannot make it stutter. */
 	async drag(open) {
-		const size = { width: 1200, height: 750 };
+		const size = { width: 1440, height: 900 };
 		const page = await open('studio.html?scene=small', size, { clock: true, warm: true });
-		await page.evaluate(() => {
-			const pointer = document.createElement('div');
-			pointer.innerHTML =
-				'<svg width="20" height="26" viewBox="0 0 20 26"><path d="M2 2v19l5-4.6 3.4 7.6 3.4-1.5-3.4-7.5h7z" fill="#111" stroke="#fff" stroke-width="1.6"/></svg>';
-			pointer.style.cssText = 'position:fixed;left:-2px;top:-2px;z-index:99999;pointer-events:none';
-			document.body.append(pointer);
-			const follow = (e) => {
-				pointer.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-			};
-			addEventListener('pointermove', follow, true);
-			addEventListener('dragover', follow, true); // what a drag out of the list sends instead
-		});
 		const frames = [];
-		const film = async (count = 1) => {
-			for (let i = 0; i < count; i++) {
-				await page.clock.runFor(Math.round(FRAME));
-				await page.evaluate((ms) => {
-					for (const motion of document.getAnimations()) {
-						motion.pause();
-						const end = motion.effect.getComputedTiming().endTime;
-						if (Number(motion.currentTime) + ms >= end) motion.finish();
-						else motion.currentTime = Number(motion.currentTime) + ms;
-					}
-				}, FRAME);
-				frames.push({ png: await page.screenshot(), ms: FRAME });
-			}
-		};
-		let at = { x: 600, y: 700 };
-		const glide = async (to, count) => {
-			const from = at;
-			for (let i = 1; i <= count; i++) {
-				const t = i / count;
-				const eased = t * t * (3 - 2 * t);
-				at = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
-				await page.mouse.move(at.x, at.y);
-				await film();
-			}
-		};
-		const middle = async (locator) => {
-			const box = await locator.boundingBox();
-			return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-		};
-		const press = async (locator) => {
-			await glide(await middle(locator), 9);
-			await page.mouse.down();
-			await page.mouse.up();
-			await film(4);
-		};
-		const drag = async (locator, to, check) => {
-			await glide(await middle(locator), 10);
-			await page.mouse.down();
-			await film(2);
-			await glide(to, 16);
-			await film(8);
-			await check();
-			await page.mouse.up();
-			await film(10);
-		};
-		await page.mouse.move(at.x, at.y);
-		await film(4);
+		const { film, press, drag, glide, middle, near } = await hand(page, {
+			fps: 15,
+			keep: async () => frames.push({ png: await page.screenshot(), ms: FRAME })
+		});
+		await film(0.27);
 		const weather = page.locator('.world .widget[data-type="weather"]');
 		const clock = page.locator('.world .widget.floating-group').first();
-		/** Where to hold `size` so that it lands `x` right of or `y` under `box`, a little off. */
-		const near = (box, size, { x, y }) => ({
-			x: box.x + (x ? box.width + x : 0) + size.width / 2 + 5,
-			y: box.y + (y ? box.height + y : 0) + size.height / 2 + 4
-		});
-		const said = async (words) => {
-			const text = await page.locator('.drag-hint').textContent();
-			if (!text.includes(words)) throw new Error(`the clip shows "${text}", not "${words}"`);
-		};
 		await drag(
 			weather,
 			near(await clock.boundingBox(), await weather.boundingBox(), { x: 16 }),
-			() => said('right of Time and date')
+			'right of Time and date'
 		);
 		await press(page.getByRole('button', { name: 'Add widget', exact: true }));
 		await page.getByLabel('Filter the add palette').fill('gauge');
-		await film(8);
+		await film(0.53);
 		await drag(
 			page.locator('.st-right').getByRole('button', { name: /^Gauge —/ }),
 			near(await weather.boundingBox(), { width: 60, height: 60 }, { y: 16 }),
-			() => said('below Weather')
+			'below Weather'
 		);
 		// Open the clock's group, move the date above the time, and go back.
 		const date = await middle(clock.locator('.widget').last());
-		await glide(date, 14);
+		await glide(date, 0.93);
 		await page.mouse.dblclick(date.x, date.y);
-		await film(14);
+		await film(0.93);
 		await page.keyboard.press('ArrowUp');
-		await film(14);
+		await film(0.93);
 		await press(page.locator('.def-banner').getByRole('button', { name: 'Done' }));
-		await film(14);
+		await film(0.93);
 		await page.close();
 		return { frames, size };
 	}

@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { installDevMock } from '../src/lib/devMock';
 import { registerSource } from '../src/lib/core/plugin';
 import { sceneLayout, sceneSize } from './scenes';
-import { freezeClock, demoSessions, seedHub } from './seed';
+import { advance, freezeClock, demoSessions, seedHub } from './seed';
 import { studioShotLayout } from './studioLayout';
 import { loadWindow } from '../src/App';
 import '../src/styles.css';
@@ -39,6 +39,7 @@ registerSource({
 	id: 'demo-shot',
 	start: async (hub) => {
 		seedHub(hub);
+		Object.assign(window, { advance: () => advance(hub) });
 		return () => undefined;
 	}
 });
