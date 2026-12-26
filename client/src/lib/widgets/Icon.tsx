@@ -1,6 +1,9 @@
 // Shared stroke icons. The accessible name belongs to the enclosing control.
 const paths = {
 	plus: 'M10 3v14M3 10h14',
+	close: 'M5 5l10 10M15 5L5 15',
+	tick: 'M4 10l4 4 8-8',
+	'arrow-up': 'M10 17V3M4 9l6-6 6 6',
 	language:
 		'M1.500 4.500h9.500M6 2v2.500M9 4.500C8.500 8 6 11 2 13M3.500 7c1 2.500 3 4.500 6 5.500M9.500 18l4-10 4 10M11 14.500h5',
 	chevron: 'M5 8l5 5 5-5',

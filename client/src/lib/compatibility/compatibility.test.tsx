@@ -7,6 +7,7 @@ import { resolveGroup } from '../core/solve';
 import { collectSensorRefs } from '../core/sensorActivity';
 import { createTelemetryHub, type TelemetryHub } from '../core/telemetry';
 import { registerBuiltinPlugins } from '../widgets/plugins';
+import { TelemetryHubContext } from '../widgets/telemetryContext';
 import WidgetHost from '../widgets/WidgetHost';
 import saved from './v0.0.74.widgets.json';
 import sack from './v0.0.74.sack.json';
@@ -15,6 +16,7 @@ import hooks from './v0.0.74.hooks.json';
 registerBuiltinPlugins();
 
 const READINGS: Record<string, number | string> = {
+	'llm.status': 'unconfigured',
 	'cpu.total': 40,
 	'cpu.core.0': 10,
 	'cpu.core.1': 20,
@@ -43,10 +45,17 @@ function feed(hub: TelemetryHub) {
 			});
 }
 
+// The names were recorded without a provider; these can't be drawn that way.
+const NEEDS_HUB = new Set(['aichat', 'assistant', 'transcribe']);
+
 async function draw(instance: WidgetInstance) {
 	const hub = createTelemetryHub();
 	feed(hub);
-	const { container } = render(<WidgetHost hub={hub} instance={instance} editMode={false} />);
+	const { container } = render(
+		<TelemetryHubContext.Provider value={NEEDS_HUB.has(instance.type) ? hub : null}>
+			<WidgetHost hub={hub} instance={instance} editMode={false} />
+		</TelemetryHubContext.Provider>
+	);
 	await act(async () => {
 		feed(hub);
 		await vi.advanceTimersByTimeAsync(5100);

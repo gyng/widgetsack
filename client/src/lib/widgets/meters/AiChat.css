@@ -1,0 +1,181 @@
+.np-ai-chat header button,
+.chat-actions button {
+	display: grid;
+	place-items: center;
+	min-width: var(--np-control-size, 28px);
+	padding: 0;
+	border-color: transparent;
+	opacity: 0.7;
+}
+.np-ai-chat header {
+	min-height: var(--np-control-size, 28px);
+}
+.np-ai-chat :is(header, .chat-actions) button:is(:hover, :focus-visible) {
+	opacity: 1;
+}
+.np-ai-chat :is(button, textarea):focus-visible,
+.np-ai-chat .tool-output:focus-visible {
+	outline: 2px solid var(--np-accent, rgb(119, 196, 211));
+	outline-offset: -2px;
+}
+.chat-view {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+.np-ai-chat .tool-output {
+	container-type: size;
+	overflow-x: hidden;
+	overscroll-behavior: contain;
+}
+.chat-round {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	transition: opacity 150ms;
+	animation: chat-in 180ms ease-out;
+}
+/* Room under the last question, so that it can go to the top and the reply can grow without moving it.
+   A strip of the round before stays in view. */
+.chat-round:last-child:not(:first-child) {
+	min-height: calc(100cqh - 32px);
+}
+.chat-round[data-replaced] {
+	opacity: 0.4;
+}
+@keyframes chat-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+.np-ai-chat .chat-turn {
+	padding: 0;
+	border: 0;
+}
+.chat-turn[data-role='user'] {
+	max-width: 85%;
+	box-sizing: border-box;
+	padding: 6px 12px;
+	border-radius: 14px;
+	background: var(--np-track, rgba(255, 255, 255, 0.15));
+	white-space: pre-wrap;
+}
+.chat-turn :is(p, pre, ul, ol) {
+	margin: 0 0 8px;
+}
+.chat-turn :is(p, pre, ul, ol):last-child {
+	margin-bottom: 0;
+}
+.chat-turn :is(ul, ol) {
+	padding-inline-start: 20px;
+}
+.chat-turn pre {
+	padding: 8px 10px;
+	border-radius: var(--np-radius, 6px);
+	background: var(--np-track, rgba(255, 255, 255, 0.15));
+	white-space: pre;
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.chat-who {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.chat-actions {
+	display: flex;
+	margin: -4px 0 4px calc(var(--np-control-size, 28px) / -4);
+}
+.chat-asked {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+}
+.chat-asked .chat-actions {
+	margin: 0;
+}
+/* Only the last reply's are always there: the others would crowd the text. */
+.chat-asked .chat-actions,
+.chat-round:not(:last-child) .chat-actions {
+	opacity: 0;
+	transition: opacity 120ms;
+}
+.chat-round:is(:hover, :focus-within) .chat-actions {
+	opacity: 1;
+}
+.chat-wait {
+	animation: chat-wait 1.6s ease-in-out infinite;
+}
+@keyframes chat-wait {
+	0%,
+	100% {
+		opacity: 0.4;
+	}
+	50% {
+		opacity: 0.9;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.chat-wait {
+		animation: none;
+		opacity: 0.7;
+	}
+	.chat-round {
+		animation: none;
+	}
+}
+.chat-latest {
+	position: absolute;
+	bottom: 4px;
+	left: calc(50% - var(--np-control-size, 28px) / 2);
+	border-radius: 50%;
+	backdrop-filter: blur(12px);
+	animation: chat-in 180ms ease-out;
+}
+.np-ai-chat .chat-latest button,
+.np-ai-chat .chat-input button {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--np-control-size, 28px);
+	height: var(--np-control-size, 28px);
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--np-track, rgba(255, 255, 255, 0.15));
+}
+.np-ai-chat .chat-input {
+	align-items: flex-end;
+	gap: 4px;
+	padding: 4px;
+	border: 1px solid var(--np-track, rgba(255, 255, 255, 0.15));
+	border-radius: 18px;
+}
+.np-ai-chat .chat-input:focus-within {
+	border-color: currentColor;
+}
+.np-ai-chat .chat-input textarea {
+	flex: 1;
+	min-width: 0;
+	box-sizing: border-box;
+	field-sizing: content;
+	min-height: var(--np-control-size, 28px);
+	max-height: 108px;
+	padding: 4px 8px;
+	border: 0;
+	outline: none;
+	resize: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	scrollbar-width: none;
+}
+.np-ai-chat .chat-input button:disabled {
+	opacity: 0.3;
+}

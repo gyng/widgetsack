@@ -464,7 +464,7 @@
 		".widget",
 		"[data-part=root]"
 	],
-	"assistant": [".catch", ".ui-icon", ".widget", ".widget-error"],
+	"assistant": [".catch", ".ui-icon", ".widget"],
 	"transcribe": [
 		".catch",
 		".np-transcribe",

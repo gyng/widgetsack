@@ -71,7 +71,7 @@ describe('Agenda meter', () => {
 		const hub = createTelemetryHub();
 		const c = await renderWith(hub);
 		const said = () => c.querySelector('.ag-empty')?.textContent;
-		expect(said()).toBe('Add your calendar in Plugins → Agenda.');
+		expect(said()).toBe('Add your calendar');
 		await act(async () =>
 			hub.ingestBatch([
 				{ sensor: 'agenda.status', ts_ms: 1, value: { kind: 'text', value: 'connecting' } }
@@ -114,9 +114,7 @@ describe('Agenda meter', () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2027, 0, 1, 13, 0, 0));
 		const c = await renderWith(null);
-		expect(c.querySelector('.ag-empty')?.textContent).toBe(
-			'Add your calendar in Plugins → Agenda.'
-		);
+		expect(c.querySelector('.ag-empty')?.textContent).toBe('Add your calendar');
 	});
 
 	it('re-evaluates the relative "when" labels on the minute tick', async () => {

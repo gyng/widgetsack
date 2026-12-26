@@ -9,7 +9,11 @@ They are in the **AI** group, with the AI usage widgets. **Transcribe / Translat
 | Widget        | Use it for                                                             | Controls                                                                               |
 | ------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | **AI Prompt** | A saved prompt with live sensor readings; display its latest response. | Prompt, sensor selection, interval/cron/manual schedule, refresh, optional read aloud. |
-| **AI Chat**   | An interactive conversation with your provider.                        | Send a message, stop a reply, clear the conversation, custom title.                    |
+| **AI Chat**   | An interactive conversation with your provider.                        | Ask, stop, change a question, ask again, copy, start a new chat, custom title.          |
+
+In AI Chat, <kbd>Enter</kbd> sends and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. In an empty
+field, <kbd>↑</kbd> changes your last question. <kbd>Esc</kbd> cancels the change, or stops a reply. The
+chat follows a reply until you scroll up. The last 40 messages are sent along with each question.
 
 AI Prompt was previously called AI Briefing. AI Chat was previously called AI Assistant.
 Their saved type IDs (`assistant` and `aichat`) remain unchanged, and existing custom titles

@@ -7,7 +7,7 @@ import { type CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
 import { moonInfo, moonPhase, sunTime } from '../../core/moon';
 import { useNow } from '../useNow';
-import { feedNotice } from '../../core/feedNotice';
+import FeedNote from './FeedNote';
 import { weatherSetup } from '../../core/weatherPlace';
 import './SunMoon.css';
 
@@ -34,10 +34,13 @@ export default function SunMoon({
 
 	const rise = sunTime(textOf(sensors.rise));
 	const set = sunTime(textOf(sensors.set));
-	const notice = feedNotice(textOf(sensors.status), {
-		setup: weatherSetup(place),
-		empty: 'No sunrise or sunset today'
-	});
+	const notice = (
+		<FeedNote
+			status={textOf(sensors.status)}
+			{...weatherSetup(place)}
+			empty="No sunrise or sunset today"
+		/>
+	);
 	const moon = moonInfo(moonPhase(now));
 	const vars = color ? ({ '--sm-accent': color } as CSSProperties) : undefined;
 

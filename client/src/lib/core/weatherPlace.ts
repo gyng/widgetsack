@@ -34,8 +34,9 @@ export function weatherIds(
 	);
 }
 
-/** What to do when a weather widget has nothing to show. */
-export const weatherSetup = (place: unknown): string =>
+/** What to do when a weather widget has nothing to show, and the plugin where that is done. Its own
+ * place is in the widget's settings. */
+export const weatherSetup = (place: unknown): { setup: string; plugin?: string } =>
 	hasPlace(place) && !parsePlace(place)
-		? 'Choose the place again in the settings.'
-		: 'Set your location in Plugins → Weather, or a place in the settings.';
+		? { setup: 'Choose the place again in the settings.' }
+		: { setup: 'Set your location', plugin: 'weather' };

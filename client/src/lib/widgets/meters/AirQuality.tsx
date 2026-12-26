@@ -5,7 +5,7 @@
 import type { CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
 import { aqiBand, uvBand } from '../../core/airQuality';
-import { feedNotice } from '../../core/feedNotice';
+import FeedNote from './FeedNote';
 import { weatherSetup } from '../../core/weatherPlace';
 import './AirQuality.css';
 
@@ -37,12 +37,15 @@ export default function AirQuality({
 	const vars = color ? ({ '--aq-accent': color } as CSSProperties) : undefined;
 
 	const label =
-		aqi == null && uv == null
-			? feedNotice(textOf(sensors.status), {
-					setup: weatherSetup(place),
-					empty: 'No air quality for your location.'
-				})
-			: band.label;
+		aqi == null && uv == null ? (
+			<FeedNote
+				status={textOf(sensors.status)}
+				{...weatherSetup(place)}
+				empty="No air quality for your location."
+			/>
+		) : (
+			band.label
+		);
 	return (
 		<div className="airquality np-airquality" style={vars} data-level={band.level}>
 			<div className="aq-head">

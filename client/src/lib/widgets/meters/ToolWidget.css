@@ -35,7 +35,7 @@
 	overflow-wrap: anywhere;
 	scrollbar-width: thin;
 }
-.np-tool-widget :is(input, button) {
+.np-tool-widget :is(input, button:where(:not(.setup-link))) {
 	font: inherit;
 	min-height: var(--np-control-size, 28px);
 	box-sizing: border-box;
@@ -49,7 +49,7 @@
 	flex: 1;
 	min-width: 0;
 }
-.np-tool-widget button {
+.np-tool-widget button:where(:not(.setup-link)) {
 	cursor: pointer;
 }
 .np-tool-widget button:disabled {

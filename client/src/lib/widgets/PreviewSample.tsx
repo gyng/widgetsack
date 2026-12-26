@@ -12,6 +12,7 @@ import Pitch from './meters/Pitch';
 import Tempo from './meters/Tempo';
 import type { CSSProperties } from 'react';
 import Icon from './Icon';
+import { t } from '../core/i18n';
 import './PreviewSample.css';
 
 const TYPES = new Set([
@@ -83,13 +84,19 @@ export default function PreviewSample({ type }: { type: string }) {
 			content = (
 				<AiChat
 					label="AI Chat"
-					turns={[]}
-					input="Summarize my day"
+					turns={[
+						{ id: 'q', role: 'user', content: t('How long do I boil an egg?') },
+						{ id: 'a', role: 'assistant', content: t('Seven minutes for a soft yolk.') }
+					]}
+					input=""
 					busy={false}
 					onInput={noop}
 					onSend={noop}
 					onStop={noop}
 					onClear={noop}
+					onEdit={noop}
+					onRetry={noop}
+					onCopy={noop}
 				/>
 			);
 			break;

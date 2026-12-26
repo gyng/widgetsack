@@ -371,7 +371,7 @@
 }
 
 /* The HA family's "no live data" body (HaTileNotice): a quiet note in place of the value —
-   "Not configured — set up in Plugins → Home Assistant", "Home Assistant offline", … Kept small and
+   "Set up Home Assistant", "Home Assistant offline", … Kept small and
    dimmed so a dozen unconfigured tiles read as hints, not alarms. */
 .ha-tile-notice.value[data-part='value'] {
 	font-size: var(--ha-caption-size, var(--np-text-caption, 12px));

@@ -27,7 +27,7 @@ describe('haTileState', () => {
 			message: HA_UNCONFIGURED_MESSAGE
 		});
 		expect(haTileState('unconfigured', { state: 'on' }).kind).toBe('unconfigured');
-		expect(HA_UNCONFIGURED_MESSAGE).toMatch(/Plugins → Home Assistant/);
+		expect(HA_UNCONFIGURED_MESSAGE).toMatch(/Set up Home Assistant/);
 	});
 
 	it.each([

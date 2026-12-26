@@ -13,7 +13,7 @@ export type TranscribeConfig = {
 	targetLang: string;
 	/** Spoken-language hint for transcription ("auto" / blank = auto-detect). */
 	sourceLang?: string;
-	/** Override the transcription model (blank = provider default, e.g. whisper-1). */
+	/** Override the transcription model (blank = the one in the settings). */
 	model?: string;
 	/** Microphone device id (blank = system default). */
 	audioSource?: string;
@@ -48,6 +48,7 @@ export function useTranscribe(cfg: TranscribeConfig): TranscribeState {
 		setSource(transcript);
 		let result = transcript;
 		if (cfg.mode === 'translate' && transcript) {
+			setOutput(''); // the last translation isn't of this
 			result = (
 				await llmComplete(buildTranslateMessages(transcript, cfg.targetLang), { temperature: 0 })
 			).trim();
@@ -56,5 +57,9 @@ export function useTranscribe(cfg: TranscribeConfig): TranscribeState {
 		setOutput(result);
 		if (cfg.speak && result) stopSpeech.current = speakOwned(result);
 	}, cfg.audioSource || undefined);
-	return { source, output, ...mic };
+	const toggle = () => {
+		stopSpeech.current?.(); // or the microphone hears it
+		void mic.toggle();
+	};
+	return { source, output, ...mic, toggle };
 }

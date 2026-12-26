@@ -953,7 +953,7 @@ Select the microphone to record speech. Select it again to stop and transcribe. 
 | `targetLang` | text | "English" |  | target language for translate mode (e.g. English, Spanish, 日本語) |
 | `sourceLang` | text | "auto" |  | a hint for accuracy, or "auto" to detect (e.g. auto, en, ja, es) |
 | `audioSource` | select | "" | (runtime list) — from `microphones` | which microphone to record from (blank = system default) |
-| `model` | text | "" |  | blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe |
+| `model` | text | "" |  | blank = the one in the AI provider settings |
 | `speak` | toggle | false |  | speak the result (TTS) |
 | `label` | text | "" |  | header text |
 | `color` | color | "" |  | text color (blank = theme) |

@@ -16,6 +16,7 @@ import {
 import '../windowSetup';
 import { toggleOverlayEdit } from '../../bridge/editMode';
 import { shownLayout } from '../../bridge/layoutSwitch';
+import { openPluginSetup } from '../../bridge/pluginSetup';
 import { followCovered, restingStore } from '../../bridge/resting';
 import { connectTrayItems } from '../../bridge/trayItems';
 import { currentWindowLabel } from '../../bridge/studioWindow';
@@ -46,6 +47,7 @@ import { initPackages } from '../plugins/packages';
 import Stage, { type StageEditing } from '../stage/Stage';
 import { useStageLayout } from '../stage/useStageLayout';
 import { useStageLook } from '../stage/useStageLook';
+import { SetupContext } from '../setupContext';
 import { TelemetryHubContext } from '../telemetryContext';
 import { useWindowDiagnostics } from '../useWindowDiagnostics';
 import { startMenuBarReadings } from './menuBarReadings';
@@ -271,18 +273,20 @@ export default function Overlay() {
 				{...(editMode ? editor?.surface : undefined)}
 			>
 				<StyleLayer css={look.styleCss} />
-				<Stage
-					hub={hub}
-					monitorKey={monitorKey}
-					monitor={monitor}
-					library={library}
-					layout={layout}
-					look={look}
-					worldRef={worldRef}
-					frameId={panel?.id}
-					frame={panel?.rect ?? (prefs.respectWorkArea ? workArea : undefined)}
-					editing={editMode ? (editor?.editing ?? null) : null}
-				/>
+				<SetupContext.Provider value={editMode ? null : openPluginSetup}>
+					<Stage
+						hub={hub}
+						monitorKey={monitorKey}
+						monitor={monitor}
+						library={library}
+						layout={layout}
+						look={look}
+						worldRef={worldRef}
+						frameId={panel?.id}
+						frame={panel?.rect ?? (prefs.respectWorkArea ? workArea : undefined)}
+						editing={editMode ? (editor?.editing ?? null) : null}
+					/>
+				</SetupContext.Provider>
 				{editorLoaded && (
 					<ErrorBoundary label="Editor" resetKey={editMode} onCopy={copyToClipboard}>
 						<Suspense fallback={null}>

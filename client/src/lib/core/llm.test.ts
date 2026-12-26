@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { emptyRoot, isContainer, isLeaf, isGroup, type MonitorLayout } from './layoutTree';
 import {
+	beforeTurn,
+	chatRounds,
+	modelInUse,
 	applyAssistantOps,
 	applyDelta,
 	buildAssistantMessages,
@@ -108,6 +111,41 @@ describe('pushUser / toMessages', () => {
 	});
 });
 
+describe('a long or changed conversation', () => {
+	const turns = Array.from({ length: 61 }, (_, i) => ({
+		id: `t${i}`,
+		role: i % 2 ? ('assistant' as const) : ('user' as const),
+		content: `${i}`
+	}));
+
+	it('sends the latest part, beginning with a question', () => {
+		const sent = toMessages({ turns });
+		expect(sent).toHaveLength(39);
+		expect(sent[0]).toEqual({ role: 'user', content: '22' });
+		expect(toMessages({ turns: [turns[1]] })).toHaveLength(1);
+	});
+
+	it('goes back to before a turn', () => {
+		expect(beforeTurn({ turns }, 't2').turns.map((t) => t.id)).toEqual(['t0', 't1']);
+		expect(beforeTurn({ turns }, 'gone').turns).toBe(turns);
+	});
+
+	it('puts each answer with its question', () => {
+		const ids = chatRounds(turns.slice(1, 5)).map((round) => round.map((t) => t.id));
+		expect(ids).toEqual([['t1'], ['t2', 't3'], ['t4']]);
+	});
+});
+
+it('shows the model that is asked for where a saved one was only an old default', () => {
+	const meta = providerMeta('openai');
+	const used = (url: string, saved?: string) => modelInUse(meta, url, saved, meta.sampleModels);
+	expect(used(meta.defaultBaseUrl, 'gpt-4o-mini')).toBe('gpt-6-luna');
+	expect(used('http://localhost:1234', 'gpt-4o-mini')).toBe('gpt-4o-mini');
+	expect(used(meta.defaultBaseUrl, 'gpt-6-sol')).toBe('gpt-6-sol');
+	expect(used(meta.defaultBaseUrl)).toBe('gpt-6-luna');
+	expect(modelInUse(meta, '', '', [])).toBe('');
+});
+
 describe('parseAssistantReply', () => {
 	it('parses a bare ops object', () => {
 		const r = parseAssistantReply('{"ops":[{"op":"clear"}],"summary":"cleared"}');
@@ -176,6 +214,11 @@ describe('briefing', () => {
 		expect(m[0].role).toBe('system');
 		expect(m[1].content).toContain('Are we OK?');
 		expect(m[1].content).toContain('cpu.total=50');
+	});
+
+	it('asks for the language of the app', () => {
+		expect(buildAssistantMessages('Hi', {}, 'Deutsch')[0].content).toContain('Reply in Deutsch');
+		expect(buildAssistantMessages('Hi', {})[0].content).not.toContain('Reply in');
 	});
 
 	it('falls back to a default instruction when the assistant prompt is blank', () => {

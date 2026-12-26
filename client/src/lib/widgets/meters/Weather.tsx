@@ -11,6 +11,7 @@ import type { SensorState } from '../../core/telemetry';
 import { useNow } from '../useNow';
 import { weatherInfo, labelForecast, type ForecastCell } from '../../core/weather';
 import { parsePlace, weatherSetup } from '../../core/weatherPlace';
+import SetupLink from './SetupLink';
 import './Weather.css';
 
 type Props = {
@@ -27,14 +28,6 @@ const scalar = (s?: SensorState): number | null =>
 	s?.value && s.value.kind === 'scalar' ? s.value.value : null;
 const textOf = (s?: SensorState): string | null =>
 	s?.value && s.value.kind === 'text' ? s.value.value : null;
-
-// The note shown when no reading exists. No `weather.status` sample at all means the backend never
-// polled — i.e. no location is configured (the poll loop idles without one).
-function emptyMessage(status: string | null, place: unknown): string {
-	if (status === 'connecting') return 'Loading weather…';
-	if (status === 'error') return 'Weather unavailable — check your connection';
-	return weatherSetup(place);
-}
 
 export default function Weather({
 	sensors = {},
@@ -81,7 +74,8 @@ export default function Weather({
 	);
 
 	// Nothing to show yet: say why, instead of a grid of dashes.
-	const empty = temp == null && code == null ? emptyMessage(status, place) : null;
+	const empty = temp == null && code == null;
+	const { setup, plugin } = weatherSetup(place);
 
 	return (
 		<div className="weather np-weather" style={vars}>
@@ -92,7 +86,14 @@ export default function Weather({
 			)}
 			{empty ? (
 				<div className="wx-empty" data-part="empty" role="status">
-					{empty}
+					{status === 'connecting' ? (
+						'Loading weather…'
+					) : status === 'error' ? (
+						'Weather unavailable — check your connection'
+					) : (
+						// No status at all: without a location nothing is fetched.
+						<SetupLink plugin={plugin}>{setup}</SetupLink>
+					)}
 				</div>
 			) : (
 				<div className="wx-main">

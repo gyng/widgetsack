@@ -15,9 +15,7 @@ const feed = (hub: TelemetryHub, value: unknown): void =>
 describe('Rss', () => {
 	it('shows the empty state before any headlines arrive', () => {
 		const { container } = withHub(createTelemetryHub(), <Rss title="News" />);
-		expect(container.querySelector('[data-part="empty"]')?.textContent).toBe(
-			'Add a feed in Plugins → RSS.'
-		);
+		expect(container.querySelector('[data-part="empty"]')?.textContent).toBe('Add a feed');
 		// The title still renders above the empty placeholder.
 		expect(container.querySelector('.rss-title')?.textContent).toBe('News');
 	});

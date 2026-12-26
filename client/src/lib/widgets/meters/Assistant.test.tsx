@@ -21,6 +21,15 @@ describe('Assistant (pure view)', () => {
 		expect(getByText(/no API key/)).toBeTruthy();
 	});
 
+	it('keeps the last answer when a later run fails, and says what is missing', () => {
+		const { getByText, queryByText, rerender } = render(<Assistant text="Calm" error="offline" />);
+		expect(getByText('Calm')).toBeTruthy();
+		expect(getByText(/offline/)).toBeTruthy();
+		rerender(<Assistant unconfigured />);
+		expect(getByText(/Set up an AI provider/)).toBeTruthy();
+		expect(queryByText(/No response yet/)).toBeNull();
+	});
+
 	it('fires onRefresh when the refresh control is clicked', () => {
 		const onRefresh = vi.fn();
 		const { getByLabelText } = render(<Assistant text="hi" onRefresh={onRefresh} />);

@@ -16,7 +16,7 @@ export type HaTileState =
 	| { kind: 'unavailable'; message: string }
 	| { kind: 'waiting'; message: string };
 
-export const HA_UNCONFIGURED_MESSAGE = 'Not configured — set up in Plugins → Home Assistant';
+export const HA_UNCONFIGURED_MESSAGE = 'Set up Home Assistant';
 
 type HaSample = { state?: unknown } | null | undefined;
 

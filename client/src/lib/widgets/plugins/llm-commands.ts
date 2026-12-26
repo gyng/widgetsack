@@ -98,7 +98,7 @@ export const llmCancel = (requestId: string): Promise<void> =>
 
 /** Transcribe recorded audio (speech-to-text) via the provider's Whisper endpoint. Bytes go as a plain
  * number array over the bridge; the key stays server-side. OpenAI-compatible providers only. `model`
- * overrides the default (whisper-1); `language` is a spoken-language hint ("auto"/blank = auto-detect). */
+ * overrides the one in the settings; `language` is a spoken-language hint ("auto"/blank = auto-detect). */
 export const llmTranscribe = (
 	audio: Uint8Array,
 	mime: string,

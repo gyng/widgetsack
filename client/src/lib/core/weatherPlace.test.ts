@@ -33,8 +33,8 @@ describe('the place of a weather widget', () => {
 	});
 
 	it('says what to set up', () => {
-		expect(weatherSetup('London')).toContain('again');
-		expect(weatherSetup('')).toContain('Plugins → Weather');
-		expect(weatherSetup('1,2')).toContain('Plugins → Weather');
+		expect(weatherSetup('London')).toEqual({ setup: 'Choose the place again in the settings.' });
+		expect(weatherSetup('')).toEqual({ setup: 'Set your location', plugin: 'weather' });
+		expect(weatherSetup('1,2')).toEqual({ setup: 'Set your location', plugin: 'weather' });
 	});
 });

@@ -5,7 +5,7 @@
 import { useContext, useEffect, useState, type CSSProperties } from 'react';
 import { TelemetryHubContext } from '../telemetryContext';
 import { parseRssList, type FeedItem } from '../../core/rss';
-import { feedNotice } from '../../core/feedNotice';
+import FeedNote from './FeedNote';
 import { OPEN } from '../../core/macro';
 import type { ControlEvent } from '../meterProps';
 import { useSensor } from '../useSensor';
@@ -56,10 +56,12 @@ export default function Rss({ title = '', maxRows = 8, color, onControl }: Props
 			)}
 			{vis.length === 0 ? (
 				<div className="rss-empty" data-part="empty">
-					{feedNotice(items.length ? 'connected' : status, {
-						setup: 'Add a feed in Plugins → RSS.',
-						empty: 'No headlines yet'
-					})}
+					<FeedNote
+						status={items.length ? 'connected' : status}
+						plugin="rss"
+						setup="Add a feed"
+						empty="No headlines yet"
+					/>
 				</div>
 			) : (
 				<ol className="rss-list">

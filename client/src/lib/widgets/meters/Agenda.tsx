@@ -12,7 +12,7 @@ import {
 	upcomingEvents,
 	formatEventWhen
 } from '../../core/agenda';
-import { feedNotice } from '../../core/feedNotice';
+import FeedNote from './FeedNote';
 import type { SensorState } from '../../core/telemetry';
 import { useSensor } from '../useSensor';
 import './Agenda.css';
@@ -47,14 +47,18 @@ export default function Agenda({ title = '', maxRows = 6, color }: Props) {
 			)}
 			{vis.length === 0 ? (
 				<div className="ag-empty" data-part="empty">
-					{pending
-						? 'Reading calendar…'
-						: warnings.length
-							? 'Calendar unavailable'
-							: feedNotice(list.value ? 'connected' : textOf(link), {
-									setup: 'Add your calendar in Plugins → Agenda.',
-									empty: 'No upcoming events'
-								})}
+					{pending ? (
+						'Reading calendar…'
+					) : warnings.length ? (
+						'Calendar unavailable'
+					) : (
+						<FeedNote
+							status={list.value ? 'connected' : textOf(link)}
+							plugin="agenda"
+							setup="Add your calendar"
+							empty="No upcoming events"
+						/>
+					)}
 				</div>
 			) : (
 				<ol className="ag-list" aria-label="Upcoming events" tabIndex={0}>

@@ -15,7 +15,7 @@
 	color: var(--np-fg, rgb(255, 255, 255));
 }
 
-/* No reading yet ("Set your location in Plugins → Weather" / loading / error): a quiet wrapping
+/* No reading yet ("Set your location" / loading / error): a quiet wrapping
    note in place of the icon + temperature block. */
 .wx-empty {
 	font-size: var(--wx-cond-size, var(--np-text-caption, 12px));

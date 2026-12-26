@@ -15,6 +15,7 @@ vi.mock('./plugins/llm-commands', () => ({ llmComplete: (...a: unknown[]) => llm
 vi.mock('./plugins/llm-tts', () => ({ speakOwned: (t: string) => speakOwned(t) }));
 vi.mock('../overlay', () => ({ isStudioWindow: () => isStudioWindow() }));
 
+import { setMessages } from '../core/i18n';
 import { useAssistant, type AssistantConfig } from './useAssistant';
 
 let hub: TelemetryHub;
@@ -45,6 +46,14 @@ afterEach(() => {
 });
 
 describe('useAssistant', () => {
+	it('asks for an answer in the language of the app', async () => {
+		setMessages('de', {});
+		const { result } = renderHook(() => useAssistant(cfg()), { wrapper });
+		await act(async () => result.current.refresh());
+		setMessages('en', {});
+		expect(llmComplete.mock.calls[0]![0][0].content).toContain('Reply in Deutsch');
+	});
+
 	it('refresh() snapshots the hub, calls the provider, and trims the result', async () => {
 		hub.ingest({ sensor: 'cpu.total', ts_ms: 1, value: { kind: 'scalar', value: 42.37 } });
 		hub.ingest({ sensor: 'proc.cpu.top.name', ts_ms: 1, value: { kind: 'text', value: 'node' } });

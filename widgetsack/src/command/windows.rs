@@ -7,6 +7,37 @@ use crate::clickthrough;
 use tauri::{Emitter, Manager};
 use widgetsack_core::{bridge, log};
 
+// --- setting up a plugin, asked for by a widget -------------------------------------------------------
+
+/// The plugin whose page Studio is to show next. It is kept rather than sent, as a Studio that is only
+/// opening isn't listening yet.
+#[derive(Default)]
+pub struct PluginSetup(Mutex<Option<String>>);
+
+impl PluginSetup {
+    fn ask(&self, plugin: String) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(plugin);
+    }
+
+    fn take(&self) -> Option<String> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+}
+
+/// Open Studio, or bring it to the front, at the page of `plugin`.
+#[tauri::command]
+pub fn open_plugin_setup(app: tauri::AppHandle, plugin: String) {
+    app.state::<PluginSetup>().ask(plugin);
+    let _ = app.emit_to("studio", bridge::PLUGIN_SETUP_EVENT, ());
+    crate::open_studio_from_any_thread(&app);
+}
+
+/// Studio reads the plugin it was asked to show, once.
+#[tauri::command]
+pub fn take_plugin_setup(window: tauri::WebviewWindow) -> Option<String> {
+    (window.label() == "studio").then(|| window.state::<PluginSetup>().take())?
+}
+
 // --- overlay edit mode (authoritative, app-wide) ------------------------------------------------------
 // Every overlay window follows ONE edit state owned here. Broadcasting a bare "toggle" let a window
 // created or reloaded mid-edit start passive and then flip opposite to the rest on every later toggle
@@ -370,7 +401,7 @@ pub(crate) fn respawn_main_hidden(app: &tauri::AppHandle, reason: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{OverlayEditState, QuitFlush, focus_policy_applies};
+    use super::{OverlayEditState, PluginSetup, QuitFlush, focus_policy_applies};
 
     #[test]
     fn focus_policy_covers_every_overlay_but_never_the_studio() {
@@ -410,5 +441,15 @@ mod tests {
         assert!(state.get());
         assert!(!state.toggle());
         assert!(!state.get());
+    }
+
+    #[test]
+    fn the_plugin_to_set_up_is_the_last_one_asked_for_and_read_once() {
+        let setup = PluginSetup::default();
+        assert_eq!(setup.take(), None);
+        setup.ask("rss".into());
+        setup.ask("weather".into());
+        assert_eq!(setup.take().as_deref(), Some("weather"));
+        assert_eq!(setup.take(), None);
     }
 }

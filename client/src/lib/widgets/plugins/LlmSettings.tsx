@@ -14,6 +14,7 @@ import {
 	buildLayoutSystemPrompt,
 	buildLayoutUserPrompt,
 	parseAssistantReply,
+	modelInUse,
 	providerMeta,
 	type ChatMessage
 } from '../../core/llm';
@@ -91,14 +92,14 @@ export default function LlmSettings() {
 	const loadProvider = (id: string, st: LlmStatus | null) => {
 		const m = providerMeta(id);
 		const p = st?.providers[id];
-		setBaseUrl(p?.baseUrl ?? m.defaultBaseUrl);
+		const url = p?.baseUrl ?? m.defaultBaseUrl;
+		setBaseUrl(url);
 		// Default each model field to the provider's first sample (which mirrors the backend
-		// default_model / whisper-1 / tts-1 / alloy) instead of blank, so there's always a selected item
+		// default models) instead of blank, so there's always a selected item
 		// to start from rather than an empty box.
-		/* v8 ignore next -- every provider metadata entry declares at least one sample model. */
-		setModel(p?.model || m.sampleModels[0] || '');
+		setModel(modelInUse(m, url, p?.model, m.sampleModels));
 		setInsecure(p?.insecure ?? false);
-		setSttModel(p?.sttModel || m.sampleSttModels[0] || '');
+		setSttModel(modelInUse(m, url, p?.sttModel, m.sampleSttModels));
 		setTtsModel(p?.ttsModel || m.sampleTtsModels[0] || '');
 		setTtsVoice(p?.ttsVoice || m.sampleVoices[0] || '');
 		setApiKey('');
@@ -355,7 +356,7 @@ export default function LlmSettings() {
 							allowCustom
 							value={sttModel}
 							options={sampleOptions(meta.sampleSttModels)}
-							placeholder="whisper-1"
+							placeholder="gpt-transcribe"
 							aria-label="Speech-to-text model"
 							onChange={(v) => {
 								setSttModel(v);
@@ -363,7 +364,10 @@ export default function LlmSettings() {
 							}}
 						/>
 					</Field>
-					<Field label="Text to speech">
+					<Field
+						label="Text to speech"
+						help="OpenAI ends its speech models on January 6, 2027. After that, your computer's own voice reads aloud."
+					>
 						<Select
 							allowCustom
 							value={ttsModel}
@@ -392,7 +396,7 @@ export default function LlmSettings() {
 				</SubSection>
 			)}
 			<SubSection title="Advanced" meta={insecure ? 'certificate checks off' : undefined}>
-				<Field label="Temperature">
+				<Field label="Temperature" help="New Claude and GPT models don't use it.">
 					<Input
 						type="number"
 						min={0}

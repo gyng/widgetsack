@@ -8,6 +8,7 @@ import { useTelemetryHub } from './telemetryContext';
 import { useSensors } from './useSensors';
 import type { SensorValue, TelemetryHub } from '../core/telemetry';
 import { buildAssistantMessages } from '../core/llm';
+import { LANGUAGES, language } from '../core/i18n';
 import { singleFlight } from '../core/singleFlight';
 import { cronMatches, intervalMs, isCron } from '../core/schedule';
 import { isStudioWindow } from '../overlay';
@@ -105,7 +106,9 @@ export function useAssistant(cfg: AssistantConfig): AssistantState {
 		setError('');
 		try {
 			const readings = snapshot(hub, cfgRef.current.sensors);
-			const out = await llmComplete(buildAssistantMessages(cfgRef.current.prompt, readings), {
+			const answerIn = language() === 'en' ? undefined : LANGUAGES[language()];
+			const asked = buildAssistantMessages(cfgRef.current.prompt, readings, answerIn);
+			const out = await llmComplete(asked, {
 				temperature: 0.4,
 				maxTokens: 200
 			});

@@ -27,6 +27,7 @@
 	opacity: 0.7;
 }
 
+.transcribe-copy,
 .transcribe-mic {
 	min-width: var(--np-control-size, 28px);
 	min-height: var(--np-control-size, 28px);
@@ -39,10 +40,21 @@
 	font-size: var(--np-text-body, 14px);
 	line-height: 1;
 	padding: 2px 4px;
+}
+
+/* The first of the buttons keeps to the right. */
+.transcribe-copy,
+.transcribe-mic:not(.transcribe-copy + *) {
 	margin-left: auto;
 }
 
-.transcribe-mic:hover {
+.transcribe-mic:disabled {
+	opacity: 0.25;
+	cursor: default;
+}
+
+.transcribe-copy:hover,
+.transcribe-mic:not(:disabled):hover {
 	opacity: 1;
 }
 
@@ -54,8 +66,19 @@
 .transcribe-text {
 	font-size: var(--np-text-body, 14px);
 	line-height: var(--np-line-body, 20px);
-	overflow: hidden;
-	flex: 1;
+	flex: 0 1 auto;
+	min-height: 0;
+	overflow: hidden auto;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+	scrollbar-width: thin;
+}
+
+.transcribe-problem {
+	flex: none;
+	font-size: var(--np-text-caption, 12px);
+	line-height: var(--np-line-caption, 16px);
+	opacity: 0.7;
 }
 
 .transcribe-source {

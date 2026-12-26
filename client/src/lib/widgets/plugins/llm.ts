@@ -210,7 +210,7 @@ export const registerLlmPlugin = (): void =>
 							group: 'Data',
 							label: 'transcription model',
 							kind: 'text',
-							help: 'blank = provider default (whisper-1); e.g. gpt-4o-transcribe, gpt-4o-mini-transcribe'
+							help: 'blank = the one in the AI provider settings'
 						},
 						{
 							key: 'speak',

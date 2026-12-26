@@ -11,6 +11,7 @@ import type { TrayWidget } from './core/trayItems';
 import { DEFAULT_APP_PREFS } from './core/updateNotice';
 import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from './core/menuBar';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import type { ChatMessage } from './core/llm';
 import { emit } from '@tauri-apps/api/event';
 import { COMMANDS, EVENTS } from './bridge/contract';
 
@@ -54,6 +55,29 @@ type MockOptions = {
 	monitorName?: string;
 	monitorSize?: { width: number; height: number };
 };
+
+const mockReplies = new Set<string>();
+/** Streams a long, formatted answer. A question with "fail" in it breaks off half way. */
+async function mockReply(requestId: string, question: string): Promise<void> {
+	const send = (token: string, done: boolean, error?: string) =>
+		emit(EVENTS.llmDelta, { requestId, token, done, error });
+	const line = 'A widget shows **one thing** at a glance, such as `cpu.total`.\n\n';
+	const reply =
+		`You asked: *${question}*\n\n- first point\n- second point\n\n` +
+		'```\nwidgetsack --studio\n```\n' +
+		line.repeat(12);
+	mockReplies.add(requestId);
+	const words = reply.split(/(?<= )/);
+	const end = question.includes('fail') ? 20 : words.length;
+	await new Promise((done) => setTimeout(done, 400));
+	for (const word of words.slice(0, end)) {
+		await new Promise((done) => setTimeout(done, 25));
+		if (!mockReplies.has(requestId)) return;
+		await send(word, false);
+	}
+	mockReplies.delete(requestId);
+	await send('', true, end < words.length ? 'The connection was lost' : undefined);
+}
 
 export function installDevMock(opts: MockOptions = {}): void {
 	// The label picks the app (App.tsx): Studio, or with `?mockWindow=main` an overlay and with
@@ -474,8 +498,13 @@ export function installDevMock(opts: MockOptions = {}): void {
 				return [];
 			case COMMANDS.llmComplete:
 				return '{"ops":[{"op":"addWidget","widgetType":"clock"}],"summary":"added a clock (mock)"}';
-			case COMMANDS.llmStream:
+			case COMMANDS.llmStream: {
+				const { requestId, messages } = args as { requestId: string; messages: ChatMessage[] };
+				void mockReply(requestId, messages.at(-1)!.content);
+				return undefined;
+			}
 			case COMMANDS.llmCancel:
+				mockReplies.delete((args as { requestId: string }).requestId);
 				return undefined;
 			case COMMANDS.llmTranscribe:
 				return 'add a clock to the top left'; // canned transcript so the mic flow is testable in dev
@@ -497,6 +526,8 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.songLyrics:
 			case COMMANDS.appIcon:
 				return null;
+			case COMMANDS.takePluginSetup:
+				return new URLSearchParams(window.location.search).get('mockSetup');
 			case COMMANDS.openTarget:
 			case COMMANDS.openWallpapersDir:
 				return null;

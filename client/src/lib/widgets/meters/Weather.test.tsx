@@ -51,9 +51,7 @@ describe('Weather meter', () => {
 
 	it('with no data and no status it tells the user to set a location (not a row of dashes)', () => {
 		const { container, getByRole } = render(<Weather sensors={{}} />);
-		expect(getByRole('status').textContent).toBe(
-			'Set your location in Plugins → Weather, or a place in the settings.'
-		);
+		expect(getByRole('status').textContent).toBe('Set your location');
 		expect(container.querySelector('.wx-temp-val')).toBeNull();
 	});
 

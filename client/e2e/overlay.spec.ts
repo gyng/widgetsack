@@ -205,6 +205,39 @@ test('only controls take clicks, whatever the mode, with a zone over the whole s
 	}
 });
 
+test('a widget that needs a plugin leads to its page in Studio', async ({ page }) => {
+	// Headlines take no clicks themselves, so only the link may.
+	const rect = { x: 60, y: 60, w: 300, h: 160 };
+	const floating = [{ id: 'news', unit: { id: 'news', type: 'rss', rect, config: {} } }];
+	const root = { id: 'root', kind: 'col', children: [] };
+	const saved = { version: 2, monitors: { default: { mode: 'free', root, floating } } };
+	await page.goto(`/?mockWindow=main&mockLayout=${encodeURIComponent(JSON.stringify(saved))}`);
+	const link = page.getByRole('button', { name: 'Add a feed' });
+	await expect(link).toBeVisible();
+	await page.evaluate(() => {
+		const w = window as unknown as { __TAURI_INTERNALS__: Bridge; asked: unknown; taking: unknown };
+		const invoke = w.__TAURI_INTERNALS__.invoke;
+		w.__TAURI_INTERNALS__.invoke = (command, args) => {
+			if (command === 'set_interactive_rects') w.taking = args!.rects;
+			if (command === 'open_plugin_setup') w.asked = args!.plugin;
+			return invoke(command, args);
+		};
+		document.querySelector('[data-w="news"]')!.classList.add('changed');
+	});
+	const box = (await link.boundingBox())!;
+	const taking = () => page.evaluate(() => (window as unknown as { taking?: unknown[] }).taking);
+	await expect.poll(async () => (await taking())?.length).toBe(1);
+	const [area] = (await taking()) as { x: number; y: number; w: number; h: number }[];
+	expect(area.x).toBeCloseTo(box.x, 0);
+	expect(area.w).toBeCloseTo(box.width, 0);
+	await link.click();
+	expect(await page.evaluate(() => (window as unknown as { asked: unknown }).asked)).toBe('rss');
+
+	await page.goto('/?mockSetup=rss');
+	await expect(page.locator('main[data-page="plugins"]')).toBeVisible();
+	await expect(page.getByLabel(/feed/i).first()).toBeVisible();
+});
+
 test('widgets hide, take no clicks and read no sensors behind a full-screen app', async ({
 	page
 }) => {

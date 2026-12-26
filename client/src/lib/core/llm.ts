@@ -72,7 +72,7 @@ export const PROVIDERS: ProviderMeta[] = [
 		defaultBaseUrl: 'https://api.anthropic.com',
 		needsKey: true,
 		help: 'Claude models. Get a key at console.anthropic.com.',
-		sampleModels: ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-3-5-haiku-latest'],
+		sampleModels: ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5'],
 		supportsAudio: false,
 		sampleSttModels: [],
 		sampleTtsModels: [],
@@ -84,9 +84,9 @@ export const PROVIDERS: ProviderMeta[] = [
 		defaultBaseUrl: 'https://api.openai.com/v1',
 		needsKey: true,
 		help: 'OpenAI, or any OpenAI-compatible endpoint (Groq, OpenRouter, LM Studio, llama.cpp, Ollama’s /v1) — set Base URL to point elsewhere.',
-		sampleModels: ['gpt-4o-mini', 'gpt-4o', 'o4-mini'],
+		sampleModels: ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol'],
 		supportsAudio: true,
-		sampleSttModels: ['whisper-1', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe'],
+		sampleSttModels: ['gpt-transcribe'],
 		sampleTtsModels: ['tts-1', 'tts-1-hd', 'gpt-4o-mini-tts'],
 		sampleVoices: OPENAI_VOICES
 	},
@@ -103,6 +103,15 @@ export const PROVIDERS: ProviderMeta[] = [
 		sampleVoices: []
 	}
 ];
+
+/** Defaults of earlier versions that their makers retire (mirrors FORMER_DEFAULTS in llm.rs). */
+const FORMER_DEFAULTS = new Set(['claude-sonnet-4-5', 'gpt-4o-mini', 'whisper-1']);
+
+/** The model a request really goes to: the saved one, or the provider's first sample. */
+export function modelInUse(meta: ProviderMeta, baseUrl: string, saved = '', samples: string[]) {
+	const former = FORMER_DEFAULTS.has(saved) && baseUrl === meta.defaultBaseUrl;
+	return (former ? '' : saved) || samples[0] || '';
+}
 
 export function providerMeta(id: string): ProviderMeta {
 	return PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[1];
@@ -182,9 +191,29 @@ export function applyDelta(state: ChatState, delta: LlmDelta): ChatState {
 
 /** The messages to send for the next turn: the prior transcript (system+user+assistant) as ChatMessages. */
 export function toMessages(state: ChatState): ChatMessage[] {
-	return state.turns
-		.filter((t) => t.content.length > 0 && !t.error)
-		.map((t) => ({ role: t.role, content: t.content }));
+	const sent = state.turns.filter((t) => t.content.length > 0 && !t.error).slice(-SENT_TURNS);
+	// Providers want a conversation to begin with a question.
+	const first = sent.findIndex((t) => t.role !== 'assistant');
+	return sent.slice(Math.max(0, first)).map((t) => ({ role: t.role, content: t.content }));
+}
+
+/** An overlay's chat can stay open for weeks, and every message pays for all that is sent with it. */
+const SENT_TURNS = 40;
+
+/** The transcript as it was before the turn `id`. */
+export function beforeTurn(state: ChatState, id: string): ChatState {
+	const at = state.turns.findIndex((t) => t.id === id);
+	return at < 0 ? state : { turns: state.turns.slice(0, at) };
+}
+
+/** Each question with what was answered to it. */
+export function chatRounds(turns: ChatTurn[]): ChatTurn[][] {
+	const rounds: ChatTurn[][] = [];
+	for (const turn of turns) {
+		if (turn.role === 'user' || !rounds.length) rounds.push([turn]);
+		else rounds.at(-1)!.push(turn);
+	}
+	return rounds;
 }
 
 // =====================================================================================
@@ -220,11 +249,14 @@ const ASSISTANT_SYSTEM =
 /** Messages for a configurable AI widget: a user-authored `prompt` plus a live sensor snapshot. */
 export function buildAssistantMessages(
 	prompt: string,
-	readings: Record<string, number | string>
+	readings: Record<string, number | string>,
+	/** What to answer in; the model's own choice when left out. */
+	language?: string
 ): ChatMessage[] {
+	const answerIn = language && ` Reply in ${language} unless the request says otherwise.`;
 	const instruction = prompt.trim() || 'Summarize my system status in one short sentence.';
 	return [
-		{ role: 'system', content: ASSISTANT_SYSTEM },
+		{ role: 'system', content: ASSISTANT_SYSTEM + (answerIn ?? '') },
 		{ role: 'user', content: `Live readings: ${formatReadings(readings)}.\n\n${instruction}` }
 	];
 }

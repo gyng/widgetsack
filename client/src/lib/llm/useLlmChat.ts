@@ -6,7 +6,7 @@ import { acquireChatSession, cancelChatRequest, resetChatSession, sendChat } fro
 
 export type LlmChat = {
 	chat: ChatState;
-	send: (text: string) => Promise<string>;
+	send: (text: string, replaces?: string) => Promise<string>;
 	cancel: (requestId: string) => void;
 	reset: () => void;
 };

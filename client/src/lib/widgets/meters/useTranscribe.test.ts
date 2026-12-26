@@ -216,6 +216,24 @@ describe('useTranscribe — stop, transcribe, translate, speak', () => {
 		expect(speakOwned).toHaveBeenCalledWith('hello world');
 	});
 
+	it('shows no older translation beside what was just said, when translating fails', async () => {
+		llmTranscribe.mockResolvedValueOnce('one').mockResolvedValueOnce('two');
+		llmComplete.mockResolvedValueOnce('uno').mockRejectedValueOnce('rate limited');
+		const { result } = renderHook(() => useTranscribe(cfg({ mode: 'translate' })));
+		for (let i = 0; i < 4; i++) await act(async () => result.current.toggle());
+		expect(result.current).toMatchObject({ source: 'two', output: '', error: 'rate limited' });
+	});
+
+	it('stops speaking before the microphone starts, which would hear it', async () => {
+		const { result } = renderHook(() => useTranscribe(cfg({ speak: true })));
+		for (let i = 0; i < 2; i++) await act(async () => result.current.toggle());
+		expect(stopSpeech).not.toHaveBeenCalled();
+		await act(async () => result.current.toggle());
+		expect(stopSpeech.mock.invocationCallOrder[0]).toBeLessThan(
+			startRecording.mock.invocationCallOrder[1]!
+		);
+	});
+
 	it('stops its own speech when the widget unmounts', async () => {
 		const { result, unmount } = renderHook(() => useTranscribe(cfg({ speak: true })));
 		await act(async () => {

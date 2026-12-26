@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../widgets/windowSetup';
 import { toggleOverlayEdit } from '../bridge/editMode';
+import { onPluginSetup } from '../bridge/pluginSetup';
 import { fitted, modeOf } from '../core/layoutMode';
 import type { Effect } from '../core/effect';
 import {
@@ -467,6 +468,9 @@ export default function Studio() {
 		nav.setPluginId(id);
 		navigate('plugins');
 	};
+	// Asked for by a widget on the desktop.
+	const setUpRef = useLatest(setUpPlugin);
+	useEffect(() => onPluginSetup((id) => setUpRef.current(id)), [setUpRef]);
 	const clearMonitor = () => {
 		if (
 			window.confirm(

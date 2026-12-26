@@ -1,5 +1,5 @@
 // One window-local chat session owns the bridge and every request in the shared transcript.
-import { pushUser, startTurn, toMessages } from '../core/llm';
+import { beforeTurn, pushUser, startTurn, toMessages } from '../core/llm';
 import { handleDelta, llmStore, resetChat } from '../../stores/llmStore';
 import { llmCancel, llmStream } from '../widgets/plugins/llm-commands';
 import { startLlmSource } from './source';
@@ -68,9 +68,14 @@ function pruneFinished(): void {
 	}
 }
 
-export async function sendChat(text: string): Promise<string> {
+/** Ask `text`, in place of the turn `replaces` and everything after it. */
+export async function sendChat(text: string, replaces?: string): Promise<string> {
 	const trimmed = text.trim();
 	if (!trimmed || !ready) return '';
+	if (replaces) {
+		cancelAll();
+		llmStore.update((s) => beforeTurn(s, replaces));
+	}
 	pruneFinished();
 	const at = epoch;
 	const id = 'chat-' + namespace + '-' + ++seq;

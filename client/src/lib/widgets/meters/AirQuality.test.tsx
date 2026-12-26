@@ -28,9 +28,7 @@ describe('AirQuality meter', () => {
 	it('says what to set up with no data', () => {
 		const { container } = render(<AirQuality sensors={{}} />);
 		expect(container.querySelector('.aq-value')?.textContent).toBe('—');
-		expect(container.querySelector('.aq-band')?.textContent).toBe(
-			'Set your location in Plugins → Weather, or a place in the settings.'
-		);
+		expect(container.querySelector('.aq-band')?.textContent).toBe('Set your location');
 	});
 
 	it('applies a per-instance color as the --aq-accent CSS variable', () => {

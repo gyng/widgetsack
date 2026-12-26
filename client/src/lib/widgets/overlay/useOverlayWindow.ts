@@ -18,26 +18,30 @@ import { visibleBox } from './visibleBox';
 // What in a widget takes clicks. data-seekable is the now-playing seek bar; data-interactive opts in.
 const CONTROLS =
 	'button, a[href], input, select, textarea, [data-interactive], [data-seekable="true"]';
+// The way to a plugin's settings, in any widget that needs one.
+const SETUP = '[data-setup]';
 type ClickRect = { rect: Rect; interactive: true };
 
 /** Where clicks are for a widget rather than for what is behind it: its controls that show, or all of an
- * interactive widget that has none. The space around them lets clicks through to the desktop. */
+ * interactive widget that has none. Of any other widget, its link to set up a plugin. The space around
+ * them lets clicks through to the desktop. */
 function clickRects(world: HTMLElement | null, renderables: Renderable[], measured: Solved) {
 	const out: ClickRect[] = [];
 	const add = (rect: Rect) => out.push({ rect, interactive: true });
 	const origin = world?.getBoundingClientRect();
 	for (const r of renderables) {
-		if (!(r.instance.interactive || getMeta(r.instance.type)?.interactive)) continue;
 		const element = world?.querySelector<HTMLElement>(`[data-w="${r.id}"]`);
+		const interactive = r.instance.interactive || getMeta(r.instance.type)?.interactive;
 		if (!element || !origin) {
-			add(measured.get(r.id) ?? r.rect); // not in the page yet
+			if (interactive) add(measured.get(r.id) ?? r.rect); // not in the page yet
 			continue;
 		}
 		// Hidden by a condition, which keeps its box; or a status widget with nothing to say, which opts out.
 		if (element.closest('[data-hidden]')) continue;
 		if (element.querySelector('[data-widget-interactive="none"]')) continue;
-		const controls = element.querySelectorAll<HTMLElement>(CONTROLS);
-		if (!controls.length) add(screenRectToLayout(element.getBoundingClientRect(), origin, 1));
+		const controls = element.querySelectorAll<HTMLElement>(interactive ? CONTROLS : SETUP);
+		if (interactive && !controls.length)
+			add(screenRectToLayout(element.getBoundingClientRect(), origin, 1));
 		for (const control of controls) {
 			const box = visibleBox(control, element);
 			if (box.width >= 1 && box.height >= 1) add(screenRectToLayout(box, origin, 1));
