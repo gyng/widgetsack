@@ -34,7 +34,7 @@ it('fetches when it is opened first, and says what went wrong', async () => {
 });
 
 it('stays hidden until what it shows has been read too', async () => {
-	let read = () => {};
+	let read: (() => void) | undefined;
 	function Reads() {
 		const hold = useHold();
 		useEffect(() => {
@@ -49,6 +49,7 @@ it('stays hidden until what it shows has been read too', async () => {
 		</OpensWhole>
 	);
 	expect(await screen.findByText('form')).not.toBeVisible();
-	act(() => read());
+	await waitFor(() => expect(read).toBeDefined());
+	act(() => read!());
 	expect(screen.getByText('form')).toBeVisible();
 });
