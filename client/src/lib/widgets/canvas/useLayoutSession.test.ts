@@ -793,4 +793,32 @@ describe('answering a change by another window', () => {
 		expect(session.current.externalChange).toBe(false);
 		expect(session.current.state.monitor.root.id).toBe('saved');
 	});
+
+	it('writes what was edited while the theme of the reloaded layout was read', async () => {
+		const session = await conflicted();
+		let read!: () => void;
+		adoptTheme.mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+		const themed = { ...JSON.parse(document('a', 'saved')), theme: 'theirs' };
+		invoke.mockImplementation(async (command: string) =>
+			command === 'load_layout' ? JSON.stringify(themed) : undefined
+		);
+		let done!: Promise<void>;
+		await act(async () => {
+			done = session.current.reloadExternal();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		expect(session.current.state.monitor.root.id).toBe('saved');
+		act(() =>
+			session.current.commitOp(() => ({
+				monitor: { root: container('later', 'row', []), floating: [] }
+			}))
+		);
+		await act(async () => {
+			read();
+			await done;
+			await session.current.flushPreviewWrite();
+		});
+		const last = invoke.mock.calls.filter(([command]) => command === 'save_layout').at(-1)![1];
+		expect(JSON.parse(last.contents).monitors.a.root.id).toBe('later');
+	});
 });

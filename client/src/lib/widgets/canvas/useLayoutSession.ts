@@ -275,7 +275,7 @@ export function useLayoutSession({
 		if (verdict === 'reload') {
 			holdPreview.current = false;
 			setExternalChange(false);
-			void reloadLayout();
+			void reloadLayout().then((ok) => ok && setWriteFailed(false));
 		} else {
 			if (!holdPreview.current)
 				setConflict({
@@ -295,8 +295,11 @@ export function useLayoutSession({
 		if (!(await reloadLayout()) || answers !== foreignChanges.current) return;
 		holdPreview.current = false;
 		setExternalChange(false);
+		setWriteFailed(false);
 		dispatch({ type: 'patch', patch: { selectedId: null, selectedIds: [] } });
-	}, [clearPreviewWrite, dispatch, reloadLayout, holdPreview]);
+		// Edits to what was loaded were held too, while its theme was read.
+		if (dirtyRef.current) schedulePreviewWrite();
+	}, [clearPreviewWrite, schedulePreviewWrite, dispatch, reloadLayout, holdPreview]);
 	// Keep mine: the next preview write / Save reasserts this editor's state over the external edit.
 	const keepMine = useCallback(async () => {
 		const answers = foreignChanges.current;
