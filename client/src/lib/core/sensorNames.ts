@@ -95,6 +95,11 @@ const NAMES: Record<string, string> = {
 	'audio.volume': 'Volume',
 	'audio.muted': 'Muted (1 or 0)',
 	'audio.output': 'Sound output',
+	'sound.bpm': 'Music tempo',
+	'sound.key': 'Music key',
+	'sound.note': 'Note playing',
+	'sound.pitch': 'Pitch playing',
+	'sound.level': 'Loudness',
 	'awake.on': 'Keep awake (1 or 0)',
 	'awake.left': 'Keep awake time left'
 };

@@ -1,0 +1,155 @@
+/* BPM and Key, Note and Pitch, Level Meter. */
+.tempo,
+.pitch,
+.levels {
+	--tone: var(--sound-accent, var(--np-accent, rgb(119, 196, 211)));
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	overflow: hidden;
+	font-family: var(--np-font-display, 'Bahnschrift', 'Arial Narrow', sans-serif);
+	color: var(--np-fg, rgb(255, 255, 255));
+	font-variant-numeric: tabular-nums;
+}
+
+.tempo {
+	display: grid;
+	grid-template-columns: auto auto 1fr;
+	align-content: center;
+	align-items: baseline;
+	column-gap: calc(var(--np-gap, 4px) * 1.5);
+}
+.tempo-dot {
+	align-self: center;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--tone);
+	opacity: 0.25;
+}
+.tempo-dot[data-beating] {
+	animation: tempo-beat 450ms ease-out;
+}
+@keyframes tempo-beat {
+	from {
+		opacity: 1;
+		transform: scale(1.35);
+	}
+}
+.tempo-bpm,
+.pitch-note {
+	font-size: var(--np-text-heading, 24px);
+	line-height: 1.15;
+	font-weight: 600;
+}
+.tempo-unit,
+.tempo-key,
+.pitch-hz {
+	font-size: var(--np-text-caption, 12px);
+	line-height: var(--np-line-caption, 16px);
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+}
+.tempo-key {
+	grid-column: 2 / -1;
+}
+
+.pitch {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--np-gap, 4px);
+}
+.pitch-note sub {
+	font-size: 0.5em;
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+	vertical-align: baseline;
+}
+.pitch-scale {
+	position: relative;
+	height: 10px;
+	/* The line, and the mark in the middle where the note is in tune. */
+	background:
+		linear-gradient(var(--np-label, rgba(255, 255, 255, 0.6)) 0 0) center / 1px 100% no-repeat,
+		linear-gradient(var(--np-track, rgba(255, 255, 255, 0.15)) 0 0) center / 100% 2px no-repeat;
+}
+.pitch-needle {
+	position: absolute;
+	left: var(--pitch-at);
+	width: 3px;
+	height: 100%;
+	margin-left: -1.5px;
+	border-radius: 2px;
+	background: var(--np-warn, rgb(230, 170, 80));
+	transition: left 90ms linear;
+}
+.pitch[data-tuned] .pitch-needle {
+	background: var(--np-success, rgb(110, 210, 130));
+}
+.tempo[data-empty] .tempo-bpm,
+.pitch[data-empty] .pitch-note {
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+}
+
+.levels {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--np-gap, 4px);
+}
+.level-bar {
+	position: relative;
+	flex: 0 1 8px;
+	border-radius: 2px;
+	background: var(--np-track, rgba(255, 255, 255, 0.15));
+	overflow: hidden;
+}
+.level-bar::before,
+.level-bar::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+.level-bar::before {
+	/* The last 6 dB are close to too loud. */
+	background: linear-gradient(to right, var(--tone) 90%, var(--np-danger, rgb(225, 95, 90)) 90%);
+	clip-path: inset(0 calc(100% - var(--level) * 100%) 0 0);
+}
+.level-bar::after {
+	width: 2px;
+	left: calc(var(--peak) * (100% - 2px));
+	background: var(--np-fg, rgb(255, 255, 255));
+	opacity: min(1, var(--peak) * 20);
+}
+.level-marks {
+	position: relative;
+	flex: 0 0 var(--np-line-caption, 16px);
+	font-size: var(--np-text-caption, 12px);
+	line-height: var(--np-line-caption, 16px);
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+}
+.level-marks > span {
+	position: absolute;
+	left: calc(var(--at) * 100%);
+	transform: translateX(calc(var(--at) * -100%));
+}
+.levels[data-vertical] {
+	flex-direction: row;
+}
+.levels[data-vertical] .level-bar::before {
+	background: linear-gradient(to top, var(--tone) 90%, var(--np-danger, rgb(225, 95, 90)) 90%);
+	clip-path: inset(calc(100% - var(--level) * 100%) 0 0 0);
+}
+.levels[data-vertical] .level-bar::after {
+	width: auto;
+	left: 0;
+	height: 2px;
+	top: calc((1 - var(--peak)) * (100% - 2px));
+}
+.levels[data-vertical] .level-marks {
+	flex-basis: 3ch;
+}
+.levels[data-vertical] .level-marks > span {
+	left: 0;
+	top: calc((1 - var(--at)) * 100%);
+	transform: translateY(calc((1 - var(--at)) * -100%));
+}

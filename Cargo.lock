@@ -4885,6 +4885,7 @@ dependencies = [
  "nvml-wrapper",
  "objc2",
  "objc2-foundation",
+ "realfft",
  "reqwest",
  "rumqttc",
  "serde",

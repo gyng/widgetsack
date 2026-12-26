@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { freqLabel, groupBands, magnitudeColor, pipPositions, spectrumBars } from './spectrumMath';
+import {
+	freqLabel,
+	groupBands,
+	magnitudeColor,
+	pipPositions,
+	spectrumBars,
+	linePoints,
+	mirrored,
+	ringSpokes,
+	sinkCaps
+} from './spectrumMath';
 
 describe('groupBands', () => {
 	it('passes bands through unchanged when count >= length', () => {
@@ -99,5 +109,32 @@ describe('magnitudeColor', () => {
 		const mid = magnitudeColor(0.125);
 		expect(mid[0]).toBeGreaterThan(10);
 		expect(mid[0]).toBeLessThan(30);
+	});
+});
+
+describe('other shapes of the spectrum', () => {
+	it('grows bars from the middle', () => {
+		const [bar] = mirrored([{ x: 0, y: 60, w: 5, h: 40 }], 100);
+		expect(bar).toEqual({ x: 0, y: 30, w: 5, h: 40 });
+	});
+
+	it('closes the ring where both halves have the same band', () => {
+		const spokes = ringSpokes([1, 0], 100, 100);
+		const length = spokes.map((s) => Math.round(Math.hypot(s.x2 - s.x1, s.y2 - s.y1)));
+		expect(length).toEqual([22, 0, 0, 22]);
+		expect(Math.hypot(spokes[0].x2 - 50, spokes[0].y2 - 50)).toBeCloseTo(50);
+	});
+
+	it('draws a line from edge to edge', () => {
+		expect(linePoints([-1, 0, 5], 100, 40, [-1, 1])).toEqual([
+			{ x: 0, y: 40 },
+			{ x: 50, y: 20 },
+			{ x: 100, y: 0 }
+		]);
+		expect(linePoints([0], 100, 40, [0, 1])).toEqual([{ x: 0, y: 40 }]);
+	});
+
+	it('lets caps sink to their bar', () => {
+		expect(sinkCaps([0.9, 0.2], [0.5, 0.4, 0.1], 0.1)).toEqual([0.8, 0.4, 0.1]);
 	});
 });

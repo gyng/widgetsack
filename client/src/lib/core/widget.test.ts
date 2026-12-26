@@ -62,6 +62,9 @@ describe('meta registry', () => {
 			'ping',
 			'wifi',
 			'spectrum',
+			'tempo',
+			'pitch',
+			'levels',
 			'iframe',
 			'zone',
 			'audioswitch',
@@ -316,4 +319,10 @@ it('asks for the pace of a slideshow only when there is one', () => {
 
 it('reads the Bluetooth batteries as one list', () => {
 	expect(getMeta('bluetooth')!.sensors!({})).toEqual({ devices: 'bluetooth.devices' });
+});
+
+it('offers peak caps only where there are bars', () => {
+	const caps = getMeta('spectrum')!.configFields!.find((field) => field.key === 'peaks')!;
+	const modes = [undefined, 'mirror', 'ring'];
+	expect(modes.map((mode) => fieldVisible(caps, { mode }))).toEqual([true, true, false]);
 });

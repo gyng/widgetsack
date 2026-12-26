@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 use widgetsack_core::clock::now_ms;
+use widgetsack_telemetry::music::{key_name, note_name};
 use widgetsack_telemetry::samples::SensorSample;
 use widgetsack_telemetry::{Telemetry, poll};
 
@@ -20,6 +21,20 @@ pub fn start(app: &AppHandle, telemetry: &Telemetry) {
         read_audio,
     );
     tauri::async_runtime::spawn(sound);
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        let playing = poll::run(
+            telemetry.clone(),
+            "sound.",
+            Duration::from_secs(1),
+            move || {
+                let heard = app.try_state().map(|state| audio::listen(&state));
+                async move { heard.map_or_else(Vec::new, |heard| sound_samples(heard, now_ms())) }
+            },
+        );
+        tauri::async_runtime::spawn(playing);
+    }
     let app = app.clone();
     let awake = poll::run(
         telemetry.clone(),
@@ -99,6 +114,30 @@ async fn read_audio() -> Vec<SensorSample> {
     audio_samples(volume, output.map(|device| device.name), now_ms())
 }
 
+/// PURE SEAM: what is playing. What can't be heard is empty, rather than the last song's.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn sound_samples(heard: audio::Heard, ts: u64) -> Vec<SensorSample> {
+    let music = heard.music;
+    let number = |id: &str, value: Option<f32>, decimals: f64| match value {
+        Some(value) => {
+            let rounded = (f64::from(value) * decimals).round() / decimals;
+            SensorSample::scalar(id, ts, rounded)
+        }
+        None => SensorSample::text(id, ts, ""),
+    };
+    let text =
+        |id: &str, value: Option<String>| SensorSample::text(id, ts, value.unwrap_or_default());
+    // -60 dB and below is 0 %.
+    let level = (20.0 * heard.rms.max(1.0e-6).log10() / 60.0 + 1.0).clamp(0.0, 1.0);
+    vec![
+        number("sound.bpm", music.bpm, 1.0),
+        number("sound.pitch", music.pitch, 10.0),
+        text("sound.note", music.pitch.map(note_name)),
+        text("sound.key", music.key.map(key_name)),
+        number("sound.level", Some(level * 100.0), 1.0),
+    ]
+}
+
 /// PURE SEAM: a muted computer keeps its level, as its own volume control does.
 fn audio_samples(
     volume: Option<audio::AudioVolume>,
@@ -144,6 +183,26 @@ mod tests {
         assert!(one("widget.ci", "x".repeat(1_001).into()).is_err());
         let many = (0..9).map(|n| (format!("widget.n{n}"), Reading::Number(0.0)));
         assert!(shared(many.collect(), 0).is_err());
+    }
+
+    #[test]
+    fn what_is_playing_is_named_and_forgotten() {
+        let music = widgetsack_telemetry::music::Music {
+            bpm: Some(127.8),
+            beat: 0.0,
+            pitch: Some(440.04),
+            key: Some(21),
+        };
+        let heard = audio::Heard { music, rms: 0.1 };
+        let brief = |heard| {
+            let all = serde_json::to_value(sound_samples(heard, 0)).unwrap();
+            let values = all.as_array().unwrap().iter().map(|s| &s["value"]["value"]);
+            serde_json::Value::Array(values.cloned().collect())
+        };
+        let expected = serde_json::json!([128.0, 440.0, "A4", "A minor", 67.0]);
+        assert_eq!(brief(heard), expected);
+        let silent = serde_json::json!(["", "", "", "", 0.0]);
+        assert_eq!(brief(audio::Heard::default()), silent);
     }
 
     #[test]

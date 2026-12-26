@@ -147,6 +147,7 @@ const DURATION_SENSOR_IDS = new Set([
 ]);
 const PERCENT_SENSOR_IDS = new Set([
 	'audio.volume',
+	'sound.level',
 	'ai.claude.session',
 	'ai.claude.week',
 	'ai.codex.session',
@@ -211,6 +212,8 @@ export function guessSensorFormat(id: string): string {
 
 const SENSOR_UNITS: Readonly<Record<string, string>> = {
 	'cpu.temp': '°',
+	'sound.bpm': 'BPM',
+	'sound.pitch': 'Hz',
 	'gpu.temp': '°',
 	'gpu.power': 'W',
 	'gpu.power.limit': 'W',

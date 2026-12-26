@@ -5,14 +5,19 @@
 // Tauri directly. The draw is PUSH-driven: it paints on each frame the source pushes (over the Tauri
 // Channel), NOT in a requestAnimationFrame loop. That matters because the overlay is an always-on-top
 // transparent window whose rAF the compositor can throttle, which would stall a pull-loop. Modes:
-// 'bars' (frequency bars) and 'spectrogram' (scrolling heatmap). Pure draw math lives in spectrumMath.ts.
+// 'bars', 'mirror' (bars from the middle), 'line', 'ring', 'wave' (the sound's own shape) and
+// 'spectrogram' (scrolling heatmap). Pure draw math lives in spectrumMath.ts.
 import { useContext, useEffect, useRef } from 'react';
 import { SpectrumContext } from '../spectrumContext';
 import type { SpectrumFrame } from '../../audio/source';
 import {
 	groupBands,
+	linePoints,
 	magnitudeColor,
+	mirrored,
 	pipPositions,
+	ringSpokes,
+	sinkCaps,
 	spectrumBars,
 	SPECTRUM_FMAX,
 	SPECTRUM_FMIN
@@ -20,7 +25,9 @@ import {
 import './Spectrum.css';
 
 type Props = {
-	mode?: 'bars' | 'spectrogram';
+	mode?: 'bars' | 'mirror' | 'line' | 'ring' | 'wave' | 'spectrogram';
+	/** Caps that stay for a moment where a bar was. */
+	peaks?: boolean;
 	bars?: number;
 	gap?: number;
 	color?: string;
@@ -42,24 +49,26 @@ export default function Spectrum({
 	color,
 	device = '',
 	scale = 'log',
-	pips = false
+	pips = false,
+	peaks = false
 }: Props) {
 	const source = useContext(SpectrumContext);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	// Live config read by the draw without re-subscribing the stream. `device`/`scale` are NOT here —
 	// they're effect deps, so changing them re-acquires the stream for the new config.
 	// Written in a commit effect (not during render) so the draw callbacks read the latest values.
-	const cfg = useRef({ mode, bars, gap, color, pips });
+	const cfg = useRef({ mode, bars, gap, color, pips, peaks });
 	useEffect(() => {
-		cfg.current = { mode, bars, gap, color, pips };
+		cfg.current = { mode, bars, gap, color, pips, peaks };
 	});
 
+	const view = mode === 'wave' ? 'wave' : '';
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		if (!source || !canvas) return;
 		// One subscription per meter to the stream for ITS device + scale: meters configured differently
 		// each get their own stream instead of the last-started config winning.
-		const stream = source.acquire(device, scale);
+		const stream = source.acquire(device, scale, view);
 		const ctx = canvas.getContext('2d');
 		const linear = scale === 'linear';
 		// Pip fractions are constant for this scale; recompute only when the effect re-runs.
@@ -68,6 +77,8 @@ export default function Spectrum({
 		// True right after a (re)size: the canvas is blank, so skip the spectrogram's self-scroll
 		// (which would otherwise shift blank pixels in). Cleared after the first paint.
 		let freshCanvas = true;
+		let caps: number[] = [];
+		let cappedAt = 0;
 
 		const resolveColor = (): string => {
 			if (cfg.current.color) return cfg.current.color;
@@ -111,15 +122,79 @@ export default function Spectrum({
 			// A faint baseline so an idle (silent) spectrum still reads as "a spectrum at rest" rather
 			// than a blank, invisible box — and stays findable/selectable in the studio.
 			const baseline = Math.max(1, Math.round(window.devicePixelRatio || 1));
+			const middle = cfg.current.mode === 'mirror';
 			ctx.fillStyle = colorCss;
 			ctx.globalAlpha = 0.25;
-			ctx.fillRect(0, h - baseline, w, baseline);
+			ctx.fillRect(0, middle ? (h - baseline) / 2 : h - baseline, w, baseline);
 			ctx.globalAlpha = 1;
 			const display = groupBands(frame.bands, Math.max(1, Math.round(cfg.current.bars)));
 			ctx.fillStyle = colorCss;
-			for (const r of spectrumBars(display, w, h, cfg.current.gap))
-				ctx.fillRect(r.x, r.y, r.w, r.h);
+			const shape = (bands: number[]) => {
+				const list = spectrumBars(bands, w, h, cfg.current.gap);
+				return cfg.current.mode === 'mirror' ? mirrored(list, h) : list;
+			};
+			for (const r of shape(display)) ctx.fillRect(r.x, r.y, r.w, r.h);
+			if (cfg.current.peaks) {
+				// Half the height in a second, however often frames come.
+				caps = sinkCaps(caps, display, Math.min(1, (frame.ts_ms - cappedAt) / 2000));
+				cappedAt = frame.ts_ms;
+				const thick = baseline * 2;
+				for (const r of shape(caps)) {
+					ctx.fillRect(r.x, r.y - thick, r.w, thick);
+					if (cfg.current.mode === 'mirror') ctx.fillRect(r.x, r.y + r.h, r.w, thick);
+				}
+			}
 			drawBarPips(w, h); // gridlines + labels on top
+		};
+
+		const stroke = (w: number, h: number): number => {
+			const thick = Math.max(1, 2 * (window.devicePixelRatio || 1));
+			ctx?.clearRect(0, 0, w, h);
+			if (ctx) {
+				ctx.strokeStyle = resolveColor();
+				ctx.lineWidth = thick;
+				ctx.lineJoin = 'round';
+				ctx.lineCap = 'round';
+				ctx.beginPath();
+			}
+			return thick;
+		};
+
+		const drawLine = (frame: SpectrumFrame, w: number, h: number): void => {
+			if (!ctx) return;
+			const thick = stroke(w, h);
+			const wave = cfg.current.mode === 'wave';
+			const values = wave
+				? (frame.wave ?? [])
+				: groupBands(frame.bands, Math.max(2, Math.round(cfg.current.bars)));
+			// Inside the canvas by half the line, so that it isn't cut off at the edges.
+			const points = linePoints(values, w, h - thick, wave ? [-1, 1] : [0, 1]);
+			for (const p of points) ctx.lineTo(p.x, p.y + thick / 2);
+			ctx.stroke();
+			if (!wave) {
+				ctx.lineTo(w, h);
+				ctx.lineTo(0, h);
+				ctx.globalAlpha = 0.2;
+				ctx.fillStyle = ctx.strokeStyle;
+				ctx.fill();
+				ctx.globalAlpha = 1;
+				drawBarPips(w, h);
+			}
+		};
+
+		const drawRing = (frame: SpectrumFrame, w: number, h: number): void => {
+			if (!ctx) return;
+			stroke(w, h);
+			// Two spokes for each band.
+			const display = groupBands(frame.bands, Math.max(1, Math.round(cfg.current.bars / 2)));
+			const around = (Math.PI * 0.55 * Math.min(w, h)) / (display.length * 2);
+			ctx.lineWidth = Math.max(1, around * (1 - cfg.current.gap));
+			ctx.lineCap = 'butt';
+			for (const s of ringSpokes(display, w, h)) {
+				ctx.moveTo(s.x1, s.y1);
+				ctx.lineTo(s.x2, s.y2);
+			}
+			ctx.stroke();
 		};
 
 		const drawSpectrogramColumn = (frame: SpectrumFrame, w: number, h: number): void => {
@@ -152,6 +227,8 @@ export default function Spectrum({
 			if (!ctx) return;
 			const { w, h } = fit();
 			if (cfg.current.mode === 'spectrogram') drawSpectrogramColumn(frame, w, h);
+			else if (cfg.current.mode === 'ring') drawRing(frame, w, h);
+			else if (cfg.current.mode === 'line' || cfg.current.mode === 'wave') drawLine(frame, w, h);
 			else drawBars(frame, w, h);
 			freshCanvas = false;
 		};
@@ -176,7 +253,7 @@ export default function Spectrum({
 			stream.release();
 		};
 		// Re-subscribe when the source / device / scale changes; other config is read live (cfg).
-	}, [source, device, scale]);
+	}, [source, device, scale, view]);
 
 	return <canvas ref={canvasRef} className="np-spectrum" role="img" aria-label="audio spectrum" />;
 }

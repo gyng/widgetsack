@@ -241,6 +241,17 @@ const DATA: FieldGroup = 'Data';
 const LOOK: FieldGroup = 'Appearance';
 const DO: FieldGroup = 'Behaviour';
 
+/** Which output a widget listens to. */
+const outputDevice: ConfigField = {
+	key: 'device',
+	label: 'output device',
+	kind: 'select',
+	options: [],
+	catalog: 'audioOutputs',
+	group: DATA,
+	help: 'which sound output to listen to (blank = system default)'
+};
+
 // The built-in meters as data (reproduces the old createWidget switch exactly, so the
 // default look/behaviour is unchanged). Components are attached in registry.ts. Every field
 // carries a `group` + `help` (the docs check lints for missing help).
@@ -1101,7 +1112,8 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		// over a Channel and drawn on a <canvas>. The display bar count is independent of the capture
 		// band count (the meter groups bands down), so changing it never reconfigures capture.
 		type: 'spectrum',
-		description: 'Show output audio as frequency bars or a scrolling spectrogram.',
+		description:
+			'Draw what the computer plays as bars, a line, a ring, a waveform or a scrolling spectrogram.',
 		binds: 'none',
 		label: 'Spectrum',
 		category: 'Sound and media',
@@ -1115,9 +1127,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				options: [],
 				catalog: 'audioOutputs',
 				group: DATA,
-				help: 'which audio output to visualise (blank = system default)',
-				details:
-					'App-wide: one capture stream per app, so the last spectrum widget to (re)start sets the device for all spectrum widgets.'
+				help: 'which audio output to visualise (blank = system default)'
 			},
 			{
 				key: 'scale',
@@ -1125,16 +1135,23 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				kind: 'select',
 				options: ['log', 'linear'],
 				group: DATA,
-				help: 'log spreads the low frequencies (musical, default); linear is even Hz/bar',
-				details: 'App-wide like the device: shared by every spectrum widget.'
+				help: 'log spreads the low frequencies (musical, default); linear is even Hz/bar'
 			},
 			{
 				key: 'mode',
 				label: 'mode',
 				kind: 'select',
-				options: ['bars', 'spectrogram'],
+				options: ['bars', 'mirror', 'line', 'ring', 'wave', 'spectrogram'],
 				group: LOOK,
-				help: 'frequency bars vs a scrolling spectrogram heatmap'
+				help: 'mirror grows from the middle; wave is the sound itself; spectrogram scrolls'
+			},
+			{
+				key: 'peaks',
+				label: 'peak caps',
+				kind: 'toggle',
+				group: LOOK,
+				showWhen: (config) => ['bars', 'mirror'].includes(String(config.mode ?? 'bars')),
+				help: 'a cap stays for a moment where each bar was'
 			},
 			{
 				key: 'pips',
@@ -1148,7 +1165,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				max: 128,
 				step: 1,
 				group: LOOK,
-				help: 'number of frequency bars (bars mode)'
+				help: 'number of frequency bars'
 			}),
 			num('gap', 'bar gap', {
 				min: 0,
@@ -1157,7 +1174,86 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: LOOK,
 				help: 'spacing between bars (0..1)'
 			}),
-			color('color', 'color', { group: LOOK, help: 'bars mode; defaults to the theme accent' })
+			color('color', 'color', {
+				group: LOOK,
+				help: 'blank = theme accent; the spectrogram has its own colors'
+			})
+		]
+	},
+	{
+		type: 'tempo',
+		description:
+			'Show the tempo and key of the music that is playing, with a dot that beats along.',
+		binds: 'none',
+		label: 'BPM and Key',
+		category: 'Sound and media',
+		defaultSize: { w: 150, h: 60 },
+		defaultConfig: { device: '', showKey: true },
+		configFields: [
+			outputDevice,
+			{
+				key: 'showKey',
+				label: 'show key',
+				kind: 'toggle',
+				group: LOOK,
+				help: 'such as A minor; it takes about 5 seconds of music to appear'
+			},
+			color('color', 'accent', { group: LOOK, help: 'beat color (blank = theme accent)' })
+		]
+	},
+	{
+		type: 'pitch',
+		description:
+			'Show the note that is playing and how far off it is, like a tuner. Works for one voice or instrument at a time.',
+		binds: 'none',
+		label: 'Note and Pitch',
+		category: 'Sound and media',
+		defaultSize: { w: 180, h: 80 },
+		defaultConfig: { device: '', a4: 440, showHz: true },
+		configFields: [
+			outputDevice,
+			num('a4', 'A4 in Hz', {
+				min: 400,
+				max: 480,
+				step: 1,
+				group: DATA,
+				default: 440,
+				help: 'what the instrument is tuned to; almost always 440'
+			}),
+			{
+				key: 'showHz',
+				label: 'show Hz and cents',
+				kind: 'toggle',
+				group: LOOK,
+				help: '100 cents are a semitone'
+			}
+		]
+	},
+	{
+		type: 'levels',
+		description: 'Show how loud the left and right channel are, with the recent peak.',
+		binds: 'none',
+		label: 'Level Meter',
+		category: 'Sound and media',
+		defaultSize: { w: 220, h: 32 },
+		defaultConfig: { device: '', vertical: false, showDb: false },
+		configFields: [
+			outputDevice,
+			{
+				key: 'vertical',
+				label: 'vertical',
+				kind: 'toggle',
+				group: LOOK,
+				help: 'bars that stand up instead of lying down'
+			},
+			{
+				key: 'showDb',
+				label: 'show dB',
+				kind: 'toggle',
+				group: LOOK,
+				help: 'marks from -48 to 0 dB; 0 is as loud as it can be'
+			},
+			color('color', 'accent', { group: LOOK, help: 'bar color (blank = theme accent)' })
 		]
 	},
 	{

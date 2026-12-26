@@ -91,6 +91,12 @@ export const KNOWN_SENSORS = [
 	'audio.volume',
 	'audio.muted',
 	'audio.output',
+	// What is playing: heard only while something shows one of these
+	'sound.bpm',
+	'sound.key',
+	'sound.note',
+	'sound.pitch',
+	'sound.level',
 	'awake.on',
 	'awake.left',
 	// CPU temperature: from LibreHardwareMonitor, when its web server is on

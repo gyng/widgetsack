@@ -335,7 +335,14 @@ function spectrumFrame(): SpectrumFrame {
 		const peak2 = 0.32 * Math.exp(-Math.pow((x - 0.46) / 0.06, 2));
 		bands.push(clamp(base + peak1 + peak2 + 0.06, 0, 1));
 	}
-	return { bands, rms: 0.4, ts_ms: FROZEN.getTime() };
+	return {
+		bands,
+		rms: 0.4,
+		ts_ms: FROZEN.getTime(),
+		levels: [0.16, 0.11, 0.45, 0.35],
+		wave: Array.from({ length: 256 }, (_, i) => 0.5 * Math.sin(i / 12) + 0.2 * Math.sin(i / 4)),
+		music: { bpm: 124, beat: 0.1, pitch: 441.5, key: 21 }
+	};
 }
 
 /** A SpectrumSource serving one fixed frame — drives both the onFrame draw path and latestFrame. */

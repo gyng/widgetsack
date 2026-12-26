@@ -9,9 +9,14 @@
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from '../bridge/contract';
-import { createSpectrumMux, type SpectrumFrame, type SpectrumSubscription } from './spectrumMux';
+import {
+	createSpectrumMux,
+	type SoundView,
+	type SpectrumFrame,
+	type SpectrumSubscription
+} from './spectrumMux';
 
-export type { SpectrumFrame, SpectrumSubscription } from './spectrumMux';
+export type { SoundView, SpectrumFrame, SpectrumSubscription } from './spectrumMux';
 
 /** An audio output device. Mirrors `AudioDevice` in `widgetsack/src/audio.rs`. */
 export type AudioDevice = { id: string; name: string };
@@ -23,8 +28,8 @@ export type AudioDevice = { id: string; name: string };
  * thrash rendering; the meter paints a canvas imperatively instead.) */
 export interface SpectrumSource {
 	/** Keep the stream for this config running while subscribed; `device` is the output endpoint id
-	 * (empty = system default), `scale` is 'log' | 'linear' band spacing. */
-	acquire(device?: string, scale?: string): SpectrumSubscription;
+	 * (empty = system default), `scale` is 'log' | 'linear' band spacing, `view` what frames carry. */
+	acquire(device?: string, scale?: string, view?: SoundView): SpectrumSubscription;
 }
 
 /** FFT bands the backend emits. The meter groups these down to its display bar count, so capture
@@ -37,13 +42,11 @@ const channels = new Map<string, Channel<SpectrumFrame>>();
 let windowHooked = false;
 
 const mux = createSpectrumMux({
-	start(key, device, scale) {
+	start(key, device, scale, view) {
 		hookWindow();
 		return invoke(COMMANDS.startSpectrum, {
 			channel: ensureChannel(key),
-			bands: CAPTURE_BANDS,
-			device,
-			scale,
+			options: { bands: CAPTURE_BANDS, device, scale, view },
 			key
 		});
 	},
@@ -86,5 +89,5 @@ function hookWindow(): void {
 
 /** The process-wide spectrum source for this window. */
 export const spectrumSource: SpectrumSource = {
-	acquire: (device, scale) => mux.acquire(device, scale)
+	acquire: (device, scale, view) => mux.acquire(device, scale, view)
 };

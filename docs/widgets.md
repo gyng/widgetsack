@@ -335,19 +335,57 @@ Select the default audio output device. The widget lists available devices and m
 
 <img src="img/widgets/spectrum.png" width="260" alt="Spectrum widget">
 
-Show output audio as frequency bars or a scrolling spectrogram.
+Draw what the computer plays as bars, a line, a ring, a waveform or a scrolling spectrogram.
 
 - **Default size:** 220×90
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `device` | select | "" | (runtime list) — from `audioOutputs` | which audio output to visualise (blank = system default) — App-wide: one capture stream per app, so the last spectrum widget to (re)start sets the device for all spectrum widgets. |
-| `scale` | select | "log" | `log`, `linear` | log spreads the low frequencies (musical, default); linear is even Hz/bar — App-wide like the device: shared by every spectrum widget. |
-| `mode` | select | "bars" | `bars`, `spectrogram` | frequency bars vs a scrolling spectrogram heatmap |
+| `device` | select | "" | (runtime list) — from `audioOutputs` | which audio output to visualise (blank = system default) |
+| `scale` | select | "log" | `log`, `linear` | log spreads the low frequencies (musical, default); linear is even Hz/bar |
+| `mode` | select | "bars" | `bars`, `mirror`, `line`, `ring`, `wave`, `spectrogram` | mirror grows from the middle; wave is the sound itself; spectrogram scrolls |
+| `peaks` | toggle |  |  | a cap stays for a moment where each bar was |
 | `pips` | toggle | false |  | gridline markers at 100 Hz / 1 kHz / 10 kHz |
-| `bars` | number | 48 | min 8, max 128, step 1 | number of frequency bars (bars mode) |
+| `bars` | number | 48 | min 8, max 128, step 1 | number of frequency bars |
 | `gap` | number | 0.15 | min 0, max 0.9, step 0.05 | spacing between bars (0..1) |
-| `color` | color |  |  | bars mode; defaults to the theme accent |
+| `color` | color |  |  | blank = theme accent; the spectrogram has its own colors |
+
+### BPM and Key — `tempo`
+
+Show the tempo and key of the music that is playing, with a dot that beats along.
+
+- **Default size:** 150×60
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `device` | select | "" | (runtime list) — from `audioOutputs` | which sound output to listen to (blank = system default) |
+| `showKey` | toggle | true |  | such as A minor; it takes about 5 seconds of music to appear |
+| `color` | color |  |  | beat color (blank = theme accent) |
+
+### Note and Pitch — `pitch`
+
+Show the note that is playing and how far off it is, like a tuner. Works for one voice or instrument at a time.
+
+- **Default size:** 180×80
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `device` | select | "" | (runtime list) — from `audioOutputs` | which sound output to listen to (blank = system default) |
+| `a4` | number | 440 | min 400, max 480, step 1 | what the instrument is tuned to; almost always 440 |
+| `showHz` | toggle | true |  | 100 cents are a semitone |
+
+### Level Meter — `levels`
+
+Show how loud the left and right channel are, with the recent peak.
+
+- **Default size:** 220×32
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `device` | select | "" | (runtime list) — from `audioOutputs` | which sound output to listen to (blank = system default) |
+| `vertical` | toggle | false |  | bars that stand up instead of lying down |
+| `showDb` | toggle | false |  | marks from -48 to 0 dB; 0 is as loud as it can be |
+| `color` | color |  |  | bar color (blank = theme accent) |
 
 ## Weather and news
 

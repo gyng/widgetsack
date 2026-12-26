@@ -22,6 +22,9 @@ export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 	'audiomixer', // macOS has no per-app volume
 	'monitorswitch',
 	'recyclebin', // reading the Trash needs Full Disk Access
+	'tempo',
+	'pitch',
+	'levels',
 	'spectrum', // needs the system audio recording permission
 	'zone'
 ]);

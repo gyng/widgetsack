@@ -17,6 +17,7 @@ pub mod ha;
 #[cfg(target_os = "macos")]
 mod macos_sensors;
 pub mod mqtt;
+pub mod music;
 mod netconn;
 pub mod ping;
 pub mod poll;

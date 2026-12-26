@@ -49,6 +49,8 @@ describe('spectrum stream keys', () => {
 		expect(normalizeScale('bogus')).toBe('log');
 		expect(spectrumKey('', 'log')).toBe('log|');
 		expect(spectrumKey('{0.0.0}.{abc}', 'linear')).toBe('linear|{0.0.0}.{abc}');
+		// What carries no bands has no scale either.
+		expect(spectrumKey('x', 'linear', 'music')).toBe('music|x');
 	});
 });
 
@@ -58,8 +60,8 @@ describe('createSpectrumMux', () => {
 		const a = mux.acquire('hdmi', 'linear');
 		const b = mux.acquire('', 'log');
 		expect(starts).toEqual(['linear|hdmi', 'log|']);
-		expect(deps.start).toHaveBeenCalledWith('linear|hdmi', 'hdmi', 'linear');
-		expect(deps.start).toHaveBeenCalledWith('log|', '', 'log');
+		expect(deps.start).toHaveBeenCalledWith('linear|hdmi', 'hdmi', 'linear', '');
+		expect(deps.start).toHaveBeenCalledWith('log|', '', 'log', '');
 		await vi.advanceTimersByTimeAsync(0);
 
 		const gotA: SpectrumFrame[] = [];

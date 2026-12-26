@@ -20,6 +20,8 @@ native-tls = "0.2"
 nvml-wrapper = "0.13"
 # HA control + entity catalog over REST. native-tls enables https; self-signed certs are an
 # explicit per-config opt-in (HaConfig.insecure → danger_accept_invalid_certs).
+# music.rs: the tempo, note and key of what is playing.
+realfft = "3"
 reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream"] }
 # default-features=false + use-native-tls reuses the existing native-tls=0.2 (SChannel) and pulls in
 # NO rustls/aws-lc-rs/ring — keeping the no-NASM/cmake stance.

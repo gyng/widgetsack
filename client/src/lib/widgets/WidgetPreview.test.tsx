@@ -134,3 +134,10 @@ it('scopes authored preview styles so they cannot restyle the canvas', () => {
 	expect(container.querySelector('style')?.textContent).toContain('[data-preview=');
 	expect(container.querySelector('style')?.textContent).toContain('[data-w="shared"]');
 });
+
+it('shows the sound widgets as if something played', () => {
+	const shown = (type: string) => render(<WidgetPreview type={type} />).container;
+	expect(shown('tempo').textContent).toContain('124BPM');
+	expect(shown('pitch').textContent).toContain('A4');
+	expect(shown('levels').querySelectorAll('.level-bar')).toHaveLength(2);
+});

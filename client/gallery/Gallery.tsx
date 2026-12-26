@@ -92,6 +92,8 @@ const OVERRIDES: Record<string, { sensor?: string; h?: number; config?: Record<s
 		agenda: { h: 206, config: { title: 'Agenda' } },
 		audiomixer: { h: 144 },
 		gpu: { h: 176 },
+		spectrum: { config: { peaks: true } },
+		levels: { config: { showDb: true } },
 		image: { config: { src: PHOTO, fit: 'cover' } },
 		'ha.sensor': { sensor: 'demo.temperature' },
 		'ha.light': { sensor: 'demo.light' },

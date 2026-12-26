@@ -41,6 +41,7 @@ import NetConnections from './meters/NetConnections';
 import Ping from './meters/Ping';
 import Wifi from './meters/Wifi';
 import Spectrum from './meters/Spectrum';
+import { LevelMeterHost, PitchHost, TempoHost } from './SoundHosts';
 import Iframe from './meters/Iframe';
 import Zone from './meters/Zone';
 import Spacer from './meters/Spacer';
@@ -89,6 +90,9 @@ const components: Record<string, MeterComponent> = {
 	ping: asMeter(Ping),
 	wifi: asMeter(Wifi),
 	spectrum: asMeter(Spectrum),
+	tempo: asMeter(TempoHost),
+	pitch: asMeter(PitchHost),
+	levels: asMeter(LevelMeterHost),
 	iframe: asMeter(Iframe),
 	zone: asMeter(Zone),
 	spacer: asMeter(Spacer),

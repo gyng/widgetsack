@@ -43,8 +43,8 @@ describe('Spectrum', () => {
 			</SpectrumContext.Provider>
 		);
 		expect(acquire.mock.calls).toEqual([
-			['hdmi', 'linear'],
-			['', 'log']
+			['hdmi', 'linear', ''],
+			['', 'log', '']
 		]);
 
 		// Changing one meter's scale re-subscribes just that meter, to the new config.
@@ -55,7 +55,17 @@ describe('Spectrum', () => {
 			</SpectrumContext.Provider>
 		);
 		expect(release).toHaveBeenCalledTimes(1);
-		expect(acquire).toHaveBeenLastCalledWith('hdmi', 'log');
+		expect(acquire).toHaveBeenLastCalledWith('hdmi', 'log', '');
+	});
+
+	it('asks for the shape of the sound to draw it', () => {
+		const { src, acquire } = fakeSource();
+		render(
+			<SpectrumContext.Provider value={src}>
+				<Spectrum mode="wave" />
+			</SpectrumContext.Provider>
+		);
+		expect(acquire).toHaveBeenCalledWith('', 'log', 'wave');
 	});
 
 	it('still renders a canvas (and does not crash) when no source is provided', () => {

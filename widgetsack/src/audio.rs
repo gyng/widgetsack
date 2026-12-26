@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
@@ -32,6 +32,7 @@ use tauri::Runtime;
 use tauri::ipc::Channel;
 
 use widgetsack_core::log;
+use widgetsack_telemetry::music::Music;
 
 // --- Capture / analysis parameters -------------------------------------------------------------
 
@@ -61,6 +62,9 @@ const ATTACK: f32 = 0.7;
 const RELEASE: f32 = 0.18;
 /// RMS below this (≈ -80 dBFS) counts as silence — nothing is playing.
 const SILENCE_RMS: f32 = 1.0e-4;
+/// The points of a waveform, and how many samples apart they are.
+const WAVE_POINTS: usize = 256;
+const WAVE_STEP: usize = 4;
 /// Frame cadence while audio is playing (~60 fps) and while silent (battery: a flat bar needn't
 /// repaint 60×/s on a persistent overlay that is never "hidden"). Sound resumes within one active
 /// tick because RMS is checked every active interval regardless.
@@ -84,6 +88,35 @@ pub struct SpectrumFrame {
     /// Broadband RMS level (0..1-ish) of the window — lets the frontend stop its rAF loop on silence.
     pub rms: f32,
     pub ts_ms: u64,
+    /// How loud the left and right channel are, then the loudest sample of each (all 0..1).
+    pub levels: [f32; 4],
+    /// The shape of the sound, for `View::Wave` (-1..1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wave: Vec<f32>,
+    /// Tempo, note and key, for `View::Music`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub music: Option<Music>,
+}
+
+/// What a stream carries besides the loudness: its name is the `view` argument of `start_spectrum`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum View {
+    #[default]
+    Bands,
+    Wave,
+    Music,
+    Levels,
+}
+
+impl View {
+    fn named(name: Option<&str>) -> Self {
+        match name {
+            Some("wave") => Self::Wave,
+            Some("music") => Self::Music,
+            Some("levels") => Self::Levels,
+            _ => Self::Bands,
+        }
+    }
 }
 
 // --- Off-UI-thread COM calls ------------------------------------------------------------------
@@ -211,6 +244,58 @@ fn rms(samples: &[f32]) -> f32 {
     }
     let sum_sq: f32 = samples.iter().map(|x| x * x).sum();
     (sum_sq / samples.len() as f32).sqrt()
+}
+
+/// How loud each channel of interleaved stereo was since it was last asked. Pure.
+#[derive(Default)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+struct Loudness {
+    sum: [f32; 2],
+    peak: [f32; 2],
+    frames: usize,
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+impl Loudness {
+    fn hear(&mut self, interleaved: &[f32], channels: usize) {
+        for frame in interleaved.chunks_exact(channels) {
+            for side in 0..2 {
+                let sample = frame[side.min(channels - 1)];
+                self.sum[side] += sample * sample;
+                self.peak[side] = self.peak[side].max(sample.abs());
+            }
+            self.frames += 1;
+        }
+    }
+
+    fn take(&mut self) -> [f32; 4] {
+        let heard = std::mem::take(self);
+        let rms = |side: usize| (heard.sum[side] / heard.frames.max(1) as f32).sqrt();
+        [
+            rms(0),
+            rms(1),
+            heard.peak[0].min(1.0),
+            heard.peak[1].min(1.0),
+        ]
+    }
+}
+
+/// The last ~21 ms as `WAVE_POINTS` points, from where the sound crosses zero on its way up, so that a
+/// steady note stands still. Pure.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn trace(samples: &[f32]) -> Vec<f32> {
+    let shown = WAVE_POINTS * WAVE_STEP;
+    let Some(latest) = samples.len().checked_sub(shown) else {
+        return vec![0.0; WAVE_POINTS];
+    };
+    let rises = |i: &usize| *i > 0 && samples[*i - 1] <= 0.0 && samples[*i] > 0.0;
+    let earliest = latest.saturating_sub(shown);
+    let start = (earliest..=latest).rev().find(rises).unwrap_or(latest);
+    samples[start..start + shown]
+        .iter()
+        .step_by(WAVE_STEP)
+        .copied()
+        .collect()
 }
 
 /// Magnitude (|z|) of each complex bin.
@@ -367,6 +452,9 @@ impl SpectrumProcessor {
                     bands: state.clone(),
                     rms: level,
                     ts_ms,
+                    levels: [0.0; 4],
+                    wave: Vec::new(),
+                    music: None,
                 }
             })
             .collect()
@@ -390,6 +478,36 @@ struct Subscriber {
     channel: Channel<SpectrumFrame>,
     band_count: usize,
     linear: bool,
+    view: View,
+}
+
+impl Subscriber {
+    fn variant(&self) -> FrameVariant {
+        (self.band_count.clamp(MIN_BANDS, MAX_BANDS), self.linear)
+    }
+
+    /// This subscriber's frame; None if its bands were not made this time.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    fn frame(
+        &self,
+        plain: &SpectrumFrame,
+        variants: &[FrameVariant],
+        frames: &[SpectrumFrame],
+        wave: &[f32],
+        music: Option<Music>,
+    ) -> Option<SpectrumFrame> {
+        let mut frame = plain.clone();
+        match self.view {
+            View::Bands => {
+                let i = variants.iter().position(|v| *v == self.variant())?;
+                frame.bands.clone_from(&frames[i].bands);
+            }
+            View::Wave => frame.wave = wave.to_vec(),
+            View::Music => frame.music = music,
+            View::Levels => {}
+        }
+        Some(frame)
+    }
 }
 
 /// `(window label, frontend stream key)` — identifies one subscription across all captures.
@@ -400,6 +518,37 @@ type SubKey = (String, String);
 struct Capture {
     subscribers: HashMap<SubKey, Subscriber>,
     running: bool,
+    /// The `sound.` sensors are shown, so listen until this moment. Each reading moves it on.
+    sensors_until: Option<Instant>,
+    heard: Heard,
+}
+
+/// What the `sound.` sensors say.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Heard {
+    pub music: Music,
+    /// How loud it is, 0..1.
+    pub rms: f32,
+}
+
+impl Capture {
+    fn for_sensors(&self) -> bool {
+        self.sensors_until
+            .is_some_and(|until| Instant::now() < until)
+    }
+
+    fn idle(&self) -> bool {
+        self.subscribers.is_empty() && !self.for_sensors()
+    }
+
+    /// Whether anything needs the tempo, note and key worked out.
+    fn wants_music(&self) -> bool {
+        self.for_sensors() || self.subscribers.values().any(|s| s.view == View::Music)
+    }
+
+    fn wants_wave(&self) -> bool {
+        self.subscribers.values().any(|s| s.view == View::Wave)
+    }
 }
 
 /// All captures, keyed by device id ("" = system default). A plain `std::sync::Mutex` guards it —
@@ -440,7 +589,8 @@ fn choose_capture(live: &[&str], wanted: &str, max: usize) -> (String, bool) {
 /// The distinct binning variants a capture's subscribers need this frame (sorted, deduplicated).
 fn frame_variants<'a>(subscribers: impl Iterator<Item = &'a Subscriber>) -> Vec<FrameVariant> {
     let mut variants: Vec<FrameVariant> = subscribers
-        .map(|s| (s.band_count.clamp(MIN_BANDS, MAX_BANDS), s.linear))
+        .filter(|s| s.view == View::Bands)
+        .map(Subscriber::variant)
         .collect();
     variants.sort_unstable();
     variants.dedup();
@@ -457,7 +607,7 @@ impl SpectrumInner {
         let live: Vec<&str> = self
             .captures
             .iter()
-            .filter(|(_, c)| !c.subscribers.is_empty())
+            .filter(|(_, c)| !c.idle())
             .map(|(k, _)| k.as_str())
             .collect();
         let (key, fell_back) = choose_capture(&live, device, MAX_CAPTURES);
@@ -472,6 +622,16 @@ impl SpectrumInner {
         }
     }
 
+    /// Keep the system's sound listened to for `lasting`, for the sensors. Answers whether to start its
+    /// capture, and what it last heard.
+    fn listen(&mut self, lasting: Duration) -> (bool, Heard) {
+        let capture = self.captures.entry(String::new()).or_default();
+        capture.sensors_until = Some(Instant::now() + lasting);
+        let spawn = !capture.running;
+        capture.running = true;
+        (spawn, capture.heard)
+    }
+
     /// Drop window `label`'s subscription `key` (or ALL its subscriptions when `key` is `None`) from
     /// every capture. A running capture left empty exits on its own (its thread checks every frame);
     /// a stopped one is pruned here. Returns whether anything was removed.
@@ -484,8 +644,7 @@ impl SpectrumInner {
                 .retain(|(l, k), _| l != label || key.is_some_and(|key| key != k));
             removed |= capture.subscribers.len() != before;
         }
-        self.captures
-            .retain(|_, c| c.running || !c.subscribers.is_empty());
+        self.captures.retain(|_, c| c.running || !c.idle());
         removed
     }
 
@@ -494,7 +653,7 @@ impl SpectrumInner {
     /// thread keeps going — or lands after and spawns a fresh thread) and return `true`.
     fn retire_if_idle(&mut self, device: &str) -> bool {
         match self.captures.get(device) {
-            Some(c) if !c.subscribers.is_empty() => false,
+            Some(c) if !c.idle() => false,
             _ => {
                 self.captures.remove(device);
                 true
@@ -507,7 +666,7 @@ impl SpectrumInner {
     fn mark_stopped(&mut self, device: &str) {
         if let Some(c) = self.captures.get_mut(device) {
             c.running = false;
-            if c.subscribers.is_empty() {
+            if c.idle() {
                 self.captures.remove(device);
             }
         }
@@ -524,26 +683,50 @@ impl SpectrumState {
     }
 }
 
+/// What is playing now, for the `sound.` sensors. Keeps listening for a few seconds after each call.
+pub fn listen(state: &SpectrumState) -> Heard {
+    let (spawn, heard) = state.lock().listen(Duration::from_secs(4));
+    if spawn {
+        spawn_capture(state.clone(), String::new());
+    }
+    heard
+}
+
+/// How a widget wants its stream. Mirrors the call in client/src/lib/audio/source.ts.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default)]
+pub struct StreamOptions {
+    bands: Option<usize>,
+    device: String,
+    scale: Option<String>,
+    view: Option<String>,
+}
+
 /// Start (or join) a spectrum stream for the calling window. `key` names this stream within the
 /// window (the frontend keys it by device + scale, one `Channel` per key); a repeat call with the same
 /// key replaces its channel (e.g. after a reload / watchdog restart). `device` picks the output
 /// endpoint ("" / omitted = system default), `scale` is "log" | "linear", `bands` the band count.
+/// `view` picks what each frame carries (`View`).
 /// Joins the capture already running for that device, or spawns one (bounded by `MAX_CAPTURES`).
 #[tauri::command]
 pub fn start_spectrum<R: Runtime>(
     window: tauri::WebviewWindow<R>,
     state: tauri::State<'_, SpectrumState>,
     channel: Channel<SpectrumFrame>,
-    bands: Option<usize>,
-    device: Option<String>,
-    scale: Option<String>,
+    options: StreamOptions,
     key: Option<String>,
 ) -> Result<(), String> {
-    let device = device.unwrap_or_default();
+    let StreamOptions {
+        bands,
+        device,
+        scale,
+        view,
+    } = options;
     let sub = Subscriber {
         channel,
         band_count: bands.unwrap_or(DEFAULT_BANDS).clamp(MIN_BANDS, MAX_BANDS),
         linear: matches!(scale.as_deref(), Some("linear")),
+        view: View::named(view.as_deref()),
     };
     let sub_key = (window.label().to_string(), key.unwrap_or_default());
     let placement = state.lock().subscribe(sub_key, &device, sub);
@@ -991,14 +1174,17 @@ fn spawn_capture(state: SpectrumState, device: String) {
 mod capture {
     use super::*;
     use std::collections::VecDeque;
-    use std::time::{Duration, Instant};
     use wasapi::{Direction, SampleType, StreamMode, WaveFormat, initialize_mta};
+    use widgetsack_telemetry::music::Listener;
 
     /// How long to wait before re-initialising after a recoverable device error / switch.
     const RETRY_BACKOFF: Duration = Duration::from_millis(500);
     /// Give up (and let a later `start_spectrum` respawn) after this many consecutive sessions that
     /// never delivered a frame — so a persistently broken device can't spin this thread forever.
     const MAX_CONSECUTIVE_FAILURES: u32 = 10;
+
+    /// After this long without sound, the last song's tempo and key no longer count.
+    const FORGET: Duration = Duration::from_secs(2);
 
     /// Why a single stream session ended, so the outer loop knows whether to give up or re-init.
     enum SessionEnd {
@@ -1137,6 +1323,10 @@ mod capture {
         // Keep a little more than one window so `compute_frames` always has a full FFT_SIZE.
         let mut mono: Vec<f32> = Vec::with_capacity(FFT_SIZE * 2);
         let cap = FFT_SIZE * 2;
+        let mut loudness = Loudness::default();
+        // Only while something shows the tempo, note or key.
+        let mut listener: Option<Listener> = None;
+        let mut last_sound = Instant::now();
 
         let poll = Duration::from_millis(4);
         let mut last_emit = Instant::now();
@@ -1168,7 +1358,12 @@ mod capture {
                     ];
                     interleaved.push(f32::from_le_bytes(b));
                 }
-                mono.extend(downmix_mono(&interleaved, n_channels));
+                loudness.hear(&interleaved, n_channels);
+                let heard = downmix_mono(&interleaved, n_channels);
+                if let Some(listener) = &mut listener {
+                    listener.hear(&heard);
+                }
+                mono.extend(heard);
             }
             if mono.len() > cap {
                 mono.drain(0..mono.len() - cap);
@@ -1184,20 +1379,26 @@ mod capture {
                 let start = mono.len().saturating_sub(FFT_SIZE);
                 let level = rms(&mono[start..]);
                 let silent = level < SILENCE_RMS;
+                if !silent {
+                    last_sound = Instant::now();
+                }
                 if first || !silent || elapsed >= SILENT_INTERVAL_MS {
                     first = false;
                     last_emit = Instant::now();
                     // Each subscriber's band count + scale are read live (per frame), so an inspector
                     // change — or a new subscriber with another scale — applies without a re-init.
-                    let variants = match state.lock().captures.get(capture_device) {
-                        Some(c) if !c.subscribers.is_empty() => {
-                            frame_variants(c.subscribers.values())
-                        }
-                        _ => {
-                            let _ = audio_client.stop_stream();
-                            return Ok(SessionEnd::NoSubscribers);
-                        }
-                    };
+                    let (variants, wants_music, wants_wave) =
+                        match state.lock().captures.get(capture_device) {
+                            Some(c) if !c.idle() => (
+                                frame_variants(c.subscribers.values()),
+                                c.wants_music(),
+                                c.wants_wave(),
+                            ),
+                            _ => {
+                                let _ = audio_client.stop_stream();
+                                return Ok(SessionEnd::NoSubscribers);
+                            }
+                        };
                     // Outside the lock: a COM call that can stall during a device switch.
                     if follows_default && default_checked.elapsed() >= DEFAULT_DEVICE_CHECK {
                         default_checked = Instant::now();
@@ -1211,12 +1412,31 @@ mod capture {
                             return Ok(SessionEnd::DeviceLost { emitted });
                         }
                     }
-                    let frames = processor.compute_frames(
-                        &mono,
-                        &variants,
-                        level,
-                        widgetsack_core::clock::now_ms(),
-                    );
+                    if !wants_music {
+                        listener = None;
+                    } else if listener.is_none() {
+                        listener = Some(Listener::new(SAMPLE_RATE));
+                    }
+                    // Nothing arrives while nothing plays, so silence has to be told.
+                    if silent && elapsed >= SILENT_INTERVAL_MS && last_sound.elapsed() > FORGET {
+                        listener = listener.map(|_| Listener::new(SAMPLE_RATE));
+                    }
+                    let music = listener.as_ref().map(Listener::now);
+                    let wave = if wants_wave { trace(&mono) } else { Vec::new() };
+                    let ts_ms = widgetsack_core::clock::now_ms();
+                    let frames = if variants.is_empty() {
+                        Vec::new()
+                    } else {
+                        processor.compute_frames(&mono, &variants, level, ts_ms)
+                    };
+                    let plain = SpectrumFrame {
+                        bands: Vec::new(),
+                        rms: level,
+                        ts_ms,
+                        levels: loudness.take(),
+                        wave: Vec::new(),
+                        music: None,
+                    };
 
                     let mut inner = state.lock();
                     let Some(capture) = inner.captures.get_mut(capture_device) else {
@@ -1225,14 +1445,15 @@ mod capture {
                         return Ok(SessionEnd::NoSubscribers);
                     };
                     // A subscriber whose variant appeared since `variants` was read waits a frame.
+                    capture.heard = Heard {
+                        music: music.unwrap_or_default(),
+                        rms: level,
+                    };
                     capture.subscribers.retain(|_, sub| {
-                        let variant = (sub.band_count.clamp(MIN_BANDS, MAX_BANDS), sub.linear);
-                        match variants.iter().position(|v| *v == variant) {
-                            Some(i) => sub.channel.send(frames[i].clone()).is_ok(),
-                            None => true,
-                        }
+                        sub.frame(&plain, &variants, &frames, &wave, music)
+                            .is_none_or(|frame| sub.channel.send(frame).is_ok())
                     });
-                    if capture.subscribers.is_empty() {
+                    if capture.idle() {
                         drop(inner);
                         let _ = audio_client.stop_stream();
                         return Ok(SessionEnd::NoSubscribers);
@@ -1469,6 +1690,7 @@ mod tests {
             channel: Channel::new(|_| Ok(())),
             band_count,
             linear,
+            view: View::Bands,
         }
     }
 
@@ -1596,6 +1818,81 @@ mod tests {
         inner.mark_stopped("");
         assert!(inner.captures.is_empty());
         inner.mark_stopped("unknown");
+    }
+
+    #[test]
+    fn a_stream_carries_only_what_its_widget_draws() {
+        let plain = SpectrumFrame {
+            bands: Vec::new(),
+            rms: 0.5,
+            ts_ms: 1,
+            levels: [0.1, 0.2, 0.3, 0.4],
+            wave: Vec::new(),
+            music: None,
+        };
+        let banded = SpectrumFrame {
+            bands: vec![0.5; 128],
+            ..plain.clone()
+        };
+        let sent = |view: &str, variants: &[FrameVariant]| {
+            let sub = Subscriber {
+                view: View::named(Some(view)),
+                ..sub(128, false)
+            };
+            let music = Some(Music::default());
+            let frame = sub.frame(
+                &plain,
+                variants,
+                std::slice::from_ref(&banded),
+                &[0.1],
+                music,
+            );
+            serde_json::to_value(frame).unwrap()
+        };
+        let bands = sent("", &[(128, false)]);
+        assert_eq!(bands["bands"].as_array().unwrap().len(), 128);
+        assert!(bands.get("wave").is_none() && bands.get("music").is_none());
+        assert!(
+            sent("", &[]).is_null(),
+            "its bands come with the next frame"
+        );
+        assert_eq!(sent("wave", &[])["wave"].as_array().unwrap().len(), 1);
+        assert!(sent("music", &[])["music"]["bpm"].is_null());
+        assert_eq!(sent("levels", &[])["levels"].as_array().unwrap().len(), 4);
+    }
+
+    #[test]
+    fn sensors_keep_a_capture_alive_without_a_widget() {
+        let mut inner = SpectrumInner::default();
+        assert!(inner.listen(Duration::from_secs(60)).0, "starts it");
+        assert!(!inner.listen(Duration::from_secs(60)).0, "once");
+        assert!(inner.captures[""].wants_music());
+        assert!(!inner.retire_if_idle(""));
+        inner.listen(Duration::ZERO);
+        assert!(inner.retire_if_idle(""));
+    }
+
+    #[test]
+    fn loudness_is_per_channel_and_starts_over() {
+        let mut loudness = Loudness::default();
+        loudness.hear(&[0.5, 0.0, -0.5, 0.0], 2);
+        assert_eq!(loudness.take(), [0.5, 0.0, 0.5, 0.0]);
+        assert_eq!(loudness.take(), [0.0; 4]);
+        loudness.hear(&[0.25], 1);
+        assert_eq!(loudness.take(), [0.25; 4]);
+    }
+
+    #[test]
+    fn a_steady_note_stands_still() {
+        let tone = |from: usize| -> Vec<f32> {
+            (from..from + FFT_SIZE * 2)
+                .map(|i| (std::f32::consts::TAU * 480.0 * i as f32 / SAMPLE_RATE as f32).sin())
+                .collect()
+        };
+        let (a, b) = (trace(&tone(0)), trace(&tone(37)));
+        assert_eq!(a.len(), WAVE_POINTS);
+        assert!(a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 0.1));
+        assert_eq!(trace(&[0.5]), vec![0.0; WAVE_POINTS]);
     }
 
     #[test]

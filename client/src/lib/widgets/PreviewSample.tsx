@@ -7,6 +7,10 @@ import AiChat from './meters/AiChat';
 import AudioSwitcher from './meters/AudioSwitcher';
 import AudioMixer from './meters/AudioMixer';
 import ServiceHealth from './meters/ServiceHealth';
+import LevelMeter from './meters/LevelMeter';
+import Pitch from './meters/Pitch';
+import Tempo from './meters/Tempo';
+import type { CSSProperties } from 'react';
 import Icon from './Icon';
 import './PreviewSample.css';
 
@@ -14,6 +18,9 @@ const TYPES = new Set([
 	'nowplaying',
 	'ha.media_player',
 	'spectrum',
+	'tempo',
+	'pitch',
+	'levels',
 	'assistant',
 	'aichat',
 	'transcribe',
@@ -113,6 +120,29 @@ export default function PreviewSample({ type }: { type: string }) {
 					warnDays={14}
 					busy={false}
 				/>
+			);
+			break;
+		case 'tempo':
+			content = <Tempo bpm={124} musicKey={21} />;
+			break;
+		case 'pitch':
+			content = <Pitch hz={441.5} />;
+			break;
+		case 'levels':
+			content = (
+				<div
+					style={
+						{
+							height: 32,
+							'--level-0': 0.7,
+							'--level-1': 0.62,
+							'--peak-0': 0.86,
+							'--peak-1': 0.8
+						} as CSSProperties
+					}
+				>
+					<LevelMeter />
+				</div>
 			);
 			break;
 		case 'spectrum':

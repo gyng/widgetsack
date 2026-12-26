@@ -93,3 +93,46 @@ export function pipPositions(freqs: number[], fmin: number, fmax: number, linear
 			return { frac, label: freqLabel(f) };
 		});
 }
+
+/** Bars that grow both ways from the middle. */
+export const mirrored = (bars: Bar[], height: number): Bar[] =>
+	bars.map((bar) => ({ ...bar, y: (height - bar.h) / 2 }));
+
+export type Spoke = { x1: number; y1: number; x2: number; y2: number };
+
+/** The bands as spokes around a circle, starting at the top. The two halves mirror each other, so that
+ * the lowest and the highest band don't meet. */
+export function ringSpokes(bands: number[], width: number, height: number): Spoke[] {
+	const outer = Math.min(width, height) / 2;
+	const inner = outer * 0.55;
+	const both = [...bands, ...bands.slice().reverse()];
+	return both.map((v, i) => {
+		const angle = ((i + 0.5) / both.length) * 2 * Math.PI - Math.PI / 2;
+		const to = inner + Math.max(0.02, Math.min(1, v)) * (outer - inner);
+		const at = (radius: number) => [
+			width / 2 + Math.cos(angle) * radius,
+			height / 2 + Math.sin(angle) * radius
+		];
+		const [x1, y1] = at(inner);
+		const [x2, y2] = at(to);
+		return { x1, y1, x2, y2 };
+	});
+}
+
+/** The points of a line through `values`, where `top` and `bottom` are the values at the edges. */
+export function linePoints(
+	values: number[],
+	width: number,
+	height: number,
+	[bottom, top]: [number, number]
+): { x: number; y: number }[] {
+	const step = width / Math.max(1, values.length - 1);
+	return values.map((value, i) => {
+		const place = (value - bottom) / (top - bottom);
+		return { x: i * step, y: height - Math.max(0, Math.min(1, place)) * height };
+	});
+}
+
+/** The caps above the bars: each stays where its bar reached, and sinks by `fall`. */
+export const sinkCaps = (caps: number[], bands: number[], fall: number): number[] =>
+	bands.map((v, i) => Math.max(v, (caps[i] ?? 0) - fall));
