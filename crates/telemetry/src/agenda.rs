@@ -10,6 +10,7 @@
 
 use std::time::Duration;
 
+use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use widgetsack_core::clock::now_ms;
 use widgetsack_core::secure_config;
@@ -28,6 +29,7 @@ fn default_interval() -> u64 {
 /// bridge back to the webview (the status carries only its host).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AgendaConfig {
+    /// One address on each line.
     #[serde(default)]
     pub url: String,
     /// Optional display name for the calendar.
@@ -43,8 +45,8 @@ pub struct AgendaConfig {
 #[serde(rename_all = "camelCase")]
 pub struct AgendaStatus {
     pub configured: bool,
-    /// The saved feed's hostname ('' when unconfigured / unparseable).
-    pub host: String,
+    /// The hostname of each saved calendar, in order.
+    pub hosts: Vec<String>,
     pub title: String,
     pub poll_seconds: u64,
 }
@@ -189,19 +191,6 @@ pub fn parse_ics_events(ics: &str, max: usize) -> Vec<AgendaEvent> {
         }
     }
     out
-}
-
-/// Build the `agenda.*` samples from parsed events. Pure seam.
-fn agenda_to_samples(events: &[AgendaEvent], ts: u64) -> Vec<SensorSample> {
-    let list = serde_json::to_value(events).unwrap_or(serde_json::Value::Null);
-    vec![
-        SensorSample {
-            sensor: "agenda.list".into(),
-            ts_ms: ts,
-            value: SensorValue::Json(list),
-        },
-        SensorSample::scalar("agenda.count", ts, events.len() as f64),
-    ]
 }
 
 /// Days since 1970-01-01 → `YYYYMMDD` (proleptic Gregorian; Hinnant's civil_from_days). Pure.
@@ -519,20 +508,70 @@ fn pruned_events(events: &[BridgedEvent], cutoff: u32) -> Vec<bool> {
 /// `CALENDAR_BODY_LIMIT` in client/src/lib/core/calendarFeedContract.ts — change both together.
 const CALENDAR_BRIDGE_LIMIT: usize = 1_048_576;
 
+/// What is kept of one calendar between polls, so one that fails for a while keeps its events.
+#[derive(Clone, Default)]
+struct ReadCalendar {
+    /// Everything inside `VCALENDAR` that the client needs.
+    parts: String,
+    count: usize,
+}
+
+const CALENDAR_HEAD: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n";
+const CALENDAR_END: &str = "END:VCALENDAR\r\n";
+
 // The HTTP reader bounds the source body. The worker expands this minimal ICS snapshot,
 // preserving timezone and recurrence rules. agenda.count remains the source event count.
+/// `None` when the body is not a calendar.
+fn read_calendar(body: &str, ts: u64) -> Option<ReadCalendar> {
+    let calendar = calendar_for_bridge(body, bridge_cutoff(ts));
+    let parts = calendar
+        .strip_prefix(CALENDAR_HEAD)?
+        .strip_suffix(CALENDAR_END)?;
+    // METHOD speaks for its own calendar only: a cancelled one has no events, whatever it lists.
+    let (methods, rest): (Vec<&str>, Vec<&str>) = parts.split_inclusive("\r\n").partition(|line| {
+        line.split([';', ':'])
+            .next()
+            .is_some_and(|name| name.eq_ignore_ascii_case("METHOD"))
+    });
+    let cancelled = methods.iter().any(|line| {
+        split_line(line).is_some_and(|(_, value)| value.trim().eq_ignore_ascii_case("CANCEL"))
+    });
+    Some(ReadCalendar {
+        parts: if cancelled {
+            String::new()
+        } else {
+            rest.concat()
+        },
+        count: parse_ics_events(body, usize::MAX).len(),
+    })
+}
+
 // A snapshot still over the worker's limit after pruning would render as an empty agenda, so
 // it reports "error" (shown as such in Settings) rather than "connected".
-fn feed_to_samples(body: &str, ts: u64) -> Vec<SensorSample> {
-    let mut samples = agenda_to_samples(&parse_ics_events(body, usize::MAX), ts);
-    let calendar = calendar_for_bridge(body, bridge_cutoff(ts));
-    let status = if calendar == "invalid calendar" || calendar.len() > CALENDAR_BRIDGE_LIMIT {
-        "error"
-    } else {
-        "connected"
+/// Every calendar as one, and which of them could not be read this time.
+fn calendars_to_samples(
+    calendars: &[ReadCalendar],
+    failed: &[usize],
+    ts: u64,
+) -> Vec<SensorSample> {
+    let parts: String = calendars.iter().map(|c| c.parts.as_str()).collect();
+    let calendar = [CALENDAR_HEAD, &parts, CALENDAR_END].concat();
+    let ok = failed.len() < calendars.len() && calendar.len() <= CALENDAR_BRIDGE_LIMIT;
+    let json = |id: &str, value| SensorSample {
+        sensor: id.into(),
+        ts_ms: ts,
+        value: SensorValue::Json(value),
     };
-    samples[0].sensor = "agenda.calendar".into();
-    samples[0].value = SensorValue::Json(serde_json::json!({ "version": 1, "calendar": calendar }));
+    let mut samples = vec![json("agenda.failed", serde_json::json!(failed))];
+    if ok {
+        let count: usize = calendars.iter().map(|c| c.count).sum();
+        samples.push(json(
+            "agenda.calendar",
+            serde_json::json!({ "version": 1, "calendar": calendar }),
+        ));
+        samples.push(SensorSample::scalar("agenda.count", ts, count as f64));
+    }
+    let status = if ok { "connected" } else { "error" };
     samples.push(SensorSample::text("agenda.status", ts, status));
     samples
 }
@@ -561,9 +600,39 @@ fn feed_host(url: &str) -> String {
         .unwrap_or_default()
 }
 
-fn has_feed(cfg: &AgendaConfig) -> bool {
-    reqwest::Url::parse(&normalize_url(&cfg.url))
+/// Whether `url` is an address a calendar can be fetched from.
+fn is_feed(url: &str) -> bool {
+    reqwest::Url::parse(&normalize_url(url))
         .is_ok_and(|url| matches!(url.scheme(), "http" | "https") && url.host_str().is_some())
+}
+
+const MAX_CALENDARS: usize = 10;
+
+/// The usable addresses of the config, in order.
+fn feed_urls(cfg: &AgendaConfig) -> Vec<&str> {
+    cfg.url.split_whitespace().filter(|u| is_feed(u)).collect()
+}
+
+/// The saved addresses that stay (all of them without `keep`), then the new ones. Pure.
+fn changed_urls(saved: &[&str], keep: Option<&[usize]>, new: &str) -> Result<String, String> {
+    let mut urls: Vec<&str> = Vec::new();
+    for (index, url) in saved.iter().enumerate() {
+        if keep.is_none_or(|keep| keep.contains(&index)) {
+            urls.push(url);
+        }
+    }
+    for url in new.split_whitespace() {
+        if !is_feed(url) {
+            return Err("Enter a valid HTTP, HTTPS, or webcal calendar address".into());
+        }
+        if !urls.contains(&url) {
+            urls.push(url);
+        }
+    }
+    if urls.len() > MAX_CALENDARS {
+        return Err(format!("At most {MAX_CALENDARS} calendars"));
+    }
+    Ok(urls.join("\n"))
 }
 
 /// Normalise a webcal:// subscription URL to https:// for the HTTP client. Pure.
@@ -596,11 +665,12 @@ async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, Fetch
     crate::rss::fetch_text_capped(client, url, CALENDAR_BODY_CAP).await
 }
 
-/// Poll the configured calendar while an Agenda widget is mounted. Runs until stopped.
+/// Poll the configured calendars while an Agenda widget is mounted. Runs until stopped.
 async fn run(t: Telemetry, cfg: AgendaConfig) {
     let feed = &t.agenda;
     let mut poll = Poll::new(&t, feed, cfg.poll_interval_secs);
-    if !has_feed(&cfg) {
+    let urls: Vec<String> = feed_urls(&cfg).into_iter().map(normalize_url).collect();
+    if urls.is_empty() {
         return std::future::pending().await; // a saved address restarts the worker
     }
     let client = match http_client() {
@@ -611,64 +681,77 @@ async fn run(t: Telemetry, cfg: AgendaConfig) {
             return;
         }
     };
-    let url = normalize_url(&cfg.url);
+    let mut calendars = vec![ReadCalendar::default(); urls.len()];
     loop {
         poll.ready().await;
-        let body = fetch_text(&client, &url).await;
-        let outcome = Outcome::of(&body);
-        match body {
-            Ok(body) => {
-                let _t = t.timings.start("plugin.agenda");
-                // Parsing/pruning a body of up to 16 MiB is CPU work: keep it off the async
-                // workers that also drive every other integration and IPC command.
-                let ts = now_ms();
-                let batch =
-                    match tokio::task::spawn_blocking(move || feed_to_samples(&body, ts)).await {
-                        Ok(batch) => batch,
-                        Err(err) => {
-                            eprintln!("agenda: parse task failed: {err}");
-                            vec![SensorSample::text("agenda.status", ts, "error")]
-                        }
-                    };
-                let invalid = batch.iter().any(|sample| {
-                    sample.sensor == "agenda.status"
-                        && matches!(&sample.value, SensorValue::Text(status) if status == "error")
-                });
-                poll.settle(if invalid {
-                    Outcome::Refused
-                } else {
-                    Outcome::Fetched
-                });
-                feed.emit(&t, &batch);
-            }
+        let bodies = join_all(urls.iter().map(|url| fetch_text(&client, url))).await;
+        let outcome = Outcome::of_all(&bodies);
+        let ts = now_ms();
+        // Parsing/pruning bodies of up to 16 MiB is CPU work: keep it off the async workers that
+        // also drive every other integration and IPC command.
+        let parse = tokio::task::spawn_blocking(move || {
+            bodies
+                .into_iter()
+                .map(|body| match body {
+                    Ok(body) => read_calendar(&body, ts).ok_or("not a calendar".to_string()),
+                    Err(err) => Err(err.to_string()),
+                })
+                .collect::<Vec<_>>()
+        });
+        let read = {
+            let _t = t.timings.start("plugin.agenda");
+            parse.await
+        };
+        let read = match read {
+            Ok(read) => read,
             Err(err) => {
-                eprintln!("agenda: fetch {err}");
+                eprintln!("agenda: parse task failed: {err}");
                 feed.emit_status(&t, "error");
-                poll.settle(outcome);
+                poll.settle(Outcome::Refused);
+                continue;
+            }
+        };
+        let mut failed = Vec::new();
+        for (index, calendar) in read.into_iter().enumerate() {
+            match calendar {
+                Ok(calendar) => calendars[index] = calendar,
+                Err(err) => {
+                    eprintln!("agenda: calendar {}: {err}", index + 1);
+                    failed.push(index);
+                }
             }
         }
+        // An answer that is not a calendar is a refusal, however well it arrived.
+        poll.settle(
+            if outcome == Outcome::Fetched && failed.len() == urls.len() {
+                Outcome::Refused
+            } else {
+                outcome
+            },
+        );
+        feed.emit(&t, &calendars_to_samples(&calendars, &failed, ts));
     }
 }
 
 // ---- what the app calls ----
 
-/// Persist the config, sealed. The URL is write-only: a BLANK `url` keeps the previously saved one
-/// (the settings field never shows it), mirroring the HA token rule.
-pub fn save(t: &Telemetry, url: String, title: String, poll_seconds: u64) -> Result<(), String> {
+/// Persist the config, sealed. Addresses are write-only: the settings only learn their hosts. `url`
+/// adds calendars, and `keep` says which of the saved ones stay (all of them when it is absent).
+pub fn save(
+    t: &Telemetry,
+    url: String,
+    keep: Option<Vec<usize>>,
+    title: String,
+    poll_seconds: u64,
+) -> Result<(), String> {
     let path = t.plugin_config("agenda")?;
     crate::ensure_parent(&path)?;
-    let url = match url.trim() {
-        "" => load(t)?.url,
-        url => url.to_string(),
-    };
+    let saved = load(t)?;
     let cfg = AgendaConfig {
-        url,
+        url: changed_urls(&feed_urls(&saved), keep.as_deref(), &url)?,
         title,
         poll_interval_secs: poll_seconds.clamp(MIN_INTERVAL, MAX_INTERVAL),
     };
-    if !has_feed(&cfg) {
-        return Err("Enter a valid HTTP, HTTPS, or webcal calendar address".into());
-    }
     let txt = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     secure_config::write(&path, &txt)
 }
@@ -677,8 +760,8 @@ pub fn save(t: &Telemetry, url: String, title: String, poll_seconds: u64) -> Res
 pub async fn status(t: &Telemetry) -> Result<AgendaStatus, String> {
     let cfg = crate::load_blocking(t, load).await?;
     Ok(AgendaStatus {
-        configured: has_feed(&cfg),
-        host: feed_host(&cfg.url),
+        configured: !feed_urls(&cfg).is_empty(),
+        hosts: feed_urls(&cfg).into_iter().map(feed_host).collect(),
         title: cfg.title,
         poll_seconds: cfg.poll_interval_secs,
     })
@@ -693,6 +776,21 @@ pub async fn connect(t: &Telemetry, restart: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn feed_to_samples(body: &str, ts: u64) -> Vec<SensorSample> {
+        match read_calendar(body, ts) {
+            Some(calendar) => calendars_to_samples(&[calendar], &[], ts),
+            None => calendars_to_samples(&[ReadCalendar::default()], &[0], ts),
+        }
+    }
+
+    fn calendar_of(samples: &[SensorSample]) -> &serde_json::Value {
+        let sample = samples.iter().find(|s| s.sensor == "agenda.calendar");
+        let Some(SensorValue::Json(payload)) = sample.map(|s| &s.value) else {
+            panic!("calendar payload");
+        };
+        payload
+    }
 
     #[test]
     fn a_colon_in_a_quoted_time_zone_name_is_not_the_value() {
@@ -1036,9 +1134,7 @@ mod tests {
     fn bridge_calendar_preserves_rules_and_zones_without_unused_private_fields() {
         let body = "BEGIN:VCALENDAR\nURL:https://private.example/secret-feed\nBEGIN:VTIMEZONE\nTZID:Europe/London\nBEGIN:DAYLIGHT\nDTSTART:19700329T010000\nTZOFFSETFROM:+0000\nTZOFFSETTO:+0100\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\nEND:DAYLIGHT\nEND:VTIMEZONE\nBEGIN:VEVENT\nUID:weekly\nSUMMARY:Call\nDTSTART;TZID=Europe/London:20261014T093000\nRRULE:FREQ=WEEKLY;COUNT=4\nEXDATE;TZID=Europe/London:20261021T093000\nDESCRIPTION:Private notes\nATTENDEE:mailto:private@example.com\nURL:https://private.example/secret-event\nBEGIN:VALARM\nDESCRIPTION:Private alarm\nEND:VALARM\nEND:VEVENT\nEND:VCALENDAR";
         let samples = feed_to_samples(body, 5);
-        let SensorValue::Json(payload) = &samples[0].value else {
-            panic!("calendar payload");
-        };
+        let payload = calendar_of(&samples);
         assert_eq!(payload["version"], 1);
         let calendar = payload["calendar"].as_str().expect("calendar text");
         assert!(calendar.contains("RRULE:FREQ=WEEKLY;COUNT=4"));
@@ -1059,29 +1155,55 @@ mod tests {
         }
         body.push_str("BEGIN:VEVENT\nSUMMARY:Future meeting\nDTSTART:20300101T100000Z\nEND:VEVENT\nEND:VCALENDAR");
         let samples = feed_to_samples(&body, 9);
-        let SensorValue::Json(events) = &samples[0].value else {
-            panic!("expected event list");
-        };
+        let events = calendar_of(&samples);
         let calendar = events["calendar"].as_str().unwrap();
         assert_eq!(parse_ics_events(calendar, usize::MAX).len(), 71);
         assert!(calendar.contains("SUMMARY:Future meeting"));
     }
 
     #[test]
-    fn agenda_to_samples_emits_json_list_and_count() {
-        let ev = vec![AgendaEvent {
-            summary: "X".into(),
-            start: "2027-01-01".into(),
-            all_day: true,
-            location: String::new(),
-        }];
-        let s = agenda_to_samples(&ev, 5);
-        assert_eq!(s[0].sensor, "agenda.list");
-        let json = serde_json::to_value(&s[0].value).unwrap();
-        assert_eq!(json["kind"], "json");
-        assert_eq!(json["value"][0]["summary"], "X");
-        assert_eq!(json["value"][0]["allDay"], true);
-        assert_eq!(s[1].sensor, "agenda.count");
+    fn several_calendars_become_one_and_a_failed_one_keeps_its_events() {
+        let body = |uid: &str, head: &str| {
+            format!(
+                "BEGIN:VCALENDAR\n{head}\nBEGIN:VEVENT\nUID:{uid}\nSUMMARY:{uid}\nDTSTART:20300101T100000Z\nEND:VEVENT\nEND:VCALENDAR"
+            )
+        };
+        let read = |uid, head| read_calendar(&body(uid, head), 9).unwrap();
+        let calendars = [
+            read("work", "METHOD:PUBLISH"),
+            read("home", ""),
+            read("gone", "METHOD:CANCEL"),
+        ];
+        let samples = calendars_to_samples(&calendars, &[1], 9);
+        let calendar = calendar_of(&samples)["calendar"].as_str().unwrap();
+        assert_eq!(calendar.matches("BEGIN:VCALENDAR").count(), 1);
+        assert!(calendar.contains("SUMMARY:work") && calendar.contains("SUMMARY:home"));
+        assert!(!calendar.contains("SUMMARY:gone") && !calendar.contains("METHOD"));
+        let json = |id: &str| {
+            let sample = samples.iter().find(|s| s.sensor == id).unwrap();
+            serde_json::to_value(&sample.value).unwrap()["value"].clone()
+        };
+        assert_eq!(json("agenda.failed"), serde_json::json!([1]));
+        assert_eq!(json("agenda.status"), "connected");
+        // Nothing could be read: the events shown so far stay, and the status says so.
+        let samples = calendars_to_samples(&calendars, &[0, 1, 2], 9);
+        assert!(samples.iter().all(|s| s.sensor != "agenda.calendar"));
+    }
+
+    #[test]
+    fn calendars_are_added_and_removed_without_the_others_changing() {
+        let saved = ["https://a.example/1", "webcal://b.example/2"];
+        let change = |keep: Option<&[usize]>, new| changed_urls(&saved, keep, new);
+        assert_eq!(change(None, "").unwrap(), saved.join("\n"));
+        assert_eq!(
+            change(None, " https://c.example/3 https://a.example/1 ").unwrap(),
+            [saved[0], saved[1], "https://c.example/3"].join("\n")
+        );
+        assert_eq!(change(Some(&[1]), "").unwrap(), saved[1]);
+        assert_eq!(change(Some(&[]), "").unwrap(), "");
+        assert!(change(None, "ftp://x").is_err());
+        let many: Vec<String> = (0..11).map(|n| format!("https://x.example/{n}")).collect();
+        assert!(changed_urls(&[], None, &many.join(" ")).is_err());
     }
 
     #[test]
@@ -1091,7 +1213,7 @@ mod tests {
             title: String::new(),
             poll_interval_secs: 300,
         };
-        assert!(has_feed(&cfg));
+        assert!(is_feed(&cfg.url));
         assert_eq!(
             normalize_url(&cfg.url),
             "https://calendar.example/private.ics"
@@ -1129,26 +1251,21 @@ mod tests {
     fn status_never_serializes_the_url() {
         let status = AgendaStatus {
             configured: true,
-            host: "cal.example".into(),
+            hosts: vec!["cal.example".into()],
             title: "t".into(),
             poll_seconds: 1800,
         };
         let v = serde_json::to_value(&status).unwrap();
-        assert_eq!(v["host"], "cal.example");
+        assert_eq!(v["hosts"][0], "cal.example");
         assert!(v.get("url").is_none());
         assert_eq!(v["pollSeconds"], 1800);
     }
 
     #[test]
-    fn has_feed_accepts_http_and_webcal() {
-        let mk = |u: &str| AgendaConfig {
-            url: u.into(),
-            title: String::new(),
-            poll_interval_secs: 1800,
-        };
-        assert!(has_feed(&mk("https://ex.com/c.ics")));
-        assert!(has_feed(&mk("webcal://ex.com/c.ics")));
-        assert!(!has_feed(&mk("ftp://x")));
-        assert!(!has_feed(&mk("")));
+    fn feeds_are_http_or_webcal() {
+        assert!(is_feed("https://ex.com/c.ics"));
+        assert!(is_feed("webcal://ex.com/c.ics"));
+        assert!(!is_feed("ftp://x"));
+        assert!(!is_feed(""));
     }
 }

@@ -10,6 +10,7 @@ import type { CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
 import { useNow } from '../useNow';
 import { weatherInfo, labelForecast, type ForecastCell } from '../../core/weather';
+import { parsePlace, weatherSetup } from '../../core/weatherPlace';
 import './Weather.css';
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
 	showDetail?: boolean;
 	forecastDays?: number;
 	color?: string;
+	/** Another place than the location of the plugin. */
+	place?: string;
 };
 
 const scalar = (s?: SensorState): number | null =>
@@ -27,10 +30,10 @@ const textOf = (s?: SensorState): string | null =>
 
 // The note shown when no reading exists. No `weather.status` sample at all means the backend never
 // polled — i.e. no location is configured (the poll loop idles without one).
-function emptyMessage(status: string | null): string {
+function emptyMessage(status: string | null, place: unknown): string {
 	if (status === 'connecting') return 'Loading weather…';
 	if (status === 'error') return 'Weather unavailable — check your connection';
-	return 'Set your location in Plugins → Weather';
+	return weatherSetup(place);
 }
 
 export default function Weather({
@@ -38,7 +41,8 @@ export default function Weather({
 	showHiLo = true,
 	showDetail = true,
 	forecastDays = 0,
-	color
+	color,
+	place
 }: Props) {
 	// The strip moves on at midnight, also before the next forecast comes in.
 	const now = useNow(60_000);
@@ -52,6 +56,7 @@ export default function Weather({
 	const apparent = scalar(sensors.apparent);
 	const unit = textOf(sensors.unit) || 'C';
 	const status = textOf(sensors.status);
+	const name = parsePlace(place)?.name;
 
 	const info =
 		code == null ? { label: '—', icon: 'help' } : weatherInfo(code, isDay == null || isDay >= 1);
@@ -76,10 +81,15 @@ export default function Weather({
 	);
 
 	// Nothing to show yet: say why, instead of a grid of dashes.
-	const empty = temp == null && code == null ? emptyMessage(status) : null;
+	const empty = temp == null && code == null ? emptyMessage(status, place) : null;
 
 	return (
 		<div className="weather np-weather" style={vars}>
+			{name && (
+				<div className="wx-place" data-part="place">
+					{name}
+				</div>
+			)}
 			{empty ? (
 				<div className="wx-empty" data-part="empty" role="status">
 					{empty}

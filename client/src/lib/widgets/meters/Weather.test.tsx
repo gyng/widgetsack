@@ -51,7 +51,9 @@ describe('Weather meter', () => {
 
 	it('with no data and no status it tells the user to set a location (not a row of dashes)', () => {
 		const { container, getByRole } = render(<Weather sensors={{}} />);
-		expect(getByRole('status').textContent).toBe('Set your location in Plugins → Weather');
+		expect(getByRole('status').textContent).toBe(
+			'Set your location in Plugins → Weather, or a place in the settings.'
+		);
 		expect(container.querySelector('.wx-temp-val')).toBeNull();
 	});
 
@@ -179,4 +181,13 @@ describe('Weather meter', () => {
 		);
 		expect(container.querySelectorAll('.wx-day')).toHaveLength(1);
 	});
+});
+
+it('names the place it shows when it is not your own', () => {
+	const { container, rerender } = render(<Weather place="51.51,-0.13 London" />);
+	const place = () => container.querySelector('[data-part="place"]')?.textContent;
+	expect(place()).toBe('London');
+	rerender(<Weather place="London" />);
+	expect(place()).toBeUndefined();
+	expect(container.querySelector('.wx-empty')?.textContent).toContain('Choose the place again');
 });

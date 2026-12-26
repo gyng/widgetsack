@@ -5,8 +5,8 @@
 /** Non-secret agenda config from `agenda_config_status` — never the URL itself. */
 export type AgendaStatus = {
 	configured: boolean;
-	/** The saved feed's hostname ('' when unconfigured) — enough for the UI to say what is saved. */
-	host: string;
+	/** The hostname of each saved calendar, in order: enough for the UI to say what is saved. */
+	hosts: string[];
 	title: string;
 	pollSeconds: number;
 };

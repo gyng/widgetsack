@@ -39,10 +39,10 @@ beforeEach(() => {
 describe('RssSettings', () => {
 	it('prefills every field from rss_config_status (pollSeconds → minutes)', async () => {
 		const { container } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
+		const url = container.querySelector('textarea') as HTMLTextAreaElement;
 		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
 		const texts = container.querySelectorAll('input[type="text"]');
-		expect((texts[1] as HTMLInputElement).value).toBe('My Headlines'); // title
+		expect((texts[0] as HTMLInputElement).value).toBe('My Headlines'); // title
 		const numbers = container.querySelectorAll('input[type="number"]');
 		expect((numbers[0] as HTMLInputElement).value).toBe('12'); // headline count
 		expect((numbers[1] as HTMLInputElement).value).toBe('30'); // 1800s / 60 = 30 min
@@ -68,18 +68,18 @@ describe('RssSettings', () => {
 
 	it('flags an invalid (non-http) URL and disables Save', async () => {
 		const { container, getByText, queryByText } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
+		const url = container.querySelector('textarea') as HTMLTextAreaElement;
 		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
-		expect(queryByText(/Enter a full http/)).toBeNull(); // valid to start
+		expect(queryByText(/Start each address with/)).toBeNull(); // valid to start
 		fireEvent.change(url, { target: { value: 'ftp://nope' } });
-		expect(getByText(/Enter a full http/)).toBeTruthy();
+		expect(getByText(/Start each address with/)).toBeTruthy();
 		expect(url.getAttribute('aria-invalid')).toBe('true');
 		expect((getByText('Save') as HTMLButtonElement).disabled).toBe(true);
 	});
 
 	it('saves (clamping count + minutes→seconds) then restarts in order (save → restart)', async () => {
 		const { container, getByLabelText, getByText } = renderPanel();
-		const url = container.querySelector('input[type="text"]') as HTMLInputElement;
+		const url = container.querySelector('textarea') as HTMLTextAreaElement;
 		await waitFor(() => expect(url.value).toBe('https://example.com/feed.xml'));
 		// Push count past its max (30) to prove the clamp on save.
 		const count = container.querySelectorAll('input[type="number"]')[0] as HTMLInputElement;

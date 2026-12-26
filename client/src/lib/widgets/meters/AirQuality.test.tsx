@@ -29,7 +29,7 @@ describe('AirQuality meter', () => {
 		const { container } = render(<AirQuality sensors={{}} />);
 		expect(container.querySelector('.aq-value')?.textContent).toBe('—');
 		expect(container.querySelector('.aq-band')?.textContent).toBe(
-			'Set your location in Plugins → Weather.'
+			'Set your location in Plugins → Weather, or a place in the settings.'
 		);
 	});
 

@@ -8,6 +8,12 @@ vi.mock('../../ddc/monitors', () => ({
 	setMonitorInput: vi.fn().mockResolvedValue(true)
 }));
 
+vi.mock('../../widgets/plugins/weather-commands', () => ({
+	findPlaces: async () => [
+		{ name: 'Tokyo', area: 'Japan', latitude: 35.6895, longitude: 139.69171 }
+	]
+}));
+
 vi.mock('../../widgets/menuBarImage', () => ({
 	menuBarImage: async () => ({ image: 'data:image/png;base64,BB', tint: true })
 }));
@@ -243,6 +249,24 @@ describe('editors with several controls', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Codex' }));
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Enabled' }));
 		expect(patched().providers[0]).toMatchObject({ label: 'Codex', enabled: false });
+	});
+
+	it('finds a place by name and keeps its position', async () => {
+		const field: ConfigField = { key: 'place', label: 'place', kind: 'place', default: '' };
+		const view = show(field);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Place' }), {
+			target: { value: 'Tokyo' }
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+		fireEvent.click(await screen.findByText('Tokyo'));
+		expect(patched()).toEqual({ place: '35.69,139.69 Tokyo' });
+		view.rerender(ui(field, { place: '35.69,139.69 Tokyo' }));
+		expect(screen.getByRole('textbox', { name: 'Place' })).toHaveValue('Tokyo');
+		// Something an older or hand-written layout holds is shown as it is.
+		view.rerender(ui(field, { place: 'Oslo' }));
+		expect(screen.getByRole('textbox', { name: 'Place' })).toHaveValue('Oslo');
+		fireEvent.click(screen.getByRole('button', { name: 'Reset place' }));
+		expect(patched()).toEqual({ place: '' });
 	});
 
 	it('edits monitor inputs, by hand when none is found, and clears an empty list', async () => {

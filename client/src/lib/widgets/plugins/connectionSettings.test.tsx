@@ -36,7 +36,7 @@ const forms: Form[] = [
 		id: 'rss',
 		Panel: RssSettings,
 		status: { url: 'https://example.com/feed.xml', title: '', count: 8, pollSeconds: 900 },
-		field: 'Feed address',
+		field: 'Feeds, one address on each line',
 		shows: 'https://example.com/feed.xml',
 		blank: '',
 		edit: 'https://other.test/rss'
@@ -44,7 +44,7 @@ const forms: Form[] = [
 	{
 		id: 'agenda',
 		Panel: AgendaSettings,
-		status: { host: 'calendar.example.com', title: 'Work', pollSeconds: 900 },
+		status: { hosts: ['calendar.example.com'], title: 'Work', pollSeconds: 900 },
 		field: 'Title',
 		shows: 'Work',
 		blank: '',

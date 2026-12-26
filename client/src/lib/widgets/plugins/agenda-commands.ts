@@ -6,8 +6,10 @@ import { COMMANDS } from '../../bridge/contract';
 import type { AgendaStatus } from './agenda-types';
 
 export type AgendaConfigInput = {
-	/** The feed URL; '' keeps the previously saved one (the field is write-only, like the HA token). */
+	/** Addresses to add; '' adds none. Write-only, like the HA token. */
 	url: string;
+	/** Which saved calendars stay, by their place in `hosts`. All of them when absent. */
+	keep?: number[];
 	title: string;
 	pollSeconds: number;
 };

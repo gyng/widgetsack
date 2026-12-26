@@ -494,6 +494,21 @@ describe('sanitizeAssistantConfig', () => {
 		]);
 	});
 
+	it('takes a place with its position only', () => {
+		registerMeta({
+			type: 'placed',
+			label: 'Placed',
+			binds: 'none',
+			defaultSize: { w: 1, h: 1 },
+			defaultConfig: {},
+			configFields: [{ key: 'place', label: 'place', kind: 'place' }]
+		});
+		const place = (value: string) => sanitizeAssistantConfig('placed', { place: value });
+		for (const good of ['', '51.51,-0.13 London'])
+			expect(place(good)).toEqual({ config: { place: good }, errors: [] });
+		expect(place('London').errors).toEqual([expect.stringContaining('51.51,-0.13 London')]);
+	});
+
 	it('takes an icon as SVG code or an image, and nothing else', () => {
 		const icon = (iconOn: unknown) => sanitizeAssistantConfig('keepawake', { iconOn });
 		for (const good of ['<svg/>', 'data:image/png;base64,AA', ''])

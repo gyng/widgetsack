@@ -79,7 +79,7 @@ export const INTEGRATIONS: Integration[] = [
 		fields: {
 			latitude: { type: 'number', minimum: -90, maximum: 90 },
 			longitude: { type: 'number', minimum: -180, maximum: 180 },
-			unit: { type: 'string', enum: ['C', 'F'] },
+			unit: { type: 'string', enum: ['celsius', 'fahrenheit'] },
 			pollSeconds: polling
 		}
 	},
@@ -138,6 +138,10 @@ export function decodeIntegrationRequest(args: unknown) {
 
 function safeUrl(value: unknown): unknown {
 	if (typeof value !== 'string' || !value.includes('://')) return value;
+	return value.split(/\s+/).map(safeAddress).join('\n');
+}
+
+function safeAddress(value: string): string {
 	try {
 		const url = new URL(value);
 		url.username = '';

@@ -3,9 +3,11 @@ import type { ReactNode } from 'react';
 import { resolveUsageLayout } from '../../core/aiUsageSettings';
 import type { WidgetInstance } from '../../core/layoutTree';
 import { normalizeMacro } from '../../core/macro';
+import { parsePlace, placeText } from '../../core/weatherPlace';
 import type { ConfigField } from '../../core/widget';
 import ColorField from '../../widgets/ColorField';
 import MacroEditor from '../../widgets/MacroEditor';
+import PlaceSearch from '../../widgets/plugins/PlaceSearch';
 import MonitorSourcesEditor from '../../widgets/meters/MonitorSourcesEditor';
 import Select, { type SelectOption } from '../../widgets/Select';
 import UsageProvidersEditor from '../../widgets/UsageProvidersEditor';
@@ -129,6 +131,14 @@ export default function ConfigFieldRow({
 						value={text}
 						monitor={textOf(widget.config.monitor)}
 						onChange={(spec) => setConfig(key, spec || undefined)}
+					/>
+				);
+			case 'place':
+				return (
+					<PlaceSearch
+						key={text}
+						chosen={parsePlace(value)?.name ?? text}
+						onPick={(place) => setConfig(key, placeText(place))}
 					/>
 				);
 			case 'icon':

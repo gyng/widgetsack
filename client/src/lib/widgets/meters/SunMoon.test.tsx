@@ -31,7 +31,7 @@ describe('SunMoon meter', () => {
 	it('says what to set up before weather arrives', () => {
 		const { container } = render(<SunMoon sensors={{}} />);
 		const times = [...container.querySelectorAll('.sm-time')].map((e) => e.textContent);
-		expect(times).toEqual(['Set your location in Plugins → Weather.']);
+		expect(times).toEqual(['Set your location in Plugins → Weather, or a place in the settings.']);
 	});
 
 	it('applies the accent color as a CSS variable when set', () => {

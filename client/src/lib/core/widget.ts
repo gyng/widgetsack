@@ -77,6 +77,8 @@ export type ConfigField =
 	// `code=label` spec string `text` would hold (core/monitorInputs); the editor just builds it. The
 	// inspector renders MonitorSourcesEditor (it detects inputs via a Tauri command — studio-only).
 	| ({ key: string; label: string; kind: 'monitorSources' } & FieldMeta)
+	// A place for the weather, found by name (core/weatherPlace.ts).
+	| ({ key: string; label: string; kind: 'place' } & FieldMeta)
 	// A picture for the tray or menu bar: an image data URL, or SVG code from an agent.
 	| ({ key: string; label: string; kind: 'icon' } & FieldMeta)
 	| ({ key: string; label: string; kind: 'usageProviders' } & FieldMeta)

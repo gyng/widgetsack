@@ -22,6 +22,14 @@
 	line-height: var(--np-line-caption, 16px);
 	color: var(--np-label, rgba(255, 255, 255, 0.65));
 }
+.wx-place {
+	color: var(--np-muted);
+	font-size: 0.8em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .wx-main {
 	display: flex;
 	align-items: center;

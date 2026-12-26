@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useTelemetryHub } from '../telemetryContext';
 import { useSensor } from '../useSensor';
 import { rssConfigStatus, saveRssConfig, rssConnect, rssReconnect } from './rss-commands';
-import { Actions, Field, Input, Note } from '../../studio/kit';
+import { Actions, Field, Input, Note, TextArea } from '../../studio/kit';
 import { ConnectionStatus, Feedback, SaveAction } from './settingsFeedback';
 import { useHold } from '../OpensWhole';
 import { useSettingsOperations } from './useSettingsOperations';
@@ -42,7 +42,8 @@ export default function RssSettings() {
 		};
 	}, [capture, hold]);
 
-	const valid = /^https?:\/\//i.test(url.trim());
+	const urls = url.trim().split(/\s+/);
+	const valid = urls.every((one) => /^https?:\/\//i.test(one));
 	const dirtied = invalidate;
 
 	const onSave = async () => {
@@ -50,7 +51,7 @@ export default function RssSettings() {
 		if (!valid || saving) return;
 		await save(async () => {
 			await saveRssConfig({
-				url: url.trim(),
+				url: urls.join('\n'),
 				count: Math.max(1, Math.min(30, count)),
 				title,
 				pollSeconds: Math.max(5, poll) * 60
@@ -61,8 +62,9 @@ export default function RssSettings() {
 	return (
 		<>
 			<ConnectionStatus raw={statusText} />
-			<Field label="Feed address">
-				<Input
+			<Field label="Feeds, one address on each line" stack>
+				<TextArea
+					rows={3}
 					inputMode="url"
 					placeholder="https://example.com/feed.xml"
 					value={url}
@@ -73,7 +75,9 @@ export default function RssSettings() {
 					}}
 				/>
 			</Field>
-			{url !== '' && !valid && <Note tone="error">Enter a full http(s):// address.</Note>}
+			{url !== '' && !valid && (
+				<Note tone="error">Start each address with https:// or http://.</Note>
+			)}
 			<Field label="Title">
 				<Input
 					placeholder="Headlines"

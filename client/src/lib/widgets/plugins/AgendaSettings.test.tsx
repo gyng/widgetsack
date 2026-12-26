@@ -8,7 +8,7 @@ vi.mock('./agenda-commands', () => ({
 	agendaConfigStatus: vi.fn(() =>
 		Promise.resolve({
 			configured: true,
-			host: 'calendar.example.com',
+			hosts: ['calendar.example.com'],
 			title: 'Work',
 			pollSeconds: 1800
 		})
@@ -18,14 +18,15 @@ vi.mock('./agenda-commands', () => ({
 	agendaReconnect: vi.fn(() => Promise.resolve())
 }));
 
-import AgendaSettings, { hostOf } from './AgendaSettings';
+import AgendaSettings from './AgendaSettings';
 import {
 	agendaConfigStatus,
 	agendaConnect,
 	agendaReconnect,
 	saveAgendaConfig
 } from './agenda-commands';
-import { renderWithHub } from '../testHub';
+import { createTelemetryHub } from '../../core/telemetry';
+import { feed, renderWithHub } from '../testHub';
 
 const renderPanel = () => renderWithHub(<AgendaSettings />);
 
@@ -33,27 +34,17 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	vi.mocked(agendaConfigStatus).mockResolvedValue({
 		configured: true,
-		host: 'calendar.example.com',
+		hosts: ['calendar.example.com'],
 		title: 'Work',
 		pollSeconds: 1800
 	});
 });
 
-describe('hostOf', () => {
-	it('extracts the hostname from https and webcal feeds, empty when unparseable', () => {
-		expect(hostOf('https://calendar.google.com/calendar/ical/x/basic.ics')).toBe(
-			'calendar.google.com'
-		);
-		expect(hostOf('webcal://cal.example/feed.ics')).toBe('cal.example');
-		expect(hostOf('not a url')).toBe('');
-	});
-});
-
 describe('AgendaSettings', () => {
-	it('prefills the form from agenda_config_status (URL stays blank, host in the placeholder) and starts the live feed', async () => {
-		const { container } = renderPanel();
+	it('prefills the form from agenda_config_status (the address stays blank, its host shows) and starts the live feed', async () => {
+		const { container, findByText } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('Saved (calendar.example.com)'));
+		expect(await findByText('calendar.example.com')).toBeTruthy();
 		expect(url.value).toBe(''); // the secret is never read back
 		expect(url.type).toBe('password');
 		const title = container.querySelector('input[placeholder="Agenda"]') as HTMLInputElement;
@@ -68,7 +59,7 @@ describe('AgendaSettings', () => {
 	it('when unconfigured, shows an empty URL with a URL-shaped placeholder; Save is disabled until a URL is typed', async () => {
 		vi.mocked(agendaConfigStatus).mockResolvedValue({
 			configured: false,
-			host: '',
+			hosts: [],
 			title: '',
 			pollSeconds: 1800
 		});
@@ -82,9 +73,9 @@ describe('AgendaSettings', () => {
 	});
 
 	it('flags a non-URL value and disables Save', async () => {
-		const { container, getByRole } = renderPanel();
+		const { container, getByRole, findByText } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('Saved'));
+		await findByText('calendar.example.com');
 		fireEvent.change(url, { target: { value: 'not-a-url' } });
 		expect(url.getAttribute('aria-invalid')).toBe('true');
 		const save = getByRole('button', { name: 'Save' });
@@ -95,18 +86,24 @@ describe('AgendaSettings', () => {
 	});
 
 	it('accepts a webcal:// URL as valid', async () => {
-		const { container, getByRole } = renderPanel();
+		const { container, getByRole, findByText } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('Saved'));
+		await findByText('calendar.example.com');
 		fireEvent.change(url, { target: { value: 'webcal://cal.example/feed.ics' } });
 		expect(url.getAttribute('aria-invalid')).toBe('false');
 		expect(getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
 	});
 
 	it('saves the trimmed config (minutes → seconds) then restarts the task in order, clearing the field', async () => {
-		const { container, getByRole } = renderPanel();
+		const { container, getByRole, findByText } = renderPanel();
 		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('Saved'));
+		await findByText('calendar.example.com');
+		vi.mocked(agendaConfigStatus).mockResolvedValue({
+			configured: true,
+			hosts: ['calendar.example.com', 'new.example'],
+			title: 'Personal',
+			pollSeconds: 2700
+		});
 		// Leading/trailing whitespace is trimmed before it crosses the bridge.
 		fireEvent.change(url, { target: { value: '  https://new.example/feed.ics  ' } });
 		const title = container.querySelector('input[placeholder="Agenda"]') as HTMLInputElement;
@@ -119,6 +116,7 @@ describe('AgendaSettings', () => {
 		await waitFor(() =>
 			expect(saveAgendaConfig).toHaveBeenCalledWith({
 				url: 'https://new.example/feed.ics',
+				keep: [0],
 				title: 'Personal',
 				pollSeconds: 2700 // 45 minutes
 			})
@@ -130,32 +128,31 @@ describe('AgendaSettings', () => {
 
 		expect(save).toBeLessThan(restart);
 
-		// the secret is cleared from the field and the placeholder now names the NEW host
+		// The secret is cleared from the field, and the list shows what is saved now.
 		await waitFor(() => expect(url.value).toBe(''));
-		expect(url.placeholder).toContain('Saved (new.example)');
+		expect(await findByText('new.example')).toBeTruthy();
 	});
 
 	it('a blank URL on save keeps the saved feed (url: "") — the write-only contract', async () => {
-		const { container, getByRole } = renderPanel();
-		const url = container.querySelector('input[inputmode="url"]') as HTMLInputElement;
-		await waitFor(() => expect(url.placeholder).toContain('Saved'));
+		const { container, getByRole, findByText } = renderPanel();
+		await findByText('calendar.example.com');
 		const title = container.querySelector('input[placeholder="Agenda"]') as HTMLInputElement;
 		fireEvent.change(title, { target: { value: 'Renamed' } });
 		fireEvent.click(getByRole('button', { name: 'Save' }));
 		await waitFor(() =>
 			expect(saveAgendaConfig).toHaveBeenCalledWith({
 				url: '',
+				keep: [0],
 				title: 'Renamed',
 				pollSeconds: 1800
 			})
 		);
-		expect(url.placeholder).toContain('Saved (calendar.example.com)');
 	});
 
 	it('falls back to a 30-minute poll when the saved status has no pollSeconds', async () => {
 		vi.mocked(agendaConfigStatus).mockResolvedValue({
 			configured: true,
-			host: '',
+			hosts: [],
 			title: '',
 			pollSeconds: 0 // unset/zero → the || 1800 fallback → 30 minutes
 		});
@@ -165,17 +162,28 @@ describe('AgendaSettings', () => {
 	});
 });
 
-it('uses a generic saved placeholder when the stored feed has no hostname', async () => {
-	vi.mocked(agendaConfigStatus).mockResolvedValueOnce({
+it('removes one of several calendars, and says which could not be read', async () => {
+	vi.mocked(agendaConfigStatus).mockResolvedValue({
 		configured: true,
-		host: '',
+		hosts: ['a.example', ''],
 		title: '',
 		pollSeconds: 1800
 	});
-	const { container } = renderPanel();
+	const hub = createTelemetryHub();
+	const { getByRole, findByText, queryByText } = renderWithHub(<AgendaSettings />, hub);
+	await findByText('a.example');
+	expect(await findByText('Calendar')).toBeTruthy();
+	feed(hub, { 'agenda.failed': [1] });
+	expect(await findByText('Could not be read last time.')).toBeTruthy();
+	fireEvent.click(getByRole('button', { name: 'Remove calendar 1' }));
+	expect(queryByText('a.example')).toBeNull();
+	fireEvent.click(getByRole('button', { name: 'Save' }));
 	await waitFor(() =>
-		expect(
-			(container.querySelector('input[inputmode="url"]') as HTMLInputElement).placeholder
-		).toContain('Saved')
+		expect(saveAgendaConfig).toHaveBeenCalledWith({
+			url: '',
+			keep: [1],
+			title: '',
+			pollSeconds: 1800
+		})
 	);
 });

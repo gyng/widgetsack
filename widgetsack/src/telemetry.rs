@@ -401,11 +401,12 @@ pub async fn save_agenda_config(
     window: WebviewWindow,
     t: State<'_, Telemetry>,
     url: String,
+    keep: Option<Vec<usize>>,
     title: String,
     poll_seconds: u64,
 ) -> Result<()> {
     studio_only(&window, "save_agenda_config")?;
-    agenda::save(&t, url, title, poll_seconds)
+    agenda::save(&t, url, keep, title, poll_seconds)
 }
 
 #[tauri::command]

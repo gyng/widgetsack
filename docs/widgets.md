@@ -340,13 +340,14 @@ Show output audio as frequency bars or a scrolling spectrogram.
 
 <img src="img/widgets/weather.png" width="260" alt="Weather widget">
 
-The weather where you are: now, today’s high and low, and a forecast.
+The weather where you are, or in another place: now, today’s high and low, and a forecast.
 
 - **Default size:** 220×160
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `showHiLo` | toggle | true |  | show today’s high / low beside the temperature (location is set in Plugins → Weather) |
+| `place` | place | "" |  | show another place, written "latitude,longitude name", e.g. "51.51,-0.13 London" (blank = your location in Plugins → Weather) |
+| `showHiLo` | toggle | true |  | show today’s high / low beside the temperature |
 | `showDetail` | toggle | true |  | show the feels-like temperature, humidity and wind line |
 | `forecastDays` | number | 5 | min 0, max 7, step 1 | how many days of forecast to show below (0 = off; up to 7) |
 | `color` | color |  |  | temperature / icon color (blank = theme accent) |
@@ -355,13 +356,14 @@ The weather where you are: now, today’s high and low, and a forecast.
 
 <img src="img/widgets/airquality.png" width="260" alt="Air Quality widget">
 
-Show the European Air Quality Index, PM2.5, and UV index for the configured weather location.
+Show the European Air Quality Index, PM2.5, and UV index for your location or another place.
 
 - **Default size:** 190×86
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `showPm` | toggle | true |  | show the PM2.5 reading (location is set in Plugins → Weather) |
+| `place` | place | "" |  | show another place, written "latitude,longitude name", e.g. "51.51,-0.13 London" (blank = your location in Plugins → Weather) |
+| `showPm` | toggle | true |  | show the PM2.5 reading |
 | `showUv` | toggle | true |  | show the UV index |
 | `color` | color |  |  | AQI band color override (blank = color-coded by band) |
 
@@ -788,13 +790,14 @@ Show the Recycle Bin item count and size. Set a size threshold for a warning.
 
 <img src="img/widgets/sunmoon.png" width="260" alt="Sun & Moon widget">
 
-Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.
+Show sunrise and sunset for your location or another place. Show the current moon phase and illumination.
 
 - **Default size:** 210×64
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `showSun` | toggle | true |  | show today’s sunrise + sunset times (location is set in Plugins → Weather) |
+| `place` | place | "" |  | show another place, written "latitude,longitude name", e.g. "51.51,-0.13 London" (blank = your location in Plugins → Weather) |
+| `showSun` | toggle | true |  | show today’s sunrise + sunset times |
 | `showMoon` | toggle | true |  | show the current moon phase + illumination |
 | `color` | color |  |  | sun / moon icon color (blank = theme accent) |
 

@@ -6,10 +6,21 @@
 import { registerPlugin } from '../plugin';
 import { settingsPane } from '../settingsPane';
 import { weatherSource } from './weather-source';
+import { weatherIds } from '../../core/weatherPlace';
+import type { ConfigField } from '../../core/widget';
 import Weather from '../meters/Weather';
 import SunMoon from '../meters/SunMoon';
 import AirQuality from '../meters/AirQuality';
 import { asMeter } from '../registry';
+
+const placeField: ConfigField = {
+	key: 'place',
+	label: 'place',
+	kind: 'place',
+	default: '',
+	group: 'Data',
+	help: 'show another place, written "latitude,longitude name", e.g. "51.51,-0.13 London" (blank = your location in Plugins → Weather)'
+};
 
 export const registerWeatherPlugin = (): void =>
 	registerPlugin({
@@ -48,19 +59,21 @@ export const registerWeatherPlugin = (): void =>
 							map[`d${i}low`] = `weather.day.${i}.low`;
 							map[`d${i}code`] = `weather.day.${i}.code`;
 						}
-						return map;
+						return weatherIds(map, config);
 					},
 					label: 'Weather',
-					description: 'The weather where you are: now, today’s high and low, and a forecast.',
+					description:
+						'The weather where you are, or in another place: now, today’s high and low, and a forecast.',
 					defaultSize: { w: 220, h: 160 },
 					defaultConfig: { showHiLo: true, showDetail: true, forecastDays: 5 },
 					configFields: [
+						placeField,
 						{
 							key: 'showHiLo',
 							label: 'today high / low',
 							kind: 'toggle',
 							group: 'Appearance',
-							help: 'show today’s high / low beside the temperature (location is set in Plugins → Weather)'
+							help: 'show today’s high / low beside the temperature'
 						},
 						{
 							key: 'showDetail',
@@ -97,23 +110,28 @@ export const registerWeatherPlugin = (): void =>
 					type: 'sunmoon',
 					category: 'Extras',
 					binds: 'none',
-					sensors: () => ({
-						status: 'weather.status',
-						rise: 'weather.sun.rise',
-						set: 'weather.sun.set'
-					}),
+					sensors: (config) =>
+						weatherIds(
+							{
+								status: 'weather.status',
+								rise: 'weather.sun.rise',
+								set: 'weather.sun.set'
+							},
+							config
+						),
 					label: 'Sun & Moon',
 					description:
-						'Show sunrise and sunset for the configured weather location. Show the current moon phase and illumination.',
+						'Show sunrise and sunset for your location or another place. Show the current moon phase and illumination.',
 					defaultSize: { w: 210, h: 64 },
 					defaultConfig: { showSun: true, showMoon: true },
 					configFields: [
+						placeField,
 						{
 							key: 'showSun',
 							label: 'sunrise / sunset',
 							kind: 'toggle',
 							group: 'Appearance',
-							help: 'show today’s sunrise + sunset times (location is set in Plugins → Weather)'
+							help: 'show today’s sunrise + sunset times'
 						},
 						{
 							key: 'showMoon',
@@ -140,24 +158,29 @@ export const registerWeatherPlugin = (): void =>
 					type: 'airquality',
 					category: 'Weather and news',
 					binds: 'none',
-					sensors: () => ({
-						status: 'weather.status',
-						aqi: 'weather.air.aqi',
-						pm25: 'weather.air.pm25',
-						uv: 'weather.uv'
-					}),
+					sensors: (config) =>
+						weatherIds(
+							{
+								status: 'weather.status',
+								aqi: 'weather.air.aqi',
+								pm25: 'weather.air.pm25',
+								uv: 'weather.uv'
+							},
+							config
+						),
 					label: 'Air Quality',
 					description:
-						'Show the European Air Quality Index, PM2.5, and UV index for the configured weather location.',
+						'Show the European Air Quality Index, PM2.5, and UV index for your location or another place.',
 					defaultSize: { w: 190, h: 86 },
 					defaultConfig: { showPm: true, showUv: true },
 					configFields: [
+						placeField,
 						{
 							key: 'showPm',
 							label: 'PM2.5',
 							kind: 'toggle',
 							group: 'Appearance',
-							help: 'show the PM2.5 reading (location is set in Plugins → Weather)'
+							help: 'show the PM2.5 reading'
 						},
 						{
 							key: 'showUv',

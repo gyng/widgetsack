@@ -92,8 +92,19 @@ impl Outcome {
     }
 }
 
+impl Outcome {
+    /// How fetching several addresses went: one that answers is enough.
+    pub(crate) fn of_all<T>(results: &[Result<T, FetchError>]) -> Self {
+        let outcomes: Vec<_> = results.iter().map(Self::of).collect();
+        [Outcome::Fetched, Outcome::Unreached]
+            .into_iter()
+            .find(|outcome| outcomes.contains(outcome))
+            .unwrap_or(Outcome::Refused)
+    }
+}
+
 /// How soon an unreached server is tried again: 15 s, doubling up to the interval.
-fn retry_wait(interval: Duration, fails: u32) -> Duration {
+pub(crate) fn retry_wait(interval: Duration, fails: u32) -> Duration {
     Duration::from_secs(15)
         .saturating_mul(1 << fails.saturating_sub(1).min(16))
         .min(interval)
@@ -129,7 +140,11 @@ impl<'a> Poll<'a> {
         tokio::time::sleep(self.wait).await;
         let prefix = format!("{}.", self.feed.name);
         let wanted = |demand: &crate::demand::Demand| {
-            demand.wanted(|id| id.starts_with(&prefix)).then_some(())
+            demand
+                .wanted(|id| {
+                    id.starts_with(&prefix) && !id.starts_with(crate::weather::PLACE_PREFIX)
+                })
+                .then_some(())
         };
         if wanted(&self.t.demand).is_none() {
             self.idle = true;

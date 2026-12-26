@@ -16,9 +16,10 @@ Select **Configure** when a widget reports that its connection is not configured
 
 ## Calendar feed
 
-Select **Agenda** in Plugins and enter an ICS calendar address.
+Select **Agenda** in Plugins and add the ICS address of a calendar. Add as many as 10; their events show together.
 Keep a private calendar address secret. `webcal://` addresses also work.
-After you save the address, leave the field blank to keep it.
+After you save, Studio shows only the name of each calendar's website. Select **Remove** to take one out.
+If a calendar cannot be read for a while, its last events stay.
 Add an Agenda widget to show the events, or use **Status / Alerts** for meeting reminders.
 
 Times appear in the computer's local timezone.
@@ -26,6 +27,16 @@ The feed can supply its own timezone rules or use IANA timezone names.
 Repeating events are expanded for the next 366 days.
 Non-repeating future events can appear beyond this period.
 The list holds up to 2,048 events. A warning appears when it reaches this limit or some events cannot be read.
+
+## News
+
+Select **RSS** in Plugins and enter the address of a feed, or of several, one on each line. Their headlines take turns.
+Select a headline in the widget to open its page.
+
+## Weather in several places
+
+**Weather** in Plugins sets your location. To show another place in one widget, select the widget in Studio, type a name
+under **Place** and select **Find**. Weather, Air Quality and Sun & Moon each have this setting, for up to 8 places.
 
 ## Install a package
 

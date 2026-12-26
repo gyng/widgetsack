@@ -10,6 +10,7 @@
 
 use std::time::Duration;
 
+use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use widgetsack_core::clock::now_ms;
 
@@ -20,6 +21,7 @@ use crate::feed::{
 use crate::samples::{SensorSample, SensorValue};
 
 const MAX_ITEMS_CAP: u32 = 30;
+const MAX_FEEDS: usize = 10;
 
 fn default_interval() -> u64 {
     900 // 15 min
@@ -196,9 +198,31 @@ fn load(t: &Telemetry) -> Result<RssConfig, String> {
     }))
 }
 
-fn has_feed(cfg: &RssConfig) -> bool {
-    let u = cfg.url.trim();
-    u.starts_with("http://") || u.starts_with("https://")
+/// The addresses in `url`: one, or several apart by spaces or line breaks.
+fn feed_urls(cfg: &RssConfig) -> Vec<&str> {
+    cfg.url
+        .split_whitespace()
+        .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+        .take(MAX_FEEDS)
+        .collect()
+}
+
+/// Headlines of several feeds in turns, so a busy feed doesn't push out the others. Pure.
+fn take_turns(feeds: Vec<Vec<FeedItem>>, max: usize) -> Vec<FeedItem> {
+    let mut feeds: Vec<_> = feeds.into_iter().map(Vec::into_iter).collect();
+    let mut out: Vec<FeedItem> = Vec::new();
+    while out.len() < max {
+        let round: Vec<_> = feeds.iter_mut().filter_map(Iterator::next).collect();
+        if round.is_empty() {
+            break;
+        }
+        for item in round {
+            if out.len() < max && !out.contains(&item) {
+                out.push(item);
+            }
+        }
+    }
+    out
 }
 
 // ---- connection / poll task ----
@@ -265,11 +289,12 @@ async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, Fetch
     fetch_text_capped(client, url, FEED_BODY_CAP).await
 }
 
-/// Poll the configured feed while an RSS widget is mounted. Runs until stopped.
+/// Poll the configured feeds while an RSS widget is mounted. Runs until stopped.
 async fn run(t: Telemetry, cfg: RssConfig) {
     let feed = &t.rss;
     let mut poll = Poll::new(&t, feed, cfg.poll_interval_secs);
-    if !has_feed(&cfg) {
+    let urls = feed_urls(&cfg);
+    if urls.is_empty() {
         return std::future::pending().await; // a saved address restarts the worker
     }
     let client = match http_client() {
@@ -280,27 +305,31 @@ async fn run(t: Telemetry, cfg: RssConfig) {
             return;
         }
     };
-    let url = cfg.url.trim();
+    // Each feed's last answer, so one that fails for a while keeps its headlines.
+    let mut last: Vec<Vec<FeedItem>> = vec![Vec::new(); urls.len()];
     let max = cfg.count.clamp(1, MAX_ITEMS_CAP) as usize;
     loop {
         poll.ready().await;
-        let body = fetch_text(&client, url).await;
-        poll.settle(Outcome::of(&body));
-        match body {
-            Ok(body) => {
-                {
-                    // Time the CPU work (parse + emit) only — the fetch above is network wait.
-                    let _t = t.timings.start("plugin.rss");
-                    let items = parse_feed_items(&body, max);
-                    feed.emit(&t, &feed_to_samples(&items, now_ms()));
+        let bodies = join_all(urls.iter().map(|url| fetch_text(&client, url))).await;
+        poll.settle(Outcome::of_all(&bodies));
+        let read = bodies.iter().any(Result::is_ok);
+        {
+            // Time the CPU work (parse + emit) only — the fetch above is network wait.
+            let _t = t.timings.start("plugin.rss");
+            for (items, body) in last.iter_mut().zip(bodies) {
+                match body {
+                    Ok(body) => *items = parse_feed_items(&body, max),
+                    Err(err) => eprintln!("rss: fetch {err}"),
                 }
-                feed.emit_status(&t, "connected");
             }
-            Err(err) => {
-                eprintln!("rss: fetch {err}");
-                feed.emit_status(&t, "error");
+            if read {
+                feed.emit(
+                    &t,
+                    &feed_to_samples(&take_turns(last.clone(), max), now_ms()),
+                );
             }
         }
+        feed.emit_status(&t, if read { "connected" } else { "error" });
     }
 }
 
@@ -327,7 +356,7 @@ pub fn save(
 pub async fn status(t: &Telemetry) -> Result<RssStatus, String> {
     let cfg = crate::load_blocking(t, load).await?;
     Ok(RssStatus {
-        configured: has_feed(&cfg),
+        configured: !feed_urls(&cfg).is_empty(),
         url: cfg.url,
         count: cfg.count,
         title: cfg.title,
@@ -469,17 +498,17 @@ mod tests {
     }
 
     #[test]
-    fn has_feed_requires_an_http_url() {
+    fn only_http_addresses_are_feeds() {
         let mk = |u: &str| RssConfig {
             url: u.into(),
             count: 8,
             title: String::new(),
             poll_interval_secs: 900,
         };
-        assert!(has_feed(&mk("https://example.com/feed.xml")));
-        assert!(has_feed(&mk("http://lan.local/rss")));
-        assert!(!has_feed(&mk("")));
-        assert!(!has_feed(&mk("example.com")));
+        assert!(!feed_urls(&mk("https://example.com/feed.xml")).is_empty());
+        assert!(!feed_urls(&mk("http://lan.local/rss")).is_empty());
+        assert!(feed_urls(&mk("")).is_empty());
+        assert!(feed_urls(&mk("example.com")).is_empty());
     }
 
     #[test]
@@ -494,5 +523,30 @@ mod tests {
         .unwrap();
         assert_eq!(v["pollSeconds"], 900);
         assert_eq!(v["count"], 8);
+    }
+
+    #[test]
+    fn several_feeds_take_turns() {
+        let feed = |name: &str, n: usize| -> Vec<FeedItem> {
+            (0..n)
+                .map(|i| FeedItem {
+                    title: format!("{name}{i}"),
+                    link: String::new(),
+                })
+                .collect()
+        };
+        let titles = |feeds, max| -> Vec<String> {
+            take_turns(feeds, max)
+                .into_iter()
+                .map(|i| i.title)
+                .collect()
+        };
+        assert_eq!(
+            titles(vec![feed("a", 9), feed("b", 1), feed("c", 2)], 6),
+            ["a0", "b0", "c0", "a1", "c1", "a2"]
+        );
+        // The same story in two feeds shows once.
+        assert_eq!(titles(vec![feed("a", 1), feed("a", 1)], 6), ["a0"]);
+        assert!(titles(vec![vec![], vec![]], 6).is_empty());
     }
 }

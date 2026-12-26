@@ -8,6 +8,7 @@ import type { SensorState } from '../../core/telemetry';
 import { moonInfo, moonPhase, sunTime } from '../../core/moon';
 import { useNow } from '../useNow';
 import { feedNotice } from '../../core/feedNotice';
+import { weatherSetup } from '../../core/weatherPlace';
 import './SunMoon.css';
 
 type Props = {
@@ -15,19 +16,26 @@ type Props = {
 	showSun?: boolean;
 	showMoon?: boolean;
 	color?: string;
+	place?: string;
 };
 
 const textOf = (s?: SensorState): string | null =>
 	s?.value && s.value.kind === 'text' ? s.value.value : null;
 
-export default function SunMoon({ sensors = {}, showSun = true, showMoon = true, color }: Props) {
+export default function SunMoon({
+	sensors = {},
+	showSun = true,
+	showMoon = true,
+	color,
+	place
+}: Props) {
 	// The moon phase moves slowly — the shared minute clock keeps it current without churn.
 	const now = useNow(60_000);
 
 	const rise = sunTime(textOf(sensors.rise));
 	const set = sunTime(textOf(sensors.set));
 	const notice = feedNotice(textOf(sensors.status), {
-		setup: 'Set your location in Plugins → Weather.',
+		setup: weatherSetup(place),
 		empty: 'No sunrise or sunset today'
 	});
 	const moon = moonInfo(moonPhase(now));

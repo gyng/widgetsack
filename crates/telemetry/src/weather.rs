@@ -18,7 +18,7 @@ use widgetsack_core::clock::now_ms;
 
 use crate::Telemetry;
 use crate::feed::{
-    FetchError, MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, write_config,
+    FetchError, MAX_INTERVAL, MIN_INTERVAL, Outcome, Poll, read_config, retry_wait, write_config,
 };
 use crate::samples::SensorSample;
 
@@ -244,18 +244,133 @@ async fn fetch_forecast(client: &reqwest::Client, url: &str) -> Result<Value, Fe
     serde_json::from_slice(&body).map_err(|e| FetchError::Refused(e.to_string()))
 }
 
-/// Poll the configured location while a Weather widget is mounted. Runs until stopped.
+/// Poll the configured location and the places of single widgets. Runs until stopped.
 async fn run(t: Telemetry, cfg: WeatherConfig) {
+    tokio::join!(run_location(&t, &cfg), run_places(&t, &cfg));
+}
+
+/// Ids of a place that one widget shows: `weather.at.<key>.<field>`, with the fields of `weather.*`.
+pub(crate) const PLACE_PREFIX: &str = "weather.at.";
+/// The most places polled at once.
+const MAX_PLACES: usize = 8;
+
+/// A place's latitude and longitude in hundredths of a degree, written `5151_-13` in its ids.
+/// MIRRORS `placeKey` in client/src/lib/core/weatherPlace.ts.
+type PlaceKey = (i32, i32);
+
+/// The place an id belongs to. Pure.
+fn place_of(id: &str) -> Option<PlaceKey> {
+    let (key, _) = id.strip_prefix(PLACE_PREFIX)?.split_once('.')?;
+    let (lat, lon) = key.split_once('_')?;
+    let (lat, lon) = (lat.parse().ok()?, lon.parse().ok()?);
+    ((-9_000..=9_000).contains(&lat) && (-18_000..=18_000).contains(&lon)).then_some((lat, lon))
+}
+
+/// The places on show, in a steady order.
+fn places_shown(demand: &crate::demand::Demand) -> Vec<PlaceKey> {
+    let shown: std::collections::BTreeSet<_> = demand.read(|windows, _| {
+        let ids = windows.values().flatten();
+        ids.filter_map(|id| place_of(id)).collect()
+    });
+    shown.into_iter().take(MAX_PLACES).collect()
+}
+
+/// The same samples under the ids of one place. Pure.
+fn at_place((lat, lon): PlaceKey, mut samples: Vec<SensorSample>) -> Vec<SensorSample> {
+    for sample in &mut samples {
+        if let Some(field) = sample.sensor.strip_prefix("weather.") {
+            sample.sensor = format!("{PLACE_PREFIX}{lat}_{lon}.{field}");
+        }
+    }
+    samples
+}
+
+async fn run_places(t: &Telemetry, cfg: &WeatherConfig) {
+    let Ok(client) = http_client() else { return };
+    let interval = Duration::from_secs(cfg.poll_interval_secs.clamp(MIN_INTERVAL, MAX_INTERVAL));
+    // When each place is due again, and how often in a row it failed.
+    let mut due: std::collections::HashMap<PlaceKey, (tokio::time::Instant, u32)> =
+        Default::default();
+    loop {
+        let shown = t
+            .demand
+            .until(|demand| Some(places_shown(demand)).filter(|places| !places.is_empty()))
+            .await;
+        for &key in &shown {
+            let (at, fails) = due
+                .get(&key)
+                .copied()
+                .unwrap_or_else(|| (tokio::time::Instant::now(), 0));
+            if at > tokio::time::Instant::now() {
+                continue;
+            }
+            let read = fetch_place(t, &client, cfg, key).await;
+            let fails = if read == Outcome::Fetched {
+                0
+            } else {
+                fails + 1
+            };
+            let wait = if read == Outcome::Unreached {
+                retry_wait(interval, fails)
+            } else {
+                interval
+            };
+            due.insert(key, (tokio::time::Instant::now() + wait, fails));
+        }
+        let next = shown
+            .iter()
+            .filter_map(|key| due.get(key))
+            .map(|d| d.0)
+            .min();
+        let next = next.unwrap_or_else(tokio::time::Instant::now);
+        tokio::select! {
+            () = tokio::time::sleep_until(next) => {}
+            () = t.demand.until(|demand| (places_shown(demand) != shown).then_some(())) => {}
+        }
+    }
+}
+
+async fn fetch_place(
+    t: &Telemetry,
+    client: &reqwest::Client,
+    cfg: &WeatherConfig,
+    key: PlaceKey,
+) -> Outcome {
+    let emit = |samples| t.weather.emit(t, &at_place(key, samples));
+    let status = |status| emit(vec![SensorSample::text("weather.status", now_ms(), status)]);
+    let (lat, lon) = (f64::from(key.0) / 100.0, f64::from(key.1) / 100.0);
+    status("connecting");
+    let forecast = fetch_forecast(client, &open_meteo_url(lat, lon, &cfg.unit)).await;
+    let outcome = Outcome::of(&forecast);
+    match forecast {
+        Ok(json) => {
+            emit(weather_to_samples(&json, unit_letter(&cfg.unit), now_ms()));
+            status("connected");
+            // As for the location: air quality is another service, and may fail on its own.
+            if let Ok(air) = fetch_forecast(client, &air_quality_url(lat, lon)).await {
+                emit(air_to_samples(&air, now_ms()));
+            }
+        }
+        Err(err) => {
+            eprintln!("weather: place: fetch {err}");
+            status("error");
+        }
+    }
+    outcome
+}
+
+/// Poll the configured location while a Weather widget is mounted.
+async fn run_location(t: &Telemetry, cfg: &WeatherConfig) {
     let feed = &t.weather;
-    let mut poll = Poll::new(&t, feed, cfg.poll_interval_secs);
-    if !has_location(&cfg) {
+    let mut poll = Poll::new(t, feed, cfg.poll_interval_secs);
+    if !has_location(cfg) {
         return std::future::pending().await; // a saved location restarts the worker
     }
     let client = match http_client() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("weather: client build failed: {err}");
-            feed.emit_status(&t, "error");
+            feed.emit_status(t, "error");
             return;
         }
     };
@@ -271,19 +386,19 @@ async fn run(t: Telemetry, cfg: WeatherConfig) {
                 {
                     // Time the CPU work (parse + emit) only — the fetch above is network wait.
                     let _t = t.timings.start("plugin.weather");
-                    feed.emit(&t, &weather_to_samples(&json, letter, now_ms()));
+                    feed.emit(t, &weather_to_samples(&json, letter, now_ms()));
                 }
-                feed.emit_status(&t, "connected");
+                feed.emit_status(t, "connected");
                 // Air quality is a SEPARATE Open-Meteo endpoint — best-effort, so a failure here never
                 // affects the (already-emitted) forecast.
                 if let Ok(air) = fetch_forecast(&client, &air_url).await {
                     let _t = t.timings.start("plugin.weather");
-                    feed.emit(&t, &air_to_samples(&air, now_ms()));
+                    feed.emit(t, &air_to_samples(&air, now_ms()));
                 }
             }
             Err(err) => {
                 eprintln!("weather: fetch {err}");
-                feed.emit_status(&t, "error");
+                feed.emit_status(t, "error");
             }
         }
     }
@@ -548,5 +663,33 @@ mod tests {
             serde_json::from_str(r#"{ "latitude": 51.5, "longitude": -0.1 }"#).unwrap();
         assert_eq!(cfg.unit, "celsius");
         assert_eq!(cfg.poll_interval_secs, 900);
+    }
+
+    #[test]
+    fn a_widget_s_place_is_read_from_its_ids() {
+        assert_eq!(place_of("weather.at.5151_-13.temp"), Some((5151, -13)));
+        for id in [
+            "weather.temp",
+            "weather.at.unknown.temp",
+            "weather.at.9100_0.temp",
+            "weather.at.0_18001.temp",
+            "weather.at.1_2",
+        ] {
+            assert_eq!(place_of(id), None, "{id}");
+        }
+        let demand = crate::demand::Demand::default();
+        let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect();
+        demand.report(
+            "a",
+            ids(&["weather.at.2_1.temp", "weather.at.2_1.code"]),
+            || true,
+        );
+        demand.report("b", ids(&["weather.at.1_1.temp", "weather.temp"]), || true);
+        assert_eq!(places_shown(&demand), [(1, 1), (2, 1)]);
+        let samples = at_place(
+            (5151, -13),
+            vec![SensorSample::scalar("weather.air.aqi", 1, 9.0)],
+        );
+        assert_eq!(samples[0].sensor, "weather.at.5151_-13.air.aqi");
     }
 }

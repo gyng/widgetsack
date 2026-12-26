@@ -11,6 +11,7 @@
 // Keep the types here in lock-step with the serde structs in widgetsack/src/llm.rs (the bridge
 // contract) and with llm-types.ts (the adapter mirror).
 
+import { parsePlace } from './weatherPlace';
 import { readingProblems, readingRows } from './readings';
 import { didYouMean } from './closest';
 import type { WidgetInstance } from './layout';
@@ -456,6 +457,8 @@ function fieldProblem(field: ConfigField, value: unknown): string | null {
 			return typeof value === 'string' && /^(<svg|data:image\/|$)/.test(value)
 				? null
 				: 'SVG code, or a data:image/… URL';
+		case 'place':
+			return value === '' || parsePlace(value) ? null : 'a place such as "51.51,-0.13 London"';
 		default:
 			// text / sensors / color / expr / monitorSources all hold a string
 			return typeof value === 'string' ? null : `a ${field.kind}`;

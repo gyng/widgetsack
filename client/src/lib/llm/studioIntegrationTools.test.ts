@@ -43,7 +43,7 @@ const statuses: Record<string, Record<string, unknown>> = {
 		discovery: true
 	},
 	stocks: { configured: true, provider: 'yahoo', symbols: ['NVDA'], pollSeconds: 60 },
-	weather: { configured: true, latitude: 1, longitude: 103, unit: 'C', pollSeconds: 1800 },
+	weather: { configured: true, latitude: 1, longitude: 103, unit: 'celsius', pollSeconds: 1800 },
 	rss: {
 		configured: true,
 		url: 'https://feed.example/rss',
@@ -51,7 +51,7 @@ const statuses: Record<string, Record<string, unknown>> = {
 		title: 'News',
 		pollSeconds: 1800
 	},
-	agenda: { configured: true, host: 'calendar.local', title: 'Calendar', pollSeconds: 1800 }
+	agenda: { configured: true, hosts: ['calendar.local'], title: 'Calendar', pollSeconds: 1800 }
 };
 const setup = () => {
 	const call = vi.fn(async (command: string, _args?: Record<string, unknown>): Promise<unknown> => {
@@ -227,9 +227,16 @@ it('validates supported fields and boundaries before touching credentials', () =
 	expect(
 		decodeIntegrationRequest({
 			integration: 'weather',
-			settings: { latitude: 0, longitude: 0, unit: 'F', pollSeconds: 60 }
+			settings: { latitude: 0, longitude: 0, unit: 'fahrenheit', pollSeconds: 60 }
 		}).settings
-	).toHaveProperty('unit', 'F');
+	).toHaveProperty('unit', 'fahrenheit');
+});
+
+it('shows an agent every address of the news feeds, without what may be secret', () => {
+	const rss = INTEGRATIONS.find((item) => item.id === 'rss')!;
+	expect(
+		publicIntegrationStatus(rss, { url: 'https://a.example/x?key=1\nhttps://u:p@b.example/y' })
+	).toMatchObject({ url: 'https://a.example/x\nhttps://b.example/y' });
 });
 
 it('does not write malformed saved settings and redacts nullable or unqualified URLs safely', async () => {

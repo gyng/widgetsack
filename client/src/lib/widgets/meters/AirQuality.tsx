@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react';
 import type { SensorState } from '../../core/telemetry';
 import { aqiBand, uvBand } from '../../core/airQuality';
 import { feedNotice } from '../../core/feedNotice';
+import { weatherSetup } from '../../core/weatherPlace';
 import './AirQuality.css';
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
 	showPm?: boolean;
 	showUv?: boolean;
 	color?: string;
+	place?: string;
 };
 
 const textOf = (s?: SensorState): string | null =>
@@ -20,7 +22,13 @@ const textOf = (s?: SensorState): string | null =>
 const scalar = (s?: SensorState): number | null =>
 	s?.value && s.value.kind === 'scalar' ? s.value.value : null;
 
-export default function AirQuality({ sensors = {}, showPm = true, showUv = true, color }: Props) {
+export default function AirQuality({
+	sensors = {},
+	showPm = true,
+	showUv = true,
+	color,
+	place
+}: Props) {
 	const aqi = scalar(sensors.aqi);
 	const pm25 = scalar(sensors.pm25);
 	const uv = scalar(sensors.uv);
@@ -31,7 +39,7 @@ export default function AirQuality({ sensors = {}, showPm = true, showUv = true,
 	const label =
 		aqi == null && uv == null
 			? feedNotice(textOf(sensors.status), {
-					setup: 'Set your location in Plugins → Weather.',
+					setup: weatherSetup(place),
 					empty: 'No air quality for your location.'
 				})
 			: band.label;
