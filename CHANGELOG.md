@@ -3,6 +3,14 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.83
+
+**Studio's recovery from a crash is more reliable.**
+
+### Fixed
+
+- widgetsack tries again when a crashed Studio window is slow to close or the new one can't be opened.
+
 ## 0.0.82
 
 **Studio recovers from a crash by itself.** Its window could stay blank until you restarted widgetsack.
