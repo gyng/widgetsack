@@ -33,13 +33,13 @@ const props = () => ({
 	onDiscard: vi.fn()
 });
 
-it('lists what is not saved, with Save', () => {
+it('lists what was changed, and keeps it when asked to', () => {
 	const p = props();
 	render(<ChangesDialog {...p} state={state()} />);
 	const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
 	expect(rows).toEqual(['NewAdded', 'OldRemoved']);
 	expect(screen.queryByText('Main screen')).toBeNull(); // the only one
-	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	fireEvent.click(screen.getByRole('button', { name: 'Keep changes' }));
 	fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 	expect(p.onSave).toHaveBeenCalledOnce();
 	expect(p.onClose).toHaveBeenCalledOnce();
@@ -49,7 +49,7 @@ it('names the monitors, also one that is not connected, and discards when asked 
 	const p = { ...props(), revert: true };
 	const now = state({ others: { gone: desk('There') }, selectedTheme: 'x' });
 	render(<ChangesDialog {...p} state={now} />);
-	const dialog = screen.getByRole('dialog', { name: 'Discard all unsaved changes?' });
+	const dialog = screen.getByRole('dialog', { name: 'Discard all these changes?' });
 	for (const place of ['Main screen', 'gone', 'All monitors'])
 		expect(within(dialog).getByText(place)).toBeInTheDocument();
 	fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));

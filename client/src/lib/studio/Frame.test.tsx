@@ -64,7 +64,7 @@ describe('BottomBar', () => {
 	});
 	const save = { justSaved: false, onSave: vi.fn(), onChanges: vi.fn(), onRevert: vi.fn() };
 
-	it('offers Save and Revert only while something would be lost', () => {
+	it('offers Revert while there are changes, and Save only when they are not saved by themselves', () => {
 		const view = render(<BottomBar dirty={false} {...save} />);
 		expect(screen.getByRole('status')).toHaveTextContent('Saved');
 		expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
@@ -76,10 +76,15 @@ describe('BottomBar', () => {
 		view.rerender(<BottomBar dirty noSave {...save} />);
 		expect(view.container).not.toHaveTextContent('Save');
 		view.rerender(<BottomBar dirty {...save} />);
+		expect(screen.getByRole('status')).toHaveTextContent('Saved automatically');
+		expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'See changes' }));
+		view.rerender(<BottomBar dirty unwritten {...save} />);
+		expect(screen.queryByRole('button', { name: 'See changes' })).toBeNull();
+		expect(screen.getByRole('status')).toHaveTextContent('Not saved yet');
 		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 		fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
 		expect(save.onSave).toHaveBeenCalledOnce();
-		fireEvent.click(screen.getByRole('button', { name: 'See changes' }));
 		expect(save.onRevert).toHaveBeenCalledOnce();
 		expect(save.onChanges).toHaveBeenCalledOnce();
 	});

@@ -84,7 +84,8 @@ function widgetChanges(was: MonitorLayout, now: MonitorLayout): Change[] {
 	return out;
 }
 
-function monitorChanges(was: MonitorLayout, now: MonitorLayout): Change[] {
+/** `themed`: it shows another theme than it did. */
+function monitorChanges(was: MonitorLayout, now: MonitorLayout, themed = false): Change[] {
 	const changed = (name: string, same: boolean): Change[] =>
 		same ? [] : [{ name, what: 'Changed' }];
 	const arrangement = ({ root, mode, grid }: MonitorLayout) => [
@@ -96,9 +97,13 @@ function monitorChanges(was: MonitorLayout, now: MonitorLayout): Change[] {
 		...widgetChanges(was, now),
 		...changed(t('Arrangement'), sameContent(arrangement(was), arrangement(now))),
 		...changed(t('Background'), sameContent(was.background, now.background)),
-		...changed(t('Theme'), was.theme === now.theme)
+		...changed(t('Theme'), was.theme === now.theme && !themed)
 	];
 }
+
+/** Whether both hold the same widgets of your own. No library is an empty one. */
+export const sameLibrary = (a: Library | undefined, b: Library | undefined): boolean =>
+	sameContent(a?.defs ?? [], b?.defs ?? []);
 
 function libraryChanges(was: Library | undefined, now: Library | undefined): Change[] {
 	const [before, after] = [was?.defs ?? [], now?.defs ?? []];
@@ -125,8 +130,10 @@ type Draft = {
 
 /** Everything that Save would keep and Revert would undo. `open` is the key of the monitor being edited. */
 export function layoutChanges(now: Draft, saved: Baseline, open: string): Change[] {
-	const theme = now.selectedTheme !== saved.theme || now.themeLock !== saved.themeLock;
-	const out = monitorChanges(saved.monitor, desktopMonitor(now)).map((c) => ({
+	// With a theme for each monitor, the picked one is that of the open monitor.
+	const each = !now.themeLock && !saved.themeLock;
+	const picked = now.selectedTheme !== saved.theme;
+	const out = monitorChanges(saved.monitor, desktopMonitor(now), each && picked).map((c) => ({
 		...c,
 		monitor: open
 	}));
@@ -137,7 +144,8 @@ export function layoutChanges(now: Draft, saved: Baseline, open: string): Change
 		out.push(...monitorChanges(was ?? bare, is ?? bare).map((c) => ({ ...c, monitor: key })));
 	}
 	const shared: Change[] = libraryChanges(saved.library, editedLibrary(now));
-	if (theme) shared.push({ name: t('Theme'), what: 'Changed' });
+	if ((picked && !each) || now.themeLock !== saved.themeLock)
+		shared.push({ name: t('Theme'), what: 'Changed' });
 	if (!sameContent(now.tokenOverrides, saved.tokens))
 		shared.push({ name: t('Theme adjustments'), what: 'Changed' });
 	return [...out, ...shared];

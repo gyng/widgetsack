@@ -430,6 +430,34 @@ describe('switching monitors', () => {
 	});
 });
 
+it('saves edits by itself, and says when that did not work', async () => {
+	let full = false;
+	invoke.mockImplementation(async (command: string) => {
+		if (command === 'load_layout') return document('a', 'saved');
+		if (command === 'save_layout' && full) throw new Error('disk full');
+	});
+	const { result } = renderHook(() => useSession('a'));
+	await act(async () => void (await result.current.reloadLayout()));
+	const edit = async (id: string) => {
+		act(() =>
+			result.current.commitOp(() => ({
+				monitor: { root: container(id, 'row', []), floating: [] }
+			}))
+		);
+		await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 200))));
+	};
+	await edit('first');
+	const saves = invoke.mock.calls.filter(([command]) => command === 'save_layout');
+	expect(saves).toHaveLength(1);
+	expect([result.current.dirty, result.current.unwritten]).toEqual([true, false]);
+	full = true;
+	await edit('second');
+	expect(result.current.unwritten).toBe(true);
+	full = false;
+	await edit('third');
+	expect(result.current.unwritten).toBe(false);
+});
+
 describe('layout changed on disk', () => {
 	it('writes nothing over the external change until the user keeps their edits', async () => {
 		invoke.mockImplementation(async (command: string) =>
@@ -447,8 +475,10 @@ describe('layout changed on disk', () => {
 			);
 		const saves = () => invoke.mock.calls.filter(([command]) => command === 'save_layout').length;
 		edit('first'); // its preview write is still debouncing when the external change lands
+		act(() => result.current.setAsking('see'));
 		act(() => result.current.onForeignLayoutChangeRef.current());
 		expect(result.current.externalChange).toBe(true);
+		expect(result.current.asking).toBeNull(); // the other window's change is asked about first
 		edit('second');
 		await act(async () => {
 			await new Promise((resolve) => setTimeout(resolve, 300));

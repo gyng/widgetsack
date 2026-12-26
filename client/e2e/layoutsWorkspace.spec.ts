@@ -280,7 +280,7 @@ test('a wide window has the details beside the list, and Revert asks in a dialog
 	await page.keyboard.press('Delete');
 	await expect(widgets).toHaveCount(1);
 	await page.getByRole('button', { name: 'Revert', exact: true }).click();
-	const ask = page.getByRole('dialog', { name: 'Discard all unsaved changes?' });
+	const ask = page.getByRole('dialog', { name: 'Discard all these changes?' });
 	await expect(ask.getByRole('listitem').filter({ hasText: 'Removed' })).toHaveCount(1);
 	await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect(widgets).toHaveCount(1);
@@ -290,13 +290,13 @@ test('a wide window has the details beside the list, and Revert asks in a dialog
 	await expect(page.locator('.st-status')).toHaveText('Saved');
 	await expect(ask).toHaveCount(0);
 
-	// The same list, only to look at, with Save.
+	// The same list, only to look at, with a way to keep them.
 	await widgets.first().click();
 	await page.keyboard.press('Delete');
 	await page.getByRole('button', { name: 'See changes', exact: true }).click();
-	const see = page.getByRole('dialog', { name: 'Unsaved changes' });
+	const see = page.getByRole('dialog', { name: 'Your changes' });
 	await expect(see.getByRole('listitem').filter({ hasText: 'Removed' })).toHaveCount(1);
-	await see.getByRole('button', { name: 'Save', exact: true }).click();
+	await see.getByRole('button', { name: 'Keep changes', exact: true }).click();
 	await expect(see).toHaveCount(0);
 	await expect(page.locator('.st-status')).toHaveText(/saved/i);
 

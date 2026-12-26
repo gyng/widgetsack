@@ -83,6 +83,12 @@ export function useKeyboard(deps: KeyboardDeps): {
 		const onKeydown = (event: KeyboardEvent) => {
 			// The control in focus used it, such as an arrow in an open list.
 			if (event.defaultPrevented) return;
+			// Behind a dialog nothing changes. The webview has a Save of its own, for the page.
+			if (document.querySelector('[aria-modal="true"]')) {
+				if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's')
+					event.preventDefault();
+				return;
+			}
 			const dep = d.current;
 			const chord = parseKeyEvent(event);
 			const ctx: ControlContext = {

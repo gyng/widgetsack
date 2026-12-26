@@ -7,7 +7,7 @@
 
 To change one widget or group only, select it and open **Appearance** in the right column. It has the same choices.
 Layout-wide presets update detail and inherited tokens; a widget or group preset affects its own placement. Shared groups retain their source link.
-Each application is one undoable edit. Save to keep it.
+Each application is one undoable edit.
 
 | Style       | Use                                                        |
 | ----------- | ---------------------------------------------------------- |

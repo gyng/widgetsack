@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { EditorMode } from './editorMode';
-import { layoutChanges } from './layoutChanges';
+import { layoutChanges, sameLibrary } from './layoutChanges';
 import { container, type Leaf, type Library, type MonitorLayout } from './layoutTree';
 
 const widget = (id: string, x = 0, w = 10): Leaf => ({
@@ -106,6 +106,14 @@ it('names what belongs to the monitor or to all of them', () => {
 	expect(say(draft(desk(), { selectedTheme: 'b' }), baseline(desk()))).toEqual(['Theme Changed']);
 });
 
+it('names a theme once, with the monitor it is for', () => {
+	const each = { themeLock: false };
+	const themed = { ...desk(), theme: 'b' };
+	const was = baseline(desk(), each);
+	expect(say(draft(desk(), { ...each, selectedTheme: 'b' }), was)).toEqual(['main Theme Changed']);
+	expect(say(draft(themed, { ...each, selectedTheme: 'b' }), was)).toEqual(['main Theme Changed']);
+});
+
 it('covers the other monitors, also one that is new or gone', () => {
 	expect(
 		say(
@@ -136,4 +144,9 @@ it('covers your own widgets, with the one that is open', () => {
 			baseline(desk(), { library: { version: 1, defs: [def('open'), def('same'), def('gone')] } })
 		)
 	).toEqual(['new Added', 'open Changed', 'gone Removed']);
+});
+
+it('takes no library for an empty one', () => {
+	expect(sameLibrary(undefined, { version: 1, defs: [] })).toBe(true);
+	expect(sameLibrary({ version: 1, defs: [] }, undefined)).toBe(true);
 });

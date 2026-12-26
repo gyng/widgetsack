@@ -25,7 +25,7 @@ type Props = {
 	onDiscard: () => void;
 };
 
-/** What is not saved yet, monitor by monitor. */
+/** What was changed, monitor by monitor. */
 export default function ChangesDialog(props: Props) {
 	const { state, open, monitors, revert, onClose } = props;
 	const changes = state.savedBaseline ? layoutChanges(state, state.savedBaseline, open) : [];
@@ -33,9 +33,13 @@ export default function ChangesDialog(props: Props) {
 	const placeName = (key: string | undefined) =>
 		key === undefined ? t('All monitors') : (monitors.find((m) => m.key === key)?.label ?? key);
 	return (
-		<Dialog title={revert ? 'Discard all unsaved changes?' : 'Unsaved changes'} onClose={onClose}>
-			{revert && <Note>Your layout goes back to how you last saved it, on every monitor.</Note>}
-			<div className="st-changes" tabIndex={0} role="group" aria-label="Unsaved changes">
+		<Dialog title={revert ? 'Discard all these changes?' : 'Your changes'} onClose={onClose}>
+			<Note>
+				{revert
+					? 'Your layout goes back to how it was when you opened Studio, or last chose Keep changes.'
+					: 'They are saved as you make them. Keep changes makes this the layout that Revert goes back to.'}
+			</Note>
+			<div className="st-changes" tabIndex={0} role="group" aria-label="Your changes">
 				{places.map((place) => (
 					<section key={place ?? ''}>
 						{(places.length > 1 || monitors.length > 1) && <Label>{placeName(place)}</Label>}
@@ -63,7 +67,7 @@ export default function ChangesDialog(props: Props) {
 					</Action>
 				) : (
 					<Action tone="primary" onClick={props.onSave}>
-						Save
+						Keep changes
 					</Action>
 				)}
 			</Actions>

@@ -2,6 +2,7 @@
 // marquee, the keyboard, the context menu and the widget designer's entry points. It turns gestures into
 // operations on the editor model and hands the stage its `editing` props; what surrounds the stage is up
 // to its owner.
+import { sameContent } from '../../core/monitors';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { definitionBaseline, editingDefinitionId, openPanel } from '../../core/editorMode';
 import type { ControlOverrides } from '../../core/controls';
@@ -461,6 +462,11 @@ export function useStageEditor(options: Options) {
 		[active, selectedId, selected, hoverId, zoom, callbacks, marks]
 	);
 
+	const defDirty = useMemo(
+		() => editingDefId !== null && baseline !== null && !sameContent(monitor, baseline),
+		[editingDefId, baseline, monitor]
+	);
+
 	return {
 		editing,
 		cells,
@@ -472,7 +478,7 @@ export function useStageEditor(options: Options) {
 		editingDefId,
 		/** The group whose parts are being edited. */
 		panel,
-		defDirty: editingDefId !== null && baseline !== null && monitor !== baseline,
+		defDirty,
 		defs,
 		hoverId,
 		setHoverId,

@@ -32,8 +32,9 @@ Weather, agenda, Home Assistant and other services need setting up once, under *
 1. Open **Layout**. With more than one monitor, click the screen you want.
 2. Select **Add**, then drag a widget onto the monitor.
 3. Drag it to move it. Drag its handles to resize it.
-4. Change its settings in the right column.
-5. Select **Save**.
+4. Change its settings beside the list.
+
+Changes are saved as you make them. **Revert** goes back to how it was when you opened Studio.
 
 See [Layout and My widgets](studio-workflows.md) for rows, columns, grids and reusable widgets.
 
@@ -69,9 +70,8 @@ stays as it is: Studio and edit mode always open that one.
 
 ## Update
 
-1. Save your changes in Studio.
-2. Exit Widgetsack from the tray icon.
-3. Run the new installer. Your layouts and settings are kept.
+1. Exit Widgetsack from the tray icon.
+2. Run the new installer. Your layouts and settings are kept.
 
 ## If something is wrong
 

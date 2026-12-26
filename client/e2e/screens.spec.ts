@@ -126,7 +126,7 @@ test('drags a widget to another screen, as one step to undo', async ({ page }) =
 	await button(page, 'Undo').click();
 	await expect(inOpen(page, 'one')).toBeVisible();
 	await expect(inOpen(page, 'two')).toHaveCount(0);
-	await expect(button(page, 'Save')).toHaveCount(0);
+	await expect(button(page, 'Revert')).toHaveCount(0);
 });
 
 test('keeps the changes to one screen while another is edited, and reverts them together', async ({
@@ -139,11 +139,11 @@ test('keeps the changes to one screen while another is edited, and reverts them 
 	await picker(page).click();
 	await page.getByRole('option', { name: /Mock-side/ }).click();
 	await expect(inOpen(page, 'two')).toBeVisible();
-	await expect(button(page, 'Save')).toBeVisible();
+	await expect(button(page, 'Revert')).toBeVisible();
 	await button(page, 'Revert').click();
 	await button(page, 'Discard changes').click();
 	await expect(inScreen(page, 'default', 'one')).toBeAttached();
-	await expect(button(page, 'Save')).toHaveCount(0);
+	await expect(button(page, 'Revert')).toHaveCount(0);
 });
 
 test('chooses the monitor on the pages about one, and nowhere with a single monitor', async ({

@@ -109,7 +109,7 @@ account and run nothing on your computer. Only Weather and Agenda need setting u
 
 1. Open **Saved and shared**.
 2. Select a set under **Built in**. It replaces the widgets on this monitor.
-3. Select **Save** to keep it.
+   **Undo** brings the old ones back.
 
 | Set     | Widgets                                             |
 | ------- | --------------------------------------------------- |

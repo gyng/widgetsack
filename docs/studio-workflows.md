@@ -14,7 +14,8 @@ Both are in the list at the top of Studio's left column. Both show the same widg
   A notice at the bottom of Studio tells you when something new needs your approval.
 - **MCP** and **Settings**, below it. **MCP** [connects your own agent](mcp.md).
 - **Top line:** select **widgetsack** to open a small menu.
-- **Bottom line:** **Undo**, **Redo**, and zoom controls. **Revert** and **Save** appear on the right when you have unsaved changes.
+- **Bottom line:** **Undo**, **Redo**, and zoom controls. Your changes are saved as you make them. **See changes** lists
+  them and **Revert** undoes them all. A **Save** button appears only if they could not be saved.
 
 ## Find and add a widget
 
@@ -81,7 +82,7 @@ Double-clicking a linked copy asks what to edit first, as in [Choose what an edi
 Studio shows your screens side by side, as they stand on your desk.
 
 - **Click a screen** to edit it, or choose it from the list above the open one. The others dim, and changes to all of
-  them are kept until you select **Save** or **Revert**.
+  them count together for **See changes** and **Revert**.
 - **Drag a widget onto another screen** to move it there. The widget's menu also has **Move to monitor**.
 - **All screens** in the bottom line shows everything. **Fit** goes back to the screen you are editing.
 - **Scroll** to zoom. **Hold Space and drag**, or drag with the middle button, to move the view.
@@ -113,7 +114,6 @@ In **Grid**:
 3. Choose a starting point.
 4. Edit the widget on the canvas and in the right column.
 5. Select **Done** above the canvas to return to My widgets.
-6. Select **Save**.
 
 The starting points are:
 
@@ -190,7 +190,7 @@ Each widget supports different labels, charts, and readings. Date-only clocks an
 Widget CSS can override theme sizes. Presets do not enlarge fixed boxes.
 See [Widget design presets](design-presets.md) for the supported styles, densities, and limits.
 
-Changes appear on the desktop immediately. Select **Save** to keep them, or **Undo** to reverse one edit.
+Changes appear on the desktop immediately and are saved. Select **Undo** to reverse one edit.
 
 ## Set up the macOS menu bar
 

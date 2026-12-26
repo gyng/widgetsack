@@ -70,6 +70,24 @@ describe('useKeyboard registry dispatch', () => {
 		expect(nudge).toHaveBeenCalledOnce();
 	});
 
+	it('does nothing behind a dialog, and keeps the webview from saving the page', () => {
+		state.dirty = true;
+		renderHook(() => useKeyboard(deps));
+		const dialog = document.createElement('div');
+		dialog.setAttribute('aria-modal', 'true');
+		document.body.append(dialog);
+		const save = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });
+		window.dispatchEvent(save);
+		expect(save.defaultPrevented).toBe(true);
+		for (const key of ['z', 'y']) press({ key, ctrlKey: true });
+		press({ key: 'S', metaKey: true });
+		press({ key: 'x' });
+		Object.values(handlers).forEach((h) => expect(h).not.toHaveBeenCalled());
+		dialog.remove();
+		press({ key: 'z', ctrlKey: true });
+		expect(handlers['studio.undo']).toHaveBeenCalledOnce();
+	});
+
 	it('Ctrl+S saves only when dirty', () => {
 		renderHook(() => useKeyboard(deps));
 		press({ key: 's', code: 'KeyS', ctrlKey: true });

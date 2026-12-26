@@ -1400,13 +1400,15 @@
 }
 
 /* --- Small windows ---------------------------------------------------------------------------------- */
+/* The bottom line fits in German too, with a second monitor. */
+@media (max-width: 1280px) {
+	.st-bottom {
+		gap: 14px;
+	}
+}
 @media (max-width: 1080px) {
 	.canvas.studio {
 		--rail-l: 220px !important;
-	}
-	/* All of it fits in German too. */
-	.st-bottom {
-		gap: 14px;
 	}
 	/* Still announced: this is the only place saving is reported. */
 	.st-status {

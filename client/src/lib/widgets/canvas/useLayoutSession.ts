@@ -1,7 +1,8 @@
 // Studio's session on a layout: explicit Save, Cancel, switching monitors, changes from elsewhere, and
 // closing. Reading the file is useLayoutDocument; live previews of the draft are useLayoutDraft.
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { monitorChanged } from '../../core/editorMode';
+import { desktopMonitor, editedLibrary } from '../../core/editorMode';
+import { sameLibrary } from '../../core/layoutChanges';
 import { disposalScope } from '../../core/disposalScope';
 import { monitorHasWidgets } from '../../core/layoutTree';
 import { changedMonitors, sameContent } from '../../core/monitors';
@@ -40,6 +41,8 @@ export function useLayoutSession({
 	const { monitor, mode, library, selectedTheme, themeLock, tokenOverrides, savedBaseline } = state;
 	const file = useLayoutDocument({ state, myMonitor, dispatch, stateThemeRef, adoptTheme });
 	const { reloadLayout, loadRevision, stateRef, myMonitorRef, noteSaved } = file;
+	/** The last write did not reach the disk. */
+	const [writeFailed, setWriteFailed] = useState(false);
 	const {
 		foreign,
 		persistToDisk,
@@ -49,14 +52,14 @@ export function useLayoutSession({
 		previewPending,
 		holdPreview,
 		revertDraftToDisk
-	} = useLayoutDraft(state, myMonitor, dispatch, file);
+	} = useLayoutDraft(state, myMonitor, dispatch, file, (ok) => setWriteFailed(!ok));
 	const switchUiRef = useRef(onMonitorSwitch);
 	// Compared by what is in them: a widget moved there and back leaves nothing to save.
 	const layoutChanged = useMemo(
 		() =>
 			savedBaseline != null &&
-			(monitorChanged({ mode, monitor }, savedBaseline.monitor) ||
-				!sameContent(library, savedBaseline.library) ||
+			(!sameContent(desktopMonitor({ mode, monitor }), savedBaseline.monitor) ||
+				!sameLibrary(editedLibrary({ mode, monitor, library }), savedBaseline.library) ||
 				!sameContent(tokenOverrides, savedBaseline.tokens)),
 		[mode, monitor, library, tokenOverrides, savedBaseline]
 	);
@@ -108,6 +111,7 @@ export function useLayoutSession({
 		const answers = foreignChanges.current;
 		if (shared) foreign((await readMonitors()) ?? {});
 		const ok = await persistToDisk();
+		setWriteFailed(!ok);
 		if (!ok) {
 			// Hard failure (disk full / file locked / permissions): keep `dirty` true, and tell the user plainly. Flashing
 			// "✓ saved" + clearing the dirty cue here — as we used to — would hide real data loss.
@@ -224,6 +228,7 @@ export function useLayoutSession({
 			return;
 		}
 		if (!(await revertDraftToDisk())) return;
+		setWriteFailed(false);
 		// Drop out of def editing only once the saved baseline has reached disk.
 		dispatch({
 			type: 'patch',
@@ -269,6 +274,7 @@ export function useLayoutSession({
 		} else {
 			holdPreview.current = true;
 			clearPreviewWrite(); // a still-debouncing edit is kept in memory, not written over it
+			setAsking(null); // its question comes first
 			setExternalChange(true);
 		}
 	}, [previewPending, reloadLayout, clearPreviewWrite, stateRef, holdPreview]);
@@ -314,6 +320,8 @@ export function useLayoutSession({
 		externalChange,
 		commitSave,
 		prepareClose,
+		/** Edits are not written as they are made: a write failed, or another window changed the file. */
+		unwritten: writeFailed || externalChange,
 		asking,
 		setAsking,
 		cancelEdits,

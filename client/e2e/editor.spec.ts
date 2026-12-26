@@ -257,7 +257,7 @@ test('a small window aims the catalog at a row, and still announces the save sta
 	await properties(page).getByRole('button', { name: 'Add inside', exact: true }).click();
 	await expect(properties(page).getByLabel('Filter the add palette')).toBeFocused();
 	await expect(properties(page)).toContainText(/Adding (in)?to/i);
-	await expect(page.locator('.st-bottom').getByRole('status')).toContainText('until you save');
+	await expect(page.locator('.st-bottom').getByRole('status')).toContainText('Saved automatically');
 });
 
 test('a row can be shown by a sensor value', async ({ page }) => {

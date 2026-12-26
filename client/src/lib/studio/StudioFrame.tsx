@@ -52,6 +52,7 @@ export default function StudioFrame(props: Props) {
 			<BottomBar
 				stage={props.stage}
 				dirty={session.dirty}
+				unwritten={session.unwritten}
 				justSaved={session.savedFlash}
 				noSave={props.welcoming}
 				onSave={session.commitSave}

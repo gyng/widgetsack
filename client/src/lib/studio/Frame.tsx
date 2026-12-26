@@ -132,6 +132,7 @@ export type StageControls = {
 export function BottomBar({
 	stage,
 	dirty,
+	unwritten,
 	justSaved,
 	noSave,
 	onSave,
@@ -140,7 +141,10 @@ export function BottomBar({
 }: {
 	/** Absent on pages without a canvas. */
 	stage?: StageControls;
+	/** There are changes that Revert would undo. */
 	dirty: boolean;
+	/** They could not be saved by themselves. */
+	unwritten?: boolean;
 	justSaved: boolean;
 	/** Saving is offered elsewhere on the page. */
 	noSave?: boolean;
@@ -210,22 +214,32 @@ export function BottomBar({
 				{noSave
 					? ''
 					: dirty
-						? 'Live on your desktop until you save or revert'
+						? unwritten
+							? 'Not saved yet'
+							: 'Saved automatically'
 						: justSaved
 							? 'Layout saved'
 							: 'Saved'}
 			</span>
 			{dirty && !noSave && (
 				<>
-					<Action tone="quiet" title="List what is not saved yet" onClick={onChanges}>
-						See changes
-					</Action>
-					<Action tone="quiet" title="Go back to the last saved layout" onClick={onRevert}>
+					{!unwritten && (
+						<Action tone="quiet" title="List what you changed" onClick={onChanges}>
+							See changes
+						</Action>
+					)}
+					<Action tone="quiet" title="Undo these changes together" onClick={onRevert}>
 						Revert
 					</Action>
-					<Action tone="primary" title={`Keep these changes (${keys('Ctrl+S')})`} onClick={onSave}>
-						Save
-					</Action>
+					{unwritten && (
+						<Action
+							tone="primary"
+							title={`Keep these changes (${keys('Ctrl+S')})`}
+							onClick={onSave}
+						>
+							Save
+						</Action>
+					)}
 				</>
 			)}
 		</footer>

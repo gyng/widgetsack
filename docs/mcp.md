@@ -27,7 +27,7 @@ To set up the connection yourself:
 1. **Ask for one thing.** Say what it should show, where, and how it should look.
 2. **Watch it appear.** Changes show on the desktop at once. The agent checks its own work with screenshots.
 3. **Say what to change.** Select a widget in Studio first and you can call it "this one".
-4. **Keep it or go back.** Press **Save**, or **Undo** to reverse one batch at a time.
+4. **Keep it or go back.** It is saved already. **Undo** reverses one batch at a time.
 
 For a whole new desktop, start from a built-in set and ask for changes to it. For something you will use again, ask the
 agent to keep it in **My widgets**.
@@ -46,8 +46,8 @@ Describe the result, not the steps. For example:
 - "Show CPU and memory in the menu bar, and my calendar in its panel."
 - "Make a theme where soft leaf shadows fall on my wallpaper."
 
-Changes appear on the desktop at once. Use **Undo** in Studio to reverse them, one batch at a time. They are kept
-when you press **Save**, or when you tell the agent to save. Choosing another theme, changing an integration and
+Changes appear on the desktop at once. Use **Undo** in Studio to reverse them, one batch at a time, or
+**Revert** to go back to how it was. Choosing another theme, changing an integration and
 changing the menu bar are not part of Undo.
 
 ## Tools
