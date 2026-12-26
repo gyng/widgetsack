@@ -1,5 +1,6 @@
 //! Native webview crash handling. A dead renderer can leave a perfectly valid window,
-//! so window enumeration (and a refit event sent to JavaScript) cannot detect it.
+//! so window enumeration (and a refit event sent to JavaScript) cannot detect it. The overlays recover
+//! together, Studio on its own.
 use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -13,6 +14,8 @@ enum Action {
     Reload(Vec<String>),
     Rebuild,
 }
+
+const STUDIO: &str = "studio";
 
 fn overlay(label: &str) -> bool {
     label == "main" || label.starts_with("overlay-")
@@ -61,9 +64,6 @@ impl Recovery {
     }
 
     fn fail(&mut self, label: &str, browser: bool, now: Instant) -> Option<(u64, Duration)> {
-        if !overlay(label) {
-            return None;
-        }
         if self
             .last_failure
             .is_some_and(|last| now.duration_since(last) >= QUIET)
@@ -105,17 +105,27 @@ impl Recovery {
 }
 
 static RECOVERY: LazyLock<Mutex<Recovery>> = LazyLock::new(Mutex::default);
+static STUDIO_RECOVERY: LazyLock<Mutex<Recovery>> = LazyLock::new(Mutex::default);
+
+fn recovery_of(label: &str) -> &'static Mutex<Recovery> {
+    if overlay(label) {
+        &RECOVERY
+    } else {
+        &STUDIO_RECOVERY
+    }
+}
 
 pub fn rebuilding() -> bool {
     RECOVERY.lock().unwrap().rebuilding
 }
 
 pub fn closed(label: &str) {
-    RECOVERY.lock().unwrap().closed(label);
+    recovery_of(label).lock().unwrap().closed(label);
 }
 
 fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static str) {
-    let mut state = RECOVERY.lock().unwrap();
+    let recovery = recovery_of(label);
+    let mut state = recovery.lock().unwrap();
     let plan = state.fail(label, browser, Instant::now());
     let exhausted = state.pending.is_empty();
     drop(state);
@@ -132,7 +142,7 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
         tokio::time::sleep(delay).await;
         let app = handle.clone();
         let _ = handle.run_on_main_thread(move || {
-            let action = RECOVERY.lock().unwrap().take(ticket);
+            let action = recovery.lock().unwrap().take(ticket);
             match action {
                 Some(Action::Reload(labels)) => {
                     for label in labels {
@@ -142,7 +152,8 @@ fn schedule(app: &tauri::AppHandle, label: &str, browser: bool, reason: &'static
                         reload(&app, &label, &window);
                     }
                 }
-                Some(Action::Rebuild) => rebuild(&app),
+                Some(Action::Rebuild) if std::ptr::eq(recovery, &*RECOVERY) => rebuild(&app),
+                Some(Action::Rebuild) => rebuild_studio(&app),
                 None => {}
             }
         });
@@ -224,12 +235,32 @@ fn rebuild(app: &tauri::AppHandle) {
     });
 }
 
+/// Studio writes edits to the layout file as they are made, so a new window has them.
+fn rebuild_studio(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window(STUDIO) else {
+        return;
+    };
+    if let Err(err) = window.destroy() {
+        widgetsack_core::log::warn("studio", "failed to destroy studio")
+            .field("error", err)
+            .emit();
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for _ in 0..20 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            if handle.get_webview_window(STUDIO).is_none() {
+                break;
+            }
+        }
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || crate::build_studio_window(&app));
+    });
+}
+
 /// Every new webview passes through here: note a rebuilt `main`, then subscribe to its failures.
 pub fn watch(webview: tauri::Webview) {
     let label = webview.label().to_owned();
-    if !overlay(&label) {
-        return;
-    }
     RECOVERY.lock().unwrap().ready(&label);
     #[cfg(windows)]
     subscribe(&webview, label);
@@ -266,7 +297,11 @@ fn subscribe(webview: &tauri::Webview, label: String) {
         let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
             // Notifications from controllers already being torn down must not
             // supersede the pending rebuild.
-            if RECOVERY.lock().unwrap().ignore_exit(Instant::now()) {
+            if recovery_of(&label)
+                .lock()
+                .unwrap()
+                .ignore_exit(Instant::now())
+            {
                 return Ok(());
             }
             if let Some(args) = args {
@@ -321,10 +356,22 @@ mod tests {
     }
 
     #[test]
+    fn studio_and_the_overlays_recover_apart() {
+        for label in ["main", "overlay-2"] {
+            assert!(std::ptr::eq(recovery_of(label), &*RECOVERY));
+        }
+        assert!(std::ptr::eq(recovery_of(STUDIO), &*STUDIO_RECOVERY));
+        // Closing Studio in the meantime means nobody wants it back.
+        let mut state = Recovery::default();
+        let (ticket, _) = state.fail(STUDIO, true, Instant::now()).unwrap();
+        state.closed(STUDIO);
+        assert_eq!(state.take(ticket), None);
+    }
+
+    #[test]
     fn coalesces_shared_failures_and_drops_closed_windows() {
         let mut state = Recovery::default();
         let now = Instant::now();
-        assert_eq!(state.fail("studio", true, now), None);
         let (ticket, delay) = state.fail("main", false, now).unwrap();
         assert_eq!(delay, Duration::from_secs(1));
         assert_eq!(state.fail("overlay-2", true, now), None);
