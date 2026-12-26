@@ -262,6 +262,10 @@
 	min-height: var(--st-row);
 	margin-bottom: 8px;
 }
+/* Its button ends where the rows do. */
+.st-left .st-head {
+	margin-right: -8px;
+}
 /* In a small window the longest translation of "Widgets" fits beside its button in one line. */
 @media (max-width: 1099px) {
 	.st-left .st-head {

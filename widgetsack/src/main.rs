@@ -155,13 +155,32 @@ fn open_studio_from_any_thread(app: &tauri::AppHandle) {
 /// Build the studio webview window (mirrors studioWindow.ts `openStudio`). Split out of
 /// `open_or_focus_studio` so the `--studio` startup launch can build it without the focus/restore
 /// handling or the overlay diagnostics.
+/// What Studio opened at until 0.0.86, too narrow for its list of widgets to have a column of its own.
+const OLD_STUDIO_SIZE: (f64, f64) = (980.0, 680.0);
+
+/// Studio's first size: all its columns, which need 1400 px, as far as the screen's free area allows.
+fn studio_size(free: Option<(f64, f64)>) -> (f64, f64) {
+    let (width, height) = free.unwrap_or(OLD_STUDIO_SIZE);
+    (
+        (width - 32.0).clamp(720.0, 1440.0),
+        (height - 32.0).clamp(480.0, 900.0),
+    )
+}
+
 fn build_studio_window(app: &tauri::AppHandle) {
     if app.get_webview_window("studio").is_some() {
         return;
     }
+    let free = app.primary_monitor().ok().flatten().map(|monitor| {
+        let size = monitor.work_area().size;
+        let scale = monitor.scale_factor();
+        (size.width as f64 / scale, size.height as f64 / scale)
+    });
+    let (width, height) = studio_size(free);
     let built = tauri::WebviewWindowBuilder::new(app, "studio", tauri::WebviewUrl::App("/".into()))
         .title("widgetsack studio")
-        .inner_size(980.0, 680.0)
+        .inner_size(width, height)
+        .center()
         .resizable(true)
         .decorations(false)
         .disable_drag_drop_handler()
@@ -169,16 +188,31 @@ fn build_studio_window(app: &tauri::AppHandle) {
         .additional_browser_args(&mcp::app_browser_args(app))
         .build();
     match built {
-        #[cfg(windows)]
-        Ok(window) => shell_identity::sharpen_icon(&window),
-        #[cfg(not(windows))]
-        Ok(_) => {}
+        Ok(window) => {
+            // The size it had last time is back by now. One that nobody changed grows to the new one.
+            let now = window
+                .inner_size()
+                .ok()
+                .zip(window.scale_factor().ok())
+                .map(|(size, scale)| size.to_logical::<f64>(scale));
+            if now.is_some_and(|now| is_old_studio_size(now.width, now.height)) {
+                let _ = window.set_size(tauri::LogicalSize::new(width, height));
+                let _ = window.center();
+            }
+            #[cfg(windows)]
+            shell_identity::sharpen_icon(&window);
+        }
         Err(err) => {
             log::warn("studio", "failed to open studio window from backend")
                 .field("error", err)
                 .emit();
         }
     }
+}
+
+/// Scaled sizes are whole pixels, so they come back a little off.
+fn is_old_studio_size(width: f64, height: f64) -> bool {
+    (width - OLD_STUDIO_SIZE.0).abs() < 1.0 && (height - OLD_STUDIO_SIZE.1).abs() < 1.0
 }
 
 /// Whether this process was launched to open the designer. The Start Menu / desktop shortcuts and the
@@ -208,6 +242,23 @@ fn wants_studio(args: impl Iterator<Item = String>, bundled_mac_app: bool) -> bo
 #[cfg(test)]
 mod launch_tests {
     use super::*;
+
+    #[test]
+    fn studio_opens_with_all_its_columns_where_they_fit() {
+        assert_eq!(studio_size(Some((1920.0, 1032.0))), (1440.0, 900.0));
+        assert_eq!(studio_size(Some((1440.0, 860.0))), (1408.0, 828.0));
+        assert_eq!(studio_size(Some((1280.0, 672.0))), (1248.0, 640.0));
+        assert_eq!(studio_size(Some((640.0, 400.0))), (720.0, 480.0));
+        assert_eq!(studio_size(None), (948.0, 648.0));
+    }
+
+    #[test]
+    fn only_the_old_default_size_is_replaced() {
+        assert!(is_old_studio_size(980.0, 680.0));
+        assert!(is_old_studio_size(980.0, 680.67)); // at 150 %
+        assert!(!is_old_studio_size(1000.0, 680.0));
+        assert!(!is_old_studio_size(980.0, 900.0));
+    }
 
     #[test]
     fn only_a_manual_launch_opens_the_studio() {

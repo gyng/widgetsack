@@ -14,6 +14,11 @@ Notable changes per release. Older releases are described by their auto-generate
 - Choose how long the light lingers, the phosphor's color, drawn or pixel lettering, and glass or a clear background.
 - A sensor with the busiest apps, `proc.list`, for your own widgets.
 
+### Changed
+
+- Studio opens large enough for the list of widgets to have its own column. A size you chose stays.
+- The Add button above the list of widgets ends where the list does.
+
 ## 0.0.86
 
 **widgetsack does less work in the background, most of all when Studio is open but not in view.**
