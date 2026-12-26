@@ -17,6 +17,7 @@ import {
 	marketLabel
 } from './tickerFormat';
 import './Ticker.css';
+import SetupLink from './SetupLink';
 
 // The named states WidgetHost resolves from the meta's `sensors` map (plugins/stocks.ts).
 type TickerSensors = {
@@ -56,7 +57,7 @@ export default function Ticker({
 		return (
 			<div className="np-ticker" data-part="root" data-empty="true">
 				<span className="np-ticker-msg" data-part="placeholder">
-					Set a symbol
+					<SetupLink>Set a symbol</SetupLink>
 				</span>
 			</div>
 		);

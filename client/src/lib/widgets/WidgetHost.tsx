@@ -18,6 +18,7 @@ import { useSensor } from './useSensor';
 import { useSensorMap } from './useSensorMap';
 import { useFormulaFields } from '../formula/useFormula';
 import { contextMenuAnchor } from './canvas/menuPosition';
+import { WidgetIdContext } from './setupContext';
 import WidgetErrorBoundary from './WidgetErrorBoundary';
 import './WidgetHost.css';
 
@@ -266,40 +267,42 @@ function WidgetHost({
 			onMouseLeave={onHover ? () => onHover(null) : undefined}
 		>
 			{Comp ? (
-				<WidgetErrorBoundary resetKey={resetKey} label={instance.type}>
-					{!instance.sensor || binds === 'none' ? (
-						<Comp
-							{...meterConfig}
-							{...formulaOverrides}
-							{...multiSensorProps}
-							{...namedFormulaProps}
-							{...haStatusProps}
-							widgetId={instance.id}
-							widgetInstanceId={domId}
-							editMode={editMode}
-							previewMode={previewMode}
-							onControl={handleControl}
-						/>
-					) : binds === 'json' || binds === 'text' ? (
-						<Comp
-							value={rawValue}
-							{...meterConfig}
-							{...formulaOverrides}
-							{...multiSensorProps}
-							{...haStatusProps}
-							onControl={handleControl}
-						/>
-					) : (
-						<Comp
-							value={scalar}
-							history={history}
-							{...meterConfig}
-							{...formulaOverrides}
-							{...multiSensorProps}
-							onControl={handleControl}
-						/>
-					)}
-				</WidgetErrorBoundary>
+				<WidgetIdContext.Provider value={selectId}>
+					<WidgetErrorBoundary resetKey={resetKey} label={instance.type}>
+						{!instance.sensor || binds === 'none' ? (
+							<Comp
+								{...meterConfig}
+								{...formulaOverrides}
+								{...multiSensorProps}
+								{...namedFormulaProps}
+								{...haStatusProps}
+								widgetId={instance.id}
+								widgetInstanceId={domId}
+								editMode={editMode}
+								previewMode={previewMode}
+								onControl={handleControl}
+							/>
+						) : binds === 'json' || binds === 'text' ? (
+							<Comp
+								value={rawValue}
+								{...meterConfig}
+								{...formulaOverrides}
+								{...multiSensorProps}
+								{...haStatusProps}
+								onControl={handleControl}
+							/>
+						) : (
+							<Comp
+								value={scalar}
+								history={history}
+								{...meterConfig}
+								{...formulaOverrides}
+								{...multiSensorProps}
+								onControl={handleControl}
+							/>
+						)}
+					</WidgetErrorBoundary>
+				</WidgetIdContext.Provider>
 			) : (
 				<div className="missing">?{instance.type}</div>
 			)}

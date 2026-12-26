@@ -5,6 +5,7 @@ import { itemLetter, itemName, type LauncherItem } from '../../core/launcher';
 import { OPEN } from '../../core/macro';
 import type { ControlEvent } from '../meterProps';
 import './Launcher.css';
+import SetupLink from './SetupLink';
 
 type Props = {
 	items: LauncherItem[];
@@ -28,7 +29,7 @@ export default function Launcher({
 	if (!items.length)
 		return (
 			<div className="np-launcher-empty" data-part="empty">
-				Choose apps in this widget’s settings.
+				<SetupLink>Choose apps</SetupLink>
 			</div>
 		);
 	const per = Math.round(cols);

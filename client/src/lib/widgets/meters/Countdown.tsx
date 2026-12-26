@@ -2,8 +2,7 @@
 // or runs an auto-cycling Pomodoro rhythm — both driven by the wall clock on a 1s tick, like Clock.
 // Distinct from the manual Timer widget (which has start/pause controls). The time math is pure
 // (core/countdown.ts); this just ticks and renders. BARE DOM, styled via --np-* / --cd-* tokens.
-import { t } from '../../core/i18n';
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useNow } from '../useNow';
 import {
 	formatCountdown,
@@ -12,6 +11,7 @@ import {
 	type CountdownFormat
 } from '../../core/countdown';
 import './Countdown.css';
+import SetupLink from './SetupLink';
 
 type Props = {
 	mode?: string; // 'event' | 'pomodoro'
@@ -44,7 +44,7 @@ export default function Countdown({
 	const vars = color ? ({ '--cd-accent': color } as CSSProperties) : undefined;
 
 	let value: string;
-	let sub: string | null = null;
+	let sub: ReactNode = null;
 	let phase: string;
 
 	if (mode === 'pomodoro') {
@@ -57,7 +57,7 @@ export default function Countdown({
 		if (targetMs == null) {
 			value = '—';
 			phase = 'idle';
-			sub = t('set a target date');
+			sub = <SetupLink>Set a date</SetupLink>;
 		} else {
 			const remaining = targetMs - now;
 			if (remaining > 0) {

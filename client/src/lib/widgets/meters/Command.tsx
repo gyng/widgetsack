@@ -1,5 +1,6 @@
 import type { CommandResult } from '../../core/commandResult';
 import './ToolWidget.css';
+import SetupLink from './SetupLink';
 type Props = {
 	label: string;
 	command: string;
@@ -19,7 +20,11 @@ export default function Command({ label, command, executed, result, error, busy,
 				</button>
 			</header>
 			<div className="tool-output">
-				<code>{executed || command || 'Set a command in the widget properties.'}</code>
+				{executed || command ? (
+					<code>{executed || command}</code>
+				) : (
+					<SetupLink>Set a command</SetupLink>
+				)}
 				{error && <p role="alert">{error}</p>}
 				{result && (
 					<>

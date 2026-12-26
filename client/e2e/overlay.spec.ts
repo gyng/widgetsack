@@ -170,7 +170,7 @@ test('only controls take clicks, whatever the mode, with a zone over the whole s
 	const floating = [
 		free('tap', 'button', 60, { label: 'Tap' }),
 		free('clock', 'clock', 300),
-		free('frame', 'iframe', 540),
+		free('frame', 'iframe', 540, { url: 'https://page.invalid/' }),
 		{ id: 'zone', unit: zone }
 	];
 	for (const mode of ['free', 'grid']) {
@@ -205,7 +205,7 @@ test('only controls take clicks, whatever the mode, with a zone over the whole s
 	}
 });
 
-test('a widget that needs a plugin leads to its page in Studio', async ({ page }) => {
+test('a widget that is not set up leads to where that is in Studio', async ({ page }) => {
 	// Headlines take no clicks themselves, so only the link may.
 	const rect = { x: 60, y: 60, w: 300, h: 160 };
 	const floating = [{ id: 'news', unit: { id: 'news', type: 'rss', rect, config: {} } }];
@@ -219,7 +219,7 @@ test('a widget that needs a plugin leads to its page in Studio', async ({ page }
 		const invoke = w.__TAURI_INTERNALS__.invoke;
 		w.__TAURI_INTERNALS__.invoke = (command, args) => {
 			if (command === 'set_interactive_rects') w.taking = args!.rects;
-			if (command === 'open_plugin_setup') w.asked = args!.plugin;
+			if (command === 'open_setup') w.asked = args!.target;
 			return invoke(command, args);
 		};
 		document.querySelector('[data-w="news"]')!.classList.add('changed');
@@ -231,11 +231,21 @@ test('a widget that needs a plugin leads to its page in Studio', async ({ page }
 	expect(area.x).toBeCloseTo(box.x, 0);
 	expect(area.w).toBeCloseTo(box.width, 0);
 	await link.click();
-	expect(await page.evaluate(() => (window as unknown as { asked: unknown }).asked)).toBe('rss');
+	expect(await page.evaluate(() => (window as unknown as { asked: unknown }).asked)).toBe(
+		'{"plugin":"rss"}'
+	);
 
-	await page.goto('/?mockSetup=rss');
+	await page.goto(`/?mockSetup=${encodeURIComponent('{"plugin":"rss"}')}`);
 	await expect(page.locator('main[data-page="plugins"]')).toBeVisible();
 	await expect(page.getByLabel(/feed/i).first()).toBeVisible();
+
+	const setup = encodeURIComponent('{"monitor":"default","widget":"apps"}');
+	saved.monitors.default.floating[0] = {
+		id: 'apps',
+		unit: { id: 'apps', type: 'launcher', rect, config: {} }
+	};
+	await page.goto(`/?mockSetup=${setup}&mockLayout=${encodeURIComponent(JSON.stringify(saved))}`);
+	await expect(page.locator('.widget.selected[data-w="apps"]')).toBeVisible();
 });
 
 test('widgets hide, take no clicks and read no sensors behind a full-screen app', async ({

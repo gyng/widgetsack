@@ -1,5 +1,5 @@
 // Lyrics (presentational): the lines around the one that is sung. Bare DOM; styled via --np-* tokens.
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { LyricLine } from '../../core/lyrics';
 import './Lyrics.css';
 
@@ -8,7 +8,7 @@ type Props = {
 	/** The line sung now; -1 before the first. */
 	current: number;
 	/** Said instead when there are no lines. */
-	notice?: string;
+	notice?: ReactNode;
 	/** How many lines are seen. */
 	count?: number;
 	align?: string;

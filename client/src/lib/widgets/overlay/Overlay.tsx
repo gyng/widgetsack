@@ -16,7 +16,7 @@ import {
 import '../windowSetup';
 import { toggleOverlayEdit } from '../../bridge/editMode';
 import { shownLayout } from '../../bridge/layoutSwitch';
-import { openPluginSetup } from '../../bridge/pluginSetup';
+import { openSetup } from '../../bridge/setup';
 import { followCovered, restingStore } from '../../bridge/resting';
 import { connectTrayItems } from '../../bridge/trayItems';
 import { currentWindowLabel } from '../../bridge/studioWindow';
@@ -47,7 +47,7 @@ import { initPackages } from '../plugins/packages';
 import Stage, { type StageEditing } from '../stage/Stage';
 import { useStageLayout } from '../stage/useStageLayout';
 import { useStageLook } from '../stage/useStageLook';
-import { SetupContext } from '../setupContext';
+import { SetupContext, type OpenSetup } from '../setupContext';
 import { TelemetryHubContext } from '../telemetryContext';
 import { useWindowDiagnostics } from '../useWindowDiagnostics';
 import { startMenuBarReadings } from './menuBarReadings';
@@ -79,6 +79,10 @@ const nothingPending = async (): Promise<boolean> => true;
 export default function Overlay() {
 	const [hub] = useState(createTelemetryHub);
 	const [monitorKey] = useState(() => monitorParam() ?? DEFAULT_MONITOR);
+	const setUp = useCallback<OpenSetup>(
+		(target) => openSetup('widget' in target ? { monitor: monitorKey, ...target } : target),
+		[monitorKey]
+	);
 	// A new install shows its starter widgets on the primary monitor, until a layout loads.
 	const seed = useMemo<Leaf[]>(() => (monitorParam() ? [] : firstWidgets()), []);
 	const [state, dispatch] = useEditorState(false, seed);
@@ -273,7 +277,7 @@ export default function Overlay() {
 				{...(editMode ? editor?.surface : undefined)}
 			>
 				<StyleLayer css={look.styleCss} />
-				<SetupContext.Provider value={editMode ? null : openPluginSetup}>
+				<SetupContext.Provider value={editMode ? null : setUp}>
 					<Stage
 						hub={hub}
 						monitorKey={monitorKey}

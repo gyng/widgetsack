@@ -25,7 +25,7 @@
 	flex: 1;
 	min-width: 0;
 }
-.np-dashboard button,
+.np-dashboard button:where(:not(.setup-link)),
 .np-dashboard input {
 	font: inherit;
 	box-sizing: border-box;
@@ -35,7 +35,7 @@
 	border-radius: var(--np-radius, 4px);
 	padding: 4px 6px;
 }
-.np-dashboard button,
+.np-dashboard button:where(:not(.setup-link)),
 .np-dashboard input:not([type='checkbox'], [type='range']) {
 	min-height: var(--np-control-size, 28px);
 }
@@ -107,7 +107,7 @@
 .np-dashboard .dashboard-row button.row-remove:is(:hover, :focus-visible) {
 	opacity: 1;
 }
-.np-dashboard button.clear-done {
+.np-dashboard button:where(:not(.setup-link)).clear-done {
 	align-self: flex-start;
 	border-color: transparent;
 	background: none;

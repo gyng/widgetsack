@@ -13,5 +13,5 @@ it('can leave out the difference, and asks for a place without any', () => {
 	const { rerender } = render(<WorldClock places="Tokyo" showOffset={false} />);
 	expect(screen.getByRole('listitem')).toHaveTextContent(/^Tokyo\d\d:\d\d$/);
 	rerender(<WorldClock />);
-	expect(screen.getByText('Name some cities in the settings.')).toBeVisible();
+	expect(screen.getByText('Choose cities')).toBeVisible();
 });

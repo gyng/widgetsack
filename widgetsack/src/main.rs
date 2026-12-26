@@ -439,7 +439,7 @@ async fn main() -> Result<(), ()> {
         .manage(custom_html::CustomHtmlState::default())
         .manage(clickthrough::InteractiveRects::default())
         .manage(command::windows::OverlayEditState::default())
-        .manage(command::windows::PluginSetup::default())
+        .manage(command::windows::SetupTarget::default())
         .manage(hotkey::EditHotkeyState::default())
         .manage(fullscreen::Covered::default())
         .manage(apps::Icons::default())
@@ -469,8 +469,8 @@ async fn main() -> Result<(), ()> {
             custom_html::release_custom_html,
             command::ai_usage::read_ai_usage,
             is_dev_instance,
-            command::windows::open_plugin_setup,
-            command::windows::take_plugin_setup,
+            command::windows::open_setup,
+            command::windows::take_setup,
             #[cfg(target_os = "macos")]
             menubar::menubar_config,
             #[cfg(target_os = "macos")]

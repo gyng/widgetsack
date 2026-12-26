@@ -6,6 +6,7 @@ import { useActiveSession } from '../components/NowPlaying/useActiveSession';
 import { lineAt, parseLyrics, SAMPLE_LINES, songOf, type Lyrics } from '../core/lyrics';
 import { trackTime } from '../core/trackTime';
 import LyricsView from './meters/Lyrics';
+import SetupLink from './meters/SetupLink';
 
 type Props = {
 	online?: boolean;
@@ -78,16 +79,18 @@ export default function LyricsHost({
 
 	if (previewMode)
 		return <LyricsView lines={SAMPLE_LINES} current={2} count={count} align={align} />;
-	const notice = !online
-		? 'Turn on “Find lyrics online” in this widget’s settings.'
-		: !song
-			? 'No song playing'
-			: found === undefined
-				? ''
-				: found === 'failed'
-					? 'Lyrics are unavailable. Check your connection.'
-					: found?.instrumental
-						? '♪ Instrumental'
-						: 'No timed lyrics for this song';
+	const notice = !online ? (
+		<SetupLink>Turn on “Find lyrics online”</SetupLink>
+	) : !song ? (
+		'No song playing'
+	) : found === undefined ? (
+		''
+	) : found === 'failed' ? (
+		'Lyrics are unavailable. Check your connection.'
+	) : found?.instrumental ? (
+		'♪ Instrumental'
+	) : (
+		'No timed lyrics for this song'
+	);
 	return <LyricsView lines={lines} current={current} notice={notice} count={count} align={align} />;
 }

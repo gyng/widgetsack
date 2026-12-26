@@ -12,11 +12,11 @@ use widgetsack_core::{bridge, log};
 /// The plugin whose page Studio is to show next. It is kept rather than sent, as a Studio that is only
 /// opening isn't listening yet.
 #[derive(Default)]
-pub struct PluginSetup(Mutex<Option<String>>);
+pub struct SetupTarget(Mutex<Option<String>>);
 
-impl PluginSetup {
-    fn ask(&self, plugin: String) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(plugin);
+impl SetupTarget {
+    fn ask(&self, target: String) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(target);
     }
 
     fn take(&self) -> Option<String> {
@@ -24,18 +24,18 @@ impl PluginSetup {
     }
 }
 
-/// Open Studio, or bring it to the front, at the page of `plugin`.
+/// Open Studio, or bring it to the front, at what is to be set up. Which that is, is between the windows (bridge/setup.ts).
 #[tauri::command]
-pub fn open_plugin_setup(app: tauri::AppHandle, plugin: String) {
-    app.state::<PluginSetup>().ask(plugin);
-    let _ = app.emit_to("studio", bridge::PLUGIN_SETUP_EVENT, ());
+pub fn open_setup(app: tauri::AppHandle, target: String) {
+    app.state::<SetupTarget>().ask(target);
+    let _ = app.emit_to("studio", bridge::SETUP_EVENT, ());
     crate::open_studio_from_any_thread(&app);
 }
 
-/// Studio reads the plugin it was asked to show, once.
+/// Studio reads what it was asked to show, once.
 #[tauri::command]
-pub fn take_plugin_setup(window: tauri::WebviewWindow) -> Option<String> {
-    (window.label() == "studio").then(|| window.state::<PluginSetup>().take())?
+pub fn take_setup(window: tauri::WebviewWindow) -> Option<String> {
+    (window.label() == "studio").then(|| window.state::<SetupTarget>().take())?
 }
 
 // --- overlay edit mode (authoritative, app-wide) ------------------------------------------------------
@@ -401,7 +401,7 @@ pub(crate) fn respawn_main_hidden(app: &tauri::AppHandle, reason: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{OverlayEditState, PluginSetup, QuitFlush, focus_policy_applies};
+    use super::{OverlayEditState, QuitFlush, SetupTarget, focus_policy_applies};
 
     #[test]
     fn focus_policy_covers_every_overlay_but_never_the_studio() {
@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn the_plugin_to_set_up_is_the_last_one_asked_for_and_read_once() {
-        let setup = PluginSetup::default();
+        let setup = SetupTarget::default();
         assert_eq!(setup.take(), None);
         setup.ask("rss".into());
         setup.ask("weather".into());

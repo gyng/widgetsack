@@ -43,14 +43,16 @@ describe('Iframe — empty / invalid URL', () => {
 		const { container } = render(<Iframe url="" />);
 		expect(frame(container)).toBeNull();
 		expect(container.querySelector('[data-part="placeholder"]')?.textContent).toBe(
-			'Add a URL in config'
+			'Set a web address'
 		);
 	});
 
-	it('renders an "Invalid URL" placeholder for a rejected scheme', () => {
+	it('renders an "Invalid web address" placeholder for a rejected scheme', () => {
 		const { container } = render(<Iframe url="javascript:alert(1)" />);
 		expect(frame(container)).toBeNull();
-		expect(container.querySelector('[data-part="placeholder"]')?.textContent).toBe('Invalid URL');
+		expect(container.querySelector('[data-part="placeholder"]')?.textContent).toBe(
+			'Invalid web address'
+		);
 	});
 });
 

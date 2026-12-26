@@ -35,7 +35,7 @@ describe('Countdown meter', () => {
 	it('shows a hint with no target', () => {
 		const { container } = render(<Countdown mode="event" target="" />);
 		expect(container.querySelector('.cd-value')?.textContent).toBe('—');
-		expect(container.querySelector('.cd-sub')?.textContent).toBe('set a target date');
+		expect(container.querySelector('.cd-sub')?.textContent).toBe('Set a date');
 	});
 
 	it('shows the pomodoro phase + remaining', () => {

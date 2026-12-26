@@ -526,7 +526,7 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.songLyrics:
 			case COMMANDS.appIcon:
 				return null;
-			case COMMANDS.takePluginSetup:
+			case COMMANDS.takeSetup:
 				return new URLSearchParams(window.location.search).get('mockSetup');
 			case COMMANDS.openTarget:
 			case COMMANDS.openWallpapersDir:

@@ -48,7 +48,7 @@ export const EVENTS = {
 	appUpdate: 'app_update',
 	// client↔client only (never emitted by Rust; centralized for the same one-source reason)
 	overlayLayerStatus: 'overlay_layer_status',
-	pluginSetup: 'plugin_setup',
+	setup: 'setup',
 	diagRequest: 'diag:request',
 	diagReport: 'diag:report'
 } as const;
@@ -58,8 +58,8 @@ export const EVENTS = {
 export const COMMANDS = {
 	menubarConfig: 'menubar_config',
 	menubarSave: 'menubar_save',
-	openPluginSetup: 'open_plugin_setup',
-	takePluginSetup: 'take_plugin_setup',
+	openSetup: 'open_setup',
+	takeSetup: 'take_setup',
 	menubarOpenStudio: 'menubar_open_studio',
 	menubarLocalSensors: 'menubar_local_sensors',
 	menubarReadings: 'menubar_readings',

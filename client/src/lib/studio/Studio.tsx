@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../widgets/windowSetup';
 import { toggleOverlayEdit } from '../bridge/editMode';
-import { onPluginSetup } from '../bridge/pluginSetup';
+import { onSetup, type SetupTarget } from '../bridge/setup';
 import { fitted, modeOf } from '../core/layoutMode';
 import type { Effect } from '../core/effect';
+import { findNode } from '../core/layoutEdit';
 import {
 	editedLibrary,
 	desktopMonitor,
@@ -452,13 +453,16 @@ export default function Studio() {
 		setSection(to);
 		if (id) dispatch({ type: 'select', id });
 	};
-	const navigate = (id: SectionId) => {
+	/** False when an open custom widget stays open. */
+	const navigate = (id: SectionId): boolean => {
 		if (designing) {
 			const open = { previewing, dirty: defDirty, name: opened.name };
-			if (decideDesignerLeave(open, (question) => window.confirm(question)) === 'stay') return;
+			if (decideDesignerLeave(open, (question) => window.confirm(question)) === 'stay')
+				return false;
 			foldOpenDef();
 		}
 		setSection(id);
+		return true;
 	};
 	const openSettings = (tab: SettingsTab) => {
 		nav.setSettingsTab(tab);
@@ -468,9 +472,21 @@ export default function Studio() {
 		nav.setPluginId(id);
 		navigate('plugins');
 	};
-	// Asked for by a widget on the desktop.
-	const setUpRef = useLatest(setUpPlugin);
-	useEffect(() => onPluginSetup((id) => setUpRef.current(id)), [setUpRef]);
+	// Asked for by a widget on the desktop. A Studio that is only opening has no layout yet.
+	const [asked, setAsked] = useState<SetupTarget | null>(null);
+	useEffect(() => onSetup(setAsked), []);
+	const setUpRef = useLatest((target: SetupTarget) => {
+		if ('plugin' in target) return setUpPlugin(target.plugin);
+		if (!navigate('layouts') || !switchMonitor(target.monitor)) return;
+		const { root, floating } = stateRef.current.monitor;
+		if (floating.some((leaf) => leaf.id === target.widget) || findNode(root, target.widget))
+			editor.select([target.widget]);
+	});
+	useEffect(() => {
+		if (!asked || !ready) return;
+		setAsked(null);
+		setUpRef.current(asked);
+	}, [asked, ready, setUpRef]);
 	const clearMonitor = () => {
 		if (
 			window.confirm(

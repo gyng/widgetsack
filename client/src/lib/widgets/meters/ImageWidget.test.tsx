@@ -17,7 +17,7 @@ describe('ImageWidget', () => {
 
 	it('shows an empty state with no url', () => {
 		const { container } = render(<ImageWidget url="" />);
-		expect(container.querySelector('.img-empty')?.textContent).toBe('no image');
+		expect(container.querySelector('.img-empty')?.textContent).toBe('Choose a picture');
 		expect(container.querySelector('img')).toBeNull();
 	});
 });

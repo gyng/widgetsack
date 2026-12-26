@@ -2,7 +2,8 @@
 	padding: 0;
 	border: 0;
 	background: none;
-	color: inherit;
+	/* As quiet in every widget, whatever the text around it. */
+	color: var(--np-muted, rgba(255, 255, 255, 0.6));
 	font: inherit;
 	text-align: inherit;
 	text-decoration: underline;
@@ -14,6 +15,7 @@
 }
 
 .setup-link:hover {
+	color: var(--np-text, #fff);
 	text-decoration-color: currentColor;
 }
 
@@ -21,4 +23,9 @@
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
 	border-radius: 2px;
+}
+
+/* Text that is faded as a whole would dim the link twice. */
+:is(div, span, p):has(> .setup-link):has(> .setup-link) {
+	opacity: 1;
 }

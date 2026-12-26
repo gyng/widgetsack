@@ -263,7 +263,8 @@ function EditHotkeySetting() {
 			) : (
 				status?.error && (
 					<Note tone="error">
-						Couldn’t register {status.hotkey}: {errorText(status.error)}. No edit shortcut is active.
+						Couldn’t register {status.hotkey}: {errorText(status.error)}. No edit shortcut is
+						active.
 					</Note>
 				)
 			)}

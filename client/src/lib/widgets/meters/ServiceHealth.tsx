@@ -3,6 +3,7 @@ import { errorText } from '../../core/errorText';
 import { serviceHealthLevel } from '../../core/serviceHealth';
 import { stateWords } from '../../core/haTileState';
 import './Dashboard.css';
+import SetupLink from './SetupLink';
 export default function ServiceHealth({
 	result,
 	label,
@@ -23,11 +24,13 @@ export default function ServiceHealth({
 		<section className="np-dashboard" aria-label={label} data-state={level.state}>
 			<header>{label}</header>
 			<span title={url}>
-				{!url
-					? 'Set a web address to check in the settings.'
-					: !result
-						? 'Checking…'
-						: `${stateWords(level.label)} · ${result.status ?? 'no response'} · ${Math.round(result.latencyMs)} ms`}
+				{!url ? (
+					<SetupLink>Set a web address</SetupLink>
+				) : !result ? (
+					'Checking…'
+				) : (
+					`${stateWords(level.label)} · ${result.status ?? 'no response'} · ${Math.round(result.latencyMs)} ms`
+				)}
 				{busy && result ? ' · checking' : ''}
 			</span>
 			{result?.certificateDays !== null && result?.certificateDays !== undefined && (
