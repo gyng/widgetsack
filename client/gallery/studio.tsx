@@ -10,7 +10,7 @@ import { registerSource } from '../src/lib/core/plugin';
 import { sceneLayout, sceneSize } from './scenes';
 import { freezeClock, demoSessions, seedHub } from './seed';
 import { studioShotLayout } from './studioLayout';
-import App from '../src/App';
+import { loadWindow } from '../src/App';
 import '../src/styles.css';
 import '../src/fonts.css';
 
@@ -50,6 +50,7 @@ document.head.append(
 
 const root = document.getElementById('root');
 if (root) {
+	const App = await loadWindow();
 	createRoot(root).render(<App />);
 	// "Ready to shoot" after a couple of painted frames (layout solved, meters filled).
 	requestAnimationFrame(() =>

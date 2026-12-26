@@ -5,7 +5,7 @@
 import '../src/fonts.css';
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { createRoot } from 'react-dom/client';
-import App from '../src/App';
+import { loadWindow } from '../src/App';
 import { BUILTIN_LAYOUT_NAMES, builtinLayout } from '../src/lib/core/builtinLayouts';
 import { fitted } from '../src/lib/core/layoutMode';
 import type { MonitorLayout } from '../src/lib/core/layoutTree';
@@ -91,6 +91,7 @@ if (wanted === null) {
 			return () => undefined;
 		}
 	});
+	const App = await loadWindow();
 	createRoot(document.getElementById('root')!).render(<App />);
 	requestAnimationFrame(() => requestAnimationFrame(ready));
 }

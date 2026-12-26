@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './fonts.css';
-import App from './App';
+import { loadWindow } from './App';
 import { noteInstall } from './lib/widgets/canvas/install';
 
 // NOTE: deliberately NOT wrapped in <React.StrictMode>. Each window's init runs non-idempotent Tauri
@@ -18,6 +18,7 @@ async function boot() {
 	}
 	noteInstall();
 	const root = document.getElementById('root');
+	const App = await loadWindow();
 	if (root) createRoot(root).render(<App />);
 }
 void boot();
