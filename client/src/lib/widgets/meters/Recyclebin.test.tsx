@@ -27,10 +27,10 @@ describe('Recyclebin meter', () => {
 		expect(container.querySelector('.recyclebin')?.getAttribute('data-level')).toBe('empty');
 	});
 
-	it('treats a missing byte sample as 0 bytes while still counting items', () => {
+	it('shows the count alone when the size is not known (macOS)', () => {
 		const { container } = render(<Recyclebin sensors={{ items: sc(4) }} />);
 		expect(container.querySelector('.rb-count')?.textContent).toBe('4 items');
-		expect(container.querySelector('.rb-size')?.textContent).toBe('0 B');
+		expect(container.querySelector('.rb-size')).toBeNull();
 	});
 
 	it('ignores a non-scalar items sample (treated as no reading yet → empty)', () => {

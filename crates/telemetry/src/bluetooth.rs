@@ -1,4 +1,4 @@
-//! The battery of Bluetooth headphones, mice, keyboards and controllers, as Windows last heard it.
+//! The battery of Bluetooth headphones, mice, keyboards and controllers, as the system last heard it.
 //! Emits `bluetooth.devices` (a list) and `bluetooth.lowest` (% of the emptiest connected one).
 
 use serde::Serialize;
@@ -69,12 +69,55 @@ fn to_samples(devices: &[BluetoothDevice], ts: u64) -> Vec<SensorSample> {
     out
 }
 
-/// Read them now. Takes some tens of milliseconds: call it from a blocking thread.
+/// Read them now. Takes some tens of milliseconds (on a Mac, half a second): call it from a blocking thread.
+#[cfg(not(target_os = "macos"))]
 pub fn samples(ts: u64) -> Vec<SensorSample> {
     to_samples(&devices(&nodes()), ts)
 }
 
-#[cfg(not(windows))]
+/// Nothing when they can't be read.
+#[cfg(target_os = "macos")]
+pub fn samples(ts: u64) -> Vec<SensorSample> {
+    let report = std::process::Command::new("/usr/sbin/system_profiler")
+        .args(["-json", "SPBluetoothDataType"])
+        .output();
+    match report {
+        Ok(report) => reported(&report.stdout).map_or_else(Vec::new, |d| to_samples(&d, ts)),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// PURE SEAM: the devices with a battery in a report of a Mac's `system_profiler`. Earphones have one on
+/// each side: the emptier one counts, and the one of their case doesn't.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn reported(json: &[u8]) -> Option<Vec<BluetoothDevice>> {
+    let report: serde_json::Value = serde_json::from_slice(json).ok()?;
+    let mut found = Vec::new();
+    for controller in report["SPBluetoothDataType"].as_array()? {
+        for (list, connected) in [("device_connected", true), ("device_not_connected", false)] {
+            let devices = controller[list].as_array().into_iter().flatten();
+            for (name, facts) in devices.filter_map(|d| d.as_object()).flatten() {
+                let battery = ["Main", "Left", "Right"]
+                    .into_iter()
+                    .filter_map(|part| facts[format!("device_batteryLevel{part}")].as_str())
+                    .filter_map(|level| level.trim_end_matches('%').trim().parse().ok())
+                    .filter(|level| *level <= 100)
+                    .min();
+                if let Some(battery) = battery {
+                    found.push(BluetoothDevice {
+                        name: name.clone(),
+                        battery,
+                        connected,
+                    });
+                }
+            }
+        }
+    }
+    found.sort_by(|a, b| (!a.connected, &a.name).cmp(&(!b.connected, &b.name)));
+    Some(found)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn nodes() -> Vec<Node> {
     Vec::new()
 }
@@ -224,5 +267,30 @@ mod tests {
     fn reads_the_real_devices() {
         let start = std::time::Instant::now();
         println!("{:?} {:?}", samples(0), start.elapsed());
+    }
+
+    #[test]
+    fn reads_the_report_of_a_mac() {
+        let report = br#"{"SPBluetoothDataType":[{
+            "controller_properties":{"controller_state":"attrib_on"},
+            "device_connected":[
+                {"Mouse":{"device_batteryLevelMain":"62%","device_minorType":"Mouse"}},
+                {"Buds":{"device_batteryLevelCase":"5%","device_batteryLevelLeft":"80%","device_batteryLevelRight":"71%"}},
+                {"Speaker":{"device_minorType":"Speaker"}}],
+            "device_not_connected":[{"Old mouse":{"device_batteryLevelMain":"9 %"}}]}]}"#;
+        let found = reported(report).unwrap();
+        let facts: Vec<_> = found
+            .iter()
+            .map(|d| (d.name.as_str(), d.battery, d.connected))
+            .collect();
+        assert_eq!(
+            facts,
+            [
+                ("Buds", 71, true),
+                ("Mouse", 62, true),
+                ("Old mouse", 9, false)
+            ]
+        );
+        assert_eq!(reported(b"nothing"), None);
     }
 }

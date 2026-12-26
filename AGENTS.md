@@ -134,6 +134,7 @@ widgetsack/                 The Tauri app
     windowmgr.rs            Foreign-window enumeration + landing-zone snapping (Win32 edge)
     macos.rs                macOS edge: window levels, Spaces, activation, cursor, display identity
     macos_audio.rs          macOS output devices, volume and mute (CoreAudio)
+    macos_tap.rs            macOS: what the computer plays, for audio.rs (Core Audio process tap)
     media_macos.rs          macOS now playing: asks Spotify/Music over AppleScript when they announce a change
     menubar.rs              macOS menu bar text + widget panel (client: MenuBarPanel.tsx, MenuBarSettings.tsx)
     display.rs              Friendly monitor names via the Windows CCD API

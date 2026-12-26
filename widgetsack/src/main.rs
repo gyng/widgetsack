@@ -60,6 +60,8 @@ mod lyrics;
 mod macos;
 #[cfg(target_os = "macos")]
 mod macos_audio;
+#[cfg(target_os = "macos")]
+mod macos_tap;
 pub mod mcp;
 pub mod media;
 #[cfg(target_os = "macos")]

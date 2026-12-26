@@ -11,8 +11,8 @@ use widgetsack_core::bridge::TELEMETRY_EVENT;
 use widgetsack_telemetry::samples::SensorSample;
 use widgetsack_telemetry::timings::SubsystemTiming;
 use widgetsack_telemetry::{
-    Audience, Telemetry, agenda, ai_usage, bluetooth, cpu_temp, ha, mqtt, ping, poll, rss, sensors,
-    stocks, weather,
+    Audience, Telemetry, agenda, ai_usage, bluetooth, ha, mqtt, ping, poll, rss, sensors, stocks,
+    weather,
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -44,8 +44,16 @@ pub fn init() -> TauriPlugin<Wry> {
             tauri::async_runtime::spawn(sensors::run(telemetry.clone()));
             tauri::async_runtime::spawn(ping::run(telemetry.clone()));
             #[cfg(windows)]
+            tauri::async_runtime::spawn(widgetsack_telemetry::cpu_temp::run(telemetry.clone()));
+            #[cfg(target_os = "macos")]
+            tauri::async_runtime::spawn(poll::run(
+                telemetry.clone(),
+                "recyclebin.",
+                std::time::Duration::from_secs(30),
+                || widgetsack_telemetry::recyclebin::trash_samples(widgetsack_core::clock::now_ms()),
+            ));
+            #[cfg(any(windows, target_os = "macos"))]
             {
-                tauri::async_runtime::spawn(cpu_temp::run(telemetry.clone()));
                 let every = std::time::Duration::from_secs(20);
                 let read = || async {
                     let ts = widgetsack_core::clock::now_ms();

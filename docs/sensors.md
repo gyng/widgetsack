@@ -27,8 +27,8 @@ the reading after a restart.
 
 ## Bluetooth batteries
 
-**Bluetooth Batteries** shows the headphones, mice, keyboards and controllers that tell Windows their battery level. Some
-never do. A device that is not connected shows the level it had last, dimmed. Not available on a Mac.
+**Bluetooth Batteries** shows the headphones, mice, keyboards and controllers that tell Windows or macOS their battery
+level. Some never do. A device that is not connected shows the level it had last, dimmed.
 
 **Emptiest Bluetooth battery** is the lowest level among the connected devices. Use it in **Status / Alerts** to be told
 when one runs low.
@@ -43,4 +43,7 @@ microphone, and only while they are on screen. The volume you listen at makes no
 - **Note and pitch** follow one voice or instrument. A chord shows its strongest note.
 
 **Music tempo**, **Music key**, **Note playing**, **Pitch playing** and **Loudness** are also under **Sensors**,
-for your own readings and conditions. Not available on a Mac.
+for your own readings and conditions.
+
+On a Mac, macOS asks once whether Widgetsack may record the system's audio. Until you allow it, these widgets show
+silence. Change it later in **System Settings → Privacy & Security → Screen & System Audio Recording**.

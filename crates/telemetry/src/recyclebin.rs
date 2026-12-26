@@ -66,9 +66,41 @@ pub fn recyclebin_samples(_ts: u64) -> Vec<SensorSample> {
     Vec::new()
 }
 
+/// How many items a Mac's Trash holds, as Finder says: reading it directly needs access to the whole disk.
+/// Finder doesn't know their size. macOS asks the user the first time, which this waits for.
+#[cfg(target_os = "macos")]
+pub async fn trash_samples(ts: u64) -> Vec<SensorSample> {
+    let count = tokio::process::Command::new("/usr/bin/osascript")
+        .args(["-e", "tell application \"Finder\" to count items of trash"])
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .output()
+        .await;
+    match count {
+        Ok(count) => trash_samples_from(&String::from_utf8_lossy(&count.stdout), ts),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// PURE SEAM: Finder's answer, or nothing when it gave none.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn trash_samples_from(said: &str, ts: u64) -> Vec<SensorSample> {
+    let items: Option<u32> = said.trim().parse().ok();
+    let sample = |items| SensorSample::scalar("recyclebin.items", ts, f64::from(items));
+    items.map(sample).into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_trash_has_a_count_only() {
+        let samples = trash_samples_from("12\n", 7);
+        assert_eq!(samples.len(), 1);
+        assert_eq!(samples[0].sensor, "recyclebin.items");
+        assert!(trash_samples_from("", 7).is_empty());
+    }
 
     #[test]
     fn cadence_stops_without_demand_and_refreshes_on_return() {

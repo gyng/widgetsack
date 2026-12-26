@@ -18,6 +18,8 @@ Notable changes per release. Older releases are described by their auto-generate
   is a setting in its own menu.
 - **Data use** widget and sensors: how much this computer downloaded and uploaded today and this month. Counting starts
   when this version first runs.
+- On a Mac: the Bluetooth, BPM and Key, Note and Pitch, Level Meter, Spectrum and Recycle Bin (Trash) widgets. Not
+  tried on a real Mac yet: please [report](https://github.com/gyng/widgetsack/issues) what doesn't work.
 
 ### Fixed
 

@@ -1147,7 +1147,7 @@ pub async fn set_audio_mute(_muted: bool) -> Result<(), String> {
 
 /// Spawn the dedicated capture thread for `device` (Windows only; elsewhere there is no loopback
 /// backend, so clear the flag immediately so the state doesn't claim to be running).
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn spawn_capture(state: SpectrumState, device: String) {
     let thread_state = state.clone();
     let thread_device = device.clone();
@@ -1163,19 +1163,187 @@ fn spawn_capture(state: SpectrumState, device: String) {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn spawn_capture(state: SpectrumState, device: String) {
     state.lock().mark_stopped(&device);
 }
 
-// --- WASAPI loopback capture (Windows adapter) -------------------------------------------------
+// --- Capture sessions --------------------------------------------------------------------------
 
+/// What an output device plays, opened by the platform. Ends when dropped.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+trait Source: Sized {
+    /// `device` "" follows the system's default.
+    fn open(device: &str) -> Result<Self, String>;
+    fn rate(&self) -> u32;
+    fn channels(&self) -> usize;
+    /// Add what was heard since the last time, interleaved. An error: the device is gone.
+    fn read(&mut self, into: &mut Vec<f32>) -> Result<(), String>;
+    /// It followed the default output, which is another one now. Asks the system at most once a second.
+    fn moved(&mut self) -> bool;
+}
+
+#[cfg(target_os = "macos")]
+impl Source for crate::macos_tap::Tap {
+    /// A tap hears every output.
+    fn open(_device: &str) -> Result<Self, String> {
+        Self::open()
+    }
+    fn rate(&self) -> u32 {
+        self.rate()
+    }
+    fn channels(&self) -> usize {
+        self.channels()
+    }
+    fn read(&mut self, into: &mut Vec<f32>) -> Result<(), String> {
+        self.read(into);
+        Ok(())
+    }
+    fn moved(&mut self) -> bool {
+        self.moved()
+    }
+}
+
+/// WASAPI loopback (Windows).
 #[cfg(target_os = "windows")]
-mod capture {
+mod loopback {
     use super::*;
     use std::collections::VecDeque;
-    use wasapi::{Direction, SampleType, StreamMode, WaveFormat, initialize_mta};
+    use wasapi::{Direction, SampleType, StreamMode, WaveFormat};
+
+    /// How often a session that follows the system default re-checks which endpoint that is.
+    const DEFAULT_DEVICE_CHECK: Duration = Duration::from_secs(1);
+    /// Resolve the render device to capture: the one whose WASAPI id matches `wanted`, else the
+    /// system default (covers an unplugged / renamed device — fall back rather than fail).
+    fn open_render_device(
+        enumerator: &wasapi::DeviceEnumerator,
+        wanted: Option<&str>,
+    ) -> Result<wasapi::Device, Box<dyn std::error::Error>> {
+        if let Some(id) = wanted.filter(|s| !s.is_empty()) {
+            let collection = enumerator.get_device_collection(&Direction::Render)?;
+            let count = collection.get_nbr_devices()?;
+            for i in 0..count {
+                if let Ok(device) = collection.get_device_at_index(i)
+                    && device.get_id().map(|d| d == id).unwrap_or(false)
+                {
+                    return Ok(device);
+                }
+            }
+        }
+        Ok(enumerator.get_default_device(&Direction::Render)?)
+    }
+
+    pub(super) struct Loopback {
+        enumerator: wasapi::DeviceEnumerator,
+        client: wasapi::AudioClient,
+        capture: wasapi::AudioCaptureClient,
+        bytes: VecDeque<u8>,
+        /// The endpoint it hears.
+        opened: String,
+        follows_default: bool,
+        checked: Instant,
+    }
+
+    impl Loopback {
+        fn start(device: &str) -> Result<Self, Box<dyn std::error::Error>> {
+            let enumerator = wasapi::DeviceEnumerator::new()?;
+            let wanted = Some(device).filter(|d| !d.is_empty());
+            // Loopback = the RENDER endpoint (speakers) opened as a CAPTURE client (wasapi sets
+            // AUDCLNT_STREAMFLAGS_LOOPBACK for the Render-device + Capture-direction + Shared combo).
+            let device = open_render_device(&enumerator, wanted)?;
+            let name = device
+                .get_friendlyname()
+                .unwrap_or_else(|_| "unknown".to_string());
+            // Following the system default (nothing chosen, or the chosen device is gone): Windows can
+            // switch the default to a headset while the old endpoint stays alive but silent, so the
+            // session must notice and re-open on the new default.
+            let opened = device.get_id().unwrap_or_default();
+            let mut client = device.get_iaudioclient()?;
+            let format = WaveFormat::new(
+                32,
+                32,
+                &SampleType::Float,
+                SAMPLE_RATE as usize,
+                CHANNELS as usize,
+                None,
+            );
+            let (_default_period, min_period) = client.get_device_period()?;
+            // Polling (not event-driven): loopback is incompatible with EVENTCALLBACK in shared mode.
+            let mode = StreamMode::PollingShared {
+                autoconvert: true,
+                buffer_duration_hns: min_period,
+            };
+            client.initialize_client(&format, &Direction::Capture, &mode)?;
+            let capture = client.get_audiocaptureclient()?;
+            client.start_stream()?;
+            log::info("audio", "spectrum: capture session started")
+                .field("device", &name)
+                .emit();
+            Ok(Self {
+                follows_default: follows_default_device(wanted, &opened),
+                enumerator,
+                client,
+                capture,
+                bytes: VecDeque::new(),
+                opened,
+                checked: Instant::now(),
+            })
+        }
+    }
+
+    impl Source for Loopback {
+        fn open(device: &str) -> Result<Self, String> {
+            Self::start(device).map_err(|e| e.to_string())
+        }
+        fn rate(&self) -> u32 {
+            SAMPLE_RATE
+        }
+        fn channels(&self) -> usize {
+            CHANNELS as usize
+        }
+        fn read(&mut self, into: &mut Vec<f32>) -> Result<(), String> {
+            self.capture
+                .read_from_device_to_deque(&mut self.bytes)
+                .map_err(|e| e.to_string())?;
+            // Whole frames only. autoconvert guarantees little-endian f32.
+            let whole = self.bytes.len() / (4 * self.channels()) * self.channels();
+            into.reserve(whole);
+            for _ in 0..whole {
+                let sample = std::array::from_fn(|_| self.bytes.pop_front().unwrap_or(0));
+                into.push(f32::from_le_bytes(sample));
+            }
+            Ok(())
+        }
+        fn moved(&mut self) -> bool {
+            if !self.follows_default || self.checked.elapsed() < DEFAULT_DEVICE_CHECK {
+                return false;
+            }
+            self.checked = Instant::now();
+            let current = self
+                .enumerator
+                .get_default_device(&Direction::Render)
+                .and_then(|d| d.get_id())
+                .unwrap_or_default();
+            !current.is_empty() && current != self.opened
+        }
+    }
+
+    impl Drop for Loopback {
+        fn drop(&mut self) {
+            let _ = self.client.stop_stream();
+        }
+    }
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod capture {
+    use super::*;
     use widgetsack_telemetry::music::Listener;
+
+    #[cfg(target_os = "windows")]
+    type System = super::loopback::Loopback;
+    #[cfg(target_os = "macos")]
+    type System = crate::macos_tap::Tap;
 
     /// How long to wait before re-initialising after a recoverable device error / switch.
     const RETRY_BACKOFF: Duration = Duration::from_millis(500);
@@ -1202,7 +1370,8 @@ mod capture {
     pub(super) fn run_capture(state: &SpectrumState, device: &str) {
         // MTA init can legitimately fail with RPC_E_CHANGED_MODE if COM was already initialised on
         // this thread in another mode; treat only a hard failure as fatal.
-        if let Err(err) = initialize_mta().ok() {
+        #[cfg(target_os = "windows")]
+        if let Err(err) = wasapi::initialize_mta().ok() {
             log::warn("audio", "spectrum: COM init failed")
                 .field("error", err)
                 .emit();
@@ -1247,79 +1416,16 @@ mod capture {
         }
     }
 
-    /// How often a session that follows the system default re-checks which endpoint that is.
-    const DEFAULT_DEVICE_CHECK: Duration = Duration::from_secs(1);
-
-    /// Resolve the render device to capture: the one whose WASAPI id matches `wanted`, else the
-    /// system default (covers an unplugged / renamed device — fall back rather than fail).
-    fn open_render_device(
-        enumerator: &wasapi::DeviceEnumerator,
-        wanted: Option<&str>,
-    ) -> Result<wasapi::Device, Box<dyn std::error::Error>> {
-        if let Some(id) = wanted.filter(|s| !s.is_empty()) {
-            let collection = enumerator.get_device_collection(&Direction::Render)?;
-            let count = collection.get_nbr_devices()?;
-            for i in 0..count {
-                if let Ok(device) = collection.get_device_at_index(i)
-                    && device.get_id().map(|d| d == id).unwrap_or(false)
-                {
-                    return Ok(device);
-                }
-            }
-        }
-        Ok(enumerator.get_default_device(&Direction::Render)?)
-    }
-
-    /// One capture session against `capture_device` (a WASAPI endpoint id, or "" for the system
+    /// One capture session against `capture_device` (an endpoint id, or "" for the system
     /// default) — the key of this thread's capture, fixed for the thread's life. Returns when its
     /// subscribers drop (NoSubscribers) or a recoverable device error / default switch occurs
     /// (DeviceLost).
-    fn run_session(
-        state: &SpectrumState,
-        capture_device: &str,
-    ) -> Result<SessionEnd, Box<dyn std::error::Error>> {
-        let enumerator = wasapi::DeviceEnumerator::new()?;
-        let session_device = Some(capture_device).filter(|d| !d.is_empty());
-        // Loopback = the RENDER endpoint (speakers) opened as a CAPTURE client (wasapi sets
-        // AUDCLNT_STREAMFLAGS_LOOPBACK for the Render-device + Capture-direction + Shared combo).
-        let device = open_render_device(&enumerator, session_device)?;
-        let device_name = device
-            .get_friendlyname()
-            .unwrap_or_else(|_| "unknown".to_string());
-        // Following the system default (nothing chosen, or the chosen device is gone): Windows can
-        // switch the default to a headset while the old endpoint stays alive but silent, so the
-        // session must notice and re-open on the new default.
-        let opened_id = device.get_id().unwrap_or_default();
-        let follows_default = follows_default_device(session_device, &opened_id);
-        let mut default_checked = Instant::now();
-        let mut audio_client = device.get_iaudioclient()?;
+    fn run_session(state: &SpectrumState, capture_device: &str) -> Result<SessionEnd, String> {
+        let mut source: System = Source::open(capture_device)?;
+        let (rate, n_channels) = (Source::rate(&source), Source::channels(&source));
 
-        let format = WaveFormat::new(
-            32,
-            32,
-            &SampleType::Float,
-            SAMPLE_RATE as usize,
-            CHANNELS as usize,
-            None,
-        );
-        let (_default_period, min_period) = audio_client.get_device_period()?;
-        // Polling (not event-driven): loopback is incompatible with EVENTCALLBACK in shared mode.
-        let mode = StreamMode::PollingShared {
-            autoconvert: true,
-            buffer_duration_hns: min_period,
-        };
-        audio_client.initialize_client(&format, &Direction::Capture, &mode)?;
-
-        let block_align = format.get_blockalign() as usize;
-        let n_channels = format.get_nchannels() as usize;
-        let capture_client = audio_client.get_audiocaptureclient()?;
-        audio_client.start_stream()?;
-        log::info("audio", "spectrum: capture session started")
-            .field("device", &device_name)
-            .emit();
-
-        let mut processor = SpectrumProcessor::new(SAMPLE_RATE, FFT_SIZE);
-        let mut byte_queue: VecDeque<u8> = VecDeque::new();
+        let mut processor = SpectrumProcessor::new(rate, FFT_SIZE);
+        let mut interleaved: Vec<f32> = Vec::new();
         // Keep a little more than one window so `compute_frames` always has a full FFT_SIZE.
         let mut mono: Vec<f32> = Vec::with_capacity(FFT_SIZE * 2);
         let cap = FFT_SIZE * 2;
@@ -1337,29 +1443,14 @@ mod capture {
         let mut emitted = false;
 
         loop {
-            if let Err(err) = capture_client.read_from_device_to_deque(&mut byte_queue) {
+            interleaved.clear();
+            if let Err(err) = Source::read(&mut source, &mut interleaved) {
                 log::warn("audio", "spectrum: read failed (device lost?)")
                     .field("error", err)
                     .emit();
-                let _ = audio_client.stop_stream();
                 return Ok(SessionEnd::DeviceLost { emitted });
             }
-
-            // Drain whole frames → interleaved f32 → mono. autoconvert guarantees the bytes are
-            // little-endian f32 in `n_channels`-sample frames, so `downmix_mono` (the tested seam)
-            // averages each frame down to one sample.
-            let whole_bytes = (byte_queue.len() / block_align) * block_align;
-            if whole_bytes >= 4 {
-                let mut interleaved = Vec::with_capacity(whole_bytes / 4);
-                for _ in 0..whole_bytes / 4 {
-                    let b = [
-                        byte_queue.pop_front().unwrap_or(0),
-                        byte_queue.pop_front().unwrap_or(0),
-                        byte_queue.pop_front().unwrap_or(0),
-                        byte_queue.pop_front().unwrap_or(0),
-                    ];
-                    interleaved.push(f32::from_le_bytes(b));
-                }
+            if !interleaved.is_empty() {
                 loudness.hear(&interleaved, n_channels);
                 let heard = downmix_mono(&interleaved, n_channels);
                 if let Some(listener) = &mut listener {
@@ -1398,32 +1489,23 @@ mod capture {
                                 c.wants_wave(),
                             ),
                             _ => {
-                                let _ = audio_client.stop_stream();
                                 return Ok(SessionEnd::NoSubscribers);
                             }
                         };
-                    // Outside the lock: a COM call that can stall during a device switch.
-                    if follows_default && default_checked.elapsed() >= DEFAULT_DEVICE_CHECK {
-                        default_checked = Instant::now();
-                        let current = enumerator
-                            .get_default_device(&Direction::Render)
-                            .and_then(|d| d.get_id())
-                            .unwrap_or_default();
-                        if !current.is_empty() && current != opened_id {
-                            log::info("audio", "spectrum: default output changed").emit();
-                            let _ = audio_client.stop_stream();
-                            return Ok(SessionEnd::DeviceLost { emitted });
-                        }
+                    // Outside the lock: a system call that can stall during a device switch.
+                    if Source::moved(&mut source) {
+                        log::info("audio", "spectrum: default output changed").emit();
+                        return Ok(SessionEnd::DeviceLost { emitted });
                     }
                     if !wants_music {
                         listener = None;
                     } else if listener.is_none() {
-                        listener = Some(Listener::new(SAMPLE_RATE));
+                        listener = Some(Listener::new(rate));
                     }
                     // Nothing arrives while nothing plays, so silence has to be told.
                     if silent && heard_sound && last_sound.elapsed() > FORGET {
                         heard_sound = false;
-                        listener = listener.map(|_| Listener::new(SAMPLE_RATE));
+                        listener = listener.map(|_| Listener::new(rate));
                     }
                     let music = listener.as_ref().map(Listener::now);
                     let wave = if wants_wave { trace(&mono) } else { Vec::new() };
@@ -1445,7 +1527,6 @@ mod capture {
                     let mut inner = state.lock();
                     let Some(capture) = inner.captures.get_mut(capture_device) else {
                         drop(inner);
-                        let _ = audio_client.stop_stream();
                         return Ok(SessionEnd::NoSubscribers);
                     };
                     // A subscriber whose variant appeared since `variants` was read waits a frame.
@@ -1459,7 +1540,6 @@ mod capture {
                     });
                     if capture.idle() {
                         drop(inner);
-                        let _ = audio_client.stop_stream();
                         return Ok(SessionEnd::NoSubscribers);
                     }
                     emitted = true;
@@ -1471,12 +1551,30 @@ mod capture {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 use capture::run_capture;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore = "needs an output device, and something to play on it"]
+    fn hears_what_the_computer_plays() {
+        ensure_com_mta();
+        let mut source = loopback::Loopback::open("").expect("an output device");
+        assert!(source.rate() >= 8000 && source.channels() >= 1);
+        let mut heard = Vec::new();
+        for _ in 0..200 {
+            source.read(&mut heard).expect("sound");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let peak = heard.iter().fold(0.0_f32, |peak, v| peak.max(v.abs()));
+        let seconds = heard.len() as f32 / source.channels() as f32 / source.rate() as f32;
+        println!("{seconds:.2} s, peak {peak}");
+        assert!((1.5..2.5).contains(&seconds) && peak > 1e-6);
+    }
 
     #[test]
     fn hann_window_is_zero_at_ends_and_peaks_in_the_middle() {

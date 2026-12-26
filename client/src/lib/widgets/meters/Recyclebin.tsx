@@ -38,7 +38,7 @@ export default function Recyclebin({ sensors = {}, warnGb = 0, color }: Props) {
 						<span className="rb-count" data-part="value">
 							{items} item{items === 1 ? '' : 's'}
 						</span>
-						<span className="rb-size">{formatBytes(bytes ?? 0, 0)}</span>
+						{bytes !== null && <span className="rb-size">{formatBytes(bytes, 0)}</span>}
 					</>
 				)}
 			</div>

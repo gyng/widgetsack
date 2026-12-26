@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>The Now Playing widget shows and controls what Music or Spotify is playing.</string>
+	<string>The Now Playing widget shows and controls what Music or Spotify is playing. The Recycle Bin widget counts what is in the Trash.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>The spectrum, tempo, pitch and level widgets show the sound this Mac plays. Nothing is recorded or sent.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Voice input in the assistant and transcription widgets records while you hold the button.</string>
 </dict>

@@ -7,7 +7,7 @@ use objc2_core_foundation::{CFRetained, CFString};
 
 use crate::audio::{AudioDevice, AudioVolume};
 
-type ObjectId = u32;
+pub(crate) type ObjectId = u32;
 
 #[repr(C)]
 struct Address {
@@ -45,7 +45,7 @@ unsafe extern "C" {
 }
 
 const SYSTEM: ObjectId = 1;
-const GLOBAL: u32 = u32::from_be_bytes(*b"glob");
+pub(crate) const GLOBAL: u32 = u32::from_be_bytes(*b"glob");
 const OUTPUT: u32 = u32::from_be_bytes(*b"outp");
 const DEVICES: u32 = u32::from_be_bytes(*b"dev#");
 const DEFAULT_OUTPUT: u32 = u32::from_be_bytes(*b"dOut");
@@ -64,7 +64,7 @@ fn address(selector: u32, scope: u32) -> Address {
     }
 }
 
-fn check(status: i32, what: &str) -> Result<(), String> {
+pub(crate) fn check(status: i32, what: &str) -> Result<(), String> {
     if status == 0 {
         Ok(())
     } else {
@@ -75,7 +75,11 @@ fn check(status: i32, what: &str) -> Result<(), String> {
 /// Read a fixed-size property.
 ///
 /// SAFETY: `T` must be the plain-data type CoreAudio documents for `selector`.
-unsafe fn get<T: Default>(object: ObjectId, selector: u32, scope: u32) -> Result<T, String> {
+pub(crate) unsafe fn get<T: Default>(
+    object: ObjectId,
+    selector: u32,
+    scope: u32,
+) -> Result<T, String> {
     let mut value = T::default();
     let mut size = size_of::<T>() as u32;
     let status = unsafe {

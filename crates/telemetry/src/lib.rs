@@ -22,7 +22,7 @@ pub mod music;
 mod netconn;
 pub mod ping;
 pub mod poll;
-mod recyclebin;
+pub mod recyclebin;
 pub mod rss;
 pub mod samples;
 pub mod sensors;
