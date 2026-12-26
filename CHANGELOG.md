@@ -3,6 +3,22 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.86
+
+**widgetsack does less work in the background, most of all when Studio is open but not in view.**
+
+### Changed
+
+- Smooth graphs draw each step once and together, and rest while they can't be seen. With two of them on the desktop,
+  the screen is updated about a third less often.
+- Studio stops drawing the monitor while a full page, such as Settings, lies over it, and no longer asks for sensor
+  readings while it is minimized.
+- Widgets that show only under a condition no longer make the desktop render again with every reading.
+
+### Fixed
+
+- widgetsack forgets the original size of snapped windows once they are closed.
+
 ## 0.0.85
 
 **AI widgets work with current Claude models again, and widgets that need setting up take you there.**
