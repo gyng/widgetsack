@@ -161,6 +161,11 @@ fn studio_size(free: Option<(f64, f64)>) -> (f64, f64) {
     ((width - 32.0).min(1440.0), (height - 32.0).min(900.0))
 }
 
+/// How far from the start of `free` something of this size starts, to be in the middle.
+fn centred(free: f64, size: f64) -> f64 {
+    ((free - size) / 2.0).max(0.0)
+}
+
 /// A monitor's free area, without the taskbar or menu bar, in logical pixels.
 fn free_area(monitor: tauri::Monitor) -> (f64, f64) {
     let size = monitor
@@ -179,10 +184,20 @@ fn outgrow_old_studio_size(window: &tauri::WebviewWindow) {
         };
         let now = size.to_logical::<f64>(window.scale_factor().unwrap_or(1.0));
         if is_old_studio_size(now.width, now.height) {
-            let monitor = window.current_monitor().ok().flatten();
-            let (width, height) = studio_size(monitor.map(free_area));
+            let Ok(Some(monitor)) = window.current_monitor() else {
+                return;
+            };
+            let (area, scale) = (*monitor.work_area(), monitor.scale_factor());
+            let (width, height) = studio_size(Some(free_area(monitor)));
+            // First its place: one that reached over to another monitor would grow onto that one.
+            let place = |start: i32, free: u32, size: f64| {
+                start + centred(f64::from(free), size * scale) as i32
+            };
+            let _ = window.set_position(tauri::PhysicalPosition::new(
+                place(area.position.x, area.size.width, width),
+                place(area.position.y, area.size.height, height),
+            ));
             let _ = window.set_size(tauri::LogicalSize::new(width, height));
-            let _ = window.center();
         }
     };
     if !window.is_maximized().unwrap_or(false) {
@@ -275,6 +290,8 @@ mod launch_tests {
         assert_eq!(studio_size(Some((1280.0, 672.0))), (1248.0, 640.0));
         assert_eq!(studio_size(Some((640.0, 400.0))), (608.0, 368.0));
         assert_eq!(studio_size(None), (948.0, 648.0));
+        assert_eq!(centred(1920.0, 1440.0), 240.0);
+        assert_eq!(centred(600.0, 640.0), 0.0); // never off the screen
     }
 
     #[test]
