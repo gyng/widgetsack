@@ -29,6 +29,9 @@ function placed(
 }
 
 const RIGHT = 1440 - 48 - 240;
+const VECTORS = ['radar', 'scope', 'terrain', 'turbine'];
+/** These glow on a black desktop. */
+const BLACK = { kind: 'color', src: '#000' } as const;
 const SCENES: Record<string, () => MonitorLayout> = {
 	/** The Desktop set with music and weather on the right. */
 	desktop: () => {
@@ -80,6 +83,55 @@ const SCENES: Record<string, () => MonitorLayout> = {
 			placed('weather', 'scene-weather', 48, 290, 240, 100)
 		]
 	}),
+	/** Large widgets on a small screen, for clips shown at half the page's width. */
+	clip: () => {
+		const music = starterWidgets().find(({ unit }) => unit.type === 'nowplaying')!;
+		const dials = [
+			['cpu.total', 'CPU'],
+			['gpu.util', 'GPU'],
+			['mem.used', 'RAM']
+		].map(([sensor, label], i) =>
+			placed('gauge', `scene-${label}`, 48 + i * 168, 348, 144, 144, sensor, { label })
+		);
+		const cover = { ...music, unit: { ...music.unit, rect: { x: 640, y: 48, w: 272, h: 330 } } };
+		return {
+			root: emptyRoot(),
+			floating: [
+				...starterWidgets().slice(0, 2),
+				cover as typeof music,
+				placed('weather', 'scene-weather', 640, 392, 272, 100),
+				...dials
+			]
+		};
+	},
+	/** The four vector displays. */
+	vector: () => ({
+		root: emptyRoot(),
+		floating: VECTORS.map((display, i) =>
+			placed(
+				'vectordisplay',
+				`scene-${display}`,
+				105 + (i % 2) * 630,
+				i < 2 ? 5 : 405,
+				600,
+				400,
+				undefined,
+				{
+					display
+				}
+			)
+		)
+	}),
+	/** The same in a column without glass, for the project page. */
+	column: () => ({
+		root: emptyRoot(),
+		floating: VECTORS.map((display, i) =>
+			placed('vectordisplay', `scene-${display}`, 0, i * 196, 272, 182, undefined, {
+				display,
+				glass: false
+			})
+		)
+	}),
 	/** One of each kind of drawing, for a picture per theme. */
 	themes: () => ({
 		root: emptyRoot(),
@@ -104,6 +156,7 @@ export function sceneLayout(
 	others: Record<string, string> = {}
 ): string {
 	const monitor = onWallpaper(SCENES[name]());
+	if (name === 'vector' || name === 'column') monitor.background = BLACK;
 	if (forEffects) monitor.background = picture;
 	const more = Object.fromEntries(
 		Object.entries(others).map(([key, scene]) => [key, onWallpaper(SCENES[scene]())])

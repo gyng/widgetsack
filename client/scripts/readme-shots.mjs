@@ -1,12 +1,10 @@
 // The README's pictures. Each answers one question a new user has:
-//   desktop.png       What will my desktop look like?
 //   set-<name>.png    What can I start with?
 //   theme-<id>.png    How different can it look? The same widgets in several themes.
 //   studio.png        How do I change it?
 //   preview.jpg       What a link to the page or the repository shows. It is in site/, and has to be
 //                     uploaded by hand under the repository's Settings, Social preview.
-// and two clips that say it faster:
-//   hero.webp         The desktop with its readings moving, in one theme after another.
+// and a clip that says it faster (readme-films.mjs makes those at the top):
 //   drag.webp         Arranging in Studio: an even gap, a new widget, and a group opened to edit its parts.
 // docs/showcase.md has its own, in docs/img/showcase: the GPU themes and an effect of one's own.
 // The real overlay and Studio run in a headless browser, with sample data and a frozen clock.
@@ -43,7 +41,6 @@ const THEMES = ['hairline', 'pixel-square', 'vectorscope', 'synthwave'];
 
 const shots = [
 	{ file: '../showcase/liquid-glass', url: 'sets.html?effects&set=hero&theme=liquid-glass' },
-	{ file: 'desktop', url: 'sets.html?set=hero' },
 	...SETS.map((name) => ({
 		file: `set-${name.toLowerCase()}`,
 		url: `sets.html?wallpaper&set=${encodeURIComponent(`Built-in: ${name}`)}`,
@@ -89,29 +86,9 @@ const shots = [
 	}
 ];
 
-const HERO_THEMES = ['hairline', 'pixel-square', 'vectorscope', 'synthwave'];
-const HERO_SECONDS = 5; // of readings, per theme
 const FRAME = 1000 / 15;
 
 const clips = {
-	async hero(open) {
-		const frames = [];
-		for (const [turn, id] of HERO_THEMES.entries()) {
-			const page = await open(`sets.html?set=hero&theme=${id}`, SCREEN);
-			const seconds = (n) =>
-				page.evaluate((n) => {
-					for (let i = 0; i < n; i++) window.advance();
-				}, n);
-			await seconds(turn * HERO_SECONDS); // carry on where the last theme stopped
-			for (let i = 0; i < HERO_SECONDS; i++) {
-				await seconds(1);
-				await page.waitForTimeout(1200); // clocks look at the time once a second
-				frames.push({ png: await page.screenshot(), ms: i ? 500 : 800 });
-			}
-			await page.close();
-		}
-		return { frames, size: SCREEN };
-	},
 	...Object.fromEntries(
 		Object.entries(WOW).map(([name, theme]) => [
 			`../showcase/${name}`,

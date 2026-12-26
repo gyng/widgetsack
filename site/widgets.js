@@ -88,8 +88,18 @@ const wear = (look) => {
 	if (look === document.body.dataset.look) return;
 	for (const button of looks) button.setAttribute('aria-pressed', button.dataset.look === look);
 	slide();
-	glitch(side, () => (document.body.dataset.look = look));
+	glitch(side, () => {
+		document.body.dataset.look = look;
+		tubes();
+	});
 };
+/** Run the vector displays only while they are seen. */
+const tubes = () => {
+	const film = document.querySelector('.tubes');
+	if (document.body.dataset.look === 'vector' && !still && !document.hidden) film.play().catch(() => undefined);
+	else film.pause();
+};
+document.addEventListener('visibilitychange', tubes);
 /** Move the highlight to the look being worn. */
 const slide = () => {
 	const [bar, on] = [document.querySelector('.looks'), document.querySelector('.looks [aria-pressed=true]')];

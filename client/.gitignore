@@ -19,3 +19,4 @@ build/*
 /.playwright-mcp
 /playwright/.cache
 coverage/
+films/

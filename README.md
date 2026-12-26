@@ -2,12 +2,11 @@
 
 Live widgets on your desktop: system readings, clocks, music, weather and your home.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/desktop.png">
-    <img src="docs/img/readme/hero.webp" width="900" alt="A desktop with a clock, system readings, dials, music and weather, shown in four themes">
-  </picture>
-</p>
+| Basic | Fancy |
+| --- | --- |
+| <a href="https://github.com/user-attachments/assets/69f1c861-0fb8-4186-b3e6-96bb0d62a1cf"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-basic.jpg"><img src="https://github.com/user-attachments/assets/a64d4414-5f51-4929-8c5f-1b06e2b8a87b" width="430" alt="Basic: a clock, network graphs, three dials, music and weather in thin white lines"></picture></a> | <a href="https://github.com/user-attachments/assets/9519a1c3-2a35-4179-95af-64713d41fe0b"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-fancy.jpg"><img src="https://github.com/user-attachments/assets/3e9be03e-e441-4530-bbd8-3f740899101a" width="430" alt="Fancy: the same widgets with an aurora behind them and sparks flying off the dials"></picture></a> |
+| **Vector** | **Glass** |
+| <a href="https://github.com/user-attachments/assets/27bc76ee-f5b4-42df-83ff-44ebbd2889e2"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-vector.jpg"><img src="https://github.com/user-attachments/assets/d26550d6-fc18-477c-824c-1c824ab15aac" width="430" alt="Vector: a radar of busy apps, an oscilloscope loop, a terrain of CPU load and a turbine, drawn in glowing lines on black glass"></picture></a> | <a href="https://github.com/user-attachments/assets/bbb74a4e-569d-407e-b73a-011f30c87443"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/style-glass.jpg"><img src="https://github.com/user-attachments/assets/7878b396-bc88-45cc-bf42-7b3c80855419" width="430" alt="Glass: the same widgets on panes of clear glass that bend the wallpaper"></picture></a> |
 
 [**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [**Download for Mac**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md)
 
@@ -61,7 +60,7 @@ Change any theme's font, colors and size, or write your own CSS. See [Themes](do
 
 ## Show off
 
-Glass that bends your wallpaper, readings that throw sparks, fireflies that wake when your CPU is busy.
+Glass that bends your wallpaper, readings that throw sparks, a radar that finds busy apps, fireflies that wake when your CPU is busy.
 
 [<img src="docs/img/showcase/overdrive.webp" width="900" alt="An aurora drifts behind the widgets while sparks fly off the dials">](docs/showcase.md)
 

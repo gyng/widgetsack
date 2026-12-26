@@ -15,7 +15,8 @@ body {
 .sky .scope { filter: brightness(.42) saturate(.7); }
 .sky .synth { --tint: linear-gradient(#43207a, #7a2a8f 35%, #ff4f8f 60%, #4a2a8a 75%, #2a1a5a); }
 .sky .amber { --tint: linear-gradient(#5a4326, #a8702c 50%, #6b4c22); filter: brightness(.85); }
-[data-look='vectorscope'] .scope, [data-look='synthwave'] .synth, [data-look='amber'] .amber { opacity: 1; visibility: visible; }
+.sky .black { --tint: linear-gradient(#0b1512, #0b1512); filter: brightness(.12); }
+[data-look='vector'] .black, [data-look='vectorscope'] .scope, [data-look='synthwave'] .synth, [data-look='amber'] .amber { opacity: 1; visibility: visible; }
 /* Darker behind the words, so they stay readable where the sky is bright. */
 body::after { content: ''; position: fixed; inset: 0; z-index: -2; background: linear-gradient(90deg, #081016b0, #08101690 35%, #08101640 65%, #08101699 90%); }
 
@@ -86,6 +87,15 @@ li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; h
 .row { display: grid; grid-template-columns: 1fr auto; } .row + .row { margin-top: 8px; }
 .row .bar { grid-column: 1 / -1; margin: 4px 0 0; }
 .w, .row { font-variant-numeric: tabular-nums; }
+
+/* The displays take the place of the other widgets. Their black is clear, so only the light is left. */
+.tubes { display: none; width: 272px; height: 770px; object-fit: cover; object-position: top; }
+[data-look='vector'] .tubes { display: block; }
+[data-look='vector'] .w:not(.tubes) { display: none; }
+[data-look='vector'] .side { mix-blend-mode: screen; }
+/* As many whole displays as fit: they are 196 px apart. */
+@media (min-width: 821px) and (max-height: 970px) { .tubes { height: 574px; } }
+@media (min-width: 821px) and (max-height: 780px) { .tubes { height: 378px; } }
 
 @media (hover: hover) and (pointer: fine) {
 	.w { cursor: grab; } .w.held { cursor: grabbing; transition: scale .2s; scale: 1.04; z-index: 1; }

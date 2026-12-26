@@ -31,6 +31,16 @@ Dials and graphs drawn as beams of light. Old readings fade slowly, as on an osc
 **Try it:** open **Themes** and select **Vectorscope GPU**, then change **Glow** and **Persistence** at the top
 of the page.
 
+## Vector displays
+
+<img src="https://github.com/user-attachments/assets/d26550d6-fc18-477c-824c-1c824ab15aac" width="900" alt="A radar of busy apps, an oscilloscope loop, a terrain of cpu load and a turbine, drawn in glowing lines on black glass">
+
+Your computer's readings on the screens of an old lab: a radar that finds busy apps, a scope whose loop follows
+CPU and GPU load, a terrain of every CPU thread, and a turbine. The light fades like real phosphor.
+
+**Try it:** open **Studio**, select **Add widget** and look for **Vector display**. Its settings change the display, how long
+the glow lasts, its color, the lettering and the black glass.
+
 ## Fireflies
 
 <img src="img/showcase/fireflies.webp" width="900" alt="Small stars over a dusk landscape and fireflies glowing near the ground, behind the widgets">

@@ -40,14 +40,14 @@
 <script src="widgets.js" defer></script>
 </head>
 <body data-look="hairline">
-<div class="sky" aria-hidden="true"><i></i><i class="scope"></i><i class="synth"></i><i class="amber"></i></div>
+<div class="sky" aria-hidden="true"><i></i><i class="scope"></i><i class="synth"></i><i class="amber"></i><i class="black"></i></div>
 <main>
 	<h1>widgetsack</h1>
 	<p class="about">Live desktop widgets for Windows and Mac.</p>
 	<ul>
 		<li>CPU and GPU, Spotify, weather, Home Assistant</li>
 		<li>Drag and drop to arrange, on every monitor</li>
-		<li>Built-in themes, or your own CSS</li>
+		<li>Built-in themes, glowing vector displays, or your own CSS</li>
 		<li>A Rainmeter alternative, and a sensor panel for screens like the Corsair Xeneon Edge</li>
 		<li>Claude, Codex or another AI agent can build widgets for you, over MCP</li>
 		<li>In nine languages, free and open source</li>
@@ -74,6 +74,7 @@
 	<button data-look="hairline" aria-pressed="true">Hairline</button>
 	<button data-look="pixel">Pixel</button>
 	<button data-look="vectorscope">Vectorscope</button>
+	<button data-look="vector">Vector display</button>
 	<button data-look="synthwave">Synthwave</button>
 	<button data-look="amber">Amber</button>
 	<button data-look="glass">Liquid glass</button>
@@ -87,6 +88,8 @@
 		<div><b>Midnight Drive</b><span>The Violet Hour</span><i class="bar"><i id="song"></i></i><small><span id="at">1:12</span><span>3:48</span></small></div>
 	</section>
 	<section class="w system" id="system"></section>
+	<!-- The app's Vector displays: client/scripts/readme-films.mjs films them. -->
+	<video class="w tubes" src="vector.mp4" poster="vector.jpg" width="272" height="770" muted loop playsinline preload="none"></video>
 </div>
 
 </body>
