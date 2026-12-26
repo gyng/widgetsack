@@ -201,7 +201,7 @@ export function scanTreeThreats(input: ScannableTree): TreeThreat[] {
 			const capable = targets.some((target) => {
 				const parts = target.split('.');
 				return (
-					parts.some((part) => part === 'css' || part === 'tokens') ||
+					parts.some((part) => ['css', 'tokens', 'actions'].includes(part)) ||
 					/^\d+$/.test(parts.at(-1)!) || // a whole child
 					[
 						'unit',

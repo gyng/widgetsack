@@ -97,6 +97,21 @@ describe('scanTreeThreats', () => {
 		expect(treeThreatSummary(threats)).toContain('shell commands');
 	});
 
+	it('discloses a parameter that decides what a button does', () => {
+		const def: WidgetDef = {
+			id: 'd',
+			name: 'd',
+			size: { w: 1, h: 1 },
+			child: leaf(unit('b', 'button', { actions: [] })),
+			params: [
+				{ key: 'app', target: 'unit.config.actions.0.data.target' },
+				{ key: 'label', target: 'unit.config.label' }
+			]
+		};
+		const found = scanTreeThreats(def).filter((t) => t.kind === 'parameter-controls');
+		expect(found.map((t) => JSON.parse(t.detail).key)).toEqual(['app']);
+	});
+
 	it('discloses blank command widgets and both CSS and token parameter targets', () => {
 		const def: WidgetDef = {
 			id: 'styled',
