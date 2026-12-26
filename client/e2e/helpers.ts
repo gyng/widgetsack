@@ -4,12 +4,15 @@ import { type Page, type Locator, expect } from '@playwright/test';
 // Tauri mock (src/lib/devMock.ts) installed — a real browser drives the studio with a stubbed backend.
 // See playwright.config.ts for the why (real layout engine vs happy-dom; no live sensors/persistence).
 
+/** For the first page of a browser, which is slow on a busy PC. What follows keeps the short limit. */
+const START_MS = 20_000;
+
 /** Boot the studio (the dev mock forces the 'studio' window role + edit mode) and wait for the chrome. */
 export async function gotoStudio(page: Page): Promise<void> {
 	await page.goto('/');
 	// editMode is auto-enabled on studio boot (useStudioInit.setEditModeImmediate); ALL chrome is gated
 	// behind it, so .canvas.studio.edit being visible is the signal the editor is fully up.
-	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible({ timeout: START_MS });
 }
 
 /** The Studio on a layout of its own: a gauge and a floating button, clear of each other. */
@@ -25,7 +28,7 @@ export async function gotoStudioWithButton(page: Page): Promise<void> {
 	const root = { id: 'root', kind: 'col', children: [] };
 	const layout = JSON.stringify({ version: 2, monitors: { default: { root, floating } } });
 	await page.goto(`/?mockLayout=${encodeURIComponent(layout)}`);
-	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible({ timeout: START_MS });
 	await expect(page.locator('.widget[data-type="button"]')).toBeVisible();
 }
 
