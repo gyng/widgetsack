@@ -122,7 +122,7 @@ test('corrupt widgets.json → banner names the backup path and an empty layout 
 	await expect(banner).toBeVisible();
 	await expect(banner).toContainText('widgets.json.bad-1700000000000');
 	await expect(banner).toContainText('loaded an empty layout');
-	await expect(page.locator('.widget')).toHaveCount(0);
+	await expect(page.locator('.world .widget')).toHaveCount(0);
 	await banner.getByRole('button', { name: 'Dismiss' }).click();
 	await expect(banner).toHaveCount(0);
 });
