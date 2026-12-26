@@ -14,6 +14,9 @@ Live widgets on your desktop: system readings, clocks, music, weather and your h
 Widgets sit on your wallpaper and stay out of the way: clicks pass through to the desktop, except on
 buttons and controls. Free and open source.
 
+In English, Deutsch, Español, Français, Português (Brasil), Русский, 日本語, 한국어 and 简体中文. widgetsack
+follows your computer's language, and you can change it in Studio's title bar.
+
 The Mac version is a preview. It needs Apple silicon and macOS 14.6 or later. It isn't signed by Apple, so macOS blocks it the first time: [how to open it](docs/getting-started.md#on-a-mac).
 
 ## Start in a minute
