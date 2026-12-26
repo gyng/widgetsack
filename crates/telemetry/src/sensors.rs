@@ -28,7 +28,8 @@
 //!   (RSS); by disk I/O — `proc.disk.top.name` + `proc.disk.top.bytes` (read+write bytes/s); and by GPU
 //!   VRAM — `proc.gpu.top.name` + `proc.gpu.top.bytes` (NVML running-process VRAM). Each metric is only
 //!   sampled while its widget is mounted.
-//! - GPU (gated; NVIDIA through NVML, other cards the first ids that windows_gpu.rs can read): `gpu.util` / `gpu.mem.util` / `gpu.fan` (%), `gpu.vram` (%),
+//! - GPU (gated; NVIDIA through NVML, other cards what windows_gpu.rs can read): `gpu.util` /
+//!   `gpu.mem.util` / `gpu.fan` (%), `gpu.vram` (%),
 //!   `gpu.vram.{total,used,free}` (bytes), `gpu.temp` (°C), `gpu.clock.{core,mem}` (MHz),
 //!   `gpu.power` / `gpu.power.limit` (W — NVML reports mW, divided here), `gpu.name` (text).
 //! - Battery (Windows, only when present): `battery.percent` (%), `battery.state` (text),
