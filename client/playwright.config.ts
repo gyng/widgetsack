@@ -26,7 +26,8 @@ export default defineConfig({
 	// Cap parallelism: spawning one headless Chromium per core at once is flaky on Windows
 	// ("browserType.launch: spawn UNKNOWN" under the launch storm). CI runs E2E in its own job on a
 	// 4-vCPU Linux runner, leaving one core for the Vite server.
-	workers: process.env.CI ? 3 : 4,
+	// Locally 8 finish in two thirds of the time of 4, where the PC has threads to spare.
+	workers: process.env.CI ? 3 : Math.min(8, Math.max(2, Math.floor(os.availableParallelism() / 4))),
 	reporter: 'list',
 	use: {
 		baseURL: `http://127.0.0.1:${PORT}`,
