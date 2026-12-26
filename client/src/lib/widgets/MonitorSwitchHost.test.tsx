@@ -570,7 +570,7 @@ it('does not poll over a slow input switch or replace its optimistic highlight',
 	}
 });
 
-it('keeps validated inputs enabled during an interval refresh and allows switching', async () => {
+it('keeps validated inputs enabled and shows no spinner during an interval refresh, and allows switching', async () => {
 	vi.useFakeTimers();
 	try {
 		const view = render(<MonitorSwitchHost />);
@@ -585,7 +585,7 @@ it('keeps validated inputs enabled during an interval refresh and allows switchi
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(8000);
 		});
-		expect(view.getByRole('status')).toHaveAccessibleName('Refreshing monitor inputs');
+		expect(view.queryByRole('status')).toBeNull();
 		expect(view.getByRole('button', { name: 'DisplayPort 1' })).toBeEnabled();
 		fireEvent.click(view.getByRole('button', { name: 'DisplayPort 1' }));
 		await act(async () => undefined);

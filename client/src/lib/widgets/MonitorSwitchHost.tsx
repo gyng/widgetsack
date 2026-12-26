@@ -76,25 +76,30 @@ export default function MonitorSwitchHost({
 	// reads behind it; focus + post-switch reconciles still go through (they carry fresh intent).
 	const inFlight = useRef(0);
 
-	const refresh = useCallback(async (): Promise<void> => {
-		const request = ++refreshId.current;
-		setRefreshingTarget(target);
-		inFlight.current += 1;
-		let list: MonitorInputs[];
-		try {
-			list = await listMonitorInputs(target || undefined);
-		} finally {
-			inFlight.current -= 1;
-		}
-		// A configured target is a stable identity key (new picker) or a GDI name (older configs).
-		const found = target
-			? (list.find((m) => m.gdi === target || (m.stable !== '' && m.stable === target)) ?? null)
-			: (list.find((m) => m.primary) ?? list[0] ?? null);
-		if (!mounted.current || request !== refreshId.current || targetRef.current !== target) return;
-		if (found) saveMonitorInputSnapshot(target, found);
-		setSnapshot({ target, selected: found, missing: Boolean(target) && found === null });
-		setRefreshingTarget(null);
-	}, [target]);
+	// A routine look is `quiet`: a spinner every few seconds is a distraction, and the frames it draws
+	// cost more than all the rest of a calm overlay.
+	const refresh = useCallback(
+		async (quiet = false): Promise<void> => {
+			const request = ++refreshId.current;
+			if (!quiet) setRefreshingTarget(target);
+			inFlight.current += 1;
+			let list: MonitorInputs[];
+			try {
+				list = await listMonitorInputs(target || undefined);
+			} finally {
+				inFlight.current -= 1;
+			}
+			// A configured target is a stable identity key (new picker) or a GDI name (older configs).
+			const found = target
+				? (list.find((m) => m.gdi === target || (m.stable !== '' && m.stable === target)) ?? null)
+				: (list.find((m) => m.primary) ?? list[0] ?? null);
+			if (!mounted.current || request !== refreshId.current || targetRef.current !== target) return;
+			if (found) saveMonitorInputSnapshot(target, found);
+			setSnapshot({ target, selected: found, missing: Boolean(target) && found === null });
+			setRefreshingTarget(null);
+		},
+		[target]
+	);
 
 	useEffect(() => {
 		mounted.current = true;
@@ -105,7 +110,7 @@ export default function MonitorSwitchHost({
 		onFocus(); // initial load; cached controls stay disabled until this refresh finishes
 		window.addEventListener('focus', onFocus);
 		const timer = window.setInterval(() => {
-			if (alive && inFlight.current === 0 && !busy.current) void refresh();
+			if (alive && inFlight.current === 0 && !busy.current) void refresh(true);
 		}, REFRESH_MS);
 		return () => {
 			alive = false;

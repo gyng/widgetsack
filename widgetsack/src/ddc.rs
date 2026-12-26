@@ -10,7 +10,7 @@
 //! the pure, cross-platform, unit-tested seam (`parse_vcp60_capabilities`).
 //!
 //! Caveats baked into the design:
-//! - **Blocking + slow.** DDC reads take 100–300 ms and can hang on a flaky monitor, so the commands
+//! - **Blocking + slow.** DDC reads take 100–300 ms, the capabilities up to seconds, and can hang on a flaky monitor, so the commands
 //!   run on a `spawn_blocking` thread (never the main/UI thread) and only DDC-query the ONE requested
 //!   `target` monitor (the others return their OS display mode only — that's cheap).
 //! - **Vendor-specific values.** 0x60 codes are nominally standardised (0x0F DP, 0x11 HDMI1, …) but
@@ -307,8 +307,12 @@ fn current_mode(gdi: &str) -> (u32, u32, u32) {
 /// DDC-query one monitor: its current input (VCP 0x60) and the supported inputs parsed from its
 /// capabilities string. `None` if the monitor exposes no physical-monitor handle (DDC/CI unavailable).
 /// `current_input` is `None` when the 0x60 read fails; `supported` is empty when caps can't be read.
+/// The capabilities take seconds on some monitors and never change, so `known` ones aren't read again.
 #[cfg(target_os = "windows")]
-fn query_ddc(hmon: windows::Win32::Graphics::Gdi::HMONITOR) -> Option<(Option<u32>, Vec<u32>)> {
+fn query_ddc(
+    hmon: windows::Win32::Graphics::Gdi::HMONITOR,
+    known: Option<Vec<u32>>,
+) -> Option<(Option<u32>, Vec<u32>)> {
     use windows::Win32::Devices::Display::{
         CapabilitiesRequestAndCapabilitiesReply, DestroyPhysicalMonitors,
         GetCapabilitiesStringLength, GetNumberOfPhysicalMonitorsFromHMONITOR,
@@ -340,9 +344,10 @@ fn query_ddc(hmon: windows::Win32::Graphics::Gdi::HMONITOR) -> Option<(Option<u3
             };
 
         // Supported inputs from the capabilities string (ASCII, NUL-terminated).
-        let mut supported = Vec::new();
+        let read = known.is_none();
+        let mut supported = known.unwrap_or_default();
         let mut len: u32 = 0;
-        if GetCapabilitiesStringLength(handle, &mut len) != 0 && len > 0 {
+        if read && GetCapabilitiesStringLength(handle, &mut len) != 0 && len > 0 {
             let mut buf = vec![0u8; len as usize];
             if CapabilitiesRequestAndCapabilitiesReply(handle, &mut buf) != 0 {
                 let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
@@ -354,6 +359,26 @@ fn query_ddc(hmon: windows::Win32::Graphics::Gdi::HMONITOR) -> Option<(Option<u3
         let _ = DestroyPhysicalMonitors(&monitors);
         Some((current_input, supported))
     }
+}
+
+/// The inputs each monitor has, by its durable identity.
+#[cfg(target_os = "windows")]
+static INPUTS: std::sync::Mutex<std::collections::BTreeMap<String, Vec<u32>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+#[cfg(target_os = "windows")]
+fn query_monitor(
+    hmon: windows::Win32::Graphics::Gdi::HMONITOR,
+    stable: &str,
+) -> (Option<u32>, Vec<u32>) {
+    let inputs = || INPUTS.lock().unwrap_or_else(|held| held.into_inner());
+    let known = inputs().get(stable).cloned();
+    let (current, supported) = query_ddc(hmon, known).unwrap_or_default();
+    // An empty list is a read that failed: ask again next time.
+    if !stable.is_empty() && !supported.is_empty() {
+        inputs().insert(stable.to_string(), supported.clone());
+    }
+    (current, supported)
 }
 
 #[cfg(target_os = "windows")]
@@ -401,7 +426,7 @@ fn enumerate_blocking(target: Option<String>) -> Vec<MonitorInputs> {
         .enumerate()
         .map(|(idx, b)| {
             let (current_input, supported) = if Some(idx) == target_idx {
-                query_ddc(b.h).unwrap_or((None, Vec::new()))
+                query_monitor(b.h, stable_of(&b.gdi))
             } else {
                 (None, Vec::new())
             };
