@@ -495,3 +495,26 @@ describe('remote URL classification (non-canonical forms the webview still resol
 		expect(treeThreatSummary(one)).toBe('1 address it keeps pinging');
 	});
 });
+
+describe('buttons that open things', () => {
+	const button = (service: string, target: string) => ({
+		kind: 'leaf' as const,
+		id: 'l',
+		unit: {
+			id: 'b',
+			type: 'button',
+			rect: { x: 0, y: 0, w: 1, h: 1 },
+			config: { actions: [{ domain: 'open', service, data: { target } }] }
+		}
+	});
+	const kinds = (service: string, target: string) =>
+		scanTreeThreats(button(service, target) as unknown as LayoutNode).map((t) => t.kind);
+	it('warns about an app or file, not about a web page', () => {
+		expect(kinds('target', 'C:\\tools\\run.exe')).toEqual(['open-app', 'button-macro']);
+		expect(kinds('target', 'https://example.com')).toEqual(['button-macro']);
+		expect(kinds('link', 'calc')).toEqual(['button-macro']);
+		expect(kinds('target', '')).toEqual(['button-macro']);
+		const app = scanTreeThreats(button('target', 'calc') as unknown as LayoutNode);
+		expect(treeThreatSummary(app)).toContain('1 button that opens an app or file');
+	});
+});

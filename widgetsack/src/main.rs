@@ -480,6 +480,7 @@ async fn main() -> Result<(), ()> {
             command::wallpapers::list_wallpapers,
             command::wallpapers::wallpaper_path,
             command::wallpapers::open_wallpapers_dir,
+            command::open::open_target,
             command::sacks::list_sacks,
             command::sacks::read_sack,
             command::sacks::write_sack,

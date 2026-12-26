@@ -102,6 +102,7 @@ export const COMMANDS = {
 	// wallpapers (command/)
 	listWallpapers: 'list_wallpapers',
 	wallpaperPath: 'wallpaper_path',
+	openTarget: 'open_target',
 	openWallpapersDir: 'open_wallpapers_dir',
 	// sacks (command/)
 	listSacks: 'list_sacks',

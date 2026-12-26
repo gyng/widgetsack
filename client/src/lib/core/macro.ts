@@ -13,6 +13,20 @@ export type MacroAction = {
 
 export type Macro = MacroAction[];
 
+/** The domain of an action that opens something. Service `target` opens anything the user chose, `link`
+ * only a web page. `data.target` says what. */
+export const OPEN = 'open';
+
+/** What an `open` action opens. */
+export const openedBy = (action: MacroAction): string =>
+	typeof action.data?.target === 'string' ? action.data.target.trim() : '';
+
+/** Whether an action starts an app or opens a file, rather than a web page. */
+export const opensApp = (action: MacroAction): boolean => {
+	const target = action.domain === OPEN ? openedBy(action) : '';
+	return target !== '' && action.service !== 'link' && !/^https?:\/\//i.test(target);
+};
+
 // One step's outcome, so a caller can log/surface failures without the runner ever throwing.
 export type MacroStepResult = { action: MacroAction; ok: boolean; error?: unknown };
 

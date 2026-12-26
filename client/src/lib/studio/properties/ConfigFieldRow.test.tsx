@@ -234,7 +234,7 @@ describe('editors with several controls', () => {
 		expect(
 			[...editor.querySelectorAll('#macro-entities option')].map((o) => o.getAttribute('value'))
 		).toEqual(['light.desk']);
-		fireEvent.click(within(editor).getByRole('button', { name: 'Add action' }));
+		fireEvent.click(within(editor).getByRole('button', { name: 'Home Assistant' }));
 		expect(patched()).toEqual({ actions: [{ domain: '', service: '' }] });
 	});
 

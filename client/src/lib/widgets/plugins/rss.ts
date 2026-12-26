@@ -25,8 +25,9 @@ export const registerRssPlugin = (): void =>
 					type: 'rss',
 					category: 'Weather and news',
 					binds: 'none',
+					interactive: true, // a headline opens its page
 					label: 'RSS',
-					description: 'Show headlines from the configured RSS or Atom feed.',
+					description: 'Headlines from the feeds you follow. Click one to read it.',
 					defaultSize: { w: 260, h: 150 },
 					defaultConfig: { title: '', maxRows: 8 },
 					configFields: [

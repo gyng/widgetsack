@@ -12,6 +12,7 @@ pub mod fonts;
 mod http;
 pub mod layouts;
 pub mod logging;
+pub mod open;
 pub mod packages;
 mod public_addr;
 pub mod sacks;

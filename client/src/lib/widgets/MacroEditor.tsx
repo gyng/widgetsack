@@ -9,12 +9,15 @@ import { useState } from 'react';
 import {
 	addAction,
 	moveAction,
+	OPEN,
+	openedBy,
 	removeAction,
 	updateAction,
 	withEntityId,
 	type Macro,
 	type MacroAction
 } from '../core/macro';
+import Select from './Select';
 import { Action, Actions, Input, Note, Pair } from '../studio/kit';
 
 type Props = {
@@ -72,11 +75,18 @@ const SERVICE_SUGGESTIONS = [
 	'previous'
 ];
 
+const MEDIA = [
+	{ value: 'playpause', label: 'Play or pause' },
+	{ value: 'next', label: 'Next track' },
+	{ value: 'previous', label: 'Previous track' }
+];
+
 const dataToText = (data: Record<string, unknown> | undefined): string =>
 	data ? JSON.stringify(data) : '';
 
 export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 	const actions = value ?? [];
+	const add = (action?: MacroAction) => onChange(addAction(actions, action));
 	return (
 		<div>
 			{/* Shared datalists referenced by every row's inputs (one per document; only one MacroEditor
@@ -112,7 +122,13 @@ export default function MacroEditor({ value, onChange, entities = [] }: Props) {
 					onRemove={() => onChange(removeAction(actions, i))}
 				/>
 			))}
-			<Action onClick={() => onChange(addAction(actions))}>Add action</Action>
+			<Actions>
+				<Action onClick={() => add({ domain: OPEN, service: 'target' })}>Open something</Action>
+				<Action onClick={() => add({ domain: 'media', service: 'playpause' })}>
+					Control media
+				</Action>
+				<Action onClick={() => add()}>Home Assistant</Action>
+			</Actions>
 		</div>
 	);
 }
@@ -178,45 +194,66 @@ function MacroRow({
 		if (entityText !== entityOf(action)) onPatch({ data: withEntityId(action.data, entityText) });
 	};
 
+	const simple =
+		action.domain === OPEN && action.service === 'target' ? (
+			<Input
+				placeholder="App, folder, file or web address"
+				aria-label="Open"
+				value={openedBy(action)}
+				onChange={(e) => onPatch({ data: { target: e.currentTarget.value } })}
+			/>
+		) : action.domain === 'media' && MEDIA.some((m) => m.value === action.service) ? (
+			<Select
+				aria-label="Media"
+				value={action.service}
+				options={MEDIA}
+				onChange={(service) => onPatch({ service })}
+			/>
+		) : null;
+
 	return (
 		<div className="st-macro">
-			<Pair>
-				<Input
-					placeholder="domain"
-					aria-label="Domain"
-					list="macro-domains"
-					title="For example light, switch, scene, script or media"
-					value={action.domain}
-					onChange={(e) => onPatch({ domain: e.currentTarget.value })}
-				/>
-				<Input
-					placeholder="service"
-					aria-label="Service"
-					list="macro-services"
-					title="For example toggle or turn_on. For media: playpause, next, previous"
-					value={action.service}
-					onChange={(e) => onPatch({ service: e.currentTarget.value })}
-				/>
-			</Pair>
-			<Input
-				placeholder="Entity, e.g. light.kitchen"
-				aria-label="Entity"
-				list="macro-entities"
-				title="Optional Home Assistant entity"
-				value={entityText}
-				onChange={(e) => setEntityText(e.currentTarget.value)}
-				onBlur={commitEntity}
-			/>
-			<Input
-				code
-				placeholder='{"brightness_pct":60}'
-				aria-label="Extra data (JSON)"
-				aria-invalid={dataError}
-				title="Optional JSON, added to the entity above"
-				value={dataText}
-				onChange={(e) => setDataText(e.currentTarget.value)}
-				onBlur={commitData}
-			/>
+			{simple ?? (
+				<>
+					<Pair>
+						<Input
+							placeholder="domain"
+							aria-label="Domain"
+							list="macro-domains"
+							title="For example light, switch, scene, script or media"
+							value={action.domain}
+							onChange={(e) => onPatch({ domain: e.currentTarget.value })}
+						/>
+						<Input
+							placeholder="service"
+							aria-label="Service"
+							list="macro-services"
+							title="For example toggle or turn_on. For media: playpause, next, previous"
+							value={action.service}
+							onChange={(e) => onPatch({ service: e.currentTarget.value })}
+						/>
+					</Pair>
+					<Input
+						placeholder="Entity, e.g. light.kitchen"
+						aria-label="Entity"
+						list="macro-entities"
+						title="Optional Home Assistant entity"
+						value={entityText}
+						onChange={(e) => setEntityText(e.currentTarget.value)}
+						onBlur={commitEntity}
+					/>
+					<Input
+						code
+						placeholder='{"brightness_pct":60}'
+						aria-label="Extra data (JSON)"
+						aria-invalid={dataError}
+						title="Optional JSON, added to the entity above"
+						value={dataText}
+						onChange={(e) => setDataText(e.currentTarget.value)}
+						onBlur={commitData}
+					/>
+				</>
+			)}
 			<Actions>
 				<Action tone="quiet" title="Move up" disabled={first} onClick={onUp}>
 					Up

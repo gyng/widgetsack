@@ -2,13 +2,15 @@
 // Tauri calls live in the plugins' command adapters, not in the prop-only meters (AGENTS.md §6): this
 // only finds the handler. Now Playing claims `media`; Home Assistant claims the `*` catch-all (any other
 // {domain, service} is an HA service call, with the `ha.<entity>` sensor fallback).
-import { normalizeMacro, runMacro, type MacroAction } from '../../core/macro';
+import { normalizeMacro, OPEN, openedBy, runMacro, type MacroAction } from '../../core/macro';
+import { openTarget } from '../../bridge/open';
 import { actionHandlerFor } from '../plugin';
 
 export type WidgetControl = MacroAction & { id: string; sensor?: string };
 
 /** Rejects when the handler does, so a macro run can record the failed step. */
 async function dispatch(sensor: string | undefined, action: MacroAction): Promise<void> {
+	if (action.domain === OPEN) return openTarget(openedBy(action), action.service === 'link');
 	const handler = actionHandlerFor(action.domain);
 	if (handler) await handler(action, { sensor });
 	else console.warn(`no action handler registered for control domain "${action.domain}"`, action);

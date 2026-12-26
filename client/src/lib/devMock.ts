@@ -469,6 +469,7 @@ export function installDevMock(opts: MockOptions = {}): void {
 			// --- wallpapers (Background section) ---
 			case COMMANDS.wallpaperPath:
 				return `C:/mock/wallpapers/${(args as { name?: string } | undefined)?.name ?? ''}`;
+			case COMMANDS.openTarget:
 			case COMMANDS.openWallpapersDir:
 				return null;
 

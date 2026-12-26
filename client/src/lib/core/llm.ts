@@ -535,6 +535,7 @@ const AGENT_REFUSED = new Set<TreeThreatKind>([
 	'iframe-interactive',
 	'remote-image',
 	'service-check',
+	'open-app',
 	'shell-command'
 ]);
 // The config value each refused threat is derived from (treeThreats scanUnit).
@@ -546,6 +547,7 @@ const RISK_KEY: Partial<Record<TreeThreatKind, string>> = {
 	'iframe-interactive': 'interact',
 	'remote-image': 'src',
 	'service-check': 'url',
+	'open-app': 'actions',
 	'shell-command': 'command'
 };
 

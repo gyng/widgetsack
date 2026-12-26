@@ -59,3 +59,15 @@
 	font-size: var(--np-text-caption, 12px);
 	line-height: var(--np-line-caption, 16px);
 }
+button.rss-item {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+button.rss-item:is(:hover, :focus-visible) {
+	text-decoration: underline;
+}

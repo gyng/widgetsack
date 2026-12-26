@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { actionHandlerFor } from '../plugin';
+import { openTarget } from '../../bridge/open';
 import { controlWidget } from './control';
 
+vi.mock('../../bridge/open', () => ({ openTarget: vi.fn() }));
 vi.mock('../plugin', () => ({ actionHandlerFor: vi.fn() }));
 
 const handler = vi.fn();
@@ -39,4 +41,14 @@ it('runs every step of a macro, also after one that failed', async () => {
 	expect(warn).toHaveBeenCalledExactlyOnceWith('macro: 1/2 action(s) failed');
 	await controlWidget({ ...light, domain: 'macro', data: { actions: [step] } });
 	expect(warn).toHaveBeenCalledOnce();
+});
+
+it('opens what a button names, and only web pages for a link', async () => {
+	const open = { id: 'w1', domain: 'open', data: { target: ' notepad ' } };
+	await controlWidget({ ...open, service: 'target' });
+	expect(openTarget).toHaveBeenLastCalledWith('notepad', false);
+	await controlWidget({ ...open, service: 'link' });
+	expect(openTarget).toHaveBeenLastCalledWith('notepad', true);
+	await controlWidget({ id: 'w1', domain: 'open', service: 'target' });
+	expect(openTarget).toHaveBeenLastCalledWith('', false);
 });

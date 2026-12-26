@@ -5,13 +5,22 @@
 import { useContext, useEffect, useState, type CSSProperties } from 'react';
 import { TelemetryHubContext } from '../telemetryContext';
 import { parseRssList, type FeedItem } from '../../core/rss';
+import { feedNotice } from '../../core/feedNotice';
+import { OPEN } from '../../core/macro';
+import type { ControlEvent } from '../meterProps';
+import { useSensor } from '../useSensor';
 import './Rss.css';
 
 const LIST = 'rss.list'; // real sensor: subscribing gates the poll on AND delivers the items
 
-type Props = { title?: string; maxRows?: number; color?: string };
+type Props = {
+	title?: string;
+	maxRows?: number;
+	color?: string;
+	onControl?: (e: ControlEvent) => void;
+};
 
-export default function Rss({ title = '', maxRows = 8, color }: Props) {
+export default function Rss({ title = '', maxRows = 8, color, onControl }: Props) {
 	const hub = useContext(TelemetryHubContext);
 	const [items, setItems] = useState<FeedItem[]>([]);
 
@@ -33,6 +42,8 @@ export default function Rss({ title = '', maxRows = 8, color }: Props) {
 		return off;
 	}, [hub]);
 
+	const said = useSensor(hub, 'rss.status').value;
+	const status = said?.kind === 'text' ? said.value : null;
 	const vis = items.slice(0, Math.max(0, maxRows));
 	const vars = color ? ({ '--rss-accent': color } as CSSProperties) : undefined;
 
@@ -45,7 +56,10 @@ export default function Rss({ title = '', maxRows = 8, color }: Props) {
 			)}
 			{vis.length === 0 ? (
 				<div className="rss-empty" data-part="empty">
-					No headlines yet
+					{feedNotice(items.length ? 'connected' : status, {
+						setup: 'Add a feed in Plugins → RSS.',
+						empty: 'No headlines yet'
+					})}
 				</div>
 			) : (
 				<ol className="rss-list">
@@ -54,9 +68,22 @@ export default function Rss({ title = '', maxRows = 8, color }: Props) {
 							<span className="rss-bullet" aria-hidden="true">
 								›
 							</span>
-							<span className="rss-item" title={it.link || it.title}>
-								{it.title}
-							</span>
+							{it.link ? (
+								<button
+									type="button"
+									className="rss-item"
+									title={it.link}
+									onClick={() =>
+										onControl?.({ domain: OPEN, service: 'link', data: { target: it.link } })
+									}
+								>
+									{it.title}
+								</button>
+							) : (
+								<span className="rss-item" title={it.title}>
+									{it.title}
+								</span>
+							)}
 						</li>
 					))}
 				</ol>

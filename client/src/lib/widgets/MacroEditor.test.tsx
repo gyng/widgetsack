@@ -4,12 +4,38 @@ import MacroEditor from './MacroEditor';
 import type { Macro } from '../core/macro';
 
 describe('MacroEditor', () => {
-	it('shows an empty hint and adds a blank action with "Add action"', () => {
+	it('shows an empty hint and adds an action of each kind', () => {
 		const onChange = vi.fn();
 		const { getByText } = render(<MacroEditor value={[]} onChange={onChange} />);
 		expect(() => getByText(/does nothing until you add one/)).not.toThrow();
-		fireEvent.click(getByText('Add action'));
-		expect(onChange).toHaveBeenCalledWith([{ domain: '', service: '' }]);
+		fireEvent.click(getByText('Home Assistant'));
+		expect(onChange).toHaveBeenLastCalledWith([{ domain: '', service: '' }]);
+		fireEvent.click(getByText('Open something'));
+		expect(onChange).toHaveBeenLastCalledWith([{ domain: 'open', service: 'target' }]);
+		fireEvent.click(getByText('Control media'));
+		expect(onChange).toHaveBeenLastCalledWith([{ domain: 'media', service: 'playpause' }]);
+	});
+
+	it('asks only what to open', () => {
+		const onChange = vi.fn();
+		const { getByLabelText, queryByLabelText } = render(
+			<MacroEditor value={[{ domain: 'open', service: 'target' }]} onChange={onChange} />
+		);
+		expect(queryByLabelText('Service')).toBeNull();
+		fireEvent.change(getByLabelText('Open'), { target: { value: 'notepad' } });
+		expect(onChange).toHaveBeenCalledWith([
+			{ domain: 'open', service: 'target', data: { target: 'notepad' } }
+		]);
+	});
+
+	it('offers what media can do', () => {
+		const onChange = vi.fn();
+		const { getByLabelText, getByText } = render(
+			<MacroEditor value={[{ domain: 'media', service: 'playpause' }]} onChange={onChange} />
+		);
+		fireEvent.click(getByLabelText('Media'));
+		fireEvent.click(getByText('Next track'));
+		expect(onChange).toHaveBeenCalledWith([{ domain: 'media', service: 'next' }]);
 	});
 
 	it('edits the domain and service of a row', () => {
@@ -89,7 +115,7 @@ describe('MacroEditor', () => {
 			<MacroEditor value={null as unknown as Macro} onChange={onChange} />
 		);
 		expect(queryByText(/does nothing until you add one/)).not.toBeNull();
-		fireEvent.click(getByText('Add action'));
+		fireEvent.click(getByText('Home Assistant'));
 		expect(onChange).toHaveBeenCalledWith([{ domain: '', service: '' }]);
 	});
 

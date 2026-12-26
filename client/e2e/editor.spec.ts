@@ -189,7 +189,7 @@ test('number fields wait for a number, and Tab leaves an action field', async ({
 	await expect(width).toHaveValue('120');
 
 	const props = properties(page);
-	await props.getByRole('button', { name: 'Add action' }).click();
+	await props.getByRole('button', { name: 'Home Assistant' }).click();
 	await props
 		.getByLabel(/entity/i)
 		.first()
