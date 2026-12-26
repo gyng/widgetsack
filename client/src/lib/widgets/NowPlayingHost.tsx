@@ -5,16 +5,12 @@
 // Registered as the type's component in plugins/now-playing.ts; the `onControl` upward-event
 // pattern is unchanged (WidgetHost adds the widget identity, stage/control.ts finds the plugin that makes the Tauri call).
 import { useEffect, useState } from 'react';
-import { mediaStore } from '../../stores/stores';
-import { useStore } from '../../stores/createStore';
-import { filterIgnored, sortSessionsByPriority } from '../components/NowPlaying/priority';
-import {
-	getMediaCapabilities,
-	startMediaSource,
-	type MediaCaps
-} from '../components/NowPlaying/source';
+import { getMediaCapabilities, type MediaCaps } from '../components/NowPlaying/source';
+import { liveModel } from '../components/NowPlaying/priority';
+import { useActiveSession } from '../components/NowPlaying/useActiveSession';
 import NowPlaying from './meters/NowPlaying';
 import type { ControlEvent } from './meterProps';
+import { useNow } from './useNow';
 
 type Props = {
 	label?: string;
@@ -23,16 +19,9 @@ type Props = {
 };
 
 export default function NowPlayingHost({ label, showArt, onControl }: Props) {
-	useEffect(() => {
-		void startMediaSource();
-	}, []);
-
-	const state = useStore(mediaStore);
-	const session = sortSessionsByPriority(
-		filterIgnored(state.sessions, state.ignoreList),
-		state.sourcePriority
-	).at(0);
+	const session = useActiveSession();
 	const source = session?.source;
+	const now = useNow(liveModel(session)?.playback?.status === 'Playing' ? 1000 : 0);
 	const title = session?.last_media_update?.Media?.[0]?.media?.title ?? '';
 
 	// Which controls the active session supports. null = unknown (no backend / not yet fetched) —
@@ -55,6 +44,7 @@ export default function NowPlayingHost({ label, showArt, onControl }: Props) {
 			caps={caps}
 			label={label}
 			showArt={showArt}
+			now={now}
 			onControl={onControl}
 		/>
 	);

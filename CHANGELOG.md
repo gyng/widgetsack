@@ -15,6 +15,8 @@ Notable changes per release. Older releases are described by their auto-generate
 
 ### Fixed
 
+- Now Playing shows the right times, its progress moves on by itself, and seeking lands where you click. The position
+  and length sensors are in seconds.
 - Widgets and Studio come back by themselves when their browser process or their page stops responding, for example
   after the computer ran out of memory. widgetsack also keeps trying when a window can't be opened again yet. Windows only.
 - An old-style Windows title bar no longer shows on the main monitor's widgets after their window was opened again.

@@ -1,4 +1,4 @@
-import type { SessionRecord } from '../../../stores/stores';
+import type { SessionModel, SessionRecord } from '../../../stores/stores';
 
 // Drop sessions whose source is on the ignore list. `ignoreList` is the newline-separated,
 // (already-lowercased) blocklist from the store; a session is hidden if any non-blank line is a
@@ -99,3 +99,8 @@ export const sumArtBytes = (sessions: Record<number, SessionRecord>): number => 
 	}
 	return total;
 };
+
+/** What a session does now. Play, pause and seek come as a model update; the media update's copy stays as
+ * it was at the last track change, and serves until the first model update. */
+export const liveModel = (session: SessionRecord | undefined): SessionModel | undefined =>
+	session?.last_model_update?.Model ?? session?.last_media_update?.Media[0];

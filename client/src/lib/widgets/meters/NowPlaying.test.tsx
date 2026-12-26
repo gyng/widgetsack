@@ -349,7 +349,7 @@ describe('NowPlaying — seek + timeline', () => {
 					status: 'Playing',
 					type: 'Music'
 				},
-				timeline: { start: 0, end: 200, position: 65, last_updated_at_ms: 0 },
+				timeline: { start: 0, end: 200e7, position: 65e7, last_updated_at_ms: 1000 },
 				media: null,
 				source: 'spotify.exe'
 			}
@@ -376,6 +376,11 @@ describe('NowPlaying — seek + timeline', () => {
 		expect(
 			(container.querySelector('[data-part="progress-fill"]') as HTMLElement).style.width
 		).toBe('32.5%');
+	});
+
+	it('moves on with the time while it plays', () => {
+		const { container } = render(<NowPlaying session={seekableSession()} now={11_000} />);
+		expect(container.querySelector('[data-part="position"]')!.textContent).toBe('1:15');
 	});
 
 	it('clicking the seekable progress bar sends seek to the clicked fraction of the duration', () => {

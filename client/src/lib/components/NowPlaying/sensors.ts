@@ -6,7 +6,9 @@
 // last_model_update.Model — so the sensors match exactly what the widget shows.
 
 import type { SensorSample, SensorValue } from '../../core/telemetry';
+import { trackTime } from '../../core/trackTime';
 import type { SessionRecord } from '../../../stores/stores';
+import { liveModel } from './priority';
 
 // Stable, ordered id list — returned verbatim by the source's catalog() so the inspector's sensor
 // dropdown lists np.* before any sample arrives and never flickers as tracks change. APPEND-ONLY:
@@ -38,12 +40,10 @@ export function mediaSensorSamples(
 	// the next track change (same split as NowPlaying.tsx). Fall back to the media model before any
 	// model update arrives.
 	const mediaModel = session?.last_media_update?.Media?.[0];
-	const liveModel = session?.last_model_update?.Model ?? mediaModel;
+	const model = liveModel(session);
 	const media = mediaModel?.media;
-	const playback = liveModel?.playback;
-	const timeline = liveModel?.timeline;
-	const position = timeline?.position ?? 0;
-	const duration = timeline?.end ?? 0;
+	const playback = model?.playback;
+	const { position, duration } = trackTime(model, tsMs);
 	const progress = duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0;
 
 	const text = (value: string): SensorValue => ({ kind: 'text', value });

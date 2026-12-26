@@ -8,6 +8,7 @@ import type { SensorSource } from '../../core/plugin';
 import type { TelemetryHub } from '../../core/telemetry';
 import { mediaStore } from '../../../stores/stores';
 import { filterIgnored, sortSessionsByPriority } from './priority';
+import { subscribeNow } from '../../widgets/useNow';
 import { startMediaSource } from './source';
 import { mediaSensorSamples, NP_SENSOR_IDS } from './sensors';
 
@@ -18,6 +19,7 @@ export const npSource: SensorSource = {
 		// session into the hub on every change. Re-derives selection the same way the widget does
 		// (ignore filter + priority sort) so the sensors track exactly what's shown.
 		await startMediaSource();
+		let stopClock: (() => void) | null = null;
 		const push = () => {
 			const s = mediaStore.getSnapshot();
 			const active = sortSessionsByPriority(
@@ -25,9 +27,20 @@ export const npSource: SensorSource = {
 				s.sourcePriority
 			).at(0);
 			hub.ingestBatch(mediaSensorSamples(active, Date.now()));
+			// The player says the position once in a while; a playing track moves on in between.
+			const playing = active?.last_model_update?.Model.playback?.status === 'Playing';
+			if (playing) stopClock ??= subscribeNow(1000, push);
+			else {
+				stopClock?.();
+				stopClock = null;
+			}
 		};
 		push(); // seed once so np.* have a value before the first media event
-		return mediaStore.subscribe(push);
+		const unsubscribe = mediaStore.subscribe(push);
+		return () => {
+			unsubscribe();
+			stopClock?.();
+		};
 	},
 	catalog: () => NP_SENSOR_IDS
 };

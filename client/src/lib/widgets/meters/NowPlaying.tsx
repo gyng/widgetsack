@@ -25,6 +25,7 @@ import {
 } from 'react';
 // Type-only imports (erased at build): the session shape mirrors the Rust structs; MediaCaps
 // mirrors widgetsack/src/media.rs. No runtime store/Tauri dependency remains here.
+import { trackTime } from '../../core/trackTime';
 import type { SessionRecord } from '../../../stores/stores';
 import type { MediaCaps } from '../../components/NowPlaying/source';
 
@@ -36,6 +37,8 @@ type Props = {
 	caps?: MediaCaps | null;
 	label?: string;
 	showArt?: boolean;
+	// The time (epoch ms), which moves a playing track on between what the player says. 0 = don't.
+	now?: number;
 	// Transport buttons bubble a media control up; WidgetHost adds the widget identity and stage/control.ts
 	// makes the Tauri `media_control` call (the meter stays prop-only / Tauri-free, AGENTS.md §6).
 	onControl?: (e: { domain: string; service: string; data?: Record<string, unknown> }) => void;
@@ -62,6 +65,7 @@ export default function NowPlaying({
 	caps = null,
 	label,
 	showArt = true,
+	now = 0,
 	onControl
 }: Props) {
 	const source = session?.source;
@@ -78,12 +82,9 @@ export default function NowPlaying({
 	const hasMedia = !!media;
 	const title = media?.title ?? label ?? '';
 	const artist = media?.artist ?? '';
-	const timeline = liveModel?.timeline;
-	const position = timeline?.position ?? 0;
-	const duration = timeline?.end ?? 0;
+	const { position, duration, playing } = trackTime(liveModel, now);
 	const progress = duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0;
 	const playback = liveModel?.playback;
-	const playing = playback?.status === 'Playing';
 	const shuffle = playback?.shuffle ?? false;
 	const repeatMode = playback?.auto_repeat ?? 'None';
 	// Cycle None → Track → List → None (the value the backend maps to MediaPlaybackAutoRepeatMode).

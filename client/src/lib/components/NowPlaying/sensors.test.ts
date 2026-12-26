@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionRecord } from '../../../stores/stores';
+import { TICKS_PER_SECOND } from '../../core/trackTime';
 import { mediaSensorSamples, NP_SENSOR_IDS } from './sensors';
 
 type Over = {
@@ -26,7 +27,12 @@ const sessionModel = (over: Over): NonNullable<SessionRecord['last_model_update'
 	},
 	timeline:
 		over.position !== undefined || over.end !== undefined
-			? { start: 0, end: over.end ?? 0, position: over.position ?? 0, last_updated_at_ms: 0 }
+			? {
+					start: 0,
+					end: (over.end ?? 0) * TICKS_PER_SECOND,
+					position: (over.position ?? 0) * TICKS_PER_SECOND,
+					last_updated_at_ms: 0
+				}
 			: null,
 	media: {
 		album: over.albumTitle ? { artist: '', title: over.albumTitle, track_count: 0 } : null,

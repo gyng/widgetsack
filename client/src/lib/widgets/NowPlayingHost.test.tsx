@@ -72,6 +72,20 @@ describe('NowPlayingHost (container wiring)', () => {
 		);
 	});
 
+	it('moves the time of a playing track on', () => {
+		vi.useFakeTimers({ now: 1_800_000_000_000 });
+		const playing = session('Song A');
+		const model = playing.last_media_update!.Media[0];
+		model.timeline = { start: 0, end: 100e7, position: 25e7, last_updated_at_ms: Date.now() };
+		playing.last_model_update = { Model: model };
+		mediaStore.set({ ...defaultState, sessions: { 1: playing } });
+		const { container, unmount } = render(<NowPlayingHost />);
+		act(() => void vi.advanceTimersByTime(3000));
+		expect(container.querySelector('[data-part="position"]')).toHaveTextContent('0:28');
+		unmount();
+		vi.useRealTimers();
+	});
+
 	it('fetches the session capabilities and passes them down (unsupported buttons hidden)', async () => {
 		const { container } = render(<NowPlayingHost />);
 		expect(getMediaCapabilities).toHaveBeenCalledWith('spotify.exe');
