@@ -4,7 +4,7 @@
 // since it needs cpu.total AND every core. `binds: 'none'`. Composes Gauge + Sparkline.
 import { useContext, useEffect, useState } from 'react';
 import { TelemetryHubContext } from '../telemetryContext';
-import { STALE_AFTER_MS } from '../../core/telemetry';
+import { threadHistories } from '../threadHistories';
 import { coreHistories } from '../../core/cpuCores';
 import Gauge from './Gauge';
 import CpuCoresCanvas from './CpuCoresCanvas';
@@ -24,14 +24,6 @@ type Props = {
 	smooth?: boolean;
 	smoothDelay?: number;
 };
-
-// Per-core USAGE ids only: `cpu.core.<n>`. The trailing `\d+$` deliberately EXCLUDES the per-core
-// FREQUENCY ids (`cpu.core.<n>.freq`, in MHz) — the studio's "*" subscription broadcasts those to the
-// overlay too, and on the 0–100% scale their thousands-of-MHz values plot off-screen as blank
-// sparklines that pad the grid with empties.
-const CORE_USAGE_ID = /^cpu\.core\.(\d+)$/;
-// Called only after CORE_USAGE_ID filtering, so the suffix is known to be a decimal index.
-const coreIndex = (id: string): number => Number(id.slice('cpu.core.'.length));
 
 export default function Cpu({
 	mode = 'cores',
@@ -57,13 +49,7 @@ export default function Cpu({
 		const readAll = (): void => {
 			const t = hub.sensor('cpu.total').getSnapshot().value;
 			setTotal(t && t.kind === 'scalar' ? t.value : null);
-			// Fresh ids only: a core that stopped reporting (hot-unplug / a stale id from an earlier
-			// session) would otherwise stay in the grid with a frozen trace.
-			const ids = hub
-				.sensorIds({ freshWithinMs: STALE_AFTER_MS })
-				.filter((id) => CORE_USAGE_ID.test(id))
-				.sort((a, b) => coreIndex(a) - coreIndex(b));
-			const threads = ids.map((id) => hub.sensor(id).getSnapshot().history);
+			const threads = threadHistories(hub);
 			const map = hub.sensor('cpu.cores.map').getSnapshot().value;
 			setCores(
 				per === 'core' ? coreHistories(threads, map?.kind === 'series' ? map.value : null) : threads

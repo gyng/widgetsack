@@ -43,6 +43,15 @@ function treeOf(id: string): LayoutNode {
 }
 
 describe('templates', () => {
+	it('offers four faces of the same Vector display', () => {
+		const styles = TEMPLATES.filter((t) => t.styleOf === 'vectordisplay');
+		expect(styles.map((t) => leaves(t.tree())[0].config.display)).toEqual([
+			'radar',
+			'scope',
+			'terrain',
+			'turbine'
+		]);
+	});
 	it('offers distinct saved-prompt and conversation templates with stable chat identity', () => {
 		const chat = getTemplate('ai-assistant')!;
 		expect(chat.name).toBe('AI Chat');
@@ -135,6 +144,7 @@ describe('templates', () => {
 	});
 	it('every template is a flow tree of known widget types, with a positive size', () => {
 		const known = new Set([
+			'vectordisplay',
 			'readings',
 			'alerts',
 			'servicehealth',

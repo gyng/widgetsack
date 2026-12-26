@@ -60,6 +60,7 @@ let sample = 100;
 export function advance(hub: TelemetryHub): void {
 	now += 1000;
 	const i = sample++;
+	json(hub, 'proc.list', busyApps(i));
 	hub.ingestBatch(
 		[...moving].map(([sensor, gen]) => ({
 			sensor,
@@ -68,6 +69,20 @@ export function advance(hub: TelemetryHub): void {
 		}))
 	);
 }
+
+/** The busiest apps, for the vector display's radar. */
+const busyApps = (i: number) =>
+	[
+		{ name: 'blender.exe', home: 21, swing: 9, pace: 0.31, gb: 6.1 },
+		{ name: 'chrome.exe', home: 12, swing: 4, pace: 0.47, gb: 4.4 },
+		{ name: 'Code.exe', home: 7, swing: 3, pace: 0.38, gb: 3.2 },
+		{ name: 'Spotify.exe', home: 3.4, swing: 1.6, pace: 0.53, gb: 0.9 },
+		{ name: 'Discord.exe', home: 2, swing: 1, pace: 0.42, gb: 1.6 }
+	].map(({ name, home, swing, pace, gb }, n) => ({
+		name,
+		pct: home + swing * Math.sin(i * pace + n),
+		bytes: (gb + 0.3 * Math.sin(i * 0.2 + n)) * 2 ** 30
+	}));
 
 function series(hub: TelemetryHub, sensor: string, gen: (i: number) => number, n = 100): void {
 	moving.set(sensor, gen);
@@ -87,7 +102,7 @@ function text(hub: TelemetryHub, sensor: string, value: string): void {
 }
 
 function json(hub: TelemetryHub, sensor: string, value: unknown): void {
-	hub.ingest({ sensor, ts_ms: FROZEN.getTime(), value: { kind: 'json', value } });
+	hub.ingest({ sensor, ts_ms: now, value: { kind: 'json', value } });
 }
 
 /** Build and seed the gallery's telemetry hub with a realistic snapshot of every sensor family. */
@@ -117,14 +132,19 @@ export function seedHub(hub: TelemetryHub): void {
 
 	// Memory / swap (percent + a couple of byte absolutes for text demos).
 	series(hub, 'mem.used', wave(58, 6, 0.15, 1.2));
-	scalar(hub, 'mem.total', 34_359_738_368);
-	scalar(hub, 'mem.used.bytes', 19_700_000_000);
+	series(hub, 'mem.total', () => 34_359_738_368); // again each second, over the mock's own
+	series(hub, 'mem.used.bytes', wave(19.7e9, 1.1e9, 0.15, 1.2, 0, 34e9));
+	scalar(hub, 'swap.used.bytes', 940_000_000);
+	scalar(hub, 'swap.total', 8_589_934_592);
 	series(hub, 'swap.used', wave(11, 4, 0.12, 0.2));
 
 	// Network: down/up rates (bytes/s) with bursty history for the throughput histograms.
 	series(hub, 'net.down', wave(2_600_000, 2_200_000, 0.5, 0.3, 0, 8_000_000));
 	series(hub, 'net.up', wave(420_000, 360_000, 0.45, 2.1, 0, 4_000_000));
 	scalar(hub, 'net.total', 3_000_000);
+	series(hub, 'disk.c.read', wave(64e6, 52e6, 0.36, 0.2, 0, 2e8));
+	series(hub, 'disk.c.write', wave(28e6, 24e6, 0.41, 1.7, 0, 2e8));
+	json(hub, 'proc.list', busyApps(99));
 
 	// GPU (the GPU panel reads the full set; any unreported metric just drops out).
 	series(hub, 'gpu.util', wave(52, 26, 0.28, 0.9));

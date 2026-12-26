@@ -50,6 +50,7 @@ describe('meta registry', () => {
 			'worldclock',
 			'button',
 			'cpu',
+			'vectordisplay',
 			'system',
 			'readings',
 			'launcher',

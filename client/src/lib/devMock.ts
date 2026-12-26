@@ -261,9 +261,42 @@ export function installDevMock(opts: MockOptions = {}): void {
 			case COMMANDS.currentWorkArea:
 				return { x: 0, y: 0, w: MONITOR.size.width, h: MONITOR.size.height - 48 };
 
-			// --- media (now-playing): no sessions / no caps ---
+			// --- system readings ---
+			case COMMANDS.setActiveSensors:
+				// Only seed the vector display when it is on the stage. No background mock timer.
+				if ((args as { ids: string[] }).ids.includes('proc.list')) {
+					const ts_ms = Date.now();
+					const scalar = (sensor: string, value: number) => ({
+						sensor,
+						ts_ms,
+						value: { kind: 'scalar', value }
+					});
+					void emit(EVENTS.telemetry, [
+						scalar('cpu.total', 46),
+						scalar('gpu.util', 57),
+						scalar('mem.used.bytes', 10_480_000_000),
+						scalar('mem.total', 17_179_869_184),
+						scalar('net.down', 2_600_000),
+						scalar('net.up', 480_000),
+						...[24, 61, 42, 74, 55, 32, 19, 61].map((v, i) => scalar('cpu.core.' + i, v)),
+						{
+							sensor: 'proc.list',
+							ts_ms,
+							value: {
+								kind: 'json',
+								value: [
+									{ name: 'chrome.exe', pct: 18, bytes: 900_000_000 },
+									{ name: 'code.exe', pct: 6, bytes: 520_000_000 },
+									{ name: 'system', pct: 1.5, bytes: 240_000_000 }
+								]
+							}
+						}
+					]);
+				}
+				return undefined;
 			case COMMANDS.getSystemSensorCatalog:
 				return ['cpu.core.0.freq', 'disk.c.total', 'disk.c.free', 'disk.c.read', 'disk.c.write'];
+			// --- media (now-playing): no sessions / no caps ---
 			case COMMANDS.getInitialSessions:
 				return (opts.sessions ?? Promise.resolve({})).then((sessions) => ({ sessions }));
 			case COMMANDS.mediaCapabilities:

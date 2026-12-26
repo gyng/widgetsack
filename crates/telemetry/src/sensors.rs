@@ -24,7 +24,8 @@
 //!   `disk.<letter>.busy.pct` (active time).
 //! - Host: `host.uptime` (s), `host.procs` (count, gated), `host.idle` (s since last input, Windows),
 //!   `host.handles` / `host.threads` (counts, Windows, gated).
-//! - Processes (gated, per-metric): the busiest process by CPU — `proc.cpu.top.name` (text) +
+//! - Processes (gated, per-metric): `proc.list` (JSON, up to five names by combined CPU share),
+//!   the busiest process by CPU — `proc.cpu.top.name` (text) +
 //!   `proc.cpu.top.pct` (% of the whole machine); by RAM — `proc.mem.top.name` + `proc.mem.top.bytes`
 //!   (RSS); by disk I/O — `proc.disk.top.name` + `proc.disk.top.bytes` (read+write bytes/s); and by GPU
 //!   VRAM — `proc.gpu.top.name` + `proc.gpu.top.bytes` (NVML running-process VRAM). Each metric is only
@@ -220,6 +221,25 @@ fn top_of(items: &[(String, f64)]) -> Option<&(String, f64)> {
     items
         .iter()
         .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+}
+
+/// Combine instances before taking the five busiest names. An empty first refresh clears old tracks.
+fn process_list(rows: impl IntoIterator<Item = (String, f64, u64)>) -> serde_json::Value {
+    let mut totals = HashMap::<String, (f64, u64)>::new();
+    for (name, pct, bytes) in rows {
+        let sum = totals.entry(name).or_default();
+        sum.0 += pct;
+        sum.1 += bytes;
+    }
+    let mut busy: Vec<_> = totals
+        .into_iter()
+        .filter(|(_, (pct, _))| *pct > 0.0)
+        .collect();
+    busy.sort_unstable_by(|(a, (x, _)), (b, (y, _))| y.total_cmp(x).then_with(|| a.cmp(b)));
+    busy.into_iter()
+        .take(5)
+        .map(|(name, (pct, bytes))| serde_json::json!({ "name": name, "pct": pct, "bytes": bytes }))
+        .collect()
 }
 
 /// Extract `<name>` from a `proc.watch.<name>.{running,count,cpu,mem}` id (the Process Watcher binds
@@ -882,6 +902,7 @@ fn gpu_wanted(active: &DemandMap, reported: bool) -> bool {
 /// additionally enumerates NVML's running-process list, so it's gated on `gpu` alone.
 #[derive(Clone, Copy, Default)]
 struct ProcWants {
+    list: bool,
     cpu: bool,
     mem: bool,
     disk: bool,
@@ -889,7 +910,7 @@ struct ProcWants {
 }
 impl ProcWants {
     fn any(&self) -> bool {
-        self.cpu || self.mem || self.disk || self.gpu
+        self.list || self.cpu || self.mem || self.disk || self.gpu
     }
 }
 
@@ -1254,6 +1275,7 @@ impl Sampler {
                 wanted_after_report(g, reported, is_disk_io_id),
                 wanted_after_report(g, reported, |id| id == "host.procs"),
                 ProcWants {
+                    list: wanted_after_report(g, reported, |id| id == "proc.list"),
                     cpu: pw("proc.cpu.top"),
                     mem: pw("proc.mem.top"),
                     disk: pw("proc.disk.top"),
@@ -1338,6 +1360,7 @@ impl Sampler {
                 // One pass builds only the rankings whose widget is mounted (proc_w.*). disk_usage is the
                 // read+written bytes since the last refresh.
                 let mut by_cpu: Vec<(String, f64)> = Vec::new();
+                let mut list = Vec::new();
                 let mut by_mem: Vec<(String, f64)> = Vec::new();
                 let mut by_disk: Vec<(String, f64)> = Vec::new();
                 for proc in sys.processes().values() {
@@ -1345,8 +1368,14 @@ impl Sampler {
                     if name.is_empty() {
                         continue;
                     }
-                    if proc_w.cpu {
-                        by_cpu.push((name.clone(), proc.cpu_usage() as f64 / ncpu));
+                    if proc_w.cpu || proc_w.list {
+                        let pct = proc.cpu_usage() as f64 / ncpu;
+                        if proc_w.cpu {
+                            by_cpu.push((name.clone(), pct));
+                        }
+                        if proc_w.list {
+                            list.push((name.clone(), pct, proc.memory()));
+                        }
                     }
                     if proc_w.mem {
                         by_mem.push((name.clone(), proc.memory() as f64));
@@ -1356,6 +1385,13 @@ impl Sampler {
                     {
                         by_disk.push((name, rate_per_sec(disk_bytes(&proc.disk_usage()), ms)));
                     }
+                }
+                if proc_w.list {
+                    batch.push(SensorSample {
+                        sensor: "proc.list".into(),
+                        ts_ms: ts,
+                        value: SensorValue::Json(process_list(list)),
+                    });
                 }
                 // Skip the first gated tick's misleading sample: sysinfo CPU% needs two refreshes, so
                 // the first reads 0 for every process and top_of would pick an arbitrary one. Emit only
@@ -1943,6 +1979,43 @@ mod tests {
         assert!(name_matches("Discord.exe", "discord.exe"));
         assert!(!name_matches("chromedriver.exe", "chrome"));
         assert!(!name_matches("notepad.exe", "wordpad"));
+    }
+
+    #[test]
+    fn process_list_merges_before_ranking_and_counts_idle_instances_memory() {
+        let rows = [
+            ("web", 3.0, 10),
+            ("app", 5.0, 20),
+            ("web", 3.0, 30),
+            ("web", 0.0, 40),
+            ("idle", 0.0, 50),
+            ("audio", 2.0, 60),
+            ("edit", 2.0, 70),
+            ("mail", 1.5, 80),
+            ("chat", 1.0, 90),
+        ];
+        let list = process_list(rows.map(|(name, pct, bytes)| (name.to_owned(), pct, bytes)));
+        assert_eq!(
+            list,
+            serde_json::json!([
+                {"name":"web", "pct":6.0, "bytes":80},
+                {"name":"app", "pct":5.0, "bytes":20},
+                {"name":"audio", "pct":2.0, "bytes":60},
+                {"name":"edit", "pct":2.0, "bytes":70},
+                {"name":"mail", "pct":1.5, "bytes":80}
+            ])
+        );
+        assert_eq!(
+            process_list([("idle".to_owned(), 0.0, 50)]),
+            serde_json::json!([])
+        );
+        assert!(
+            ProcWants {
+                list: true,
+                ..Default::default()
+            }
+            .any()
+        );
     }
 
     #[test]

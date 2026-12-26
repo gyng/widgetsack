@@ -18,7 +18,7 @@ import FormulaRow, { type Formula } from './FormulaRow';
 import LauncherEditor from './LauncherEditor';
 import ReadingsEditor from './ReadingsEditor';
 import SensorsEditor from './SensorsEditor';
-import { optionLabel, sentence, textOf } from './text';
+import { selectOptions, sentence, textOf } from './text';
 
 type Device = { id: string; name: string };
 export type ConfigContext = {
@@ -194,7 +194,7 @@ export default function ConfigFieldRow({
 							{ value: '', label: catalog.none },
 							...catalog.items.map((item) => ({ value: item.id, label: item.name }))
 						]
-					: field.options.map((o) => ({ value: o, label: optionLabel(o) }));
+					: selectOptions(field);
 				return row(
 					<Select
 						value={

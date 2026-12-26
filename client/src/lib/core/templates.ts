@@ -22,6 +22,7 @@ import { NOWPLAYING_DEFAULT_CSS, createWidget, metaCategory } from './widget';
 import { dashboardMetas } from './dashboardMetas';
 import { aiUsageTemplates } from './aiUsageTemplates';
 import { LOCAL_DESKTOP_DEF } from './localDesktop';
+import { displays, VECTOR_META } from './vectorDisplay';
 
 const rand = (): string => Math.random().toString(36).slice(2, 8);
 
@@ -449,6 +450,23 @@ const CLOCK_PARAMS: ParamSpec[] = [
 ];
 
 export const TEMPLATES: Template[] = [
+	...displays.map(({ display, label, description }) => ({
+		id: 'vector-' + display,
+		styleOf: 'vectordisplay',
+		category: 'System',
+		name: label,
+		description,
+		size: VECTOR_META.defaultSize,
+		tree: () =>
+			leaf(
+				prim(
+					'vector',
+					'vectordisplay',
+					{ ...VECTOR_META.defaultConfig, display },
+					VECTOR_META.defaultSize
+				)
+			)
+	})),
 	...aiUsageTemplates,
 	{
 		id: 'local-desktop',

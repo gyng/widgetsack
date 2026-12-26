@@ -3,6 +3,17 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.87
+
+**New: Vector display, your computer's readings in glowing lines on black glass.**
+
+### Added
+
+- **Vector display** has four screens: a radar of the busiest apps, a scope loop shaped by CPU and GPU load, a terrain
+  of load on every CPU thread, and a turbine with a blade for each. They also show memory, network and disk activity.
+- Choose how long the light lingers, the phosphor's color, drawn or pixel lettering, and glass or a clear background.
+- A sensor with the busiest apps, `proc.list`, for your own widgets.
+
 ## 0.0.86
 
 **widgetsack does less work in the background, most of all when Studio is open but not in view.**

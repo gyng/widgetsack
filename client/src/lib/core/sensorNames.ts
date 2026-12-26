@@ -60,6 +60,7 @@ const NAMES: Record<string, string> = {
 	'host.idle': 'Time idle',
 	'host.handles': 'Handles',
 	'host.threads': 'Threads',
+	'proc.list': 'Busiest apps by CPU',
 	'proc.cpu.top.name': 'Busiest app',
 	'proc.cpu.top.pct': 'Busiest app, CPU',
 	'proc.mem.top.name': 'Largest app',

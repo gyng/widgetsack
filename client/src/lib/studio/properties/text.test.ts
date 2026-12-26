@@ -1,5 +1,20 @@
 import { expect, it } from 'vitest';
-import { optionLabel, sentence, textOf } from './text';
+import { optionLabel, selectOptions, sentence, textOf } from './text';
+
+it('shows a duration by name while keeping its seconds', () => {
+	expect(
+		selectOptions({
+			kind: 'select',
+			key: 'time',
+			label: 'Time',
+			options: ['auto', '6'],
+			optionLabels: { 6: 'Long' }
+		})
+	).toEqual([
+		{ value: 'auto', label: 'Auto' },
+		{ value: '6', label: 'Long' }
+	]);
+});
 
 it('writes names in sentence case and keeps abbreviations upper case', () => {
 	expect(['max', 'cpu load', 'url', 'identity', 'Label', ''].map(sentence)).toEqual([

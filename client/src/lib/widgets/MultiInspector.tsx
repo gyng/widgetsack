@@ -5,7 +5,7 @@ import type { AlignEdge, DistributeAxis } from '../core/align';
 import { Action, Field, Head, Input, Item, MoreMenu, Note, Switch } from '../studio/kit';
 import Part from '../studio/properties/Part';
 import { typedNumber } from '../studio/properties/fields';
-import { optionLabel, sentence, textOf } from '../studio/properties/text';
+import { selectOptions, sentence, textOf } from '../studio/properties/text';
 import '../studio/properties/properties.css';
 import type { MergedField, BasisSummary } from './canvas/multiSelect';
 import type { LayoutOp } from './ops';
@@ -76,10 +76,7 @@ function SharedField({
 			) : field.kind === 'select' ? (
 				<Select
 					value={shown}
-					options={[
-						...(mixed ? [MIXED] : []),
-						...field.options.map((o) => ({ value: o, label: optionLabel(o) }))
-					]}
+					options={[...(mixed ? [MIXED] : []), ...selectOptions(field)]}
 					onChange={(v) => onPatch(key, v)}
 					aria-label={label}
 				/>

@@ -75,6 +75,7 @@ export const KNOWN_SENSORS = [
 	'host.handles',
 	'host.threads',
 	// Processes — the busiest + hungriest process (gated)
+	'proc.list',
 	'proc.cpu.top.name',
 	'proc.cpu.top.pct',
 	'proc.mem.top.name',

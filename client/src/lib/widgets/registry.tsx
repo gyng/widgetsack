@@ -29,6 +29,7 @@ import AnalogClock from './meters/AnalogClock';
 import Bar from './meters/Bar';
 import ButtonHost from './ButtonHost';
 import Cpu from './meters/Cpu';
+import VectorDisplayHost from './VectorDisplayHost';
 import Readings from './meters/Readings';
 import SystemMonitor from './meters/SystemMonitor';
 import Battery from './meters/Battery';
@@ -84,6 +85,7 @@ const components: Record<string, MeterComponent> = {
 	lyrics: asMeter(LyricsHost),
 	brightness: asMeter(BrightnessHost),
 	cpu: asMeter(Cpu),
+	vectordisplay: asMeter(VectorDisplayHost),
 	system: asMeter(SystemMonitor),
 	readings: asMeter(Readings),
 	battery: asMeter(Battery),

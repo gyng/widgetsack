@@ -19,6 +19,7 @@ import { LAUNCHER_META } from './launcher';
 import { LYRICS_META } from './lyrics';
 import { READINGS_META } from './readings';
 import { SYSTEM_META } from './systemMeta';
+import { VECTOR_META } from './vectorDisplay';
 import { cityList, resolveZone } from './timeZones';
 
 // A typed config field, so the inspector can render a real input instead of raw JSON. `help` is a
@@ -61,6 +62,7 @@ export type ConfigField =
 			label: string;
 			kind: 'select';
 			options: string[];
+			optionLabels?: Partial<Record<string, string>>;
 			catalog?: string;
 	  } & FieldMeta)
 	// A formula field (Phase: expressions). `result` is what the evaluated value coerces to — 'number'
@@ -857,6 +859,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			color('color', 'color', { group: LOOK, help: 'line / gauge color (blank = theme accent)' })
 		]
 	},
+	VECTOR_META,
 	SYSTEM_META,
 	READINGS_META,
 	LAUNCHER_META,

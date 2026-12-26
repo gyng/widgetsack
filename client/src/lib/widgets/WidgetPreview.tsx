@@ -36,6 +36,8 @@ function seedHub(now: number): TelemetryHub {
 	for (let c = 0; c < 8; c++)
 		series(`cpu.core.${c}`, (i) => clamp(28 + 45 * Math.abs(Math.sin(i * 0.3 + c)), 2, 99));
 	const points: Record<string, number> = {
+		'mem.used.bytes': 10_480_000_000,
+		'mem.total': 17_179_869_184,
 		'mem.used': 61,
 		'swap.used': 12,
 		'gpu.util': 57,
@@ -104,6 +106,11 @@ function seedHub(now: number): TelemetryHub {
 		hub.ingest({ sensor, ts_ms: now, value: { kind: 'text', value } });
 	}
 	const samples: Record<string, unknown> = {
+		'proc.list': [
+			{ name: 'chrome.exe', pct: 18, bytes: 900_000_000 },
+			{ name: 'code.exe', pct: 6, bytes: 520_000_000 },
+			{ name: 'system', pct: 1.5, bytes: 240_000_000 }
+		],
 		'bluetooth.devices': [
 			{ name: 'Headphones', battery: 82, connected: true },
 			{ name: 'Mouse', battery: 14, connected: true }

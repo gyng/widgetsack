@@ -52,6 +52,22 @@ Compare sensor histories on one scale, with a threshold band and min/average/max
 | `threshold` | number | 80 |  | Beginning of the shaded warning band. |
 | `showStats` | toggle | true |  | Show summaries of each visible history window in the legend. |
 
+### Vector display — `vectordisplay`
+
+<img src="img/widgets/vectordisplay.png" width="260" alt="Vector display widget">
+
+Watch CPU, memory, graphics and network activity on a vector screen.
+
+- **Default size:** 600×400
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `display` | select | "radar" | `radar`, `scope`, `terrain`, `turbine` | Choose how the screen shows activity. |
+| `persistence` | select | "auto" | `auto`, `0`, `0.3`, `1.5`, `6` | How long a trace glows after it moves. |
+| `phosphor` | select | "auto" | `auto`, `P1`, `P7`, `P3`, `cyan` | Choose the color of the strokes and their afterglow. |
+| `lettering` | select | "auto" | `auto`, `strokes`, `pixel` | Choose how letters and numbers are drawn. |
+| `glass` | toggle | true |  | Turn off for a transparent background. |
+
 ### GPU — `gpu`
 
 <img src="img/widgets/gpu.png" width="260" alt="GPU widget">
