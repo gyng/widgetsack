@@ -25,6 +25,8 @@ pub fn set_tray_words(app: AppHandle, words: HashMap<String, String>) {
             let _ = match item {
                 MenuItemKind::Check(item) => item.set_text(say(english)),
                 MenuItemKind::MenuItem(item) => item.set_text(say(english)),
+                MenuItemKind::Submenu(item) => item.set_text(say(english)),
+                MenuItemKind::Predefined(item) => item.set_text(say(english)),
                 _ => Ok(()),
             };
         }

@@ -516,37 +516,47 @@ pub fn file_icon(path: &std::path::Path, side: u32) -> Option<String> {
 
 /// The menu bar menu. Tauri's default one quits and closes behind the app's back; here Quit lets every
 /// window save first and Close goes through the studio's own unsaved-changes check.
-pub fn install_menu(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+/// Returns the items with their English texts, which tray_words.rs translates.
+pub fn install_menu(
+    app: &tauri::App,
+) -> tauri::Result<Vec<(tauri::menu::MenuItemKind<tauri::Wry>, &'static str)>> {
+    use tauri::menu::{
+        IsMenuItem, MenuBuilder, MenuItemBuilder, PredefinedMenuItem as System, SubmenuBuilder,
+    };
     let quit = MenuItemBuilder::with_id("app-quit", "Quit widgetsack")
         .accelerator("Cmd+Q")
         .build(app)?;
     let close = MenuItemBuilder::with_id("app-close", "Close Window")
         .accelerator("Cmd+W")
         .build(app)?;
+    let about = System::about(app, Some("About widgetsack"), None)?;
+    let hide = System::hide(app, Some("Hide widgetsack"))?;
+    let hide_others = System::hide_others(app, Some("Hide Others"))?;
+    let show_all = System::show_all(app, Some("Show All"))?;
+    let undo = System::undo(app, Some("Undo"))?;
+    let redo = System::redo(app, Some("Redo"))?;
+    let cut = System::cut(app, Some("Cut"))?;
+    let copy = System::copy(app, Some("Copy"))?;
+    let paste = System::paste(app, Some("Paste"))?;
+    let select_all = System::select_all(app, Some("Select All"))?;
+    let minimize = System::minimize(app, Some("Minimize"))?;
+    let zoom = System::maximize(app, Some("Zoom"))?;
     let main = SubmenuBuilder::new(app, "widgetsack")
-        .about(None)
+        .item(&about)
         .separator()
-        .hide()
-        .hide_others()
-        .show_all()
+        .items(&[&hide, &hide_others, &show_all])
         .separator()
         .item(&quit)
         .build()?;
     let file = SubmenuBuilder::new(app, "File").item(&close).build()?;
     // Copy, paste and friends reach text fields through this menu.
     let edit = SubmenuBuilder::new(app, "Edit")
-        .undo()
-        .redo()
+        .items(&[&undo, &redo])
         .separator()
-        .cut()
-        .copy()
-        .paste()
-        .select_all()
+        .items(&[&cut, &copy, &paste, &select_all])
         .build()?;
     let window = SubmenuBuilder::new(app, "Window")
-        .minimize()
-        .maximize()
+        .items(&[&minimize, &zoom])
         .build()?;
     let menu = MenuBuilder::new(app)
         .items(&[&main, &file, &edit, &window])
@@ -561,7 +571,25 @@ pub fn install_menu(app: &tauri::App) -> tauri::Result<()> {
         }
         _ => {}
     });
-    Ok(())
+    Ok(vec![
+        (about.kind(), "About widgetsack"),
+        (hide.kind(), "Hide widgetsack"),
+        (hide_others.kind(), "Hide Others"),
+        (show_all.kind(), "Show All"),
+        (quit.kind(), "Quit widgetsack"),
+        (file.kind(), "File"),
+        (close.kind(), "Close Window"),
+        (edit.kind(), "Edit"),
+        (undo.kind(), "Undo"),
+        (redo.kind(), "Redo"),
+        (cut.kind(), "Cut"),
+        (copy.kind(), "Copy"),
+        (paste.kind(), "Paste"),
+        (select_all.kind(), "Select All"),
+        (window.kind(), "Window"),
+        (minimize.kind(), "Minimize"),
+        (zoom.kind(), "Zoom"),
+    ])
 }
 
 pub fn window_destroyed(app: &AppHandle, label: &str) {

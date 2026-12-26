@@ -257,6 +257,16 @@ fn is_dev_instance() -> bool {
     multi_instance() || cfg!(debug_assertions)
 }
 
+/// Where window positions are kept, in the app's config folder. The plugin finds that folder itself, so
+/// an extra instance needs a name of its own to leave the release's alone.
+fn window_state_file(multi: bool) -> &'static str {
+    if multi {
+        ".window-state-multi.json"
+    } else {
+        tauri_plugin_window_state::DEFAULT_FILENAME
+    }
+}
+
 /// The window-state the app persists across runs: size / position / maximized / fullscreen, but NOT
 /// decorations or visibility (config + the frontend own those — see the plugin registration). Shared
 /// by the plugin (what it saves + restores) AND the studio-close flush below, so both agree.
@@ -351,6 +361,7 @@ async fn main() -> Result<(), ()> {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(window_state_flags())
+                .with_filename(window_state_file(multi_instance()))
                 // Don't persist/restore the "main" window's geometry: it is ALWAYS re-filled to
                 // the primary monitor at startup (overlay.ts `fillPrimaryMonitor`), so restoring
                 // stale saved geometry is pointless and risks a startup flash at the wrong spot.
@@ -774,16 +785,18 @@ async fn main() -> Result<(), ()> {
             .build(app)?;
             update::set_tray_item(app.handle(), update_item.clone());
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
-            app.manage(tray_words::Items(vec![
+            #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
+            let mut said = vec![
                 (designer_item.kind(), "Open studio"),
                 (arrange_item.kind(), "Arrange windows"),
                 (refit_item.kind(), "Re-fit overlays to monitors"),
                 (refresh_item.kind(), "Refresh overlays"),
                 (autostart_item.kind(), "Launch at login"),
                 (quit_item.kind(), "Quit"),
-            ]));
+            ];
             #[cfg(target_os = "macos")]
-            macos::install_menu(app)?;
+            said.extend(macos::install_menu(app)?);
+            app.manage(tray_words::Items(said));
             let tray_menu = MenuBuilder::new(app).item(&designer_item);
             // Window zones are Windows-only.
             let tray_menu = if cfg!(target_os = "macos") {
