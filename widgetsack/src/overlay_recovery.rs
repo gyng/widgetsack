@@ -51,7 +51,7 @@ impl Recovery {
     }
 
     fn ready(&mut self, label: &str) {
-        if label == "main" && self.rebuilding {
+        if matches!(label, "main" | STUDIO) && self.rebuilding {
             self.rebuilding = false;
             self.pending.clear();
         }
@@ -237,10 +237,10 @@ fn rebuild(app: &tauri::AppHandle) {
 
 /// Studio writes edits to the layout file as they are made, so a new window has them.
 fn rebuild_studio(app: &tauri::AppHandle) {
-    let Some(window) = app.get_webview_window(STUDIO) else {
-        return;
-    };
-    if let Err(err) = window.destroy() {
+    let ticket = STUDIO_RECOVERY.lock().unwrap().begin_rebuild();
+    if let Some(window) = app.get_webview_window(STUDIO)
+        && let Err(err) = window.destroy()
+    {
         widgetsack_core::log::warn("studio", "failed to destroy studio")
             .field("error", err)
             .emit();
@@ -254,14 +254,27 @@ fn rebuild_studio(app: &tauri::AppHandle) {
             }
         }
         let app = handle.clone();
-        let _ = handle.run_on_main_thread(move || crate::build_studio_window(&app));
+        let _ = handle.run_on_main_thread(move || {
+            // Someone may have opened Studio in the meantime.
+            if !STUDIO_RECOVERY.lock().unwrap().should_spawn(ticket) {
+                return;
+            }
+            if app.get_webview_window(STUDIO).is_some() {
+                schedule(&app, STUDIO, true, "studio teardown timed out");
+                return;
+            }
+            crate::build_studio_window(&app);
+            if app.get_webview_window(STUDIO).is_none() {
+                schedule(&app, STUDIO, true, "studio creation failed");
+            }
+        });
     });
 }
 
-/// Every new webview passes through here: note a rebuilt `main`, then subscribe to its failures.
+/// Every new webview passes through here: note a rebuilt `main` or Studio, then subscribe to its failures.
 pub fn watch(webview: tauri::Webview) {
     let label = webview.label().to_owned();
-    RECOVERY.lock().unwrap().ready(&label);
+    recovery_of(&label).lock().unwrap().ready(&label);
     #[cfg(windows)]
     subscribe(&webview, label);
 }
@@ -366,6 +379,22 @@ mod tests {
         let (ticket, _) = state.fail(STUDIO, true, Instant::now()).unwrap();
         state.closed(STUDIO);
         assert_eq!(state.take(ticket), None);
+    }
+
+    #[test]
+    fn a_studio_that_is_slow_to_close_is_still_rebuilt() {
+        let mut state = Recovery::default();
+        let now = Instant::now();
+        let rebuild = state.begin_rebuild();
+        // The old window outlived the wait, and goes only after the next attempt is scheduled.
+        let (ticket, _) = state.fail(STUDIO, true, now).unwrap();
+        state.closed(STUDIO);
+        assert_eq!(state.take(ticket), Some(Action::Rebuild));
+        assert!(!state.should_spawn(rebuild));
+        // Opened by hand while a rebuild waits: that window stays.
+        let rebuild = state.begin_rebuild();
+        state.ready(STUDIO);
+        assert!(!state.should_spawn(rebuild));
     }
 
     #[test]
