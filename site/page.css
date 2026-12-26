@@ -2,24 +2,34 @@
 @font-face { font-family: Geist; src: url(Geist-Variable.woff2); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Pixel; src: url(GeistPixel-Variable.woff2); font-display: swap; }
 * { box-sizing: border-box; margin: 0; }
-html { color-scheme: dark; background: #0c1318; }
+html { color-scheme: dark; background: #0a0c0e; }
 body {
 	min-height: 100vh; min-height: 100svh; position: relative; padding: clamp(24px, 4vw, 56px); color: #f2f2f2;
 	font: 400 14px/1.5 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden;
-	display: grid; gap: 40px clamp(32px, 6vw, 96px); grid-template: 'main side' 1fr 'looks looks' auto / minmax(0, 1fr) 272px;
+	display: grid; gap: 40px clamp(32px, 6vw, 96px); grid-template: 'main side' minmax(calc(84svh - 160px), auto) 'looks looks' auto 'reel reel' auto / minmax(0, 1fr) 272px;
 }
-/* One sky per look, stacked. The others lie clear over the first and fade in, which costs no repainting. */
+/* One light per look, stacked. The others lie clear over the first and fade in, which costs no repainting.
+   No desktop here: the reel below shows one. The marks are the ones on Studio's grid. */
 .sky { position: fixed; inset: -16px; z-index: -3; translate: calc(var(--mx, 0) * -14px) calc(var(--my, 0) * -10px); will-change: translate; }
-.sky i { position: absolute; inset: 0; background: var(--tint, linear-gradient(#0000, #0000)), url(wallpaper.svg) center / cover; background-blend-mode: color; }
+.sky i {
+	position: absolute; inset: 0; --light: #20404c;
+	background:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M24 20.500v7M20.500 24h7' stroke='%23fff' stroke-opacity='.13'/%3E%3C/svg%3E"),
+		radial-gradient(55% 75% at 84% 32%, var(--light), #0000), #0a0c0e;
+}
+.sky b {
+	position: absolute; inset: 0; opacity: 0; transition: opacity .5s;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M24 20v8M20 24h8' stroke-width='7' stroke-opacity='.05'/%3E%3Cpath d='M24 20v8M20 24h8' stroke-width='4' stroke-opacity='.12'/%3E%3Cpath d='M24 20v8M20 24h8' stroke-opacity='.9'/%3E%3C/svg%3E");
+	--at: calc(var(--px, 0px) + 16px + var(--mx, 0) * 14px) calc(var(--py, 0px) + 16px + var(--my, 0) * 10px);
+	mask: radial-gradient(circle 200px at var(--at), #000, #0006 45%, #0000);
+}
+.sky b.on { opacity: 1; }
 .sky i + i { opacity: 0; visibility: hidden; transition: opacity 1s ease-in-out, visibility 1s; }
-.sky .scope { filter: brightness(.42) saturate(.7); }
-.sky .synth { --tint: linear-gradient(#43207a, #7a2a8f 35%, #ff4f8f 60%, #4a2a8a 75%, #2a1a5a); }
-.sky .amber { --tint: linear-gradient(#5a4326, #a8702c 50%, #6b4c22); filter: brightness(.85); }
-.sky .black { --tint: linear-gradient(#0b1512, #0b1512); filter: brightness(.12); }
+.sky .scope { --light: #14483d; }
+.sky .synth { --light: #6a2183; }
+.sky .amber { --light: #63410f; }
+.sky .black { --light: #0b1a17; }
 [data-look='vector'] .black, [data-look='vectorscope'] .scope, [data-look='synthwave'] .synth, [data-look='amber'] .amber { opacity: 1; visibility: visible; }
-/* Darker behind the words, so they stay readable where the sky is bright. */
-body::after { content: ''; position: fixed; inset: 0; z-index: -2; background: linear-gradient(90deg, #081016b0, #08101690 35%, #08101640 65%, #08101699 90%); }
-
 /* The app's own themes (client/src/lib/core/builtinThemes.ts). Only the widgets and the sky change. */
 @property --fg { syntax: '<color>'; inherits: true; initial-value: #ededed; }
 @property --label { syntax: '<color>'; inherits: true; initial-value: #ffffffb0; }
@@ -58,6 +68,7 @@ li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; h
 .get:active { translate: 0; scale: .97; }
 
 .side { translate: calc(var(--mx, 0) * 5px) calc(var(--my, 0) * 4px); grid-area: side; display: flex; flex-direction: column; gap: 40px; align-self: center; }
+.reel { grid-area: reel; display: block; width: 100%; max-width: 1440px; height: auto; margin-inline: auto; border-radius: 8px; box-shadow: 0 0 0 1px #ffffff1f, 0 24px 80px #0008; }
 .looks { grid-area: looks; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-left: -12px; }
 .looks { position: relative; isolation: isolate; }
 .looks.slides::before, .looks.slides::after {
@@ -94,8 +105,8 @@ li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; h
 [data-look='vector'] .w:not(.tubes) { display: none; }
 [data-look='vector'] .side { mix-blend-mode: screen; }
 /* As many whole displays as fit: they are 196 px apart. */
-@media (min-width: 821px) and (max-height: 970px) { .tubes { height: 574px; } }
-@media (min-width: 821px) and (max-height: 780px) { .tubes { height: 378px; } }
+@media (min-width: 821px) and (max-height: 1130px) { .tubes { height: 574px; } }
+@media (min-width: 821px) and (max-height: 875px) { .tubes { height: 378px; } }
 
 @media (hover: hover) and (pointer: fine) {
 	.w { cursor: grab; } .w.held { cursor: grabbing; transition: scale .2s; scale: 1.04; z-index: 1; }
@@ -103,8 +114,9 @@ li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; h
 @media (max-height: 820px) and (min-width: 821px) { body { padding-block: 28px 20px; row-gap: 24px; } }
 @media (max-width: 820px) {
 	.looks { margin: 0 -12px 40px; }
-	body { display: block; } body::after { background: #08101690; } main { padding: 4vh 0 56px; }
+	body { display: block; } main { padding: 4vh 0 56px; }
 	.side { max-width: 340px; }
+	.reel { margin-top: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } }
 @media (prefers-reduced-motion: no-preference) {

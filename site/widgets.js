@@ -1,6 +1,7 @@
 // Sample widgets: made-up readings that wander the way real ones do. Only the clock is real.
 const $ = (id) => document.getElementById(id);
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const less = matchMedia('(prefers-reduced-motion: reduce)');
+let still = less.matches;
 
 /** A reading that drifts around `home` and sometimes jumps. */
 const reading = (home, swing) => ({ now: home, home, swing });
@@ -93,13 +94,39 @@ const wear = (look) => {
 		tubes();
 	});
 };
+/** The reel plays by itself while it is seen, unless someone paused it. */
+const reel = document.querySelector('.reel');
+if (window.IntersectionObserver) {
+	let ours = false; // it is us who paused it
+	new IntersectionObserver((entries) => {
+		const inView = entries.at(-1).isIntersecting;
+		if (inView && !still && (ours || !reel.played.length)) reel.play().catch(() => undefined);
+		if (!inView) {
+			ours ||= !reel.paused;
+			reel.pause();
+		} else ours = false;
+	}, { threshold: 0.3 }).observe(reel);
+}
+less.addEventListener('change', () => less.matches && reel.pause());
 /** Run the vector displays only while they are seen. */
+const film = document.querySelector('.tubes');
+let seen = true;
 const tubes = () => {
-	const film = document.querySelector('.tubes');
-	if (document.body.dataset.look === 'vector' && !still && !document.hidden) film.play().catch(() => undefined);
+	if (seen && document.body.dataset.look === 'vector' && !still && !document.hidden) film.play().catch(() => undefined);
 	else film.pause();
 };
 document.addEventListener('visibilitychange', tubes);
+if (window.IntersectionObserver)
+	new IntersectionObserver((entries) => {
+		seen = entries.at(-1).isIntersecting;
+		tubes();
+	}).observe(film);
+less.addEventListener('change', () => {
+	still = less.matches;
+	tubes();
+	if (still) timer?.cancel();
+	else if (!picked) count();
+});
 /** Move the highlight to the look being worn. */
 const slide = () => {
 	const [bar, on] = [document.querySelector('.looks'), document.querySelector('.looks [aria-pressed=true]')];
@@ -160,6 +187,16 @@ if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {
 		frame ||= requestAnimationFrame(follow);
 	});
 }
+
+// The marks near the mouse light up, as on Studio's grid.
+const marks = document.querySelector('.sky b');
+addEventListener('pointermove', (e) => {
+	if (e.pointerType === 'touch') return;
+	marks.style.setProperty('--px', `${e.clientX}px`);
+	marks.style.setProperty('--py', `${e.clientY}px`);
+	marks.classList.add('on');
+});
+document.documentElement.addEventListener('pointerleave', () => marks.classList.remove('on'));
 
 // Drag a widget with a mouse or pen; a finger scrolls the page. It leans as it moves, and flies on when let go.
 for (const widget of document.querySelectorAll('.w')) {
