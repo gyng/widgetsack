@@ -1,3 +1,4 @@
+import { t } from '../../core/i18n';
 import {
 	usageSourceKey,
 	usageMetricItem,
@@ -54,7 +55,7 @@ function valueText(m: UsageMetric, remaining: boolean, dense = false): string {
 						? undefined
 						: Math.max(0, m.limit - m.used)))
 				: (m.used ?? m.remaining);
-	if (value === undefined) return 'Unavailable';
+	if (value === undefined) return t('Unavailable');
 	if (dense && m.kind === 'tokens') return number(value);
 	if (m.unit === 'USD') return `$${value.toFixed(2)}`;
 	return `${number(value)}${m.unit === '%' ? '%' : ` ${m.unit}`}`;
@@ -236,7 +237,7 @@ export default function AiUsage({
 
 											style={{ order: p.order.indexOf(usageMetricItem(m)) + 1 }}
 											key={m.id}
-											title={`${m.label} · ${m.kind === 'tokens' ? 'tracked tokens' : item.remaining ? 'left' : 'used'} · ${m.scope}`}
+											title={`${m.label} · ${m.kind === 'tokens' ? 'tracked tokens' : item.remaining ? t('left') : t('used')} · ${m.scope}`}
 										>
 											{(!minimal || p.labels[usageMetricItem(m)]) && (
 												<span className="usage-metric-label">

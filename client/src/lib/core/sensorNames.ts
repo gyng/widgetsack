@@ -1,5 +1,6 @@
 // What sensors are called in the Studio, and the subject they are listed under. The ids stay what is
 // saved, typed and shown to agents.
+import { t } from './i18n';
 import { guessSensorFormat, guessSensorUnit } from './format';
 
 const NAMES: Record<string, string> = {
@@ -141,7 +142,7 @@ const SUBJECTS: Record<string, string> = {
 	mqtt: 'MQTT'
 };
 const SUBJECT_ORDER = [...new Set(Object.values(SUBJECTS))];
-const OTHER = 'Other';
+const OTHER = t('Other');
 
 /** A plain name for a built-in sensor; undefined for one that only its source can name. */
 export function sensorName(id: string): string | undefined {

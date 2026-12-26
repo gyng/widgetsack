@@ -89,7 +89,6 @@ pub fn set_keep_awake(
     set(app, on, minutes, screen)
 }
 
-#[cfg(target_os = "macos")]
 pub fn is_on(app: &AppHandle) -> bool {
     app.state::<Awake>().lock().status.active
 }

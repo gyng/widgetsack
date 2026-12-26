@@ -1,3 +1,4 @@
+import { t } from '../core/i18n';
 import {
 	useCallback,
 	useRef,
@@ -498,7 +499,7 @@ export default function WidgetCatalog({
 						key={g.id}
 						id={`group:${g.id}`}
 						folded
-						label={g.name}
+						label={t(g.name)}
 						tiles={tiles}
 						searching={searching}
 						setup={g.own ? undefined : paletteSetup[g.name]}

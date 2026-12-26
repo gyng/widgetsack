@@ -149,7 +149,7 @@ Show the date and time using a configurable format.
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `format` | text | "HH:mm:ss" |  | moment-style tokens: YYYY MMMM MMM MM M dddd ddd DD D HH H hh h mm m ss s A a; literals in [brackets], e.g. HH:mm:ss or dddd D MMMM |
-| `locale` | select |  | `en`, `ja`, `zh` | month/day names |
+| `locale` | select |  | `auto`, `en`, `de`, `es`, `fr`, `pt-BR`, `ru`, `ja`, `ko`, `zh` | language of months and days; auto follows widgetsack |
 | `zone` | text |  |  | show the time somewhere else, e.g. Tokyo or Europe/Paris (blank = this computer) |
 | `label` | text |  |  | caption shown before the time |
 | `color` | color |  |  | text color (blank = theme) |
@@ -186,7 +186,7 @@ Show a month calendar and highlight today. Choose the first weekday and whether 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `firstDay` | select | "Sunday" | `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday`, `Saturday` | which weekday starts each row |
-| `locale` | select | "en" | `en`, `ja`, `zh` | weekday / month names |
+| `locale` | select | "auto" | `auto`, `en`, `de`, `es`, `fr`, `pt-BR`, `ru`, `ja`, `ko`, `zh` | weekday / month names |
 | `weekdayHeader` | toggle | true |  | show the row of weekday names above the grid |
 | `continuous` | toggle | false |  | spill dimmed days through the end of next month |
 | `highlightToday` | toggle | true |  | mark the current day with the accent color |

@@ -1,6 +1,8 @@
 // Pure WMO weather-code → label + icon mapping for the Weather widget. No React/DOM, unit-tested.
 // Codes are the WMO 4677 set Open-Meteo returns in `weather_code`; `isDay` swaps the clear/partly
 // glyphs to their night form. An unknown code falls back to a neutral placeholder.
+import { localeDayNames } from './format';
+import { t } from './i18n';
 
 export type WeatherInfo = { label: string; icon: string };
 
@@ -55,13 +57,11 @@ export function weatherInfo(code: number, isDay = true): WeatherInfo {
 	}
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 /** Column label for a forecast day: "Today" for offset 0, else the 3-letter weekday computed from
  * `baseMs` (passed in, so the helper stays pure + testable). */
 export function forecastDayLabel(offsetDays: number, baseMs: number): string {
-	if (offsetDays <= 0) return 'Today';
-	return WEEKDAYS[new Date(baseMs + offsetDays * 86_400_000).getDay()];
+	if (offsetDays <= 0) return t('Today');
+	return localeDayNames()[new Date(baseMs + offsetDays * 86_400_000).getDay()];
 }
 
 export type ForecastCell = { code: number | null; high: number | null; low: number | null };

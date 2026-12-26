@@ -1,6 +1,7 @@
 // The Plugins page: one row per plugin (name, live status) that opens in place to its settings, then
 // the installed packages. The plugin opened last is Studio state (it survives page switches).
 // Lazy-loaded like the other studio panels, so the overlay never fetches it.
+import { t } from '../core/i18n';
 import { useEffect, useId, useState } from 'react';
 import { useStore } from '../../stores/createStore';
 import type { TelemetryHub } from '../core/telemetry';
@@ -34,11 +35,11 @@ type Props = {
 function packageSubtext(row: PackageRow): string {
 	const parts: string[] = [];
 	if (row.templates) parts.push(`${row.templates} template${row.templates === 1 ? '' : 's'}`);
-	if (row.themeName) parts.push(`theme ${row.themeName}`);
+	if (row.themeName) parts.push(t('theme {0}', row.themeName));
 	if (row.sensors) parts.push(`${row.sensors} sensor${row.sensors === 1 ? '' : 's'}`);
-	if (!parts.length) parts.push('Empty');
-	if (row.hosts.length) parts.push(`uses ${row.hosts.join(', ')}`);
-	if (row.installedFrom) parts.push(`from ${row.installedFrom}`);
+	if (!parts.length) parts.push(t('Empty'));
+	if (row.hosts.length) parts.push(t('uses {0}', row.hosts.join(', ')));
+	if (row.installedFrom) parts.push(t('from {0}', row.installedFrom));
 	return parts.join(', ');
 }
 

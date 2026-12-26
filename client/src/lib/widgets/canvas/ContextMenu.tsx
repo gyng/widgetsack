@@ -301,11 +301,14 @@ export default function ContextMenu({ target, onTarget, onPreview, ...props }: P
 							<>
 								<span className="ctx-hd">Distribute</span>
 								{(['horizontal', 'vertical'] as const).map((axis) =>
-									opItem(`Distribute ${axis}ly`, {
-										op: 'distributeSelected',
-										ids: floatingIds,
-										axis
-									})
+									opItem(
+										axis === 'horizontal' ? 'Distribute horizontally' : 'Distribute vertically',
+										{
+											op: 'distributeSelected',
+											ids: floatingIds,
+											axis
+										}
+									)
 								)}
 							</>
 						)}

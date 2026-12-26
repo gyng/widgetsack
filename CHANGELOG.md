@@ -20,6 +20,10 @@ Notable changes per release. Older releases are described by their auto-generate
   is a setting in its own menu.
 - **Data use** widget and sensors: how much this computer downloaded and uploaded today and this month. Counting starts
   when this version first runs.
+- widgetsack speaks German, Spanish, French, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese. It
+  follows the system, or choose in **Settings → General → Language**. AI made the translations and no native speaker has
+  checked them yet: [corrections are welcome](docs/translating.md).
+- Clocks and calendars name days and months in that language, unless you set another **locale** for one.
 - On a Mac: the Bluetooth, BPM and Key, Note and Pitch, Level Meter, Spectrum and Recycle Bin (Trash) widgets. Not
   tried on a real Mac yet: please [report](https://github.com/gyng/widgetsack/issues) what doesn't work.
 

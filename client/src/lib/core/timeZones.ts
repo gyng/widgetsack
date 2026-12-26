@@ -1,4 +1,5 @@
 // Clocks for other places. No React/Tauri — unit-tested.
+import { t } from './i18n';
 
 const zones = (): string[] => Intl.supportedValuesOf('timeZone');
 const plain = (text: string): string =>
@@ -109,7 +110,7 @@ export function worldTimes(places: string, now: Date): WorldTime[] {
 		return {
 			name,
 			zone,
-			day: days > 0 ? 'Tomorrow' : days < 0 ? 'Yesterday' : '',
+			day: days > 0 ? t('Tomorrow') : days < 0 ? t('Yesterday') : '',
 			ahead: hours === 0 ? 'Same time' : `${hours > 0 ? '+' : '−'}${Math.abs(hours)} h`
 		};
 	});

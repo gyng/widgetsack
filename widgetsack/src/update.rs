@@ -46,6 +46,7 @@ const ALLOWED_URL_PREFIX: &str = "https://github.com/gyng/widgetsack";
 pub struct UpdateState {
     latest: Mutex<Option<AppUpdate>>,
     tray_item: Mutex<Option<MenuItem<Wry>>>,
+    tray_label: Mutex<Option<TrayLabel>>,
 }
 
 /// App-level preferences persisted in `<config>/prefs.json`. Mirrors `AppPrefs` in
@@ -241,7 +242,8 @@ pub fn init(app: AppHandle) {
 /// The tray item's label while background checks are off (the item is inert; it can't be hidden).
 pub fn tray_label_off() -> TrayLabel {
     TrayLabel {
-        text: "Update checks off (Settings → General)".to_string(),
+        text: "Update checks off (Settings → General)",
+        version: String::new(),
         enabled: false,
     }
 }
@@ -273,21 +275,35 @@ pub fn publish(app: &AppHandle, update: &AppUpdate) {
     set_tray(app, &tray_label(Ok(update)));
 }
 
+/// The tray's language is another one now.
+pub fn say_again(app: &AppHandle) {
+    let label = app
+        .try_state::<UpdateState>()
+        .and_then(|state| state.tray_label.lock().ok()?.clone());
+    set_tray(app, &label.unwrap_or_else(tray_label_off));
+}
+
 fn set_tray(app: &AppHandle, label: &TrayLabel) {
     if let Some(state) = app.try_state::<UpdateState>()
         && let Ok(slot) = state.tray_item.lock()
         && let Some(item) = slot.as_ref()
     {
-        let _ = item.set_text(&label.text);
+        let text = crate::tray_words::say(label.text).replace("{0}", &label.version);
+        let _ = item.set_text(text);
         let _ = item.set_enabled(label.enabled);
+        if let Ok(mut said) = state.tray_label.lock() {
+            *said = Some(label.clone());
+        }
     }
 }
 
 /// What the tray's update item should read + whether it is clickable. Tauri menu items can't be
 /// hidden, so an up-to-date / unknown state is shown disabled with a status label instead.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrayLabel {
-    pub text: String,
+    /// In English, with `{0}` for the version.
+    pub text: &'static str,
+    pub version: String,
     pub enabled: bool,
 }
 
@@ -295,15 +311,18 @@ pub struct TrayLabel {
 pub fn tray_label(outcome: Result<&AppUpdate, &str>) -> TrayLabel {
     match outcome {
         Ok(u) if u.update_available => TrayLabel {
-            text: format!("Update available: v{}", u.latest),
+            text: "Update available: v{0}",
+            version: u.latest.clone(),
             enabled: true,
         },
         Ok(u) => TrayLabel {
-            text: format!("Up to date (v{})", u.current),
+            text: "Up to date (v{0})",
+            version: u.current.clone(),
             enabled: false,
         },
         Err(_) => TrayLabel {
-            text: "Update check failed".to_string(),
+            text: "Update check failed",
+            version: String::new(),
             enabled: false,
         },
     }
@@ -473,14 +492,16 @@ mod tests {
         assert_eq!(
             tray_label(Ok(&update(true))),
             TrayLabel {
-                text: "Update available: v0.0.56".into(),
+                text: "Update available: v{0}",
+                version: "0.0.56".into(),
                 enabled: true
             }
         );
         assert_eq!(
             tray_label(Ok(&update(false))),
             TrayLabel {
-                text: "Up to date (v0.0.55)".into(),
+                text: "Up to date (v{0})",
+                version: "0.0.55".into(),
                 enabled: false
             }
         );

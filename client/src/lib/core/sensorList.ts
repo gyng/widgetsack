@@ -1,6 +1,7 @@
 // Pure helpers for the studio's sensor list (widgets/SensorList.tsx): value formatting, id
 // filtering, and grouping by source. Framework-agnostic and unit-tested here so the React
 // component stays a clean, Fast-Refresh-friendly module (component-only exports).
+import { t } from './i18n';
 import { formatScalar, guessSensorFormat } from './format';
 import { haStatusBadge } from './haStatus';
 import type { SensorValue } from './telemetry';
@@ -37,7 +38,7 @@ export function whyNoValue(id: string, status: string | null, waited: boolean): 
 	if (status && !FINE.includes(status)) {
 		return id.startsWith('ai.') ? status : haStatusBadge(status).label;
 	}
-	return waited ? 'No value' : 'Reading…';
+	return waited ? 'No value' : t('Reading…');
 }
 
 /** Case-insensitive substring filter over sensor ids (pure — unit-tested). Empty query → all ids. */
@@ -50,7 +51,7 @@ export function filterSensorIds(ids: string[], query: string): string[] {
 export type SensorGroup = { label: string; ids: string[] };
 
 /** The group label that sorts first (the built-in system feed), before plugin groups. */
-export const SYSTEM_GROUP = 'System';
+export const SYSTEM_GROUP = t('System');
 
 /** Bucket sensor ids by `groupFor(id)`. The system group comes first; the remaining (plugin) groups
  * keep first-appearance order. Pure — unit-tested. */

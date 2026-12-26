@@ -3,6 +3,7 @@
 // module calls it makes itself are the stateless overlay helpers (devtools / rescue / clipboard /
 // launch at login). Lazy-loaded like the other studio panels (studio/StudioPages.tsx), so the overlay
 // never fetches it.
+import { t } from '../core/i18n';
 import { GPU_FPS, GPU_SCALES } from '../core/gpuLimits';
 import { desktopWords } from '../core/platform';
 import { anyAppKeys, onMac } from '../keyNames';
@@ -28,6 +29,7 @@ import ClaudeLogin from './ClaudeLogin';
 import TrayAdder from './TrayAdder';
 import ControlsPanel from './ControlsPanel';
 import DiagnosticsPanel from './DiagnosticsPanel';
+import LanguageSetting from './LanguageSetting';
 import LaunchAtLogin from './LaunchAtLogin';
 import ReportProblem from './ReportProblem';
 import Select from './Select';
@@ -318,6 +320,7 @@ const layerFailed = (status: string) => status.includes('FAILED');
 function General({ prefs, setPrefs, layerStatus }: Props['overlay']) {
 	return (
 		<>
+			<LanguageSetting />
 			<Label>Desktop</Label>
 			<Radios
 				label="Widget layer"
@@ -390,7 +393,7 @@ const GUIDES = [
 	['Getting started', 'getting-started.md'],
 	['Layout and your own widgets', 'studio-workflows.md'],
 	['Every widget and its settings', 'widgets.md'],
-	['Themes', 'theming.md'],
+	[t('Themes'), 'theming.md'],
 	['Build with an AI agent', 'mcp.md']
 ];
 

@@ -1,6 +1,8 @@
 // Pure logic for the Agenda widget. No React/Tauri — unit-tested. The backend (widgetsack/src/agenda.rs)
 // supplies a minimal ICS snapshot to the calendar worker. Legacy/demo event arrays remain
 // readable here. This module filters expanded events and formats local date/time labels.
+import { localeDayNames, shortDate } from './format';
+import { t } from './i18n';
 
 /** One expanded calendar event. `start` is an ISO-8601 string (UTC `…Z`,
  * floating, or a date-only `YYYY-MM-DD` for all-day). */
@@ -60,8 +62,6 @@ export function upcomingEvents(events: AgendaEvent[], nowMs: number, max: number
 		.map((x) => x.e);
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** A friendly "when" label for an event start: Today / Tomorrow / weekday (this week) / "D Mon",
@@ -72,10 +72,10 @@ export function formatEventWhen(startIso: string, allDay: boolean, nowMs: number
 	if (Number.isNaN(sMs)) return '';
 	const dayDiff = Math.round((localMidnight(sMs) - localMidnight(nowMs)) / 86_400_000);
 	let day: string;
-	if (dayDiff === 0) day = 'Today';
-	else if (dayDiff === 1) day = 'Tomorrow';
-	else if (dayDiff > 1 && dayDiff < 7) day = WEEKDAYS[start.getDay()];
-	else day = `${start.getDate()} ${MONTHS[start.getMonth()]}`;
+	if (dayDiff === 0) day = t('Today');
+	else if (dayDiff === 1) day = t('Tomorrow');
+	else if (dayDiff > 1 && dayDiff < 7) day = localeDayNames()[start.getDay()];
+	else day = shortDate(start);
 	return allDay ? day : `${day} ${pad(start.getHours())}:${pad(start.getMinutes())}`;
 }
 

@@ -22,7 +22,7 @@ export default function WorldClock({ places = '', format = 'HH:mm', showOffset =
 						<span className="wc-note">{[day, ahead].filter(Boolean).join(', ')}</span>
 					)}
 					<span className="wc-time" data-part="value">
-						{zone ? formatClock(now, format, 'en', zone) : 'Unknown place'}
+						{zone ? formatClock(now, format, 'auto', zone) : 'Unknown place'}
 					</span>
 				</li>
 			))}

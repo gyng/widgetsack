@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setMessages } from './i18n';
 import {
 	formatBytes,
 	formatBytesPair,
@@ -10,6 +11,8 @@ import {
 	formatScalar,
 	guessSensorFormat,
 	localeDayNames,
+	monthTitle,
+	shortDate,
 	SCALAR_FORMATS
 } from './format';
 
@@ -199,6 +202,29 @@ describe('guessSensorFormat', () => {
 		expect(guessSensorFormat('net.linkspeed.tx')).toBe('rate');
 		expect(guessSensorFormat('battery.rate')).toBe('integer');
 		expect(guessSensorFormat('battery.capacity.remaining')).toBe('integer');
+	});
+});
+
+describe("the app's language", () => {
+	afterEach(() => setMessages('en', {}));
+	const day = new Date(2026, 0, 5);
+
+	it('names days and months when nothing else is chosen', () => {
+		setMessages('de', {});
+		expect(formatClock(day, 'dddd D MMMM')).toBe('Montag 5 Januar');
+		expect(formatClock(day, 'dddd', 'en')).toBe('Monday');
+		// Made once, then kept.
+		expect(localeDayNames('de', 'long')[1]).toBe('Montag');
+		setMessages('zh-CN', {});
+		expect(localeDayNames()[1]).toBe('一');
+	});
+
+	it('orders a month and a short date', () => {
+		expect([monthTitle(day), shortDate(day)]).toEqual(['January 2026', '5 Jan']);
+		expect(monthTitle(day, 'ja')).toBe('2026年1月');
+		expect(monthTitle(day, 'xx')).toBe('January 2026');
+		setMessages('ja', {});
+		expect([monthTitle(day), shortDate(day)]).toEqual(['2026年1月', '1月5日']);
 	});
 });
 

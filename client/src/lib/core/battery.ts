@@ -1,4 +1,5 @@
 // Pure presentation helpers for the Battery widget — no React/DOM, unit-tested (battery.test.ts).
+import { t } from './i18n';
 import { formatDuration } from './format';
 
 /** The short status line under the percent. `state` is the backend `battery.state`
@@ -7,7 +8,7 @@ import { formatDuration } from './format';
 export function batteryStatusText(state: string | null, timeSeconds: number | null): string {
 	switch (state) {
 		case 'charging':
-			return 'Charging';
+			return t('Charging');
 		case 'ac':
 			return 'Plugged in';
 		case 'discharging':

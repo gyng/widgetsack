@@ -2,6 +2,9 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './fonts.css';
 import { loadWindow } from './App';
+import { followLanguage, startLanguage } from './lib/i18n';
+import { isStudioWindow } from './lib/bridge/studioWindow';
+import { sendTrayWords } from './lib/trayWords';
 import { noteInstall } from './lib/widgets/canvas/install';
 
 // NOTE: deliberately NOT wrapped in <React.StrictMode>. Each window's init runs non-idempotent Tauri
@@ -12,12 +15,17 @@ import { noteInstall } from './lib/widgets/canvas/install';
 // verification), install the Tauri mock so the studio boots without a backend. No-op inside the real
 // WebView (which has __TAURI_INTERNALS__) and stripped from production builds.
 async function boot() {
+	// First: texts are made when the modules that hold them load.
+	await startLanguage().catch(console.warn);
 	if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) {
 		const { installDevMock } = await import('./lib/devMock');
 		installDevMock();
 	}
 	noteInstall();
 	const root = document.getElementById('root');
+	// Not Studio: it may hold unsaved work.
+	if (!isStudioWindow()) followLanguage();
+	void sendTrayWords().catch(console.warn);
 	const App = await loadWindow();
 	if (root) createRoot(root).render(<App />);
 }

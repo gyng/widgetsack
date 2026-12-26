@@ -8,6 +8,7 @@
 //     an explicit area override detaches it from the device into that area as a loose entity.
 //   - Display name precedence: entity.name ?? live.friendly_name ?? entity.original_name ?? entity_id.
 //   - device_class/unit/friendly_name/state come from the LIVE state, not the registry.
+import { t } from './i18n';
 
 // Bridge-mirror row types (from widgetsack/src/ha.rs HaArea/HaDevice/HaEntityReg). They live here
 // in the domain ring (the outer ha-types.ts re-exports them) so this pure builder imports nothing
@@ -108,7 +109,7 @@ export function buildRegistryTree(reg: HaRegistry, live: Record<string, LiveStat
 		const looseEntities = b.loose.map(toTreeEntity).sort(byName);
 		out.push({
 			areaId: key === '' ? null : key,
-			name: key === '' ? 'Unassigned' : (areaName.get(key) ?? key),
+			name: key === '' ? t('Unassigned') : (areaName.get(key) ?? key),
 			devices,
 			looseEntities
 		});

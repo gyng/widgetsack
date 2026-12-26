@@ -6,6 +6,7 @@
 // is selected as `builtin:<id>` so its id can never collide with a user theme's filename, and the
 // existing string-based persistence (widgets.json `theme`) + dirty diff keep working unchanged.
 // Co-located tests in builtinThemes.test.ts.
+import { t } from './i18n';
 import { readableInk } from './palette';
 import {
 	DEFAULT_TOKENS,
@@ -865,9 +866,17 @@ export const BUILTIN_GROUP_ORDER: BuiltinGroup[] = [
 	'fun'
 ];
 
+const GROUP_LABELS: Record<BuiltinGroup, string> = {
+	gpu: 'GPU',
+	vectorscope: 'Vectorscope',
+	minimal: t('Minimal'),
+	classic: t('Classic'),
+	light: t('Light'),
+	dark: t('Dark'),
+	fun: t('Fun')
+};
 /** A group's name as people read it. */
-export const builtinGroupLabel = (group: BuiltinGroup): string =>
-	group === 'gpu' ? 'GPU' : group[0].toUpperCase() + group.slice(1);
+export const builtinGroupLabel = (group: BuiltinGroup): string => GROUP_LABELS[group];
 
 /** True when a selected-theme string names a built-in preset (starts with `builtin:`). */
 export function isBuiltinName(name: string): boolean {

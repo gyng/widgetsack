@@ -9,7 +9,7 @@
 use state::SessionRecord;
 use std::collections::HashMap;
 use tauri::async_runtime::Mutex;
-use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder};
+use tauri::menu::{CheckMenuItemBuilder, IsMenuItem, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -82,6 +82,7 @@ pub mod state;
 mod streamdeck;
 pub mod telemetry;
 mod tray_items;
+mod tray_words;
 pub mod update;
 pub mod watchdog;
 pub mod windowmgr;
@@ -97,9 +98,9 @@ fn tray_tooltip(app: &tauri::AppHandle, awake: bool) -> String {
         app.package_info().version,
         if is_dev_instance() { " (dev)" } else { "" },
         if awake {
-            "keeping the computer awake"
+            tray_words::say("keeping the computer awake")
         } else {
-            "click to open studio"
+            tray_words::say("click to open studio")
         }
     )
 }
@@ -480,6 +481,7 @@ async fn main() -> Result<(), ()> {
             awake::keep_awake_status,
             awake::set_keep_awake,
             tray_items::set_tray_items,
+            tray_words::set_tray_words,
             tray_items::list_tray_items,
             tray_items::show_tray_item,
             tray_items::set_tray_widgets,
@@ -760,6 +762,14 @@ async fn main() -> Result<(), ()> {
             .build(app)?;
             update::set_tray_item(app.handle(), update_item.clone());
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+            app.manage(tray_words::Items(vec![
+                (designer_item.kind(), "Open studio"),
+                (arrange_item.kind(), "Arrange windows"),
+                (refit_item.kind(), "Re-fit overlays to monitors"),
+                (refresh_item.kind(), "Refresh overlays"),
+                (autostart_item.kind(), "Launch at login"),
+                (quit_item.kind(), "Quit"),
+            ]));
             #[cfg(target_os = "macos")]
             macos::install_menu(app)?;
             let tray_menu = MenuBuilder::new(app).item(&designer_item);

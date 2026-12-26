@@ -3,7 +3,7 @@
 import type { Rect } from './layout';
 import { contains, dropTarget, findNode, findParent, flowLeaves, type Drop } from './layoutEdit';
 import { type Container, type MonitorLayout } from './layoutTree';
-import { KIND_NAME, nodeName } from './nodeName';
+import { nodeName } from './nodeName';
 import { gridCellRects } from './solve';
 
 export type DragKeys = {
@@ -39,11 +39,27 @@ const FLOATS: DropPlan = {
 	keys: []
 };
 const LINE = 2;
-const SIDES = {
-	col: ['above', 'below'],
-	row: ['left of', 'right of'],
-	grid: ['before', 'after']
-} as const;
+// Whole sentences, because other languages order the words differently.
+const IN = {
+	col: ['In column, above {0}', 'In column, below {0}'],
+	row: ['In row, left of {0}', 'In row, right of {0}'],
+	grid: ['In grid, before {0}', 'In grid, after {0}']
+};
+const IN_CELL = {
+	col: ['In cell, above {0}', 'In cell, below {0}'],
+	row: ['In cell, left of {0}', 'In cell, right of {0}'],
+	grid: ['In cell, before {0}', 'In cell, after {0}']
+};
+const INTO = { row: 'Into this row', col: 'Into this column', grid: 'Into this grid' };
+const INTO_CELL = 'Into this cell';
+const BESIDE = {
+	left: 'Side by side, left of {0}',
+	right: 'Side by side, right of {0}',
+	above: 'Stacked, above {0}',
+	below: 'Stacked, below {0}'
+};
+const named = (sentence: string, node: Parameters<typeof nodeName>[0]): string =>
+	sentence.replace('{0}', () => nodeName(node));
 
 function mark(
 	parent: Container,
@@ -116,7 +132,7 @@ export function planDrop(
 	// In the main column nothing lies under a widget but itself. A nudge must not float it.
 	if (!drop) return from && contains(own, point) ? stays : FLOATS;
 	const parent = findNode(mon.root, drop.parentId) as Container;
-	const kind = findParent(mon.root, parent.id)?.kind === 'grid' ? 'Cell' : KIND_NAME[parent.kind];
+	const cell = findParent(mon.root, parent.id)?.kind === 'grid';
 
 	if (drop.merge) {
 		const host = findNode(mon.root, drop.merge)!;
@@ -135,7 +151,7 @@ export function planDrop(
 			stays: false,
 			line: null,
 			area: solved.get(parent.id)!,
-			label: 'Into this cell',
+			label: INTO_CELL,
 			keys: ['free']
 		};
 	}
@@ -150,8 +166,7 @@ export function planDrop(
 		const line = across
 			? { x: (side === 'left' ? r.x : r.x + r.w) - LINE / 2, y: r.y, w: LINE, h: r.h }
 			: { x: r.x, y: (side === 'above' ? r.y : r.y + r.h) - LINE / 2, w: r.w, h: LINE };
-		const words = across ? `Side by side, ${side} of` : `Stacked, ${side}`;
-		const label = `${words} ${nodeName(findNode(mon.root, id)!)}`;
+		const label = named(BESIDE[side], findNode(mon.root, id)!);
 		return { drop, stays: false, line, area: null, label, keys };
 	}
 
@@ -160,12 +175,14 @@ export function planDrop(
 	const siblings = parent.children.filter((child) => child.id !== dragging);
 	const next = siblings[drop.index];
 	const last = siblings[drop.index - 1];
-	const [before, after] = SIDES[parent.kind];
+	const [before, after] = (cell ? IN_CELL : IN)[parent.kind];
 	const label = next
-		? `In ${kind.toLowerCase()}, ${before} ${nodeName(next)}`
+		? named(before, next)
 		: last
-			? `In ${kind.toLowerCase()}, ${after} ${nodeName(last)}`
-			: `Into this ${kind.toLowerCase()}`;
+			? named(after, last)
+			: cell
+				? INTO_CELL
+				: INTO[parent.kind];
 	return {
 		drop,
 		stays: false,

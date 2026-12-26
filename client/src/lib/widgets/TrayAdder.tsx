@@ -1,5 +1,6 @@
 // Puts a widget in the tray (on a Mac, the menu bar) without one on the desktop. Every change is saved and
 // shown at once; the main overlay runs them (overlay/TrayWidgets.tsx).
+import { t } from '../core/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { getAppPrefs } from '../appUpdate';
 import { setTrayWidgets } from '../bridge/trayItems';
@@ -17,7 +18,7 @@ import ReorderList from '../studio/properties/ReorderList';
 import Select from './Select';
 import WidgetConfig from './WidgetConfig';
 
-const place = onMac ? 'menu bar' : 'tray';
+const place = onMac ? t('menu bar') : t('tray');
 const kinds = Object.keys(TRAY_WIDGETS) as TrayWidgetType[];
 const nameOf = (type: string) => getMeta(type)!.label!;
 

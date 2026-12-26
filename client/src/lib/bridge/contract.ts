@@ -62,6 +62,8 @@ export const COMMANDS = {
 	menubarReadings: 'menubar_readings',
 	claudeNeedsKeychain: 'claude_needs_keychain',
 	setClaudeKeychain: 'set_claude_keychain',
+	// the tray's own texts (tray_words.rs)
+	setTrayWords: 'set_tray_words',
 	// the Stream Deck plugin (streamdeck.rs)
 	setStreamDeck: 'set_stream_deck',
 	installStreamDeckPlugin: 'install_stream_deck_plugin',

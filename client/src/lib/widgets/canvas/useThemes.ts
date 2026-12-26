@@ -2,6 +2,7 @@
 // actions, and the theme-editor dialog state. The active theme's CSS is useThemeCss. The
 // SELECTED theme name itself stays in the editor model (it persists with the layout); this hook
 // owns the side-effects around it — resolving CSS, the themes/ file I/O, and the editor draft.
+import { t } from '../../core/i18n';
 import { alwaysMoves } from '../../core/effect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -72,7 +73,7 @@ export function useThemes({ selectedTheme, dispatch, commitOp }: Deps): Themes {
 	const themeLabel = useCallback((name: string): string => {
 		const id = builtinIdOf(name);
 		if (id) return builtinById(id)?.name ?? id;
-		return name || 'Default';
+		return name || t('Default');
 	}, []);
 
 	const setTheme = useCallback(

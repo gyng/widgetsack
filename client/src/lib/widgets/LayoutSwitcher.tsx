@@ -1,6 +1,7 @@
 // When a saved layout takes the place of a monitor's own, on the Saved and shared page. Every change is
 // saved at once; the backend follows the rules (layout_switch.rs), and the user's own layouts stay as
 // they are.
+import { t } from '../core/i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
 	layoutRules,
@@ -174,7 +175,7 @@ export default function LayoutSwitcher({ layoutNames, monitors }: LayoutSwitcher
 						value={rule.hotkey ?? NO_KEYS}
 						options={[NO_KEYS, ...freeHotkeys(rules, rule)].map((keys) => ({
 							value: keys,
-							label: keys === NO_KEYS ? keys : anyAppKeys(keys)
+							label: keys === NO_KEYS ? t('None') : anyAppKeys(keys)
 						}))}
 						onChange={(keys) => change({ hotkey: keys === NO_KEYS ? null : keys })}
 						searchable={false}

@@ -5,6 +5,7 @@
 // without the UI layer. Plugins add more via `registerMeta` (see widgets/registry.tsx
 // `registerWidget`). Co-located vitest tests in widget.test.ts.
 
+import { DATE_LOCALES } from './format';
 import { sharedNameField } from './sharedSensors';
 import type { WidgetInstance } from './layout';
 import type { SensorValue } from './telemetry';
@@ -564,9 +565,9 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				key: 'locale',
 				label: 'locale',
 				kind: 'select',
-				options: ['en', 'ja', 'zh'],
+				options: DATE_LOCALES,
 				group: DATA,
-				help: 'month/day names'
+				help: 'language of months and days; auto follows widgetsack'
 			},
 			text('zone', 'city or time zone', {
 				group: DATA,
@@ -593,7 +594,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 			continuous: false,
 			highlightToday: true,
 			showTitle: true,
-			locale: 'en'
+			locale: 'auto'
 		},
 		configFields: [
 			{
@@ -608,7 +609,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				key: 'locale',
 				label: 'locale',
 				kind: 'select',
-				options: ['en', 'ja', 'zh'],
+				options: DATE_LOCALES,
 				group: DATA,
 				help: 'weekday / month names'
 			},

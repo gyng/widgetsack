@@ -136,6 +136,14 @@ describe('a grid', () => {
 		});
 	});
 
+	it('fills an empty cell', () => {
+		const empty = { ...grid, children: [container('cell', 'col', [])] };
+		expect(plan(container('root', 'col', [empty]), solved, [150, 50])).toMatchObject({
+			area: solved.cell,
+			label: 'Into this cell'
+		});
+	});
+
 	it('goes into a cell that already holds several, and calls it a cell', () => {
 		expect(plan(root, solved, [150, 5])).toMatchObject({ label: 'In cell, above C' });
 		expect(plan(root, solved, [150, 90], 'C')).toMatchObject({ stays: true });

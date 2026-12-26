@@ -1,6 +1,7 @@
 // Framework-agnostic formatting helpers (no Svelte/Tauri). Pure and unit-tested;
 // reused as-is by a future React port.
 
+import { language } from './i18n';
 import { wallClock } from './timeZones';
 
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
@@ -297,11 +298,46 @@ const LOCALES: Record<string, LocaleNames> = {
 	}
 };
 
+/** The locales a clock or calendar offers. `auto` is the language of the app. */
+export const DATE_LOCALES = ['auto', 'en', 'de', 'es', 'fr', 'pt-BR', 'ru', 'ja', 'ko', 'zh'];
+const tagOf = (locale: string): string => (locale === 'auto' ? language() : locale);
+function namesOf(locale: string): LocaleNames {
+	const tag = tagOf(locale);
+	const known = tag === 'zh-CN' ? 'zh' : tag;
+	if (Object.hasOwn(LOCALES, known)) return LOCALES[known];
+	if (!DATE_LOCALES.includes(known)) return LOCALES.en;
+	const names = (count: number, options: Intl.DateTimeFormatOptions, at: (i: number) => Date) => {
+		const format = new Intl.DateTimeFormat(known, options);
+		return Array.from({ length: count }, (_, i) => format.format(at(i)));
+	};
+	const month = (i: number) => new Date(2023, i, 1);
+	// 1 January 2023 was a Sunday.
+	const day = (i: number) => new Date(2023, 0, 1 + i);
+	return (LOCALES[known] = {
+		months: names(12, { month: 'long' }, month),
+		monthsShort: names(12, { month: 'short' }, month),
+		days: names(7, { weekday: 'long' }, day),
+		daysShort: names(7, { weekday: 'short' }, day)
+	});
+}
+
+/** A month and its year, in the order of the locale: "June 2026", "2026年6月". */
+export function monthTitle(date: Date, locale = 'auto'): string {
+	if (namesOf(locale) === LOCALES.en) return formatClock(date, 'MMMM YYYY', 'en');
+	return new Intl.DateTimeFormat(tagOf(locale), { year: 'numeric', month: 'long' }).format(date);
+}
+
+/** A day of this year, short: "5 Jan", "1月5日". */
+export function shortDate(date: Date): string {
+	if (language() === 'en') return formatClock(date, 'D MMM', 'en');
+	return new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'short' }).format(date);
+}
+
 /** The 7 weekday names for `locale`, Sunday-first (index = Date.getDay()): `style:'short'` is the
  * compact form (Sun / 日 …), 'long' the full form. Unknown locale falls back to English. Returns a
  * copy. The Calendar widget rotates these by its configured first day-of-week. */
-export function localeDayNames(locale = 'en', style: 'short' | 'long' = 'short'): string[] {
-	const names = LOCALES[locale] ?? LOCALES.en;
+export function localeDayNames(locale = 'auto', style: 'short' | 'long' = 'short'): string[] {
+	const names = namesOf(locale);
 	return [...(style === 'long' ? names.days : names.daysShort)];
 }
 
@@ -310,16 +346,16 @@ const pad2 = (n: number): string => n.toString().padStart(2, '0');
 const CLOCK_TOKEN = /\[([^\]]*)\]|YYYY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|H|hh|h|mm|m|ss|s|A|a/g;
 
 /** Format a Date with a moment-like token string. Wrap literals in [brackets]. `locale` selects
- * the month/day names ('en' default; 'ja' renders Japanese weekday glyphs for ddd/dddd), `zone` another
+ * the month/day names (`auto`: the app's language), `zone` another
  * time zone than this computer's. */
 export function formatClock(
 	date: Date,
 	format: string,
-	locale = 'en',
+	locale = 'auto',
 	zone?: string | null
 ): string {
 	const wall = wallClock(date, zone);
-	const names = LOCALES[locale] ?? LOCALES.en;
+	const names = namesOf(locale);
 	const h24 = wall.getUTCHours();
 	const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
 	const tokens: Record<string, string> = {

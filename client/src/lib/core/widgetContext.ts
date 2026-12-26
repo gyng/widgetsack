@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { isContainer, isGroup, type LayoutNode, type MonitorLayout } from './layoutTree';
 import { getMeta } from './widget';
 
@@ -12,7 +13,7 @@ export function selectionBreadcrumb(
 		const label = isContainer(node)
 			? { row: 'Row', col: 'Column', grid: 'Grid' }[node.kind]
 			: isGroup(node.unit)
-				? node.unit.name || 'Widget'
+				? node.unit.name || t('Widget')
 				: (getMeta(node.unit.type)?.label ?? node.unit.type);
 		const next = [...path, { id: node.id, label }];
 		if (node.id === selectedId) return next;

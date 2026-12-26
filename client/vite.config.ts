@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { pack } from '../streamdeck/pack.mjs';
+import textPlugin from './scripts/textPlugin.mjs';
 import app from './package.json' with { type: 'json' };
 
 // Which environment a unit test gets. Building a DOM costs far more than most tests, so only files
@@ -35,6 +36,8 @@ const CORE_TESTS = `src/lib/core/!(${REGISTERS}).test.ts`;
 
 export default defineConfig({
 	plugins: [
+		// Tests read the source's own English.
+		!process.env.VITEST && textPlugin(),
 		react(),
 		{
 			// Installed from Settings → Stream Deck (widgetsack/src/streamdeck.rs).

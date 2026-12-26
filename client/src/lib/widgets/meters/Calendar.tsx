@@ -5,7 +5,7 @@
 import { type CSSProperties } from 'react';
 import { buildCalendar, weekdayOrder, type CalMode } from '../../core/calendar';
 import { useNow } from '../useNow';
-import { formatClock, localeDayNames } from '../../core/format';
+import { formatClock, localeDayNames, monthTitle } from '../../core/format';
 import './Calendar.css';
 
 type Props = {
@@ -27,7 +27,7 @@ export default function Calendar({
 	continuous = false,
 	highlightToday = true,
 	showTitle = true,
-	locale = 'en',
+	locale = 'auto',
 	color
 }: Props) {
 	// Re-read the date on the shared minute clock so `isToday` flips right at midnight (a calendar
@@ -47,7 +47,7 @@ export default function Calendar({
 	});
 	const headers = weekdayHeader ? weekdayOrder(localeDayNames(locale, 'short'), firstDayIdx) : null;
 	const vars = color ? ({ '--cal-accent': color } as CSSProperties) : undefined;
-	const monthLabel = formatClock(now, 'MMMM YYYY', locale);
+	const monthLabel = monthTitle(now, locale);
 
 	return (
 		<div className="calendar np-calendar" style={vars} data-continuous={continuous || undefined}>

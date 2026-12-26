@@ -22,7 +22,7 @@ export default function Clock({
 	format = 'HH:mm',
 	label = '',
 	color,
-	locale = 'en',
+	locale = 'auto',
 	zone = ''
 }: Props) {
 	const now = new Date(useNow(1000));

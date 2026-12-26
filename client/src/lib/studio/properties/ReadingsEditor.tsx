@@ -1,4 +1,5 @@
 // The readings of a widget: a compact list with what each one says now, one of them open for editing.
+import { t } from '../../core/i18n';
 import { useContext, useMemo, useState } from 'react';
 import {
 	addReading,
@@ -97,12 +98,17 @@ export default function ReadingsEditor({
 		setOpen(id);
 		onChange(next);
 	};
-	const noun = only === 'sensor' ? 'sensor' : 'reading';
+	const adding = only === 'sensor' ? 'Add a sensor…' : 'Add a reading…';
+	const noun = only === 'sensor' ? t('sensor') : t('reading');
 	const used = new Set(only === 'sensor' ? rows.map(({ sensor }) => sensor) : []);
 
 	return (
 		<>
-			{rows.length === 0 && <Note>No {noun}s yet. Add one below.</Note>}
+			{rows.length === 0 && (
+				<Note>
+					{only === 'sensor' ? 'No sensors yet. Add one below.' : 'No readings yet. Add one below.'}
+				</Note>
+			)}
 			<ReorderList
 				label={only === 'sensor' ? 'Sensors' : 'Readings'}
 				noun={noun}
@@ -127,7 +133,13 @@ export default function ReadingsEditor({
 			</ReorderList>
 			<Select
 				value=""
-				placeholder={rows.length < max ? `Add a ${noun}…` : `At most ${max} ${noun}s`}
+				placeholder={
+					rows.length < max
+						? adding
+						: only === 'sensor'
+							? `At most ${max} sensors`
+							: `At most ${max} readings`
+				}
 				disabled={rows.length >= max}
 				searchable
 				options={
@@ -141,7 +153,7 @@ export default function ReadingsEditor({
 							]
 				}
 				onChange={add}
-				aria-label={`Add a ${noun}`}
+				aria-label={adding.replace('…', '')}
 			/>
 		</>
 	);

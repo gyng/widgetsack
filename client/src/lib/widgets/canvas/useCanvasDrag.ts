@@ -47,10 +47,19 @@ const SNAP = 6;
 const GAP = 6;
 const NEW = '__new__';
 
+// Whole sentences, because other languages order the words differently.
+const FLOATS_BESIDE = {
+	above: 'Floating, {0} px above {1}',
+	below: 'Floating, {0} px below {1}',
+	'left of': 'Floating, {0} px left of {1}',
+	'right of': 'Floating, {0} px right of {1}'
+};
 /** Where a floating widget is, in words. */
 const floatsAt = ({ rect, beside }: Pick<Placement, 'rect' | 'beside'>) =>
 	beside
-		? `Floating, ${beside.gap} px ${beside.side} ${beside.name}`
+		? FLOATS_BESIDE[beside.side].replace(/\{(\d)\}/g, (_, at) =>
+				String(at === '0' ? beside.gap : beside.name)
+			)
 		: `Floating at ${Math.round(rect.x)}, ${Math.round(rect.y)}`;
 
 /** How far each widget is from where it goes, to show it there before it is. */

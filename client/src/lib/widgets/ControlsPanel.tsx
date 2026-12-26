@@ -4,6 +4,7 @@
 // core/controls.ts — this is just the presentational shell + the capture interaction. Pointer/wheel
 // gestures and the multi-directional nudge are shown read-only; remap those by editing controls.json
 // (it live-reloads).
+import { t } from '../core/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { getEditHotkey } from '../appUpdate';
 import { defaultEditHotkey, editHotkeyLabel, type EditHotkeyStatus } from '../core/editHotkey';
@@ -65,7 +66,7 @@ function rebindableAsKey(c: Control): boolean {
 }
 
 function triggerText(triggers: Trigger[]): string {
-	return formatTriggers(triggers) || 'None';
+	return formatTriggers(triggers) || t('None');
 }
 
 // The registry's labels double as mid-sentence hints, so some start in lower case.
@@ -75,12 +76,12 @@ function rowLabel(label: string): string {
 
 function keyEventToTrigger(e: KeyboardEvent): Trigger {
 	const chord = parseKeyEvent(e);
-	const t: Trigger = { type: 'key', key: chord.key };
-	if (chord.ctrl) t.ctrl = true;
-	if (chord.shift) t.shift = true;
-	if (chord.alt) t.alt = true;
-	if (chord.meta) t.meta = true;
-	return t;
+	const next: Trigger = { type: 'key', key: chord.key };
+	if (chord.ctrl) next.ctrl = true;
+	if (chord.shift) next.shift = true;
+	if (chord.alt) next.alt = true;
+	if (chord.meta) next.meta = true;
+	return next;
 }
 
 export default function ControlsPanel({ overrides, onRebind, onReset, onResetAll }: Props) {

@@ -1,5 +1,6 @@
 // What widgets have in the tray (on a Mac, the menu bar) now, with a switch to hide each. The rest is set
 // up in the widget.
+import { t } from '../core/i18n';
 import { useEffect, useState } from 'react';
 import { listTrayItems, onTrayChanged, showTrayItem } from '../bridge/trayItems';
 import { KEEP_AWAKE_ITEM } from '../core/awake';
@@ -9,7 +10,7 @@ import { onMac } from '../keyNames';
 import { Label, Note, Switch } from '../studio/kit';
 import { Line, Lines } from './settingsRows';
 
-const place = onMac ? 'menu bar' : 'tray';
+const place = onMac ? t('menu bar') : t('tray');
 
 function about({ id, label, icon }: ActiveTrayItem): string {
 	const widget = id === KEEP_AWAKE_ITEM ? 'Keep awake' : 'Button';

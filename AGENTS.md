@@ -169,6 +169,7 @@ client/                     React frontend
         dragPhysics.ts              lean, spring and gap of a dragged widget (screen side: canvas/dragMotion.ts)
         layoutMode.ts / cells.ts    Free, Grid and Flow: what every edit is settled to; the cells of Grid
         nodeName.ts                 what a layout node is called in the Studio
+        i18n.ts                     the app's language: `t`, plural forms (see docs/translating.md)
         solve.ts                    layout solver → rects + renderables
         widget.ts                   widget meta API (ConfigField, getMeta, registerMeta)
         sack.ts                     shareable bundles (pack/unpack/mergeLibrary)
@@ -608,6 +609,7 @@ presentational (pure) components**. Current code already models the key split:
 - [ ] Updated TS types when a Rust serde struct changed (and event/command name strings)?
 - [ ] New logic extracted into a pure `lib/core/` module (or Rust seam) with a test, rather than buried in a `.tsx` file?
 - [ ] Presentational meters still prop-driven (no store/Tauri/`useSensor` access)?
+- [ ] New or changed English text translated in every `client/src/locales/*.json`? (`locales.test.ts` lists what is missing)
 - [ ] New widget type registered in `registry.tsx` and given `widget.ts` meta?
 - [ ] `npm run lint` clean (zero warnings) and `cargo clippy` clean?
 - [ ] Verified work committed in focused commits and pushed to `main`, without tagging or releasing unasked?
