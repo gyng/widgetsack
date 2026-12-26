@@ -46,10 +46,11 @@ fn open(target: &str) -> Result<(), String> {
         code.0 as usize
     };
     // Values up to 32 are errors.
-    if code > 32 {
-        Ok(())
-    } else {
-        Err(format!("Windows could not open {target} (error {code})"))
+    match code {
+        33.. => Ok(()),
+        2 | 3 => Err(format!("There is no app, file or folder called {target}")),
+        31 => Err(format!("No app on this computer opens {target}")),
+        _ => Err(format!("Windows could not open {target} (error {code})")),
     }
 }
 
