@@ -106,23 +106,33 @@ const wear = (look) => {
 	slide();
 	glitch(side, () => {
 		document.body.dataset.look = look;
-		tubes();
+		scope();
 	});
 };
-/** The reel plays by itself while it is seen, unless someone paused it. */
-const reel = document.querySelector('.reel');
-if (window.IntersectionObserver) {
-	let ours = false; // it is us who paused it
+/** A film plays by itself while it is seen, unless someone paused it. */
+for (const film of window.IntersectionObserver ? document.querySelectorAll('video') : []) {
+	let inView = false, ours = false, byHand = false;
+	const stop = () => {
+		if (film.paused) return;
+		ours = true;
+		film.pause();
+	};
+	const update = () => {
+		if (!inView || document.hidden) stop();
+		else if (!less.matches && !byHand) film.play().catch(() => undefined);
+	};
+	film.addEventListener('pause', () => {
+		if (!ours) byHand = true;
+		ours = false;
+	});
+	film.addEventListener('play', () => (byHand = false));
 	new IntersectionObserver((entries) => {
-		const inView = entries.at(-1).isIntersecting;
-		if (inView && !still && (ours || !reel.played.length)) reel.play().catch(() => undefined);
-		if (!inView) {
-			ours ||= !reel.paused;
-			reel.pause();
-		} else ours = false;
-	}, { threshold: 0.3 }).observe(reel);
+		inView = entries.at(-1).isIntersecting;
+		update();
+	}, { threshold: 0.3 }).observe(film);
+	document.addEventListener('visibilitychange', update);
+	less.addEventListener('change', () => (less.matches ? stop() : update()));
 }
-less.addEventListener('change', () => less.matches && reel.pause());
 /** The scope's beam: CPU pulls it sideways, GPU up and down. */
 let beam = 0;
 const trace = (now) => {
@@ -134,23 +144,19 @@ const trace = (now) => {
 	$('beam').setAttribute('d', `M${points.join('L')}Z`);
 	beam = seen && !still && document.body.dataset.look === 'vectorscope' ? requestAnimationFrame(trace) : 0;
 };
-/** Run the vector displays only while they are seen. */
-const film = document.querySelector('.tubes');
+/** Run the scope only while it is seen. */
 let seen = true;
-const tubes = () => {
-	if (seen && ['mix', 'vector'].includes(document.body.dataset.look) && !still && !document.hidden) film.play().catch(() => undefined);
-	else film.pause();
+const scope = () => {
 	if (document.body.dataset.look === 'vectorscope') beam ||= requestAnimationFrame(trace);
 };
-document.addEventListener('visibilitychange', tubes);
 if (window.IntersectionObserver)
 	new IntersectionObserver((entries) => {
 		seen = entries.at(-1).isIntersecting;
-		tubes();
+		scope();
 	}).observe(side);
 less.addEventListener('change', () => {
 	still = less.matches;
-	tubes();
+	scope();
 	if (still) timer?.cancel();
 	else if (!picked) count();
 });
@@ -198,7 +204,7 @@ document.fonts.ready.then(() => {
 });
 
 // The sky and the widgets shift a little with the mouse, which gives them depth.
-if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
 	const [now, to] = [[0, 0], [0, 0]];
 	let frame = 0;
 	const follow = () => {
@@ -209,9 +215,17 @@ if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {
 		frame = there ? 0 : requestAnimationFrame(follow);
 	};
 	addEventListener('pointermove', (e) => {
+		if (still) return;
 		to[0] = (e.clientX / innerWidth) * 2 - 1;
 		to[1] = (e.clientY / innerHeight) * 2 - 1;
 		frame ||= requestAnimationFrame(follow);
+	});
+	less.addEventListener('change', () => {
+		if (!less.matches) return;
+		cancelAnimationFrame(frame);
+		frame = 0;
+		for (const i of [0, 1]) now[i] = to[i] = 0;
+		for (const name of ['--mx', '--my']) document.body.style.removeProperty(name);
 	});
 }
 
