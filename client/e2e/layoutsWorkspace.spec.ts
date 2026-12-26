@@ -274,7 +274,7 @@ test('a wide window has the details beside the list, and Revert asks in a dialog
 	await divider.press('ArrowRight');
 	expect((await box(details)).width).toBe(right.width + 8);
 
-	const widgets = page.locator('.widget');
+	const widgets = page.locator('.world .widget');
 	await expect(widgets).toHaveCount(2);
 	await widgets.first().click();
 	await page.keyboard.press('Delete');
