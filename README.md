@@ -3,13 +3,13 @@
 Live widgets on your desktop: system readings, clocks, music, weather and your home.
 
 <p align="center">
-  <a href="https://github.com/gyng/widgetsack/issues/85"><picture>
+  <a href="https://gyng.github.io/widgetsack/reel.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/reel.jpg">
     <img src="https://github.com/user-attachments/assets/3a6cc54b-98ad-43dd-8c77-7d40ffb78b5e" width="900" alt="A desktop with a clock, dials, music and weather. In Studio, a weather widget is dragged beside the clock, a vector display is added and the theme is changed. Then the same desktop in glass, with effects, and four glowing vector displays">
   </picture></a>
 </p>
 
-[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [**Download for Mac**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md) · [Watch it larger](https://github.com/gyng/widgetsack/issues/85)
+[**Download for Windows**](https://github.com/gyng/widgetsack/releases/latest) · [**Download for Mac**](https://github.com/gyng/widgetsack/releases/latest) · [Guides](docs/README.md) · [Showcase](docs/showcase.md) · [All widgets](docs/widgets.md) · [Watch it larger](https://gyng.github.io/widgetsack/reel.mp4)
 
 Widgets sit on your wallpaper and stay out of the way: clicks pass through to the desktop, except on
 buttons and controls. Free and open source.
