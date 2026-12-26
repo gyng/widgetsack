@@ -24,6 +24,10 @@ const reportActive = (ids: string[]): void => {
 	});
 };
 
+/** Studio lists the sensors there are, so while it is seen it wants the readings, whatever is on the
+ * stage. The name is that of a demand, not of a sensor: see `system_windows` in sensors.rs. */
+export const LISTS_SENSORS = 'studio.sensors';
+
 /** Subscribe the hub to backend telemetry, and report which sensors have live UI
  * subscribers so the backend can demand-gate expensive sensors (AGENTS.md #9).
  * Resolves to an unlisten function that tears down the listen, the active-set
@@ -42,10 +46,10 @@ export async function startTelemetrySource(hub: TelemetryHub): Promise<tauriEven
 	);
 
 	const studio = isStudioWindow();
-	const idsToReport = (): string[] =>
-		restingStore.getSnapshot() || (studio && document.visibilityState === 'hidden')
-			? []
-			: hub.activeSensorIds();
+	const idsToReport = (): string[] => {
+		if (restingStore.getSnapshot() || (studio && document.visibilityState === 'hidden')) return [];
+		return studio ? [...hub.activeSensorIds(), LISTS_SENSORS] : hub.activeSensorIds();
+	};
 	// Discovery reads identifiers only. It does not ask the sampler to collect their values.
 	reportActive(idsToReport());
 	try {

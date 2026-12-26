@@ -851,14 +851,19 @@ fn is_system_id(id: &str) -> bool {
         && !id.starts_with("net.ping.")
 }
 
+/// What Studio reports while it is seen (`LISTS_SENSORS` in telemetry/source.ts).
+const LISTS_SENSORS: &str = "studio.sensors";
+
 /// The windows a system batch is for: those showing any of its readings, which then get all of them
-/// (the CPU and disk widgets find their cores and volumes in the batch). Studio always does while it is
-/// open, as it lists what there is. Nobody at all means there is no reason to sample.
+/// (the CPU and disk widgets find their cores and volumes in the batch). Studio does while it is seen, as
+/// it lists what there is, and then reports `LISTS_SENSORS`. Nobody at all means there is no reason to
+/// sample.
 fn system_windows(active: &DemandMap, _reported: bool) -> Vec<String> {
     active
         .iter()
-        .filter(|(label, ids)| {
-            *label == "studio" || ids.iter().any(|id| id == "*" || is_system_id(id))
+        .filter(|(_, ids)| {
+            ids.iter()
+                .any(|id| id == "*" || id == LISTS_SENSORS || is_system_id(id))
         })
         .map(|(label, _)| label.clone())
         .collect()
@@ -1612,10 +1617,12 @@ mod tests {
                 ("main", &["ha.light"]),
                 ("overlay-1", &["net.down"]),
                 ("overlay-2", &["*"]),
-                ("studio", &[]),
+                ("studio", &[LISTS_SENSORS]),
             ]),
             ["overlay-1", "overlay-2", "studio"]
         );
+        // Studio is minimized: it reports nothing, and the readings can stop.
+        assert!(windows(&[("studio", &[])]).is_empty());
         for id in hardware_sensor_catalog(2, &["c".into()]) {
             assert!(is_system_id(&id), "{id}");
         }

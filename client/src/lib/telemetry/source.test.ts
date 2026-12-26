@@ -13,7 +13,7 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
 }));
 vi.mock('../overlay', () => ({ isStudioWindow: () => mocks.studio }));
 import { restingStore } from '../bridge/resting';
-import { startTelemetrySource, systemSource } from './source';
+import { LISTS_SENSORS, startTelemetrySource, systemSource } from './source';
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
@@ -26,13 +26,18 @@ describe('system sensor discovery and demand', () => {
 		const hub = createTelemetryHub();
 		const off = hub.sensor('cpu.freq').subscribe(() => {});
 		const stop = await startTelemetrySource(hub);
-		expect(mocks.invoke).toHaveBeenCalledWith(COMMANDS.setActiveSensors, { ids: ['cpu.freq'] });
+		expect(mocks.invoke).toHaveBeenCalledWith(COMMANDS.setActiveSensors, {
+			ids: ['cpu.freq', LISTS_SENSORS]
+		});
 		expect(systemSource.catalog?.()).toContain('disk.c.free');
 		expect(systemSource.catalog?.()).toContain('recyclebin.items');
 		off();
 		await vi.advanceTimersByTimeAsync(250);
-		expect(mocks.invoke).toHaveBeenLastCalledWith(COMMANDS.setActiveSensors, { ids: [] });
+		expect(mocks.invoke).toHaveBeenLastCalledWith(COMMANDS.setActiveSensors, {
+			ids: [LISTS_SENSORS]
+		});
 		stop();
+		expect(mocks.invoke).toHaveBeenLastCalledWith(COMMANDS.setActiveSensors, { ids: [] });
 		const calls = mocks.invoke.mock.calls.length;
 		hub.sensor('gpu.util').subscribe(() => {});
 		await vi.advanceTimersByTimeAsync(250);
@@ -50,7 +55,7 @@ describe('system sensor discovery and demand', () => {
 		visible.mockReturnValue('visible');
 		document.dispatchEvent(new Event('visibilitychange'));
 		expect(mocks.invoke).toHaveBeenLastCalledWith(COMMANDS.setActiveSensors, {
-			ids: ['recyclebin.items']
+			ids: ['recyclebin.items', LISTS_SENSORS]
 		});
 		stop();
 		mocks.studio = false;
