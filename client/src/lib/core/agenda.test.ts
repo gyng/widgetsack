@@ -132,3 +132,9 @@ it('preserves valid event IDs and ignores malformed optional IDs in legacy rows'
 		{ ...row, allDay: false, location: '' }
 	]);
 });
+
+it('lists an event that is in two calendars once', () => {
+	const day = { summary: 'Boxing Day', start: '2026-12-26', allDay: true, location: '' };
+	const now = new Date(2026, 11, 26, 9).getTime();
+	expect(upcomingEvents([day, { ...day }, { ...day, summary: 'Lunch' }], now, 5)).toHaveLength(2);
+});

@@ -42,12 +42,17 @@ const localMidnight = (ms: number): number => {
 	return d.getTime();
 };
 
+/** What two calendars both hold, such as a holiday, is one event. */
+const once = (events: AgendaEvent[]): AgendaEvent[] => [
+	...new Map(events.map((e) => [JSON.stringify([e.start, e.allDay, e.summary]), e])).values()
+];
+
 /** The upcoming events, soonest first, capped to `max`. A timed event counts as upcoming until an hour
  * after it starts (so a meeting you're in still shows); an all-day event shows for the whole day. */
 export function upcomingEvents(events: AgendaEvent[], nowMs: number, max: number): AgendaEvent[] {
 	const todayMs = localMidnight(nowMs);
 	const graceMs = nowMs - 3_600_000;
-	return events
+	return once(events)
 		.map((e) => ({ e, ms: startMs(e) }))
 		.filter((x) => !Number.isNaN(x.ms) && (x.e.allDay ? x.ms >= todayMs : x.ms >= graceMs))
 		.sort((a, b) => a.ms - b.ms)
