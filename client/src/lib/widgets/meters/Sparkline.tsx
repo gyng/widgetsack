@@ -13,7 +13,7 @@
 // work (the ticker passes `currentColor`). Props/meta are unchanged from the SVG version.
 import { useCallback, useEffect, useRef } from 'react';
 import { sparklineBars, sparklinePoints } from './sparklineMath';
-import { frameTime, nextScroll, playScroll, type ScrollClock } from './scrollClock';
+import { frameTime, isShown, nextScroll, playScroll, type ScrollClock } from './scrollClock';
 import { publishTrace } from '../shader/traces';
 import './Sparkline.css';
 
@@ -196,7 +196,13 @@ export default function Sparkline({
 			draw();
 		};
 		const start = clock.current;
-		if (smooth && history.length > 1 && !motion.matches && document.visibilityState !== 'hidden') {
+		if (
+			smooth &&
+			history.length > 1 &&
+			!motion.matches &&
+			document.visibilityState !== 'hidden' &&
+			isShown(canvasRef.current)
+		) {
 			playback.current = true;
 			cancel = playScroll(
 				start,

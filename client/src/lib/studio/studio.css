@@ -89,6 +89,11 @@
 	align-self: stretch;
 	min-width: 0;
 }
+/* A page lies over the monitor: its widgets need not be drawn, and their graphs rest. */
+.covered > .world,
+.covered > .world * {
+	visibility: hidden;
+}
 .st-left,
 .st-right,
 .st-page {

@@ -168,3 +168,20 @@ describe('dashboard meters', () => {
 		expect(screen.getByRole('slider')).toBeDisabled();
 	});
 });
+
+it('moves on only the line whose sensor said something', () => {
+	const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+	const state = (history: number[]) => ({
+		value: { kind: 'scalar' as const, value: history.at(-1)! },
+		history,
+		historyTs: history.map((_, i) => i)
+	});
+	const slow = state([1, 2]);
+	const { rerender } = render(<History sensors={{ a: state([1, 2]), slow }} seconds={2} smooth />);
+	const draws = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+	rerender(<History sensors={{ a: state([1, 2]), slow }} seconds={2} smooth />);
+	const lines = new Set(draws.mock.contexts);
+	expect(lines.size).toBe(1);
+	draws.mockRestore();
+	request.mockRestore();
+});

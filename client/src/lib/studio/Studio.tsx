@@ -616,7 +616,8 @@ export default function Studio() {
 		editor.spaceDown && 'panmode',
 		designing && 'designing',
 		(onStage || section === 'settings') && 'listed',
-		!editable && 'no-right'
+		!editable && 'no-right',
+		!onStage && 'covered'
 	];
 	const { marquee } = pointer;
 	/** Until something is selected: then its properties show. */

@@ -14,6 +14,17 @@ const COLORS = [
 ];
 /** One decimal at most: 100, not 100.0. */
 const round = (n: number): number => Math.round(n * 10) / 10;
+
+const parts = new WeakMap<number[], { count: number; part: number[] }>();
+/** The same array until a sample arrives, which is what makes a line move on. */
+function shownPart(history: number[], count: number): number[] {
+	const known = parts.get(history);
+	if (known?.count === count) return known.part;
+	const part = history.slice(-count).filter(Number.isFinite);
+	parts.set(history, { count, part });
+	return part;
+}
+
 export default function History({
 	sensors = {},
 	label = 'History',
@@ -40,7 +51,7 @@ export default function History({
 	const sampleCount = historyWindow(seconds);
 	const lines = Object.entries(sensors).map(([id, s]) => ({
 		id,
-		history: s.history.slice(-sampleCount).filter(Number.isFinite)
+		history: shownPart(s.history, sampleCount)
 	}));
 	const [lo, hi] = historyScale(
 		lines.map((l) => l.history),

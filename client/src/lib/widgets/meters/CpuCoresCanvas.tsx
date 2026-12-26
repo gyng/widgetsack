@@ -14,6 +14,7 @@ import { coreCellRects } from './cpuCoresMath';
 import { sparklineBars, sparklinePoints } from './sparklineMath';
 import {
 	frameTime,
+	isShown,
 	nextScroll,
 	playScroll,
 	pixelScrollOffset,
@@ -176,12 +177,13 @@ export default function CpuCoresCanvas(props: Props) {
 			props.smooth &&
 			props.cores.some((history) => history.length > 1) &&
 			!motion.matches &&
-			document.visibilityState !== 'hidden'
+			document.visibilityState !== 'hidden' &&
+			isShown(canvasRef.current)
 		) {
 			playback.current = true;
 			cancel = playScroll(
 				start,
-				() => frameTime(slotWidth.current, 1),
+				() => frameTime(slotWidth.current, 2),
 				(phase) => {
 					scroll.current = phase;
 					draw();

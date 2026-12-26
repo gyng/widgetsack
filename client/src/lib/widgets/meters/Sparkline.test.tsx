@@ -111,6 +111,21 @@ describe('Sparkline (canvas)', () => {
 		rerender(<Sparkline history={[60, 80]} seconds={2} smooth smoothDelay={0} />);
 		expect(request).toHaveBeenCalledTimes(2);
 	});
+	it('does not animate a graph that is not shown', () => {
+		vi.useFakeTimers();
+		const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+		const shown = vi.fn(() => false);
+		HTMLCanvasElement.prototype.checkVisibility = shown;
+		const { rerender } = render(<Sparkline history={[0, 20]} seconds={200} smooth />);
+		rerender(<Sparkline history={[20, 40]} seconds={200} smooth />);
+		expect(request).not.toHaveBeenCalled();
+		shown.mockReturnValue(true);
+		rerender(<Sparkline history={[40, 60]} seconds={200} smooth />);
+		vi.advanceTimersByTime(1000);
+		expect(request).toHaveBeenCalled();
+		vi.useRealTimers();
+		Reflect.deleteProperty(HTMLCanvasElement.prototype, 'checkVisibility');
+	});
 	it('keeps the themeable wrapper: classes, data-part/data-mode, role, and a canvas (no SVG)', () => {
 		const { container } = render(<Sparkline history={[1, 2]} />);
 		const wrap = container.querySelector('.sparkline.np-sparkline') as HTMLElement;
