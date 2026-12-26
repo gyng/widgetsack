@@ -9,11 +9,10 @@ import { WINDOWS_SENSOR, type ConditionContext } from '../../core/condition';
 import {
 	type ConditionalNode,
 	conditionSensorRefs,
-	hiddenContainerIds,
-	windowsKey
+	hiddenContainerIds
 } from './conditionVisibility';
 
-const EMPTY: ReadonlySet<string> = new Set();
+const NONE = '[]';
 
 /** The open-window list carried by the WINDOWS_SENSOR json value (empty until first polled). */
 function windowsOf(v: SensorValue | null | undefined): WindowDescriptor[] {
@@ -43,29 +42,16 @@ export function useConditionHidden(
 		},
 		[hub, refs]
 	);
-	// Change signature: the window list reduces to a move/z-order-INDEPENDENT key (only the exe/class/
-	// title appOpen matches on), so window jitter / alt-tab doesn't re-render the whole flow tree every
-	// poll; other sensors stringify their small scalar/text/json value.
-	const getSig = useCallback(
-		() =>
-			refs
-				.map((id) => {
-					const v = hub.sensor(id).getSnapshot().value;
-					return id === WINDOWS_SENSOR ? windowsKey(windowsOf(v)) : JSON.stringify(v);
-				})
-				.join('|'),
-		[hub, refs]
-	);
-	const sig = useSyncExternalStore(subscribe, getSig, getSig);
-
-	return useMemo(() => {
-		if (!active || conds.length === 0) return EMPTY;
+	// The outcome, not the readings: a reading that changes nothing must not render the overlay again.
+	const outcome = useCallback(() => {
+		if (!active || conds.length === 0) return NONE;
 		const ctx: ConditionContext = {
 			windows: windowsOf(hub.sensor(WINDOWS_SENSOR).getSnapshot().value),
 			sensorValue: (id) => hub.sensor(id).getSnapshot().value
 		};
-		return hiddenContainerIds(conds, ctx);
-		// `sig` is the reactive trigger (its value is folded into the snapshot reads above).
-		// oxlint-disable-next-line react-hooks/exhaustive-deps
-	}, [active, conds, hub, sig]);
+		return JSON.stringify([...hiddenContainerIds(conds, ctx)]);
+	}, [active, conds, hub]);
+	const hidden = useSyncExternalStore(subscribe, outcome, outcome);
+
+	return useMemo(() => new Set<string>(JSON.parse(hidden)), [hidden]);
 }

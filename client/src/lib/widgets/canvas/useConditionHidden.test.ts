@@ -80,4 +80,23 @@ describe('useConditionHidden', () => {
 		});
 		expect(result.current.size).toBe(0); // cpu > 80 → busy shown too
 	});
+
+	it('renders again only when something is shown or hidden', () => {
+		const hub = createTelemetryHub();
+		const conds = collectConditions(root());
+		let renders = 0;
+		const { result } = renderHook(() => {
+			renders++;
+			return useConditionHidden(hub, conds, true);
+		});
+		const cpu = (ts_ms: number, value: number) =>
+			act(() => hub.ingest({ sensor: 'cpu.total', ts_ms, value: { kind: 'scalar', value } }));
+		const first = result.current;
+		cpu(1, 10);
+		cpu(2, 20);
+		expect(renders).toBe(1);
+		expect(result.current).toBe(first);
+		cpu(3, 90);
+		expect(renders).toBe(2);
+	});
 });
