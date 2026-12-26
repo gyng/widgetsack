@@ -3,6 +3,15 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.82
+
+**Studio recovers from a crash by itself.** Its window could stay blank until you restarted widgetsack.
+
+### Fixed
+
+- When Studio's page crashes, it loads again within a few seconds, as the overlay already did.
+- Importing a shared widget also warns you when one of its settings can change what a button does.
+
 ## 0.0.81
 
 **Widgets for sound, more sensors, and far less work for your PC.** An overlay with smooth graphs and a monitor switch went
