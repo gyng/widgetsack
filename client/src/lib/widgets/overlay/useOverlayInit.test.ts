@@ -97,7 +97,7 @@ describe('useOverlayInit overlay edit mode', () => {
 		let editing = true;
 		const deps = makeDeps({
 			editMode: () => editing,
-			setEdit: vi.fn((v: boolean) => void (editing = v))
+			setEdit: vi.fn(async (v: boolean) => void (editing = v))
 		});
 		backendEdit = true;
 		renderHook(() => useOverlayInit(deps));
@@ -299,5 +299,24 @@ describe('useOverlayInit initial layout load', () => {
 			alert.mockRestore();
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('useOverlayInit layout switching', () => {
+	it('shows the other layout, but never while editing', async () => {
+		let editing = false;
+		const deps = makeDeps({ editMode: () => editing });
+		renderHook(() => useOverlayInit(deps));
+		await waitFor(() => expect(listeners.has('layout_switched')).toBe(true));
+		await waitFor(() => expect(deps.syncRects).toHaveBeenCalled());
+		vi.mocked(deps.reloadLayout).mockClear();
+		vi.mocked(deps.syncPrimaryOverlays).mockClear();
+		listeners.get('layout_switched')!({ payload: { default: 'Night' } });
+		await waitFor(() => expect(deps.syncPrimaryOverlays).toHaveBeenCalled());
+		expect(deps.reloadLayout).toHaveBeenCalledOnce();
+		editing = true;
+		listeners.get('layout_switched')!({ payload: {} });
+		await Promise.resolve();
+		expect(deps.reloadLayout).toHaveBeenCalledOnce();
 	});
 });

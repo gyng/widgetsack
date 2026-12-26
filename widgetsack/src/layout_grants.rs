@@ -9,6 +9,7 @@
 //! (see client `core/params.ts` `applyParams`). Anything malformed grants nothing (fail closed).
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
+use tauri::Manager;
 
 /// The capabilities one saved layout configures.
 #[derive(Debug, Default, PartialEq)]
@@ -228,6 +229,22 @@ async fn read_saved<R: tauri::Runtime>(
     }
 }
 
+/// PURE SEAM: the saved layout with those that show in place of a monitor's own (layout_switch.rs), which
+/// use its library too. One that can't be read adds nothing.
+fn with_shown(saved: String, shown: &[String]) -> String {
+    if shown.is_empty() {
+        return saved;
+    }
+    let Ok(Value::Object(mut doc)) = serde_json::from_str(&saved) else {
+        return saved;
+    };
+    let layouts = shown
+        .iter()
+        .filter_map(|text| serde_json::from_str::<Value>(text).ok());
+    doc.insert("shown".into(), layouts.collect());
+    Value::Object(doc).to_string()
+}
+
 /// The adapter both commands share: studio passes without touching disk; others are checked.
 pub async fn authorize_saved<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -238,7 +255,18 @@ pub async fn authorize_saved<R: tauri::Runtime>(
     if window_label == "studio" {
         return Ok(());
     }
-    let contents = read_saved(app, window_label).await?;
+    let mut contents = read_saved(app, window_label).await?;
+    if window_label != "menubar"
+        && let Some(switch) = app.try_state::<crate::layout_switch::LayoutSwitch>()
+    {
+        let dir = crate::config_root(app)?.join("layouts");
+        let mut shown = Vec::new();
+        for name in switch.shown().values() {
+            // A built-in layout has no file, and nothing in it that needs leave.
+            shown.extend(tokio::fs::read_to_string(dir.join(format!("{name}.layout.json"))).await);
+        }
+        contents = contents.map(|saved| with_shown(saved, &shown));
+    }
     authorize(window_label, contents.as_deref(), what, allowed)
 }
 
@@ -347,6 +375,28 @@ mod tests {
             { "id": "a", "type": "command", "config": { "command": "whoami" }, "rect": {} }
         ] }));
         assert!(g.allows_command("whoami"));
+    }
+
+    #[test]
+    fn a_layout_that_shows_in_place_of_the_own_one_grants_too() {
+        let saved = json!({
+            "library": { "defs": [{ "id": "cli", "params": [{ "key": "command" }] }] },
+            "widgets": [{ "type": "command", "config": { "command": "Get-Date" } }]
+        })
+        .to_string();
+        let night = json!({ "monitor": { "floating": [
+            leaf("a", "command", json!({ "command": "hostname" })),
+            { "id": "g", "unit": { "kind": "group", "def": "cli", "params": { "command": "whoami" } } }
+        ] } })
+        .to_string();
+        let both = with_shown(saved.clone(), &[night, "{oops".into()]);
+        let g = grants_from_layout(&both).unwrap();
+        for command in ["Get-Date", "hostname", "whoami"] {
+            assert!(g.allows_command(command), "{command}");
+        }
+        assert!(!g.allows_command("calc"));
+        assert_eq!(with_shown(saved.clone(), &[]), saved);
+        assert_eq!(with_shown("{oops".into(), &["{}".into()]), "{oops");
     }
 
     #[test]

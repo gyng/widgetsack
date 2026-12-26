@@ -9,6 +9,9 @@
 .st-saved {
 	max-width: 600px;
 }
+.st-saved + .st-saved {
+	margin-top: 16px;
+}
 .st-saved-path {
 	overflow-wrap: anywhere;
 }

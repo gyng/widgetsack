@@ -25,6 +25,7 @@ const page = (over: Partial<SavedSharedPageProps['sacks']> = {}) => {
 				onLoad: vi.fn(),
 				onDelete: vi.fn()
 			}}
+			monitors={[]}
 			sacks={sacks}
 		/>
 	);

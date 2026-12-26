@@ -231,3 +231,63 @@ test('widgets hide, take no clicks and read no sensors behind a full-screen app'
 	await expect(tap).toBeVisible();
 	await expect(page.locator('#same-element')).toHaveCount(1);
 });
+
+test('a saved layout takes the place of the own one, which edit mode still opens', async ({
+	page
+}) => {
+	await gotoOverlay(page);
+	const tap = page.locator('[data-w="tap"]');
+	await page.evaluate(() => {
+		const w = window as unknown as { __TAURI_INTERNALS__: Bridge; saves: unknown[]; on: boolean };
+		const invoke = w.__TAURI_INTERNALS__.invoke;
+		const leaf = {
+			id: 'calm',
+			unit: { id: 'calm', type: 'clock', rect: { x: 60, y: 60, w: 300, h: 90 }, config: {} }
+		};
+		const monitor = { root: { id: 'r', kind: 'col', children: [] }, floating: [leaf] };
+		w.saves = [];
+		w.__TAURI_INTERNALS__.invoke = (command, args) => {
+			if (command === 'shown_layouts')
+				return Promise.resolve(w.on ? { default: 'Calm' } : {}) as ReturnType<typeof invoke>;
+			if (command === 'read_layout')
+				return Promise.resolve(
+					JSON.stringify({ kind: 'widgetsack/layout', version: 2, name: 'Calm', monitor })
+				) as ReturnType<typeof invoke>;
+			if (command === 'save_layout') w.saves.push(args);
+			return invoke(command, args);
+		};
+	});
+	const show = (on: boolean) =>
+		page.evaluate(async (now) => {
+			const w = window as unknown as { __TAURI_INTERNALS__: Bridge; on: boolean };
+			w.on = now;
+			await w.__TAURI_INTERNALS__.invoke('plugin:event|emit', {
+				event: 'layout_switched',
+				payload: {}
+			});
+		}, on);
+	const calm = page.locator('[data-w="calm"]');
+	await show(true);
+	await expect(calm).toBeVisible();
+	await expect(tap).toHaveCount(0);
+
+	await toggleEdit(page);
+	await expect(tap).toBeVisible();
+	await expect(calm).toHaveCount(0);
+	await expect(page.locator('.overlay-powerbar')).toBeVisible();
+	await page.locator('.canvas [data-w="tap"]').click();
+	await page.keyboard.press('ArrowRight');
+	// Not while editing.
+	await show(true);
+	await expect(tap).toBeVisible();
+	await toggleEdit(page);
+	await expect(calm).toBeVisible();
+
+	const saves = await page.evaluate(() =>
+		JSON.stringify((window as unknown as { saves: unknown[] }).saves)
+	);
+	expect(saves).toContain('tap');
+	expect(saves).not.toContain('calm');
+	await show(false);
+	await expect(tap).toBeVisible();
+});

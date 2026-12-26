@@ -1,11 +1,13 @@
 // Saved and shared page: layouts you saved for yourself, and sacks (bundles of widgets, theme and
 // colors) you export or import. Purely a view over useSavedLayouts and useSacks.
 import SavedLayoutsPanel, { type SavedLayoutsProps } from '../../widgets/SavedLayoutsPanel';
+import LayoutSwitcher, { type LayoutSwitcherProps } from '../../widgets/LayoutSwitcher';
 import { sackSummary, type SackInfo, type SackNotice } from '../../widgets/canvas/useSacks';
 import { Action, Head, Input, Item, Label, Note } from '../kit';
 
 export type SavedSharedPageProps = {
 	layouts: SavedLayoutsProps;
+	monitors: LayoutSwitcherProps['monitors'];
 	sacks: {
 		infos: SackInfo[];
 		exportName: string;
@@ -18,12 +20,15 @@ export type SavedSharedPageProps = {
 	};
 };
 
-export default function SavedSharedPage({ layouts, sacks }: SavedSharedPageProps) {
+export default function SavedSharedPage({ layouts, monitors, sacks }: SavedSharedPageProps) {
 	const { infos, exportName, exportNameError, notice } = sacks;
 	return (
 		<>
 			<Head title="Saved and shared" />
 			<SavedLayoutsPanel {...layouts} />
+			<section className="st-saved">
+				<LayoutSwitcher layoutNames={layouts.layoutNames} monitors={monitors} />
+			</section>
 			<section className="st-saved">
 				<Label>Sacks</Label>
 				<Note>

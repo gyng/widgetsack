@@ -50,6 +50,7 @@ pub mod hotkey;
 mod icon_image;
 pub mod keepalive;
 mod layout_grants;
+mod layout_switch;
 pub mod listener;
 pub mod llm;
 #[cfg(target_os = "macos")]
@@ -423,6 +424,7 @@ async fn main() -> Result<(), ()> {
         .manage(command::windows::OverlayEditState::default())
         .manage(hotkey::EditHotkeyState::default())
         .manage(fullscreen::Covered::default())
+        .manage(layout_switch::LayoutSwitch::default())
         .manage(command::windows::QuitFlush::default())
         .manage(control::ControlState::default())
         .manage(mcp::McpState::new(browser_port))
@@ -530,6 +532,9 @@ async fn main() -> Result<(), ()> {
             ddc::set_monitor_input,
             ddc::set_monitor_volume,
             fullscreen::covered_overlays,
+            layout_switch::shown_layouts,
+            layout_switch::layout_rules,
+            layout_switch::set_layout_rules,
             clickthrough::set_interactive_rects,
             clickthrough::current_work_area,
             clickthrough::set_overlay_wallpaper,
@@ -802,7 +807,7 @@ async fn main() -> Result<(), ()> {
                     }
                     "quit" => command::windows::quit_after_flush(app),
                     id => {
-                        tray_items::clicked(app, id);
+                        let _ = tray_items::clicked(app, id) || layout_switch::clicked(app, id);
                     }
                 })
                 // Left-click (primary button release) opens the designer; right-click still shows
@@ -834,7 +839,8 @@ async fn main() -> Result<(), ()> {
                     }
                 })
                 .build(app)?;
-            tray_items::init(app.handle(), tray_menu);
+            tray_items::init(app.handle(), tray_menu.clone());
+            layout_switch::init(app.handle(), tray_menu);
             #[cfg(target_os = "macos")]
             {
                 app.manage(menubar::MenuBar::default());

@@ -9,6 +9,8 @@ Notable changes per release. Older releases are described by their auto-generate
 
 - Widgets hide and stop using the computer while a game or video fills their monitor. Widgets that are always on top
   stay, unless you turn on **Hide widgets behind full-screen apps**. Windows only.
+- Switch layouts automatically: at a time of day, while an app is open or full screen, with a shortcut, or from the
+  tray. Set it up under **Switch layouts** in **Saved and shared**. Your own layout stays as it is.
 
 ### Fixed
 

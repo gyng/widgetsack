@@ -25,6 +25,8 @@ import { isGroup, type LayoutV2 } from '../core/layoutTree';
 import { screenRectToLayout } from '../core/measureMath';
 import { loadLayoutRaw, pointerProbe, snapWindow, listWindows, monitorParam } from '../overlay';
 import { EVENTS } from '../bridge/contract';
+import { shownLayouts } from '../bridge/layoutSwitch';
+import { withShown } from '../core/layoutRules';
 import { disposalScope } from '../core/disposalScope';
 import './DragSnapLayer.css';
 
@@ -89,11 +91,14 @@ export default function DragSnapLayer() {
 			zonesCurrent.current = false;
 			setHighlight(null);
 			try {
-				const raw = await loadLayoutRaw();
+				const [raw, shown] = await Promise.all([loadLayoutRaw(), shownLayouts()]);
 				if (!alive || at !== reloadGeneration) return;
 				const decoded = decodeLayoutDocument(raw);
 				const valid = decoded.kind === 'valid' ? decoded : null;
-				const layout = valid?.layout ?? null;
+				const layout = valid && {
+					...valid.layout,
+					monitors: withShown(valid.layout.monitors, shown)
+				};
 				const set = readFloatingZones(layout, key);
 				floatZonesRef.current = set.phys;
 				floatLocalRef.current = set.localById;
@@ -124,6 +129,11 @@ export default function DragSnapLayer() {
 			})
 			.catch((error) => {
 				if (alive) console.warn('Zone layout listener registration failed', error);
+			});
+		void listen(EVENTS.layoutSwitched, reload)
+			.then(scope.add)
+			.catch((error) => {
+				if (alive) console.warn('Zone layout switch listener failed', error);
 			});
 		return () => {
 			alive = false;

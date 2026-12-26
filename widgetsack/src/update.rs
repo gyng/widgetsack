@@ -63,6 +63,8 @@ pub struct AppPrefs {
     pub tray_hidden: BTreeSet<String>,
     /// Widgets that are only in the tray.
     pub tray_widgets: Vec<crate::tray_items::TrayWidget>,
+    /// When which saved layout shows (layout_switch.rs).
+    pub layout_rules: Vec<crate::layout_switch::LayoutRule>,
     /// macOS: Claude Code's login may be read from the Keychain (claude_keychain_macos.rs).
     pub claude_keychain: bool,
 }
@@ -74,6 +76,7 @@ impl Default for AppPrefs {
             edit_hotkey: crate::hotkey::DEFAULT_EDIT_HOTKEY.to_string(),
             tray_hidden: BTreeSet::new(),
             tray_widgets: Vec::new(),
+            layout_rules: Vec::new(),
             claude_keychain: false,
         }
     }

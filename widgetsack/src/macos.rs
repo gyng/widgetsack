@@ -17,10 +17,10 @@ use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, NSObjectProtocol, Sel};
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSAppearance, NSAppearanceCustomization,
     NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplicationActivationOptions,
-    NSAutoresizingMaskOptions, NSBitmapImageFileType, NSBitmapImageRep, NSFont, NSFontWeightBold,
-    NSFontWeightMedium, NSFontWeightRegular, NSGlassEffectView, NSGlassEffectViewStyle, NSImage,
-    NSRunningApplication, NSScreen, NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior,
-    NSWindowOrderingMode, NSWorkspace,
+    NSApplicationActivationPolicy, NSAutoresizingMaskOptions, NSBitmapImageFileType,
+    NSBitmapImageRep, NSFont, NSFontWeightBold, NSFontWeightMedium, NSFontWeightRegular,
+    NSGlassEffectView, NSGlassEffectViewStyle, NSImage, NSRunningApplication, NSScreen,
+    NSStatusItem, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
 };
 use objc2_core_foundation::{CFRetained, CFUUID, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
@@ -605,6 +605,17 @@ fn display_uuid(id: u32) -> Option<String> {
     // SAFETY: a "Create" function: it returns a +1 reference (or null) that we take ownership of.
     let uuid = unsafe { CGDisplayCreateUUIDFromDisplayID(id).map(|p| CFRetained::from_raw(p)) }?;
     CFUUID::new_string(None, Some(&uuid)).map(|s| s.to_string())
+}
+
+/// The apps that run and are in the Dock, by the name they show there, in lowercase.
+pub fn open_apps() -> std::collections::BTreeSet<String> {
+    NSWorkspace::sharedWorkspace()
+        .runningApplications()
+        .iter()
+        .filter(|app| app.activationPolicy() == NSApplicationActivationPolicy::Regular)
+        .filter_map(|app| app.localizedName())
+        .map(|name| name.to_string().to_lowercase())
+        .collect()
 }
 
 #[cfg(test)]

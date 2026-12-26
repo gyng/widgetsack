@@ -322,6 +322,17 @@ pub(crate) fn ensure_main(app: &tauri::AppHandle) {
     });
 }
 
+/// Bring `main` back to open and close the overlays of other monitors; it closes itself again if its own
+/// monitor is empty.
+pub(crate) fn ensure_main_for(app: &tauri::AppHandle, reason: &'static str) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if handle.get_webview_window("main").is_none() {
+            respawn_main_hidden(&handle, reason);
+        }
+    });
+}
+
 /// Re-create the primary `main` overlay window (born hidden) after it was torn down to reclaim its
 /// renderer (overlay.ts `setMainWindowVisible(false)`). Mirrors the static `main` config in
 /// tauri.conf.json; the frontend reveals it — or re-destroys it if the primary is still empty — once

@@ -584,6 +584,7 @@ describe('starting and stopping', () => {
 		vi.mocked(listen)
 			.mockImplementationOnce(original)
 			.mockImplementationOnce(original)
+			.mockImplementationOnce(original)
 			.mockRejectedValueOnce(error);
 		await open();
 		expect(warn).toHaveBeenCalledWith('Zone drag listener registration failed', error);
@@ -591,10 +592,20 @@ describe('starting and stopping', () => {
 		expect(handlers['arrange_zones']).toBeUndefined();
 	});
 
-	// The layout listener is registered first, the drag listeners after it.
-	it.each(['layout', 'drag'])('releases a %s listener it gets after it is gone', async (which) => {
+	it('says so when it cannot hear that another layout is shown', async () => {
+		vi.mocked(listen).mockImplementationOnce(vi.mocked(listen).getMockImplementation()!);
+		const error = new Error('no events');
+		vi.mocked(listen).mockRejectedValueOnce(error);
+		await open();
+		expect(warn).toHaveBeenCalledWith('Zone layout switch listener failed', error);
+	});
+
+	// In the order they are registered.
+	const LISTENERS = ['layout', 'layout switch', 'drag'];
+	it.each(LISTENERS)('releases a %s listener it gets after it is gone', async (which) => {
 		const original = vi.mocked(listen).getMockImplementation()!;
-		if (which === 'drag') vi.mocked(listen).mockImplementationOnce(original);
+		for (let i = 0; i < LISTENERS.indexOf(which); i++)
+			vi.mocked(listen).mockImplementationOnce(original);
 		const listener = hold(vi.mocked(listen));
 		view = render(<DragSnapLayer />);
 		view.unmount();
@@ -607,16 +618,14 @@ describe('starting and stopping', () => {
 		expect(warn).toHaveBeenCalledExactlyOnceWith('Zone listener cleanup failed', error);
 	});
 
-	it.each(['layout', 'drag'])(
-		'is quiet when a %s listener fails after it is gone',
-		async (which) => {
-			const original = vi.mocked(listen).getMockImplementation()!;
-			if (which === 'drag') vi.mocked(listen).mockImplementationOnce(original);
-			const listener = hold(vi.mocked(listen));
-			view = render(<DragSnapLayer />);
-			view.unmount();
-			await listener.reject(new Error('late listener failure'));
-			expect(warn).not.toHaveBeenCalled();
-		}
-	);
+	it.each(LISTENERS)('is quiet when a %s listener fails after it is gone', async (which) => {
+		const original = vi.mocked(listen).getMockImplementation()!;
+		for (let i = 0; i < LISTENERS.indexOf(which); i++)
+			vi.mocked(listen).mockImplementationOnce(original);
+		const listener = hold(vi.mocked(listen));
+		view = render(<DragSnapLayer />);
+		view.unmount();
+		await listener.reject(new Error('late listener failure'));
+		expect(warn).not.toHaveBeenCalled();
+	});
 });

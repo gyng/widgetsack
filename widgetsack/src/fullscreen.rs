@@ -9,10 +9,18 @@
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-/// The labels of the overlays that are covered now.
+use tauri::Manager;
+
+/// The labels of the overlays that are covered now, and whether any monitor is.
 #[derive(Default)]
-pub struct Covered(Mutex<BTreeSet<String>>);
+pub struct Covered(Mutex<BTreeSet<String>>, AtomicBool);
+
+/// Whether an app fills a monitor now, one with widgets or not.
+pub fn any(app: &tauri::AppHandle) -> bool {
+    app.state::<Covered>().1.load(Ordering::Relaxed)
+}
 
 #[tauri::command]
 pub fn covered_overlays(state: tauri::State<'_, Covered>) -> BTreeSet<String> {
@@ -108,7 +116,7 @@ pub fn run_watcher(app: tauri::AppHandle) {
 
 #[cfg(windows)]
 fn publish(app: &tauri::AppHandle, known: &[Filling]) {
-    use tauri::{Emitter, Manager};
+    use tauri::Emitter;
     let now: BTreeSet<String> = if known.is_empty() {
         BTreeSet::new()
     } else {
@@ -122,6 +130,9 @@ fn publish(app: &tauri::AppHandle, known: &[Filling]) {
             .collect()
     };
     let state = app.state::<Covered>();
+    state
+        .1
+        .store(known.iter().any(|k| k.looks >= LOOKS), Ordering::Relaxed);
     let mut last = state.0.lock().unwrap_or_else(|e| e.into_inner());
     if *last == now {
         return;

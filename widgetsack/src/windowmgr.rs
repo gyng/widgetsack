@@ -644,6 +644,19 @@ unsafe extern "system" fn win_event_proc(
     sync_synth_timer();
 }
 
+/// The file names of the apps that have a window open, in lowercase. On a Mac, the names of the apps that
+/// run and are in the Dock.
+pub fn open_apps() -> std::collections::BTreeSet<String> {
+    #[cfg(target_os = "macos")]
+    return crate::macos::open_apps();
+    #[cfg(not(target_os = "macos"))]
+    list_arrangeable()
+        .unwrap_or_default()
+        .iter()
+        .map(|window| exe_basename(&window.exe))
+        .collect()
+}
+
 // ---- Windows implementation ----
 
 #[cfg(target_os = "windows")]

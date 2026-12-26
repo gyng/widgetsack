@@ -65,6 +65,9 @@ pub const TRAY_WIDGETS_EVENT: &str = "tray_widgets";
 /// overlays that are covered now, as `covered_overlays` returns them.
 pub const COVERED_CHANGED_EVENT: &str = "covered_changed";
 
+/// Other saved layouts show now (layout_switch.rs). Payload: monitor key → saved layout.
+pub const LAYOUT_SWITCHED_EVENT: &str = "layout_switched";
+
 /// Foreign-window drag watcher (windowmgr.rs → DragSnapLayer.tsx).
 pub const WIN_DRAG_START_EVENT: &str = "win_drag_start";
 pub const WIN_DRAG_END_EVENT: &str = "win_drag_end";

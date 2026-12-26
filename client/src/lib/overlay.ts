@@ -1,5 +1,7 @@
 import { logClient } from './bridge/logging';
 import { requestLayoutBackup } from './bridge/layouts';
+import { shownLayouts } from './bridge/layoutSwitch';
+import { monitorHasWidgets } from './core/layoutTree';
 import { withBrowserArgs } from './bridge/application';
 // Outer-ring adapter: make app windows monitor-filling overlays, toggle
 // whole-window click-through, and (on the primary) spawn one overlay per other
@@ -206,7 +208,14 @@ async function monitorKeyPresence(
 				);
 			}
 		}
-		return monitorPresence(Object.keys(rawMonitors), layout.monitors);
+		const presence = monitorPresence(Object.keys(rawMonitors), layout.monitors);
+		// A saved layout may show where the monitor's own is empty (never written: see layoutSwitch.ts).
+		for (const [key, shown] of Object.entries(await shownLayouts())) {
+			if (!monitorHasWidgets(shown)) continue;
+			presence.populated.add(key);
+			presence.unknown.delete(key);
+		}
+		return presence;
 	} catch (err) {
 		logClient('error', 'overlay', `monitorKeyPresence: load_layout failed: ${String(err)}`);
 		if (raw !== null) requestLayoutBackup();

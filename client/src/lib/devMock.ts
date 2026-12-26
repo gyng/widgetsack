@@ -6,6 +6,7 @@
 // goal is a clean-booting editor to exercise, not real telemetry.
 import { markWelcomed } from './widgets/canvas/firstRun';
 import { ASLEEP, KEEP_AWAKE_ITEM } from './core/awake';
+import type { LayoutRule } from './core/layoutRules';
 import type { TrayWidget } from './core/trayItems';
 import { DEFAULT_APP_PREFS } from './core/updateNotice';
 import { DEFAULT_MENU_BAR_LOOK, type MenuBarConfig } from './core/menuBar';
@@ -40,6 +41,7 @@ const MENU_BAR: MenuBarConfig = {
 let menuBar = MENU_BAR;
 let awake = ASLEEP;
 let trayWidgets: TrayWidget[] = [];
+let layoutRules: LayoutRule[] = [];
 let trayItems = [
 	{ id: KEEP_AWAKE_ITEM, label: 'Keep awake', icon: true, shown: true },
 	{ id: 'button:1', label: 'Movie night', icon: false, shown: true }
@@ -115,6 +117,13 @@ export function installDevMock(opts: MockOptions = {}): void {
 					}
 				};
 			case COMMANDS.coveredOverlays:
+				return [];
+			case COMMANDS.shownLayouts:
+				return {};
+			case COMMANDS.layoutRules:
+				return layoutRules;
+			case COMMANDS.setLayoutRules:
+				layoutRules = (args as { rules: LayoutRule[] }).rules;
 				return [];
 			case COMMANDS.listTrayItems:
 				return trayItems;

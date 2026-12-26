@@ -23,6 +23,8 @@ type Options = {
 	dispatch: React.Dispatch<LayoutAction>;
 	stateThemeRef: RefObject<string>;
 	adoptTheme: (name: string) => Promise<void>;
+	/** Overlays: the saved layout that shows in place of a monitor's own now, if any. */
+	shownInstead?: (monitor: string) => Promise<MonitorLayout | null>;
 };
 
 export type LayoutDocument = {
@@ -45,6 +47,8 @@ export type LayoutDocument = {
 	layoutBackedUpRef: RefObject<boolean>;
 	/** Goes up with every load, so slow work can tell that its layout is gone. */
 	loadRevision: RefObject<number>;
+	/** What was loaded last is not this monitor's own layout, and must not be edited. */
+	insteadRef: RefObject<boolean>;
 	// The latest values, for callbacks that run outside the render.
 	stateRef: RefObject<EditorState>;
 	monitorRef: RefObject<MonitorLayout>;
@@ -66,7 +70,8 @@ export function useLayoutDocument({
 	myMonitor,
 	dispatch,
 	stateThemeRef,
-	adoptTheme
+	adoptTheme,
+	shownInstead
 }: Options): LayoutDocument {
 	const stateRef = useRef(state);
 	const monitorRef = useRef(state.monitor);
@@ -113,6 +118,7 @@ export function useLayoutDocument({
 			});
 	}, []);
 	const loadRevision = useRef(0);
+	const insteadRef = useRef(false);
 	useEffect(
 		() => () => {
 			loadRevision.current++;
@@ -126,11 +132,14 @@ export function useLayoutDocument({
 		const patch: Partial<EditorState> = {};
 		let nextTheme: string | null = null;
 		let saved: string[] = [];
+		let instead: MonitorLayout | null = null;
 		try {
 			const raw = await invoke<string | null>(COMMANDS.loadLayout);
 			if (!isCurrent()) return true;
 			// The one that is open by now: another may have been opened while the file was read.
 			const myMon = myMonitorRef.current;
+			instead = (await shownInstead?.(myMon)) ?? null;
+			if (!isCurrent()) return true;
 			const decoded = decodeLayoutDocument(raw);
 			const valid = decoded.kind === 'valid' ? decoded : null;
 			const { [myMon]: mine, ...others } = valid?.layout.monitors ?? {};
@@ -151,12 +160,13 @@ export function useLayoutDocument({
 			if (decoded.kind !== 'missing' || stateRef.current.savedBaseline) {
 				patch.monitor = mine ?? { root: emptyRoot(), floating: [] };
 			}
+			if (instead) patch.monitor = instead;
 			patch.mode = { kind: 'layout' };
 			patch.library = valid?.library;
 			patch.themeLock = valid?.themeLock ?? true;
 			patch.globalTheme = valid?.theme ?? '';
 			patch.selectedTheme = !patch.themeLock
-				? (mine?.theme ?? patch.globalTheme)
+				? (instead?.theme ?? mine?.theme ?? patch.globalTheme)
 				: patch.globalTheme;
 			if (patch.selectedTheme !== stateThemeRef.current) nextTheme = patch.selectedTheme;
 			patch.tokenOverrides = valid?.tokens ?? {};
@@ -169,6 +179,7 @@ export function useLayoutDocument({
 		}
 		// historyReady=false during the load + interim awaits; reset history;
 		// set baseline — all folded into one dispatch so the loaded layout is the committed baseline.
+		insteadRef.current = instead !== null;
 		setLayoutReadFailed(false);
 		setInFile(new Set(saved));
 		dispatch({ type: 'load', patch: { ...patch, historyReady: false } });
@@ -182,7 +193,7 @@ export function useLayoutDocument({
 		dispatch({ type: 'setBaseline' });
 		if (nextTheme !== null) await adoptTheme(nextTheme);
 		return true;
-	}, [dispatch, adoptTheme, backupLayoutFile, stateThemeRef]);
+	}, [dispatch, adoptTheme, backupLayoutFile, stateThemeRef, shownInstead]);
 
 	const retryLayout = useCallback(async () => {
 		const current = stateRef.current;
@@ -215,6 +226,7 @@ export function useLayoutDocument({
 		dismissLayoutBackup,
 		layoutBackedUpRef,
 		loadRevision,
+		insteadRef,
 		stateRef,
 		monitorRef,
 		myMonitorRef

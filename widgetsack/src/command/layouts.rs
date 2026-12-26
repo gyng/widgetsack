@@ -459,6 +459,7 @@ pub fn save_layout_as(
     } else {
         atomic_write_new(&path, &contents)?;
     }
+    crate::layout_switch::file_changed(&app, &name);
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -502,7 +503,10 @@ pub fn delete_layout(app: tauri::AppHandle, name: String) -> Result<(), String> 
     }
     let path = layouts_dir(&app)?.join(format!("{name}.layout.json"));
     match fs::remove_file(&path) {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            crate::layout_switch::file_changed(&app, &name);
+            Ok(())
+        }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(err) => Err(err.to_string()),
     }

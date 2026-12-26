@@ -52,6 +52,11 @@ videos of a background are not in it.
 To use it on another computer, put it in the `layouts` folder beside widgetsack's `widgets.json`
 (`%APPDATA%\io.github.gyng\layouts` on Windows). It is then listed in **Saved and shared**.
 
+To show a saved layout only at times, add it under **Switch layouts** on the same page. It can show at a time of
+day, while an app is open or full screen, or when you press a shortcut or choose it under **Layouts** in the tray
+menu. If several apply to a monitor, the one you chose yourself shows, then the first in the list. Your own layout
+stays as it is: Studio and edit mode always open that one.
+
 ## Settings worth knowing
 
 - **Widget layer** puts widgets on the desktop, below windows, above them, or behind the desktop icons.

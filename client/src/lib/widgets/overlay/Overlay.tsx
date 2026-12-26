@@ -15,6 +15,7 @@ import {
 } from 'react';
 import '../windowSetup';
 import { toggleOverlayEdit } from '../../bridge/editMode';
+import { shownLayout } from '../../bridge/layoutSwitch';
 import { followCovered, restingStore } from '../../bridge/resting';
 import { connectTrayItems } from '../../bridge/trayItems';
 import { currentWindowLabel } from '../../bridge/studioWindow';
@@ -81,14 +82,21 @@ export default function Overlay() {
 	const [state, dispatch] = useEditorState(false, seed);
 	const { monitor, library, selectedTheme, tokenOverrides } = state;
 	const { themeCss, themeRef, applyTheme, adoptTheme } = useThemeCss(selectedTheme);
+	const editModeRef = useRef(false);
+	// Editing is always of the monitor's own layout.
+	const shownInstead = useCallback(async (key: string) => {
+		const shown = editModeRef.current ? null : await shownLayout(key);
+		return editModeRef.current ? null : shown;
+	}, []);
 	const layoutDocument = useLayoutDocument({
 		state,
 		myMonitor: monitorKey,
 		dispatch,
 		stateThemeRef: themeRef,
-		adoptTheme
+		adoptTheme,
+		shownInstead
 	});
-	const { reloadLayout, retryLayout, monitorRef } = layoutDocument;
+	const { reloadLayout, retryLayout, monitorRef, insteadRef } = layoutDocument;
 	const [prefs] = useOverlayPrefs();
 	useWindowDiagnostics(hub, prefs.debugWindowed);
 	// Enabled packages too: a widget here may use one's theme.
@@ -99,7 +107,6 @@ export default function Overlay() {
 
 	// --- edit mode ---------------------------------------------------------------------------------
 	const [editMode, setEditMode] = useState(false);
-	const editModeRef = useRef(false);
 	// Loaded on first use and kept: it may still be writing the last edit when editing stops.
 	const [editorLoaded, setEditorLoaded] = useState(false);
 	const [editor, setEditor] = useState<EditingSurface | null>(null);
@@ -192,25 +199,49 @@ export default function Overlay() {
 		resting,
 		themeCss
 	});
-	const setEdit = useCallback(
-		(on: boolean) => {
-			// Revert goes back to how it was when editing began. Edits save themselves, so without this it
-			// would undo an earlier session's too.
-			if (on && !editModeRef.current) {
-				dispatch({ type: 'resetHistory' });
-				dispatch({ type: 'setBaseline' });
-			}
-			editModeRef.current = on;
-			setEditMode(on);
-			if (on) setEditorLoaded(true);
-			syncRects();
-		},
-		[dispatch, syncRects]
-	);
 	const syncPrimaryOverlays = useCallback(async () => {
 		await reconcileOverlays();
 		await setMainWindowVisible(monitorHasWidgets(monitorRef.current));
 	}, [monitorRef]);
+	const setEdit = useCallback(
+		async (on: boolean) => {
+			const was = editModeRef.current;
+			editModeRef.current = on;
+			// A saved layout that shows in place of this monitor's own makes way for it first.
+			if (on && insteadRef.current && !(await reloadLayout())) {
+				console.warn('could not read the layout to edit');
+				editModeRef.current = false;
+				return;
+			}
+			// Switched off again in the meantime.
+			if (on !== editModeRef.current) return;
+			// Revert goes back to how it was when editing began. Edits save themselves, so without this it
+			// would undo an earlier session's too.
+			if (on && !was) {
+				dispatch({ type: 'resetHistory' });
+				dispatch({ type: 'setBaseline' });
+			}
+			setEditMode(on);
+			if (on) setEditorLoaded(true);
+			syncRects();
+			// Back to the saved layout, once the last edit is in the file.
+			if (!on && was && (await shownInstead(monitorKey)) && (await flushPreviewWrite()) !== false) {
+				await reloadLayout();
+				syncRects();
+				if (!monitorParam()) await syncPrimaryOverlays();
+			}
+		},
+		[
+			dispatch,
+			syncRects,
+			insteadRef,
+			reloadLayout,
+			shownInstead,
+			monitorKey,
+			flushPreviewWrite,
+			syncPrimaryOverlays
+		]
+	);
 	useOverlayInit({
 		windowLabel: currentWindowLabel(),
 		hub,

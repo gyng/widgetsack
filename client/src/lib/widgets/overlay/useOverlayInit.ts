@@ -7,6 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 import { disposalScope } from '../../core/disposalScope';
 import { EVENTS, type LayoutChangedPayload } from '../../bridge/contract';
 import { followOverlayEdit } from '../../bridge/editMode';
+import { onLayoutSwitched } from '../../bridge/layoutSwitch';
 import { onAppQuitting } from '../../bridge/appQuit';
 import { startAllSources } from '../../core/plugin';
 import { singleFlight } from '../../core/singleFlight';
@@ -48,7 +49,7 @@ export type OverlayInitDeps = {
 	syncRects: () => void;
 	syncPrimaryOverlays: () => Promise<void>;
 	applyTheme: () => Promise<void>;
-	setEdit: (v: boolean) => void;
+	setEdit: (v: boolean) => Promise<void>;
 	/** Land (don't drop) a preview write the editor may still have pending. */
 	flushPreviewWrite: () => Promise<unknown>;
 	/** Re-apply this overlay's presentation (decorations / click-through / z-order for the CURRENT
@@ -141,6 +142,27 @@ export function useOverlayInit(deps: OverlayInitDeps): void {
 			if (scope.disposed) return;
 			scope.add(await startAllSources(hub)); // built-in `system` + any plugin sources
 			if (scope.disposed) return;
+			const reload = async (): Promise<void> => {
+				// Land this overlay's own pending edit first (a no-op when none is pending), so the reload
+				// neither drops it nor reads the file before it is written. Not only while editing: a
+				// debounced preview can still be pending just after edit mode was left.
+				await d.current.flushPreviewWrite();
+				await d.current.reloadLayout();
+				d.current.syncRects();
+				if (!ownKey) await d.current.syncPrimaryOverlays();
+			};
+			const reloadSoon = () =>
+				void reload().catch((err) =>
+					logClient('error', 'overlay', `layout reload failed: ${String(err)}`)
+				);
+			// Another saved layout shows (layout_switch.rs). Edit mode keeps to the monitor's own, and looks
+			// again when it ends. Before the first load, so that none is missed.
+			scope.add(
+				await onLayoutSwitched(() => {
+					if (!d.current.editMode()) reloadSoon();
+				})
+			);
+			if (scope.disposed) return;
 			// Retry in the background: init must not stall on it.
 			if ((await d.current.reloadLayout()) === false)
 				void retryLoad(scope, () => d.current.retryLayout()).then(async (loaded) => {
@@ -164,16 +186,7 @@ export function useOverlayInit(deps: OverlayInitDeps): void {
 			scope.add(
 				await listen<LayoutChangedPayload>(EVENTS.layoutChanged, (e) => {
 					if (d.current.editMode() && !isForeignWriter(e.payload?.writer, windowLabel)) return;
-					// Land this overlay's own pending edit first (a no-op when none is pending), so the reload
-					// neither drops it nor reads the file before it is written. Not only while editing: a
-					// debounced preview can still be pending just after edit mode was left.
-					d.current
-						.flushPreviewWrite()
-						.then(() => d.current.reloadLayout())
-						.then(() => {
-							d.current.syncRects();
-							if (!ownKey) d.current.syncPrimaryOverlays();
-						});
+					reloadSoon();
 				})
 			);
 			if (scope.disposed) return;
@@ -200,7 +213,10 @@ export function useOverlayInit(deps: OverlayInitDeps): void {
 			// adopt the current one now so a window created/reloaded mid-edit joins in the same mode.
 			scope.add(
 				await followOverlayEdit((edit) => {
-					if (!scope.disposed && edit !== d.current.editMode()) d.current.setEdit(edit);
+					if (!scope.disposed && edit !== d.current.editMode())
+						d.current
+							.setEdit(edit)
+							.catch((err) => logClient('error', 'overlay', `edit mode failed: ${String(err)}`));
 				})
 			);
 		})().catch((err) => {

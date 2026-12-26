@@ -40,6 +40,7 @@ export const EVENTS = {
 	menubarSensors: 'menubar_sensors',
 	// a full-screen app came in front of an overlay, or left (fullscreen.rs); payload = covered labels
 	coveredChanged: 'covered_changed',
+	layoutSwitched: 'layout_switched',
 	// foreign-window drag watcher (windowmgr.rs)
 	winDragStart: 'win_drag_start',
 	winDragEnd: 'win_drag_end',
@@ -123,6 +124,9 @@ export const COMMANDS = {
 	snapWindow: 'snap_window',
 	pointerProbe: 'pointer_probe',
 	coveredOverlays: 'covered_overlays',
+	shownLayouts: 'shown_layouts',
+	layoutRules: 'layout_rules',
+	setLayoutRules: 'set_layout_rules',
 	setInteractiveRects: 'set_interactive_rects',
 	currentWorkArea: 'current_work_area',
 	setOverlayWallpaper: 'set_overlay_wallpaper',

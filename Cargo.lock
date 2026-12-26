@@ -4830,6 +4830,7 @@ dependencies = [
  "fontdb",
  "futures-util",
  "getrandom 0.4.4",
+ "libc",
  "notify",
  "objc2",
  "objc2-app-kit",

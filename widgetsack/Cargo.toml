@@ -64,6 +64,10 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = ["
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSPropertyList", "NSString", "NSURL", "NSUserDefaults", "NSValue"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKSnapshotConfiguration", "WKWebView"] }
 
+[target.'cfg(unix)'.dependencies]
+# The local time, for layouts that switch by the clock (layout_switch.rs).
+libc = "0.2"
+
 [target.'cfg(target_os = "windows")'.dependencies]
 win-gsmtc = { version = "0.1.0", features = ["serde"] }
 # Read/write the durable launch-at-login preference in HKCU (autostart.rs). The Run key alone
@@ -110,6 +114,8 @@ windows = { version = "0.62", features = [
     # Display-change watcher (displaywatch.rs): GetModuleHandleW for the hidden watcher window's
     # class hInstance (RegisterClassW/CreateWindowExW live in WindowsAndMessaging above).
     "Win32_System_LibraryLoader",
+    # The local time, for layouts that switch by the clock (layout_switch.rs).
+    "Win32_System_SystemInformation",
     "Win32_UI_Shell",
     "Win32_System_Threading",
     "Win32_System_JobObjects",

@@ -229,6 +229,7 @@ export default function StudioPages(props: Props) {
 		),
 		sacks: () => (
 			<SavedSharedPage
+				monitors={props.monitors}
 				layouts={{
 					layoutNames: saved.layoutNames,
 					pictures: saved.pictures,

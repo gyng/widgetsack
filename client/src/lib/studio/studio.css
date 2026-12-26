@@ -1439,3 +1439,28 @@
 		transition: none;
 	}
 }
+
+/* Its clock symbol is black on every theme; the time can be typed. */
+.st-inset > [type='time']::-webkit-calendar-picker-indicator {
+	display: none;
+}
+/* The days of a week, any of them on. */
+.st-days {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 4px;
+	margin: 4px 0;
+}
+.st .st-days > button {
+	min-height: var(--st-row);
+	text-align: center;
+	color: var(--st-mute);
+}
+.st .st-days > button:hover {
+	background: var(--st-fill);
+}
+.st .st-days > [aria-pressed='true'] {
+	background: var(--st-fill);
+	color: var(--st-fg);
+	font-weight: 600;
+}
