@@ -3,6 +3,35 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.80
+
+**Starting out is simpler.** The starter sets are rebuilt from common widgets that need no account, each with a picture, and
+new installs put widgets **on the desktop**. **Help**, **Themes** and **Saved and shared** are easier to find your way in.
+
+### Added
+
+- **Suggested** widgets at the top of the **Add** list, until you have favourites.
+- **MCP** walks you through working with an AI agent, with examples to copy. Agents now start from a few core widgets, and
+  know which widget you have selected.
+- The version, beside the **widgetsack** title.
+
+### Changed
+
+- **Starter sets:** every set is made of separate widgets in a grid, on both sides of the screen. **Work**, **Gaming**,
+  **Home** and **Minimal** are now layouts under **Saved and shared**, not sacks to import.
+- **Desktop** is now a set of time, calendar, system readings, disks and network. The large date, core charts and AI quotas
+  are in the **Add** list under **Desktop**, with the weekday in English instead of Japanese.
+- **Widget layer** is **On desktop** for new installs, so widgets stay when you show the desktop. Yours does not change.
+- **Help** starts from the problem and takes you to where you can fix it.
+- **Themes** keeps the preview and its settings beside the list when there is room.
+- **Rows and columns** shows only when a layout uses them. To start, right-click the empty screen or choose **Flow**.
+
+### Fixed
+
+- Opening a plugin's settings no longer moves the page while they load, and leaves other plugins open.
+- Scrolling back to a sensor no longer reads it again.
+- Studio has thin scroll bars of its own instead of the Windows ones.
+
 ## 0.0.79
 
 Studio draws your **monitors at their real sizes and places**, and can show your **desktop wallpaper** behind the widgets.
