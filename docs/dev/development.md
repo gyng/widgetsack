@@ -80,8 +80,9 @@ headless browser. `-- --only=studio` makes only the files whose names start with
 
 The reel at the top is too large to keep in the repository, so GitHub keeps it as an attachment of
 [issue 85](https://github.com/gyng/widgetsack/issues/85). To replace it, run `npm run gen:films` (it needs an
-ffmpeg with libx264 and libwebp; on a Mac, `brew install ffmpeg-full`), upload the files with
-`gh issue edit 85 --attach` (GitHub CLI 2.99 or later), and put the new addresses in `README.md` and `docs/showcase.md`.
+ffmpeg with libx264 and libwebp; on a Mac, `brew install ffmpeg-full` and put
+`PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"` before the command), upload the files with
+`gh issue edit 85 --attach <file>`, one `--attach` for each (GitHub CLI 2.99 or later), and put the new addresses in `README.md` and `docs/showcase.md`.
 If Playwright's own browser isn't installed, set `AUDIT_BROWSER` to a Chromium executable.
 
 Edit generators or registry metadata before regenerating references.
