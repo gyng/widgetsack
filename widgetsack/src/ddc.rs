@@ -445,54 +445,96 @@ fn enumerate_blocking(target: Option<String>) -> Vec<MonitorInputs> {
         .collect()
 }
 
+/// A monitor to read or change. Stays on the thread that found it.
 #[cfg(target_os = "windows")]
-fn set_blocking(target: String, code: u8, value: u32) -> Result<(), String> {
+pub struct Monitor {
+    handle: windows::Win32::Graphics::Gdi::HMONITOR,
+    /// Its durable identity; blank when unknown.
+    pub stable: String,
+}
+
+/// The monitor whose GDI device name or stable key is `target`; blank = the primary one.
+#[cfg(target_os = "windows")]
+pub fn find(target: &str) -> Result<Monitor, String> {
+    let names = crate::display::stable_map();
+    collect_hmonitors()
+        .into_iter()
+        .find_map(|handle| {
+            let (gdi, primary) = monitor_gdi(handle)?;
+            let stable = names.get(&gdi).cloned().unwrap_or_default();
+            let wanted = match target {
+                "" => primary,
+                _ => target_matches(&gdi, &stable, target),
+            };
+            wanted.then_some(Monitor { handle, stable })
+        })
+        .ok_or_else(|| format!("monitor {target} not found"))
+}
+
+/// Do `work` with the handle that DDC/CI takes.
+#[cfg(target_os = "windows")]
+fn with_physical<T>(
+    monitor: &Monitor,
+    work: impl FnOnce(windows::Win32::Foundation::HANDLE) -> Result<T, String>,
+) -> Result<T, String> {
     use windows::Win32::Devices::Display::{
         DestroyPhysicalMonitors, GetNumberOfPhysicalMonitorsFromHMONITOR,
-        GetPhysicalMonitorsFromHMONITOR, PHYSICAL_MONITOR, SetVCPFeature,
+        GetPhysicalMonitorsFromHMONITOR, PHYSICAL_MONITOR,
     };
-
-    if target.is_empty() {
-        return Err("no monitor specified".into());
-    }
-
-    // Find the HMONITOR whose GDI device name OR stable key matches `target`.
-    let stable = crate::display::stable_map();
-    let hmon = collect_hmonitors()
-        .into_iter()
-        .find(|&h| {
-            monitor_gdi(h)
-                .map(|(gdi, _)| {
-                    let stable_key = stable.get(&gdi).map(String::as_str).unwrap_or("");
-                    target_matches(&gdi, stable_key, &target)
-                })
-                .unwrap_or(false)
-        })
-        .ok_or_else(|| format!("monitor {target} not found"))?;
-
-    // SAFETY: dxva2 physical-monitor lifecycle — create, set VCP 0x60, always destroy.
+    // SAFETY: dxva2 physical-monitor lifecycle: create, use, always destroy.
     unsafe {
         let mut count: u32 = 0;
-        GetNumberOfPhysicalMonitorsFromHMONITOR(hmon, &mut count).map_err(|e| e.to_string())?;
+        GetNumberOfPhysicalMonitorsFromHMONITOR(monitor.handle, &mut count)
+            .map_err(|e| e.to_string())?;
         if count == 0 {
             return Err("no physical monitor for this display (DDC/CI unavailable)".into());
         }
         let mut monitors = vec![PHYSICAL_MONITOR::default(); count as usize];
-        GetPhysicalMonitorsFromHMONITOR(hmon, &mut monitors).map_err(|e| e.to_string())?;
-        let rc = SetVCPFeature(monitors[0].hPhysicalMonitor, code, value);
+        GetPhysicalMonitorsFromHMONITOR(monitor.handle, &mut monitors)
+            .map_err(|e| e.to_string())?;
+        let done = work(monitors[0].hPhysicalMonitor);
         let _ = DestroyPhysicalMonitors(&monitors);
-        if rc == 0 {
-            let what = if code == VCP_AUDIO_VOLUME {
-                "volume change"
-            } else {
-                "input switch"
-            };
-            return Err(format!(
-                "the monitor rejected the {what} (DDC/CI off in the OSD, or an unsupported value)"
-            ));
-        }
+        done
     }
-    Ok(())
+}
+
+/// The value of a VCP code, and the highest it can be.
+#[cfg(target_os = "windows")]
+pub fn read_vcp(monitor: &Monitor, code: u8) -> Result<(u32, u32), String> {
+    use windows::Win32::Devices::Display::GetVCPFeatureAndVCPFeatureReply;
+    with_physical(monitor, |handle| {
+        let (mut now, mut most) = (0, 0);
+        // SAFETY: `handle` is open, and both pointers are to locals.
+        let answered = unsafe {
+            GetVCPFeatureAndVCPFeatureReply(handle, code, None, &mut now, Some(&mut most))
+        };
+        if answered == 0 {
+            return Err("the monitor did not answer (is DDC/CI on in its menu?)".into());
+        }
+        Ok((now, most))
+    })
+}
+
+#[cfg(target_os = "windows")]
+pub fn write_vcp(monitor: &Monitor, code: u8, value: u32) -> Result<(), String> {
+    use windows::Win32::Devices::Display::SetVCPFeature;
+    // SAFETY: `handle` is open.
+    with_physical(monitor, |handle| {
+        match unsafe { SetVCPFeature(handle, code, value) } {
+            0 => {
+                Err("the monitor refused (DDC/CI off in its menu, or an unsupported value)".into())
+            }
+            _ => Ok(()),
+        }
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn set_blocking(target: String, code: u8, value: u32) -> Result<(), String> {
+    if target.is_empty() {
+        return Err("no monitor specified".into());
+    }
+    write_vcp(&find(&target)?, code, value)
 }
 
 #[cfg(test)]

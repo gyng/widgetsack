@@ -153,6 +153,9 @@ export const COMMANDS = {
 	listMonitorInputs: 'list_monitor_inputs',
 	setMonitorInput: 'set_monitor_input',
 	setMonitorVolume: 'set_monitor_volume',
+	// the Brightness widget (brightness.rs)
+	monitorBrightness: 'monitor_brightness',
+	setMonitorBrightness: 'set_monitor_brightness',
 	// devtools / diagnostics / recovery (command/logging.rs, command/windows.rs, process_diag.rs, log.rs)
 	openDevtools: 'open_devtools',
 	listWindowLabels: 'list_window_labels',

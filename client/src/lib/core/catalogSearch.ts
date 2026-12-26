@@ -50,6 +50,7 @@ const WORDS: Record<string, string> = {
 	lyrics: 'words text song karaoke sing spotify music lrc subtitles',
 	launcher: 'dock shortcuts apps programs folders games start menu icons website bookmarks',
 	command: 'terminal shell script run powershell zsh',
+	brightness: 'monitor screen dim backlight display night',
 	monitorswitch: 'display input screen kvm hdmi',
 	keepawake: 'caffeine sleep insomnia screen awake',
 	text: 'number value label sensor',

@@ -28,6 +28,7 @@ pub mod audio;
 pub mod audio_mixer;
 pub mod autostart;
 mod awake;
+mod brightness;
 mod browser_watch;
 pub mod clickthrough;
 pub mod command;
@@ -535,6 +536,8 @@ async fn main() -> Result<(), ()> {
             ddc::list_monitor_inputs,
             ddc::set_monitor_input,
             ddc::set_monitor_volume,
+            brightness::monitor_brightness,
+            brightness::set_monitor_brightness,
             fullscreen::covered_overlays,
             apps::installed_apps,
             apps::app_icon,

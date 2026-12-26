@@ -21,6 +21,7 @@ export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
 	'bluetooth',
 	'audiomixer', // macOS has no per-app volume
 	'monitorswitch',
+	'brightness',
 	'recyclebin', // reading the Trash needs Full Disk Access
 	'tempo',
 	'pitch',

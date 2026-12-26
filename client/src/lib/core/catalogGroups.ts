@@ -37,7 +37,7 @@ const TYPES = (
 	'clock analogclock calendar agenda countdown timer sunmoon checklist note ' +
 	'nowplaying lyrics volume audioswitch audiomixer spectrum tempo pitch levels weather airquality rss ticker ' +
 	'netconn ping wifi servicehealth aiusage aichat assistant transcribe ' +
-	'launcher button command monitorswitch keepawake ' +
+	'launcher button command brightness monitorswitch keepawake ' +
 	'text image gauge iframe customhtml zone spacer bar sparkline'
 ).split(' ');
 const typeRank = (type: string): number => {

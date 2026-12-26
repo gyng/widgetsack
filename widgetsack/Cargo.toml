@@ -97,6 +97,9 @@ windows = { version = "0.62", features = [
     # GDI device name (\\.\DISPLAYn) Tauri exposes to the EDID model name for the studio's switcher.
     "Win32_Devices_Display",
     "Win32_System_Com",
+    # The brightness of a laptop's own screen (brightness.rs).
+    "Win32_System_Rpc",
+    "Win32_System_Wmi",
     # Resume notices for the display watcher (displaywatch.rs).
     "Win32_System_Power",
     "Win32_UI_Input_KeyboardAndMouse",

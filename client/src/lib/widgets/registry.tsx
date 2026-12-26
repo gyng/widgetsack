@@ -54,6 +54,7 @@ import KeepAwakeHost from './KeepAwakeHost';
 import VolumeHost from './VolumeHost';
 import ImageHost from './ImageHost';
 import LauncherHost from './LauncherHost';
+import BrightnessHost from './BrightnessHost';
 import LyricsHost from './LyricsHost';
 import './meters/Interactive.css';
 
@@ -81,6 +82,7 @@ const components: Record<string, MeterComponent> = {
 	button: asMeter(ButtonHost),
 	launcher: asMeter(LauncherHost),
 	lyrics: asMeter(LyricsHost),
+	brightness: asMeter(BrightnessHost),
 	cpu: asMeter(Cpu),
 	system: asMeter(SystemMonitor),
 	readings: asMeter(Readings),

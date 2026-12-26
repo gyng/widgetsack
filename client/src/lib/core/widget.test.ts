@@ -78,6 +78,7 @@ describe('meta registry', () => {
 			'spacer',
 			'countdown',
 			'timer',
+			'brightness',
 			'monitorswitch',
 			'alerts',
 			'servicehealth',

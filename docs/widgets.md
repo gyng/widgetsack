@@ -599,6 +599,21 @@ Open an app, folder or website, control media, or run Home Assistant actions wit
 | `actions` | macro | [] |  | what a click does, in order. domain "open", service "target", data {"target": "https://…"} opens an app, folder or address; domain "media" is playpause, next or previous; anything else is a Home Assistant service (put entity_id in data) |
 | `tray` | toggle | false |  | adds the button to the tray icon's right-click menu too (on a Mac, the menu bar icon) |
 
+### Brightness — `brightness`
+
+<img src="img/widgets/brightness.png" width="260" alt="Brightness widget">
+
+Dim or brighten a monitor. An external monitor needs DDC/CI, which is a setting in its own menu.
+
+- **Default size:** 190×36
+- **Controls:** available on the desktop.
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `monitor` | select |  | (runtime list) — from `displayNames` | which monitor to control (blank = the primary monitor) |
+| `label` | text |  |  | a name to show, for more than one monitor |
+| `color` | color |  |  | slider color (blank = theme accent) |
+
 ### Keep awake — `keepawake`
 
 <img src="img/widgets/keepawake.png" width="260" alt="Keep awake widget">

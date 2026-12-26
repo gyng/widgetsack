@@ -485,6 +485,9 @@ export function installDevMock(opts: MockOptions = {}): void {
 					name,
 					target: `shell:AppsFolder\\${name}`
 				}));
+			case COMMANDS.monitorBrightness:
+				return 70;
+			case COMMANDS.setMonitorBrightness:
 			case COMMANDS.songLyrics:
 			case COMMANDS.appIcon:
 				return null;

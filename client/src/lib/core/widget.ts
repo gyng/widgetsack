@@ -1707,6 +1707,32 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		]
 	},
 	{
+		// Monitor brightness (binds:'none', interactive), over DDC/CI, or WMI for a laptop's own screen
+		// (brightness.rs). Wiring in BrightnessHost.
+		type: 'brightness',
+		description:
+			'Dim or brighten a monitor. An external monitor needs DDC/CI, which is a setting in its own menu.',
+		binds: 'none',
+		interactive: true,
+		label: 'Brightness',
+		category: 'Controls',
+		defaultSize: { w: 190, h: 36 },
+		defaultConfig: {},
+		configFields: [
+			{
+				key: 'monitor',
+				label: 'monitor',
+				kind: 'select',
+				options: [],
+				catalog: 'displayNames',
+				group: DATA,
+				help: 'which monitor to control (blank = the primary monitor)'
+			},
+			text('label', 'label', { group: DATA, help: 'a name to show, for more than one monitor' }),
+			color('color', 'accent', { group: LOOK, help: 'slider color (blank = theme accent)' })
+		]
+	},
+	{
 		// Monitor input-source switcher (binds:'none', interactive): switches a monitor's active input
 		// (HDMI / DisplayPort / …) over DDC/CI (VCP 0x60). Bespoke wiring lives in MonitorSwitchHost
 		// (ddc.rs commands); the meter stays props-only. interactive:true so the rows catch clicks on the

@@ -288,7 +288,7 @@ function Stage({ inst, shot = inst.type }: { inst: WidgetInstance; shot?: string
 			<WidgetHost
 				hub={hub}
 				instance={inst}
-				previewMode={['launcher', 'lyrics'].includes(inst.type)}
+				previewMode={['launcher', 'lyrics', 'brightness'].includes(inst.type)}
 			/>
 		</div>
 	);

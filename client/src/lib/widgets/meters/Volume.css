@@ -80,3 +80,25 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--np-label, rgba(255, 255, 255, 0.7));
 }
+
+/* The Brightness widget (Brightness.tsx) looks the same, with an optional name. */
+.np-brightness .vol-icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+}
+.vol-label {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.vol-notice {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--np-text-caption, 12px);
+	color: var(--np-label, rgba(255, 255, 255, 0.7));
+}
