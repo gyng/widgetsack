@@ -15,7 +15,8 @@ Widgets sit on your wallpaper and stay out of the way: clicks pass through to th
 buttons and controls. Free and open source.
 
 In English, Deutsch, Español, Français, Português (Brasil), Русский, 日本語, 한국어 and 简体中文. widgetsack
-follows your computer's language, and you can change it in Studio's title bar.
+follows your computer's language, and you can change it in Studio's title bar. AI made the translations:
+[corrections are welcome](docs/translating.md).
 
 The Mac version is a preview. It needs Apple silicon and macOS 14.6 or later. It isn't signed by Apple, so macOS blocks it the first time: [how to open it](docs/getting-started.md#on-a-mac).
 
@@ -81,9 +82,6 @@ See the [showcase](docs/showcase.md) for these and how to turn them on.
 - **Anything else:** stocks, AI usage, web pages, or [your own HTML](docs/custom-html.md).
 
 Connect services under **Plugins** in Studio. Passwords and keys are stored encrypted on your computer.
-
-In English, German, Spanish, French, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese. AI made the
-translations: [corrections are welcome](docs/translating.md).
 
 ## Let your AI agent build it
 
