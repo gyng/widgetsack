@@ -1,5 +1,5 @@
 import { formatBytes, formatPercent } from './format';
-import type { Job, Readings } from './vectorDisplay';
+import { LARGE_WIDTH, type Job, type Readings } from './vectorDisplay';
 import { Pen, polar, tau } from './vectorStrokes';
 
 const fraction = (v: number) => Math.min(1, Math.max(0, v / 100));
@@ -12,30 +12,41 @@ const overlaps = (a: Box, b: Box) =>
 const cx = 379,
 	cy = 400;
 // Leave a wider band for readable bearings on a small tube.
-export const radarRadius = (width: number) => (width < 400 ? 286 : width < 750 ? 303 : 319);
-export const shortName = (name: string) =>
+export const radarRadius = (width: number) => (width < 400 ? 286 : width < LARGE_WIDTH ? 303 : 319);
+export const shortName = (name: string, limit = 10) =>
 	Array.from(name.replace(/\.exe$/i, ''))
-		.slice(0, 10)
+		.slice(0, limit)
 		.join('');
 
+export const RADAR_LABEL_WIDTH = 520;
 // Search outwards from each return. Reserve every blip before placing the first tag.
-export function tracks(jobs: Job[], step: number, labels = true, radius = 319) {
+export function tracks(jobs: Job[], step: number, width = 1200) {
+	const radius = radarRadius(width);
+	const large = width >= LARGE_WIDTH;
+	const labels = large ? 5 : width >= RADAR_LABEL_WIDTH ? 3 : 0;
+	const size = large ? 18 : 26;
 	const points = jobs.map((job) =>
 		polar(cx, cy, (radius * job.bytes) / (4 * step), bearing(job.pct))
 	);
-	const taken: Box[] = points.map(([x, y]) => ({ x: x - 15, y: y - 15, w: 30, h: 30 }));
+	const taken: Box[] = [...points, [cx, cy]].map(([x, y]) => ({
+		x: x - 18,
+		y: y - 18,
+		w: 36,
+		h: 36
+	}));
 	return points.map(([x, y], i) => {
 		const job = jobs[i],
-			name = shortName(job.name);
-		const w = 18 * Math.max(7, name.length) + 12,
-			h = 55;
+			name = shortName(job.name, large ? 10 : 8);
+		// Letters are narrower than they are tall, and a label is squeezed to its box.
+		const w = size * Math.min(large ? 10 : 7, Math.max(6, Array.from(name).length)) + 12,
+			h = size * 3.2;
 		let tag: Box | undefined;
-		for (let d = 42; labels && !tag && d < 610; d += 29) {
+		for (let d = 64; i < labels && !tag && d < 610; d += 20) {
 			for (let j = 0; j < 24; j++) {
 				const [u, v] = polar(x, y, d, (j * tau) / 24);
-				const box = { x: u >= x ? u : u - w, y: v - h / 2, w, h };
+				const box = { x: u - w / 2, y: v - h / 2, w, h };
 				if (
-					Math.hypot(Math.abs(box.x + w / 2 - cx) + w / 2, Math.abs(v - cy) + h / 2) > radius - 5 ||
+					Math.hypot(Math.abs(u - cx) + w / 2, Math.abs(v - cy) + h / 2) > radius - 18 ||
 					taken.some((b) => overlaps(b, box))
 				)
 					continue;
@@ -44,7 +55,7 @@ export function tracks(jobs: Job[], step: number, labels = true, radius = 319) {
 				break;
 			}
 		}
-		return { x, y, name, pct: job.pct, tag };
+		return { x, y, name, pct: job.pct, tag, size };
 	});
 }
 
@@ -59,7 +70,7 @@ function ticks(p: Pen, x: number, y: number, r: number, n: number) {
 	}
 }
 export function radar(p: Pen, trace: Pen, s: Readings, width: number) {
-	const large = width >= 750,
+	const large = width >= LARGE_WIDTH,
 		small = width < 400;
 	const radius = radarRadius(width);
 	const step = ringStep(Math.max(0, ...s.jobs.map((j) => j.bytes)));
@@ -83,15 +94,16 @@ export function radar(p: Pen, trace: Pen, s: Readings, width: number) {
 	}
 	p.path([368, 400, 390, 400]);
 	p.path([379, 389, 379, 411]);
-	for (const { x, y, name, pct, tag } of tracks(s.jobs, step, large, radius)) {
+	for (const { x, y, name, pct, tag, size } of tracks(s.jobs, step, width)) {
 		const q = large ? 9 : 14;
 		trace.dot(x, y, q * 0.42);
 		p.path([x, y - q, x + q, y, x, y + q, x - q, y, x, y - q], 1, 2.5);
 		if (tag) {
-			const edge = x < tag.x ? tag.x : tag.x + tag.w;
-			p.path([x, y, edge, tag.y + 26], 0.55);
-			p.label(name, tag.x + 6, tag.y + 21, 17, 1, 'left', tag.w - 12);
-			p.label(formatPercent(pct, 1), tag.x + 6, tag.y + 47, 17, 0.83);
+			const u = Math.max(tag.x, Math.min(x, tag.x + tag.w));
+			const v = Math.max(tag.y, Math.min(y, tag.y + tag.h));
+			p.path([x, y, u, v], 0.55);
+			p.label(name, tag.x + 6, tag.y + 1.3 * size, size, 1, 'left', tag.w - 12);
+			p.label(formatPercent(pct, 1), tag.x + 6, tag.y + 2.8 * size, size, 0.83, 'left', tag.w - 12);
 		}
 	}
 	return formatBytes(step, 0);
@@ -178,16 +190,31 @@ export function turbine(p: Pen, trace: Pen, alarm: Pen, s: Readings, x: number, 
 	});
 }
 
+// Preserve each sample's time slot. A missing rate breaks the line without poisoning its scale.
+function networkTrace(
+	p: Pen,
+	values: number[],
+	point: (age: number, fraction: number) => number[],
+	rail = false
+) {
+	const max = Math.max(1, ...values.filter(Number.isFinite));
+	let points: number[] = [];
+	for (const [i, value] of values.entries()) {
+		if (!Number.isFinite(value)) continue;
+		const [x, y] = point(values.length - 1 - i, value / max);
+		points.push(x, y);
+		if (!Number.isFinite(values[i + 1])) {
+			if (points.length > 2) p.path(points, rail ? 0.9 : 0.8, rail ? 2.5 : 1.8);
+			p.dot(x, y, rail ? 5 : 3);
+			points = [];
+		}
+	}
+}
+
 export function flow(p: Pen, values: number[], x: number, y: number, w: number, h: number) {
 	if (!values.length) return;
-	const max = Math.max(1, ...values);
-	const points = values.flatMap((v, i) => [
-		x + w * (1 - (values.length - 1 - i) / 8),
-		y - (h * v) / max
-	]);
 	p.path([x, y, x + w, y], 0.23);
-	p.path(points);
-	p.dot(x + w, points.at(-1)!);
+	networkTrace(p, values, (age, load) => [x + w * (1 - age / 8), y - h * load]);
 }
 
 // The front edge is independent of the mesh. The dotted scale at the sides stays fixed
@@ -225,7 +252,7 @@ export function terrain(p: Pen, trace: Pen, s: Readings, width: number) {
 			p.path([...point(i, 0, 0), ...point(i, 0, base(0)), x, y], 0.31, 1.4);
 			if (depth && i % Math.ceil(12 / dx) === 0)
 				p.path(Array.from({ length: depth + 1 }, (_, z) => ridge(i, z)).flat(), 0.26, 1.35);
-			if (width >= 750 && i % skip === 0)
+			if (width >= LARGE_WIDTH && i % skip === 0)
 				p.label(
 					String(Math.round(s.threads[i].at(-1)!)),
 					x,
@@ -238,14 +265,8 @@ export function terrain(p: Pen, trace: Pen, s: Readings, width: number) {
 	}
 	for (const [side, rates] of [s.rx, s.tx].entries()) {
 		if (!rates.length) continue;
-		const max = Math.max(...rates, 1),
-			x = side ? 964 : 67;
-		const rail = rates.flatMap((v, i) => {
-			const z = rates.length - 1 - i;
-			return [x + z * 17, 590 - z * 14 - (v / max) * 131];
-		});
-		p.path(rail, 0.9, 2.5);
-		p.dot(x, rail.at(-1)!, 5);
-		p.label(side ? '↑' : '↓', x, 639, width >= 750 ? 24 : 50, 0.9, 'center');
+		const x = side ? 964 : 67;
+		networkTrace(p, rates, (age, load) => [x + age * 17, 590 - age * 14 - load * 131], true);
+		p.label(side ? '↑' : '↓', x, 639, width >= LARGE_WIDTH ? 24 : 50, 0.9, 'center');
 	}
 }

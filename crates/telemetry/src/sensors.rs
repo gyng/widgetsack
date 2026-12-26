@@ -223,12 +223,48 @@ fn top_of(items: &[(String, f64)]) -> Option<&(String, f64)> {
         .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
 }
 
+fn processor_count(fallback: usize) -> usize {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{ALL_PROCESSOR_GROUPS, GetActiveProcessorCount};
+        // SAFETY: ALL_PROCESSOR_GROUPS requests the count for the entire machine.
+        let count = unsafe { GetActiveProcessorCount(ALL_PROCESSOR_GROUPS) };
+        if count != 0 {
+            return count as usize;
+        }
+    }
+    fallback.max(1)
+}
+
+struct ProcessTimes {
+    at: std::time::Instant,
+    cpu_ms: HashMap<(u32, u64), u64>, // PID and start time, since Windows recycles PIDs.
+}
+
+fn process_share(
+    previous: Option<&ProcessTimes>,
+    now: std::time::Instant,
+    id: (u32, u64),
+    cpu_ms: u64,
+    processors: usize,
+) -> Option<f64> {
+    let previous = previous?;
+    let elapsed = now.duration_since(previous.at);
+    // PID zero is System Idle Process. Don't average across a pause in sampling.
+    if id.0 == 0 || elapsed.is_zero() || elapsed > Duration::from_secs(5) {
+        return None;
+    }
+    let delta = cpu_ms.checked_sub(*previous.cpu_ms.get(&id)?)?;
+    let capacity_ms = elapsed.as_secs_f64() * 1000.0 * processors as f64;
+    Some(100.0 * delta as f64 / capacity_ms)
+}
+
 /// Combine instances before taking the five busiest names. An empty first refresh clears old tracks.
 fn process_list(rows: impl IntoIterator<Item = (String, f64, u64)>) -> serde_json::Value {
     let mut totals = HashMap::<String, (f64, u64)>::new();
     for (name, pct, bytes) in rows {
         let sum = totals.entry(name).or_default();
-        sum.0 += pct;
+        sum.0 = (sum.0 + pct).min(100.0);
         sum.1 += bytes;
     }
     let mut busy: Vec<_> = totals
@@ -1008,6 +1044,7 @@ pub async fn run(t: Telemetry) {
         networks,
         networks_refreshed: None,
         processes_refreshed: None,
+        list_times: None,
         disks,
         disk_io_prev: HashMap::new(),
         cpu_brand,
@@ -1100,6 +1137,7 @@ struct Sampler {
     networks_refreshed: Option<std::time::Instant>,
     /// When the processes were last refreshed: their disk counters span the time since then.
     processes_refreshed: Option<std::time::Instant>,
+    list_times: Option<ProcessTimes>,
     disks: Disks,
     /// Previous per-volume I/O counters, keyed by drive letter — disk rates/active-time are deltas.
     disk_io_prev: HashMap<String, DiskIo>,
@@ -1134,6 +1172,7 @@ impl Sampler {
         self.networks.refresh(true);
         self.networks_refreshed = Some(std::time::Instant::now());
         self.disk_io_prev.clear();
+        self.list_times = None;
         self.recyclebin_cadence = Default::default();
     }
 
@@ -1145,6 +1184,7 @@ impl Sampler {
             networks,
             networks_refreshed,
             processes_refreshed,
+            list_times,
             disks,
             disk_io_prev,
             cpu_brand,
@@ -1292,6 +1332,9 @@ impl Sampler {
             )
         });
         let want_proctop = proc_w.any();
+        if !proc_w.list {
+            *list_times = None;
+        }
 
         // host.idle is a single cheap syscall — always-on, like host.uptime / battery.
         if let Some(secs) = idle_seconds() {
@@ -1361,6 +1404,8 @@ impl Sampler {
                 // read+written bytes since the last refresh.
                 let mut by_cpu: Vec<(String, f64)> = Vec::new();
                 let mut list = Vec::new();
+                let mut cpu_ms = HashMap::new();
+                let processors = proc_w.list.then(|| processor_count(logical_cores));
                 let mut by_mem: Vec<(String, f64)> = Vec::new();
                 let mut by_disk: Vec<(String, f64)> = Vec::new();
                 for proc in sys.processes().values() {
@@ -1368,12 +1413,16 @@ impl Sampler {
                     if name.is_empty() {
                         continue;
                     }
-                    if proc_w.cpu || proc_w.list {
-                        let pct = proc.cpu_usage() as f64 / ncpu;
-                        if proc_w.cpu {
-                            by_cpu.push((name.clone(), pct));
-                        }
-                        if proc_w.list {
+                    if proc_w.cpu {
+                        by_cpu.push((name.clone(), proc.cpu_usage() as f64 / ncpu));
+                    }
+                    if let Some(processors) = processors {
+                        let id = (proc.pid().as_u32(), proc.start_time());
+                        let ms = proc.accumulated_cpu_time();
+                        cpu_ms.insert(id, ms);
+                        if let Some(pct) =
+                            process_share(list_times.as_ref(), refreshed, id, ms, processors)
+                        {
                             list.push((name.clone(), pct, proc.memory()));
                         }
                     }
@@ -1387,6 +1436,10 @@ impl Sampler {
                     }
                 }
                 if proc_w.list {
+                    *list_times = Some(ProcessTimes {
+                        at: refreshed,
+                        cpu_ms,
+                    });
                     batch.push(SensorSample {
                         sensor: "proc.list".into(),
                         ts_ms: ts,
@@ -1982,7 +2035,38 @@ mod tests {
     }
 
     #[test]
+    fn process_share_needs_two_recent_samples_of_the_same_process() {
+        let at = std::time::Instant::now();
+        let previous = ProcessTimes {
+            at,
+            cpu_ms: HashMap::from([((42, 1), 200), ((0, 1), 0)]),
+        };
+        let share = |id, ms, elapsed| {
+            process_share(
+                Some(&previous),
+                at + Duration::from_millis(elapsed),
+                id,
+                ms,
+                128,
+            )
+        };
+        assert_eq!(process_share(None, at, (42, 1), 200, 128), None);
+        assert_eq!(share((42, 1), 3200, 1500), Some(1.5625));
+        assert_eq!(share((42, 1), 200, 5000), Some(0.0));
+        assert_eq!(share((42, 1), 199, 1000), None);
+        assert_eq!(share((42, 1), 300, 0), None);
+        assert_eq!(share((42, 1), 300, 5001), None);
+        assert_eq!(share((42, 2), 300, 1000), None);
+        assert_eq!(share((43, 1), 300, 1000), None);
+        assert_eq!(share((0, 1), 80000, 1000), None);
+    }
+
+    #[test]
     fn process_list_merges_before_ranking_and_counts_idle_instances_memory() {
+        assert_eq!(
+            process_list([("web".into(), 80.0, 2), ("web".into(), 21.0, 3)]),
+            serde_json::json!([{"name":"web", "pct":100.0, "bytes":5}])
+        );
         let rows = [
             ("web", 3.0, 10),
             ("app", 5.0, 20),

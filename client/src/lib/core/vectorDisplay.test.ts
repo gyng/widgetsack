@@ -1,9 +1,54 @@
 import { expect, it } from 'vitest';
 import { getMeta } from './widget';
-import { decay, settings, readings, description } from './vectorDisplay';
+import { decay, settings, readings, description, vectorHistory } from './vectorDisplay';
 import { createTelemetryHub } from './telemetry';
+import { setMessages } from './i18n';
+import fr from '../../locales/fr.json';
 
-it('binds all four views to the same sources and keeps zero distinct from absent', () => {
+it('describes thread loads on terrain and turbine and memory as well as bearing on radar', () => {
+	const idle = readings({}, [[0]]);
+	const busy = readings(
+		{},
+		Array.from({ length: 128 }, (_, i) => [5, i % 2 ? 90 : 70])
+	);
+	for (const display of ['terrain', 'turbine'] as const) {
+		expect(description(display, idle)).toContain('1 thread at 0%');
+		expect(description(display, busy)).toContain('128 threads, average load 80%, highest load 90%');
+	}
+	const jobs = [{ name: 'web.exe', pct: 4.5, bytes: 1536 }];
+	expect(description('radar', { ...idle, jobs })).toContain(
+		'web.exe uses 4.5% CPU and 1.5 KiB of memory'
+	);
+	expect(description('scope', { ...idle, jobs })).toBe('Phase scope, web.exe 4.5%');
+});
+
+it('announces the network upload rate in French without asking to import a file', () => {
+	try {
+		setMessages('fr', fr);
+		expect(description('scope', { ...readings({}, []), up: 1024 ** 2 })).toContain(
+			'Envoi 1.0 MiB/s'
+		);
+	} finally {
+		setMessages('en', {});
+	}
+});
+
+it('keeps jobs for compact radar alone, including the default face', () => {
+	const sensors = getMeta('vectordisplay')!.sensors!;
+	for (const display of ['scope', 'terrain', 'turbine']) {
+		expect(Object.values(sensors({ display }))).toEqual([
+			'cpu.total',
+			'gpu.util',
+			'mem.used.bytes',
+			'mem.total',
+			'net.down',
+			'net.up'
+		]);
+	}
+	expect(sensors({ display: 'radar' }, { w: 250, h: 200 })).toHaveProperty('jobs', 'proc.list');
+	expect(sensors({})).not.toHaveProperty('read');
+});
+it('keeps zero distinct from absent', () => {
 	const meta = getMeta('vectordisplay')!;
 	expect(meta.configFields!.map((f) => f.key)).toEqual([
 		'display',
@@ -71,6 +116,17 @@ it('describes the same quantities as the main readouts', () => {
 	expect(s.memory).toBe(75);
 	expect(s.clock).toMatch(/^\d\d:\d\d:\d\d$/);
 	expect(description('terrain', readings({}, []))).toBe('Load terrain');
+});
+
+it('bounds vector history by both elapsed time and the number of slots', () => {
+	const history = Array.from({ length: 10 }, (_, i) => i);
+	const sampled = (period: number) =>
+		vectorHistory({ value: null, history, historyTs: history.map((i) => i * period) });
+	expect(sampled(900)).toEqual(history.slice(1));
+	expect(sampled(1000)).toEqual(history.slice(1));
+	expect(sampled(1100)).toEqual(history.slice(2));
+	expect(sampled(3000)).toEqual(history.slice(7)); // a busy computer
+	expect(sampled(4000)).toEqual([9]); // a pause
 });
 
 it('drops a disconnected GPU and ignores empty or invalid thread histories', () => {

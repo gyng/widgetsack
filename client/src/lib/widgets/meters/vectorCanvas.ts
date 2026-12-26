@@ -309,6 +309,7 @@ export function vectorCanvas(
 			draw();
 	});
 	observer.observe(canvas);
+	canvas.addEventListener('previewshown', draw);
 	document.addEventListener('visibilitychange', restart);
 	motion.addEventListener('change', restart);
 	if (options.lettering === 'pixel') void loadLettering();
@@ -322,6 +323,7 @@ export function vectorCanvas(
 			disposed = true;
 			reset();
 			observer.disconnect();
+			canvas.removeEventListener('previewshown', draw);
 			document.removeEventListener('visibilitychange', restart);
 			motion.removeEventListener('change', restart);
 		}

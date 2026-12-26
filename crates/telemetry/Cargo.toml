@@ -52,6 +52,8 @@ windows = { version = "0.62", features = [
     "Win32_System_Power",
     # GetPerformanceInfo: commit/cache/kernel/handle/thread totals.
     "Win32_System_ProcessStatus",
+    # proc.list: count active processors across all Windows processor groups.
+    "Win32_System_Threading",
     # netconn.rs: pid → exe name.
     "Win32_System_Diagnostics_ToolHelp",
     # data_use.rs: the local date.

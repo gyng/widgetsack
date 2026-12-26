@@ -126,6 +126,25 @@ describe('WidgetHost binds-driven value passing', () => {
 });
 
 describe('WidgetHost multi-sensor binding (meta.sensors)', () => {
+	it('requests the process footer and disk rates only when the fitted display is large', () => {
+		const hub = createTelemetryHub();
+		const instance = widget('v', 'vectordisplay', { config: { display: 'terrain' } });
+		const show = (w: number, h: number) => (
+			<WidgetHost hub={hub} instance={instance} rect={{ x: 0, y: 0, w, h }} />
+		);
+		const gated = () =>
+			hub
+				.activeSensorIds()
+				.filter((id) => /^(proc|disk)\./.test(id))
+				.sort();
+		const view = render(show(900, 400));
+		expect(gated()).toEqual([]);
+		view.rerender(show(750, 500));
+		expect(gated()).toEqual(['disk.c.read', 'disk.c.write', 'proc.list']);
+		view.rerender(show(749, 500));
+		expect(gated()).toEqual([]);
+	});
+
 	// A props-only probe meter: renders the named states the host resolves from the meta's id map.
 	const Probe = ({ sensors }: { sensors?: Record<string, SensorState> }) => (
 		<div data-testid="probe">

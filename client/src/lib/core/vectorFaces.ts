@@ -6,8 +6,17 @@ import {
 	formatRate
 } from './format';
 import { t } from './i18n';
-import { displays, type Display, type Readings } from './vectorDisplay';
-import { curve, flow, radar, scope, shortName, terrain, turbine } from './vectorPlots';
+import { displays, LARGE_WIDTH, type Display, type Readings } from './vectorDisplay';
+import {
+	curve,
+	flow,
+	radar,
+	RADAR_LABEL_WIDTH,
+	scope,
+	shortName,
+	terrain,
+	turbine
+} from './vectorPlots';
 import { Pen, type PixelMetrics, polar, tau } from './vectorStrokes';
 
 function pair(used: number, total: number | undefined) {
@@ -59,7 +68,7 @@ export function face(display: Display, s: Readings, width: number, pixel?: Pixel
 	const p = new Pen(width / 1200, pixel),
 		trace = new Pen(),
 		alarm = new Pen();
-	const large = width >= 750,
+	const large = width >= LARGE_WIDTH,
 		tiny = width < 400;
 	const x = tiny ? 344 : 600;
 	const cpu = s.cpu != null ? formatPercent(s.cpu) : '';
@@ -182,6 +191,8 @@ export function face(display: Display, s: Readings, width: number, pixel?: Pixel
 			value('RAM', memory, s.memory, left, 479, w, 49);
 			p.label(down, left, 598, 52, 1, 'left', w);
 			p.label(up, left, 699, 52, 1, 'left', w);
+			if (width >= RADAR_LABEL_WIDTH && s.jobs.length)
+				p.label(t('{0}/ring', step), left, 750, 27, 0.8, 'left', w);
 		} else {
 			const isScope = display === 'scope';
 			if (!large) p.label(s.clock, 600, 84, 35, 0.74, 'center');

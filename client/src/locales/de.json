@@ -1,4 +1,9 @@
 {
+	"Upload {0} ## network rate": "Upload {0}",
+	"1 thread at {0}": "1 Thread mit {0} Auslastung",
+	"{0} threads, average load {1}, highest load {2}": "{0} Threads, durchschnittliche Auslastung {1}, höchste Auslastung {2}",
+	"{0} uses {1} CPU and {2} of memory": "{0} nutzt {1} der CPU und {2} Arbeitsspeicher",
+	"{0}/ring": "{0}/Ring",
 	"Lettering": "Schrift",
 	"strokes": "Linien",
 	"pixel": "Pixel",

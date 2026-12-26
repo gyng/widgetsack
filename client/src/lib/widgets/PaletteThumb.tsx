@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import WidgetPreview from './WidgetPreview';
 import type { LayoutNode } from '../core/layoutTree';
 import { drawnBox, thumbFit, type Box } from '../core/thumbFit';
@@ -56,13 +56,12 @@ export default function PaletteThumb({
 	useEffect(() => {
 		const observer = new IntersectionObserver(([entry]) => {
 			setVisible(entry.isIntersecting);
-			if (!entry.isIntersecting) setFit(null);
 		});
 		observer.observe(ref.current!);
 		return () => observer.disconnect();
 	}, []);
 	useEffect(() => {
-		if (!visible) return;
+		if (!visible) return setFit(null);
 		// A moment later, when meters that size themselves have done so.
 		const timer = setTimeout(() => {
 			// Gone already when it left the view just now.
@@ -71,6 +70,13 @@ export default function PaletteThumb({
 		}, 150);
 		return () => clearTimeout(timer);
 	}, [visible]);
+	// Revealing the fitted sample changes no canvas dimensions. Seeded previews get no next tick.
+	useLayoutEffect(() => {
+		// It can leave the view just as it was measured: then there is a fit but no sample.
+		if (!fit || !sample.current) return;
+		for (const canvas of sample.current.querySelectorAll('canvas'))
+			canvas.dispatchEvent(new Event('previewshown'));
+	}, [fit]);
 	return (
 		<span ref={ref} className="st-thumb" aria-hidden="true" inert>
 			{visible && (

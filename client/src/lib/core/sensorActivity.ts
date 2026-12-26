@@ -87,7 +87,10 @@ export function collectSensorRefs(
 
 	const visit = (inst: WidgetInstance, monitorKey: string): void => {
 		const meta = getMeta(inst.type);
-		const bound = new Set([inst.sensor, ...Object.values(meta?.sensors?.(inst.config) ?? {})]);
+		const bound = new Set([
+			inst.sensor,
+			...Object.values(meta?.sensors?.(inst.config, inst.rect) ?? {})
+		]);
 		for (const sensor of bound) {
 			if (sensor)
 				add(sensor, { widgetType: inst.type, widgetId: inst.id, monitorKey, via: 'bound' });

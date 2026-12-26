@@ -168,6 +168,7 @@ function Stage({
 				instance={leaf.unit as WidgetInstance}
 				domId={id}
 				selectId={r?.selectId ?? id}
+				rect={r?.rect}
 				defId={r?.defId}
 				groupId={r?.groupId}
 				previewMode={inert || !!editing}

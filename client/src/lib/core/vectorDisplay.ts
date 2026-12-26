@@ -1,5 +1,5 @@
 import type { WidgetMeta } from './widget';
-import { STALE_AFTER_MS, type SensorState } from './telemetry';
+import { BASE_INTERVAL_MS, STALE_AFTER_MS, type SensorState } from './telemetry';
 import { formatBytes, formatPercent, formatRate, formatClock } from './format';
 import { t } from './i18n';
 import { PIXEL_FONT } from './bundledFonts';
@@ -39,6 +39,9 @@ export const displays = [
 	}
 ] as const;
 export type Display = (typeof displays)[number]['display'];
+export const LARGE_WIDTH = 750;
+const defaultSize = { w: 600, h: 400 };
+const displayFor = (name: unknown) => displays.find((d) => d.display === name) ?? displays[0];
 const auto = t('Suits the display');
 export const VECTOR_META = {
 	type: 'vectordisplay',
@@ -46,7 +49,7 @@ export const VECTOR_META = {
 	category: 'System',
 	binds: 'none',
 	description: 'Watch CPU, memory, graphics and network activity on a vector screen.',
-	defaultSize: { w: 600, h: 400 },
+	defaultSize,
 	defaultConfig: {
 		display: 'radar',
 		persistence: 'auto',
@@ -54,22 +57,29 @@ export const VECTOR_META = {
 		lettering: 'auto',
 		glass: true
 	},
-	sensors: () => ({
-		cpu: 'cpu.total',
-		gpu: 'gpu.util',
-		temp: 'gpu.temp',
-		vram: 'gpu.vram.used',
-		videoTotal: 'gpu.vram.total',
-		ram: 'mem.used.bytes',
-		total: 'mem.total',
-		swap: 'swap.used.bytes',
-		swapTotal: 'swap.total',
-		down: 'net.down',
-		up: 'net.up',
-		read: 'disk.c.read',
-		write: 'disk.c.write',
-		jobs: 'proc.list'
-	}),
+	sensors: (config, { w, h } = defaultSize) => {
+		const large = Math.min(w, h * 1.5) >= LARGE_WIDTH;
+		const ids: Record<string, string> = {
+			cpu: 'cpu.total',
+			gpu: 'gpu.util',
+			ram: 'mem.used.bytes',
+			total: 'mem.total',
+			down: 'net.down',
+			up: 'net.up'
+		};
+		if (large || displayFor(config.display).display === 'radar') ids.jobs = 'proc.list';
+		if (large)
+			Object.assign(ids, {
+				temp: 'gpu.temp',
+				vram: 'gpu.vram.used',
+				videoTotal: 'gpu.vram.total',
+				swap: 'swap.used.bytes',
+				swapTotal: 'swap.total',
+				read: 'disk.c.read',
+				write: 'disk.c.write'
+			});
+		return ids;
+	},
 	configFields: [
 		{
 			key: 'display',
@@ -138,7 +148,7 @@ export type VectorConfig = {
 	glass?: boolean;
 };
 export function settings(config: VectorConfig) {
-	const d = displays.find((d) => d.display === config.display) ?? displays[0];
+	const d = displayFor(config.display);
 	const [ink, tail] = colors.get(String(config.phosphor)) ?? colors.get(d.phosphor)!;
 	const seconds = Number(config.persistence);
 	return {
@@ -160,15 +170,37 @@ export function decay(age: number, seconds: number) {
 
 export type Job = { name: string; pct: number; bytes: number };
 export type Readings = ReturnType<typeof readings>;
-export function readings(s: Record<string, SensorState>, threads: number[][]) {
+
+// Nine one-second samples span eight seconds. A busy computer misses a few, but not more than this.
+const LONGEST_GAP_MS = 3.5 * BASE_INTERVAL_MS;
+export function vectorHistory({ history, historyTs: ts }: SensorState) {
+	const end = history.length - 1;
+	let start = Math.max(0, end - 8);
+	if (ts) {
+		for (let i = end; i > start; i--) {
+			if (ts[i] - ts[i - 1] > LONGEST_GAP_MS || ts[end] - ts[i - 1] > 8000) {
+				start = i;
+				break;
+			}
+		}
+	}
+	return history.slice(start);
+}
+
+export function readings(
+	s: Record<string, SensorState>,
+	threads: number[][],
+	jobsSeen?: number | null
+) {
 	const timestamp = s.cpu?.historyTs?.at(-1);
+	const stale = (seen?: number | null) =>
+		timestamp != null && seen != null && timestamp - seen > STALE_AFTER_MS;
 	const get = (key: string) => {
-		const seen = s[key]?.historyTs?.at(-1);
-		if (timestamp != null && seen != null && timestamp - seen > STALE_AFTER_MS) return undefined;
+		if (stale(s[key]?.historyTs?.at(-1))) return undefined;
 		const v = s[key]?.value;
 		return v?.kind === 'scalar' && Number.isFinite(v.value) ? v.value : undefined;
 	};
-	const list = s.jobs?.value;
+	const list = stale(jobsSeen) ? undefined : s.jobs?.value;
 	const jobs: Job[] =
 		list?.kind === 'json' && Array.isArray(list.value)
 			? list.value
@@ -182,7 +214,7 @@ export function readings(s: Record<string, SensorState>, threads: number[][]) {
 					)
 					.slice(0, 5)
 			: [];
-	const history = (key: string) => (get(key) == null ? [] : s[key].history.slice(-9));
+	const history = (key: string) => (get(key) == null ? [] : vectorHistory(s[key]));
 	const ram = get('ram'),
 		total = get('total');
 	return {
@@ -208,6 +240,19 @@ export function readings(s: Record<string, SensorState>, threads: number[][]) {
 		clock: timestamp == null ? '' : formatClock(new Date(timestamp), 'HH:mm:ss')
 	};
 }
+function threadSummary(threads: number[][]) {
+	const loads = threads.map((row) => row.at(-1)!);
+	if (!loads.length) return '';
+	if (loads.length === 1) return t('1 thread at {0}', formatPercent(loads[0]));
+	const average = loads.reduce((sum, load) => sum + load, 0) / loads.length;
+	return t(
+		'{0} threads, average load {1}, highest load {2}',
+		loads.length,
+		formatPercent(average),
+		formatPercent(Math.max(...loads))
+	);
+}
+
 export function description(display: Display, s: Readings) {
 	return [
 		displays.find((d) => d.display === display)!.label,
@@ -215,8 +260,18 @@ export function description(display: Display, s: Readings) {
 		s.gpu != null && 'GPU ' + formatPercent(s.gpu),
 		s.ram != null && 'RAM ' + formatBytes(s.ram),
 		s.down != null && t('Download {0}', formatRate(s.down)),
-		s.up != null && t('Upload {0}', formatRate(s.up)),
-		...s.jobs.map((j) => j.name + ' ' + formatPercent(j.pct, 1))
+		s.up != null && t('Upload {0} ## network rate', formatRate(s.up)),
+		(display === 'terrain' || display === 'turbine') && threadSummary(s.threads),
+		...s.jobs.map((j) =>
+			display === 'radar'
+				? t(
+						'{0} uses {1} CPU and {2} of memory',
+						j.name,
+						formatPercent(j.pct, 1),
+						formatBytes(j.bytes)
+					)
+				: j.name + ' ' + formatPercent(j.pct, 1)
+		)
 	]
 		.filter(Boolean)
 		.join(', ');

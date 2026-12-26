@@ -4,6 +4,7 @@ import { createTelemetryHub } from '../../core/telemetry';
 import { readings } from '../../core/vectorDisplay';
 import { TelemetryHubContext } from '../telemetryContext';
 import VectorDisplayHost from '../VectorDisplayHost';
+import PaletteThumb from '../PaletteThumb';
 import VectorDisplay from './VectorDisplay';
 
 const ctx = {
@@ -96,6 +97,62 @@ const tick = (ms: number) =>
 	act(() => {
 		vi.advanceTimersByTime(ms);
 	});
+it('paints a seeded catalog thumbnail when measurement ends without a resize or another sample', () => {
+	let enter!: () => void;
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(cb: IntersectionObserverCallback) {
+				enter = () =>
+					cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+			}
+			observe() {}
+			disconnect() {}
+		}
+	);
+	HTMLCanvasElement.prototype.checkVisibility = function () {
+		return this.closest<HTMLElement>('.st-thumb > span')!.style.visibility !== 'hidden';
+	};
+	vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(
+		new DOMRect(0, 0, 180, 120)
+	);
+	const view = render(<PaletteThumb type="vectordisplay" />);
+	act(() => enter());
+	expect(view.container.querySelector('canvas')).toBeTruthy();
+	expect(ctx.drawImage).not.toHaveBeenCalled();
+	tick(150);
+	expect(ctx.drawImage).toHaveBeenCalled();
+	view.unmount();
+});
+
+it('removes a silent process list from the radar and its accessible name as CPU samples advance', () => {
+	const hub = createTelemetryHub();
+	hub.ingest({
+		sensor: 'proc.list',
+		ts_ms: 1000,
+		value: { kind: 'json', value: [{ name: '作業', pct: 4, bytes: 1024 }] }
+	});
+	const radar = (ts_ms: number) => {
+		hub.ingest({ sensor: 'cpu.total', ts_ms, value: { kind: 'scalar', value: 10 } });
+		const sensors = {
+			cpu: hub.sensor('cpu.total').getSnapshot(),
+			jobs: hub.sensor('proc.list').getSnapshot()
+		};
+		return (
+			<TelemetryHubContext.Provider value={hub}>
+				<VectorDisplayHost sensors={sensors} />
+			</TelemetryHubContext.Provider>
+		);
+	};
+	const view = render(radar(1000));
+	expect(view.getByRole('img')).toHaveAccessibleName(/作業/);
+	fixed.fillText.mockClear();
+	view.rerender(radar(60000));
+	tick(100);
+	expect(view.getByRole('img')).not.toHaveAccessibleName(/作業/);
+	expect(fixed.fillText).not.toHaveBeenCalled();
+	view.unmount();
+});
 it('repaints still readings with the requested face once it loads, at whole device pixels', async () => {
 	width = 391;
 	vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1.25);

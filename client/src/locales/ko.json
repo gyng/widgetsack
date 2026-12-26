@@ -1,4 +1,9 @@
 {
+	"Upload {0} ## network rate": "송신 속도 {0}",
+	"1 thread at {0}": "스레드 1개, 부하 {0}",
+	"{0} threads, average load {1}, highest load {2}": "스레드 {0}개, 평균 부하 {1}, 최대 부하 {2}",
+	"{0} uses {1} CPU and {2} of memory": "{0}의 CPU 사용률 {1}, 메모리 사용량 {2}",
+	"{0}/ring": "{0}/칸",
 	"Lettering": "글자 스타일",
 	"strokes": "선 그리기",
 	"pixel": "픽셀",

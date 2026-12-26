@@ -1,4 +1,9 @@
 {
+	"Upload {0} ## network rate": "上传速度 {0}",
+	"1 thread at {0}": "1 个线程，负载 {0}",
+	"{0} threads, average load {1}, highest load {2}": "{0} 个线程，平均负载 {1}，最高负载 {2}",
+	"{0} uses {1} CPU and {2} of memory": "{0} 的 CPU 占用率为 {1}，内存占用量为 {2}",
+	"{0}/ring": "每圈 {0}",
 	"Lettering": "字体样式",
 	"strokes": "线条",
 	"pixel": "像素",

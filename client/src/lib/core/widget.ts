@@ -123,7 +123,10 @@ export type WidgetMeta = {
 	// instance's config (pure — data in, data out). The wiring layer (WidgetHost) subscribes to each
 	// id and passes the meter a `sensors` prop (name → live SensorState), so multi-sensor meters
 	// stay props-only (AGENTS.md §6) — e.g. the stock ticker maps `stocks.<symbol>.*` per field.
-	sensors?: (config: Record<string, unknown>) => Record<string, string>;
+	sensors?: (
+		config: Record<string, unknown>,
+		size?: { w: number; h: number }
+	) => Record<string, string>;
 	// The same for formulas inside structured settings: name -> source. The meter gets their results as
 	// a `formulas` prop. Top-level formula settings are `kind: 'expr'` fields instead.
 	formulas?: (config: Record<string, unknown>) => Record<string, string>;

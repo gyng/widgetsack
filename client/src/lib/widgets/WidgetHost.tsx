@@ -121,8 +121,8 @@ function WidgetHost({
 	// instance config and subscribe to each — the meter receives a `sensors` prop (name →
 	// SensorState) and stays props-only (AGENTS.md §6). Undefined for single/no-sensor types.
 	const sensorIds = useMemo(
-		() => getMeta(instance.type)?.sensors?.(instance.config),
-		[instance.type, instance.config]
+		() => getMeta(instance.type)?.sensors?.(instance.config, { w: rect.w, h: rect.h }),
+		[instance.type, instance.config, rect.w, rect.h]
 	);
 	const sensorMap = useSensorMap(hub, sensorIds);
 	// Only passed when the meta declares the binding — never collide with a config key `sensors`

@@ -1,7 +1,7 @@
 import { useContext, useMemo } from 'react';
 import { TelemetryHubContext } from './telemetryContext';
 import { threadHistories } from './threadHistories';
-import { readings, type VectorConfig } from '../core/vectorDisplay';
+import { readings, vectorHistory, type VectorConfig } from '../core/vectorDisplay';
 import type { SensorStateMap } from './useSensorMap';
 import VectorDisplay from './meters/VectorDisplay';
 
@@ -11,6 +11,10 @@ export default function VectorDisplayHost({
 	...config
 }: VectorConfig & { sensors: SensorStateMap }) {
 	const hub = useContext(TelemetryHubContext);
-	const data = useMemo(() => readings(sensors, hub ? threadHistories(hub) : []), [sensors, hub]);
+	const data = useMemo(
+		() =>
+			readings(sensors, hub ? threadHistories(hub, vectorHistory) : [], hub?.lastSeen('proc.list')),
+		[sensors, hub]
+	);
 	return <VectorDisplay {...config} data={data} />;
 }

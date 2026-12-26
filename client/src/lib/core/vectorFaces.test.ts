@@ -30,6 +30,23 @@ const full = {
 		{ name: '应用', pct: 24, bytes: 800 }
 	]
 };
+it.each(['terrain', 'turbine'] as const)(
+	'breaks the %s network trace at invalid history and keeps the latest point',
+	(display) => {
+		const data = readings(
+			{ down: { value: { kind: 'scalar', value: 48 }, history: [20, NaN, 48] } },
+			[]
+		);
+		const { p } = face(display, data, 600);
+		expect(p.strokes.every(({ points }) => points.every(Number.isFinite))).toBe(true);
+		const [x, y] = display === 'terrain' ? [67, 459] : [1134, 278];
+		expect(p.strokes.some(({ points }) => points[0] === x && points[1] === y)).toBe(true);
+		expect(
+			p.strokes.some(({ points }) => points[0] !== x && points.at(-2) === x && points.at(-1) === y)
+		).toBe(false);
+	}
+);
+
 it.each(displays)(
 	'keeps $display in the tube at each detail level and alarms at 90%',
 	({ display }) => {
@@ -63,6 +80,28 @@ it.each([220, 260, 390, 420, 600, 1200])(
 		}
 	}
 );
+
+it.each([519, 520, 600, 749, 750])('labels the busiest returns at readable size at %i', (width) => {
+	const jobs = ['alpha.exe', 'bravo', 'charliehorse', 'delta', 'echo'].map((name) => ({
+		name,
+		pct: 12.3,
+		bytes: 1024 ** 3
+	}));
+	const scale = width / 1200;
+	const { p } = face('radar', { ...full, jobs }, width, {
+		scale,
+		width: (text, size) => text.length * size * 0.6
+	});
+	const labels = p.captions.filter((c) => c.x < 700 && c.light === 1);
+	const count = width < 520 ? 0 : width < 750 ? 3 : 5;
+	expect(labels.map((c) => c.text)).toEqual(
+		['alpha', 'bravo', width < 750 ? 'charlieh' : 'charliehor', 'delta', 'echo'].slice(0, count)
+	);
+	const percentages = p.captions.filter((c) => c.light === 0.83);
+	expect(percentages.map((c) => c.text).join('')).toBe('12.3%'.repeat(count));
+	for (const c of [...labels, ...percentages]) expect(c.h * scale).toBeGreaterThanOrEqual(11);
+	if (count) expect(p.captions.map((c) => c.text).join('')).toContain('256 MiB');
+});
 
 it.each([260, 390, 600])('keeps each terrain reading nearer its own caption at %i', (width) => {
 	const { p } = face('terrain', { ...full, cpu: 81, gpu: 10, ram: 24 * 1024 ** 3 }, width);

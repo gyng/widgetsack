@@ -1,4 +1,9 @@
 {
+	"Upload {0} ## network rate": "送信速度 {0}",
+	"1 thread at {0}": "1 スレッド、負荷 {0}",
+	"{0} threads, average load {1}, highest load {2}": "{0} スレッド、平均負荷 {1}、最大負荷 {2}",
+	"{0} uses {1} CPU and {2} of memory": "{0} の CPU 使用率は {1}、メモリ使用量は {2}",
+	"{0}/ring": "{0}/目盛り",
 	"Lettering": "文字のスタイル",
 	"strokes": "線画",
 	"pixel": "ピクセル",
