@@ -46,7 +46,7 @@ function escapesBounds(r: Rect, b: Rect): boolean {
 
 export function buildDebugInfo(a: DebugArgs): string {
 	const lines: string[] = [];
-	lines.push('=== WidgetSack debug ===');
+	lines.push('=== widgetsack debug ===');
 	lines.push(`mode: ${a.designing ? 'widget-designer' : 'layout'}`);
 	lines.push(`monitor: ${a.monitorKey}`);
 	if (a.editingDef) {

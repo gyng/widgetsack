@@ -9,8 +9,11 @@ import { SpectrumContext } from './lib/widgets/spectrumContext';
 // Loaded before the first render, not with `lazy`: once React has shown a fallback, it holds the
 // content back for 300 ms, and that was a third of an overlay's start.
 export async function loadWindow(): Promise<ComponentType> {
-	if (isMenuBarWindow()) return (await import('./lib/widgets/MenuBarPanel')).default;
 	const studio = isStudioWindow();
+	const menuBar = isMenuBarWindow();
+	// Task Manager names the process of a window after its page.
+	document.title = `widgetsack ${studio ? 'studio' : menuBar ? 'menu bar' : 'overlay'}`;
+	if (menuBar) return (await import('./lib/widgets/MenuBarPanel')).default;
 	const Content = studio
 		? (await import('./lib/studio/Studio')).default
 		: (await import('./lib/widgets/overlay/Overlay')).default;

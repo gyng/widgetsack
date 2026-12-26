@@ -2,10 +2,11 @@
 name = "widgetsack"
 # Keep in lockstep with tauri.conf.json's version (the bundle/updater source of truth).
 version = "0.0.84"
-description = "widgetsack desktop widget platform"
-authors = ["you"]
+description = "Desktop widgets with a visual editor"
+authors = ["Ng Guoyou"]
 license = "MIT OR Apache-2.0"
-repository = ""
+repository = "https://github.com/gyng/widgetsack"
+homepage = "https://gyng.github.io/widgetsack/"
 default-run = "widgetsack"
 edition = "2024"
 rust-version = "1.100"
@@ -119,6 +120,7 @@ windows = { version = "0.62", features = [
     "Win32_System_LibraryLoader",
     # The local time, for layouts that switch by the clock (layout_switch.rs).
     "Win32_System_SystemInformation",
+    "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_System_Threading",
     "Win32_System_JobObjects",

@@ -10,7 +10,10 @@
   },
   "bundle": {
     "active": true,
-    "category": "DeveloperTool",
+    "category": "Utility",
+    "publisher": "widgetsack",
+    "homepage": "https://gyng.github.io/widgetsack/",
+    "license": "MIT OR Apache-2.0",
     "copyright": "Copyright © 2023-2026 Ng Guoyou. MIT OR Apache-2.0.",
     "targets": ["nsis"],
     "externalBin": [],
@@ -35,7 +38,7 @@
         "sidebarImage": "./windows/installer-sidebar.bmp"
       }
     },
-    "longDescription": "widgetsack desktop widget platform",
+    "longDescription": "System readings, clocks, music, weather and your smart home, live on your desktop. Arrange them with a visual editor and pick a theme.",
     "macOS": {
       "entitlements": null,
       "exceptionDomain": "",
@@ -43,7 +46,7 @@
       "providerShortName": null,
       "signingIdentity": null
     },
-    "shortDescription": "",
+    "shortDescription": "Desktop widgets with a visual editor",
     "linux": {
       "deb": {
         "depends": []

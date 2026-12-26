@@ -135,7 +135,7 @@ describe('buildDebugInfo', () => {
 			floating: [{ id: 'weird' } as never]
 		};
 		const out = buildDebugInfo(leafArgs(mon, 'weird'));
-		expect(out).toContain('=== WidgetSack debug ===');
+		expect(out).toContain('=== widgetsack debug ===');
 		expect(out).not.toContain('selected:');
 	});
 

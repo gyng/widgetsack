@@ -320,6 +320,7 @@ export async function recreateMain(): Promise<void> {
 		// Same WebView2 args as every other window (shared user-data folder; see mcp.rs browser_args).
 		const options = await withBrowserArgs({
 			url: '/',
+			title: WINDOW_TITLE,
 			transparent: true,
 			decorations: false,
 			shadow: false,
@@ -375,6 +376,7 @@ export async function monitorWorkArea(): Promise<Rect | null> {
 
 // macOS scales a window's or monitor's physical geometry by the display it is on, so those numbers don't
 // compare between displays of different scales. Points are shared by all of them.
+const WINDOW_TITLE = 'widgetsack';
 const inPoints = (): boolean => isMacWebview(navigator.userAgent);
 
 type MeasuredWindow = {
@@ -1014,6 +1016,7 @@ async function reconcileOverlaysOnce(): Promise<void> {
 		// Same WebView2 args as every other window (shared user-data folder; see mcp.rs browser_args).
 		const options = await withBrowserArgs({
 			url: `/?monitor=${encodeURIComponent(key)}`,
+			title: WINDOW_TITLE,
 			transparent: true,
 			decorations: false,
 			// No window shadow: on Windows an undecorated window otherwise keeps a thin

@@ -78,6 +78,8 @@ pub mod process_diag;
 #[cfg(windows)]
 mod process_job;
 pub mod service_health;
+#[cfg(windows)]
+mod shell_identity;
 pub mod state;
 mod streamdeck;
 pub mod telemetry;
@@ -157,20 +159,25 @@ fn build_studio_window(app: &tauri::AppHandle) {
     if app.get_webview_window("studio").is_some() {
         return;
     }
-    if let Err(err) =
-        tauri::WebviewWindowBuilder::new(app, "studio", tauri::WebviewUrl::App("/".into()))
-            .title("widgetsack studio")
-            .inner_size(980.0, 680.0)
-            .resizable(true)
-            .decorations(false)
-            .disable_drag_drop_handler()
-            // Same WebView2 args as every other window (shared user-data folder) — see mcp::browser_args.
-            .additional_browser_args(&mcp::app_browser_args(app))
-            .build()
-    {
-        log::warn("studio", "failed to open studio window from backend")
-            .field("error", err)
-            .emit();
+    let built = tauri::WebviewWindowBuilder::new(app, "studio", tauri::WebviewUrl::App("/".into()))
+        .title("widgetsack studio")
+        .inner_size(980.0, 680.0)
+        .resizable(true)
+        .decorations(false)
+        .disable_drag_drop_handler()
+        // Same WebView2 args as every other window (shared user-data folder) — see mcp::browser_args.
+        .additional_browser_args(&mcp::app_browser_args(app))
+        .build();
+    match built {
+        #[cfg(windows)]
+        Ok(window) => shell_identity::sharpen_icon(&window),
+        #[cfg(not(windows))]
+        Ok(_) => {}
+        Err(err) => {
+            log::warn("studio", "failed to open studio window from backend")
+                .field("error", err)
+                .emit();
+        }
     }
 }
 
@@ -271,6 +278,8 @@ async fn main() -> Result<(), ()> {
             .await
             .map_err(|error| eprintln!("{error}"));
     }
+    #[cfg(windows)]
+    shell_identity::claim(multi_instance());
     // Tauri would otherwise start a second pool with another worker thread per core.
     tauri::async_runtime::set(tokio::runtime::Handle::current());
     let mut context = tauri::generate_context!();
