@@ -44,3 +44,12 @@ it.each(['Width', 'Height'])('finds text its own box cuts off by %s', (side) => 
 	Object.defineProperty(host.firstChild!, `client${side}`, { value: 20 });
 	expect(contentOverflows(host)).toBe(true);
 });
+
+it('accepts a headline shortened with an ellipsis, but not a value', () => {
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+	vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(200);
+	const cut = (text: string) =>
+		widget(`<b style="overflow-x:hidden;text-overflow:ellipsis">${text}</b>`);
+	expect(contentOverflows(cut('A long headline that still tells what happened'))).toBe(false);
+	expect(contentOverflows(cut('1,234.56 GB'))).toBe(true);
+});

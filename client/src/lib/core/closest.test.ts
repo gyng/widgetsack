@@ -8,4 +8,5 @@ it('finds misspellings and partial names, best first, and stays quiet otherwise'
 	expect(closest('cpu', sensors, 1)).toHaveLength(1);
 	expect(didYouMean('lable', ['label', 'max'])).toBe(' Did you mean "label"?');
 	expect(didYouMean('zzzzzz', sensors)).toBe('');
+	expect(closest('battery.pct', ['battery.rate', 'battery.percent'])[0]).toBe('battery.percent');
 });

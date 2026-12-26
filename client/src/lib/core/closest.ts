@@ -10,13 +10,22 @@ function distance(a: string, b: string): number {
 	return row[b.length];
 }
 
+/** Whether `short` leaves letters out of `full`, as pct does of percent. */
+const abbreviates = (short: string, full: string): boolean => {
+	let at = 0;
+	for (const letter of full) if (letter === short[at]) at++;
+	return at === short.length;
+};
+
 /** Up to `limit` names that look like `name`, best first. */
 export function closest(name: string, names: Iterable<string>, limit = 3): string[] {
 	const wanted = name.toLowerCase();
 	return [...names]
 		.map((candidate) => {
 			const other = candidate.toLowerCase();
-			const related = wanted.length > 2 && (other.includes(wanted) || wanted.includes(other));
+			const related =
+				wanted.length > 2 &&
+				(other.includes(wanted) || wanted.includes(other) || abbreviates(wanted, other));
 			return { candidate, score: distance(wanted, other) - (related ? 100 : 0), related };
 		})
 		.filter(({ score, related }) => related || score <= Math.max(2, wanted.length / 3))

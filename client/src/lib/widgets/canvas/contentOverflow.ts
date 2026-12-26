@@ -10,7 +10,11 @@ export function contentOverflows(widget: HTMLElement): boolean {
 		if (element.closest(UNIT) !== widget || !/\S/.test(ownText(element))) continue;
 		const style = getComputedStyle(element);
 		if (style.visibility === 'hidden' || style.opacity === '0') continue;
-		if (style.overflowX !== 'visible' && element.scrollWidth > element.clientWidth + slack)
+		if (
+			style.overflowX !== 'visible' &&
+			element.scrollWidth > element.clientWidth + slack &&
+			!(style.textOverflow === 'ellipsis' && isReadable(element))
+		)
 			return true;
 		if (style.overflowY !== 'visible' && element.scrollHeight > element.clientHeight + slack)
 			return true;
@@ -25,6 +29,11 @@ export function contentOverflows(widget: HTMLElement): boolean {
 	}
 	return false;
 }
+
+/** Whether enough shows before the "…" to know what it says, as with a headline. A value or a name
+ * that is cut this way still says too little. */
+const isReadable = (element: HTMLElement) =>
+	(ownText(element).trim().length * element.clientWidth) / element.scrollWidth >= 16;
 
 const ownText = (element: Element) =>
 	[...element.childNodes]
