@@ -204,3 +204,30 @@ test('only controls take clicks, whatever the mode, with a zone over the whole s
 		await tap.getByRole('button').click({ trial: true });
 	}
 });
+
+test('widgets hide, take no clicks and read no sensors behind a full-screen app', async ({
+	page
+}) => {
+	await gotoOverlay(page);
+	const tap = page.locator('[data-w="tap"]');
+	await tap.evaluate((el) => (el.id = 'same-element'));
+	const covered = (labels: string[]) =>
+		page.evaluate(async (payload) => {
+			const w = window as unknown as { __TAURI_INTERNALS__: Bridge };
+			await w.__TAURI_INTERNALS__.invoke('plugin:event|emit', {
+				event: 'covered_changed',
+				payload
+			});
+		}, labels);
+	await covered(['overlay-1']);
+	await expect(tap).toBeVisible();
+	await covered(['main']);
+	await expect(tap).toBeHidden();
+	await toggleEdit(page);
+	await expect(tap).toBeVisible();
+	await toggleEdit(page);
+	await expect(tap).toBeHidden();
+	await covered([]);
+	await expect(tap).toBeVisible();
+	await expect(page.locator('#same-element')).toHaveCount(1);
+});

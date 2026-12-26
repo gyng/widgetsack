@@ -114,6 +114,8 @@ export function installDevMock(opts: MockOptions = {}): void {
 						mcpServers: { widgetsack: { command: 'C:/mock/widgetsack.exe', args: ['--mcp'] } }
 					}
 				};
+			case COMMANDS.coveredOverlays:
+				return [];
 			case COMMANDS.listTrayItems:
 				return trayItems;
 			case COMMANDS.showTrayItem: {

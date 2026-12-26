@@ -28,6 +28,9 @@ export type OverlayPrefs = {
 	respectWorkArea: boolean;
 	// Where the overlay sits in the window z-order (see OverlayLayer).
 	overlayLayer: OverlayLayer;
+	// Hide the widgets on a monitor, and rest them, while an app fills it. Without a choice, see
+	// `hidesInFullscreen`.
+	hideInFullscreen?: boolean;
 	// DEBUG: render overlays as ordinary decorated, interactive, alt-tab-able windows (opaque
 	// background, taskbar-present, not topmost, not click-through). Off by default. Makes a crashing
 	// or misbehaving overlay visible, clickable (e.g. its "Reload" page), and inspectable — the
@@ -50,6 +53,11 @@ export const OVERLAY_PREF_DEFAULTS: OverlayPrefs = {
 	gpuFps: GPU_DEFAULTS.fps,
 	gpuScale: GPU_DEFAULTS.scale
 };
+
+/** Widgets that are on top were put there to be seen over apps, so those stay unless told otherwise. */
+export const hidesInFullscreen = (
+	prefs: Pick<OverlayPrefs, 'hideInFullscreen' | 'overlayLayer'>
+): boolean => prefs.hideInFullscreen ?? prefs.overlayLayer !== 'top';
 
 export function readOverlayPrefs(): OverlayPrefs {
 	const raw = readJson(KEY);

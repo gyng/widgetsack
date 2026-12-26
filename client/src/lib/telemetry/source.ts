@@ -9,6 +9,7 @@ import type { TelemetryBatch, TelemetryHub } from '../core/telemetry';
 import { registerSource, type SensorSource } from '../core/plugin';
 import { isStudioWindow } from '../overlay';
 import { COMMANDS, EVENTS } from '../bridge/contract';
+import { restingStore } from '../bridge/resting';
 import { sensorCatalog } from '../core/sensors';
 
 export const TELEMETRY_EVENT = EVENTS.telemetry;
@@ -40,16 +41,18 @@ export async function startTelemetrySource(hub: TelemetryHub): Promise<tauriEven
 		{ target: { kind: 'WebviewWindow', label } }
 	);
 
-	// Discovery reads identifiers only. It does not ask the sampler to collect their values.
 	const studio = isStudioWindow();
-	reportActive(studio && document.visibilityState === 'hidden' ? [] : hub.activeSensorIds());
+	const idsToReport = (): string[] =>
+		restingStore.getSnapshot() || (studio && document.visibilityState === 'hidden')
+			? []
+			: hub.activeSensorIds();
+	// Discovery reads identifiers only. It does not ask the sampler to collect their values.
+	reportActive(idsToReport());
 	try {
 		hardwareCatalog = await invoke<string[]>(COMMANDS.getSystemSensorCatalog);
 	} catch (error) {
 		console.warn('System sensor discovery failed', error);
 	}
-	const idsToReport = (): string[] =>
-		studio && document.visibilityState === 'hidden' ? [] : hub.activeSensorIds();
 
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	const scheduleReport = (): void => {
@@ -65,12 +68,14 @@ export async function startTelemetrySource(hub: TelemetryHub): Promise<tauriEven
 		timer = null;
 		reportActive(idsToReport());
 	};
+	const offResting = restingStore.subscribe(visibilityChanged);
 	if (studio) document.addEventListener('visibilitychange', visibilityChanged);
 	reportActive(idsToReport()); // catches demand acquired while discovery was pending
 
 	return () => {
 		if (timer !== null) clearTimeout(timer);
 		offActive();
+		offResting();
 		unlisten();
 		if (studio) document.removeEventListener('visibilitychange', visibilityChanged);
 		reportActive([]);

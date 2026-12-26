@@ -38,6 +38,8 @@ export const EVENTS = {
 	trayChanged: 'tray_changed',
 	trayWidgets: 'tray_widgets',
 	menubarSensors: 'menubar_sensors',
+	// a full-screen app came in front of an overlay, or left (fullscreen.rs); payload = covered labels
+	coveredChanged: 'covered_changed',
 	// foreign-window drag watcher (windowmgr.rs)
 	winDragStart: 'win_drag_start',
 	winDragEnd: 'win_drag_end',
@@ -120,6 +122,7 @@ export const COMMANDS = {
 	listWindows: 'list_windows',
 	snapWindow: 'snap_window',
 	pointerProbe: 'pointer_probe',
+	coveredOverlays: 'covered_overlays',
 	setInteractiveRects: 'set_interactive_rects',
 	currentWorkArea: 'current_work_area',
 	setOverlayWallpaper: 'set_overlay_wallpaper',

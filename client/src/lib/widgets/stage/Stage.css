@@ -445,3 +445,12 @@
 [data-w] {
 	column-rule-color: var(--np-fg);
 }
+
+/* Behind a full-screen app: out of sight and still. The widgets stay mounted, so nothing they hold is lost. */
+.canvas.resting .world {
+	visibility: hidden;
+	opacity: 0;
+}
+.canvas.resting .world * {
+	animation-play-state: paused !important;
+}

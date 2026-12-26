@@ -8,7 +8,7 @@ import { desktopWords } from '../core/platform';
 import { anyAppKeys, onMac } from '../keyNames';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ControlOverrides, Trigger } from '../core/controls';
-import type { OverlayLayer, OverlayPrefs } from './canvas/overlayPrefs';
+import { hidesInFullscreen, type OverlayLayer, type OverlayPrefs } from './canvas/overlayPrefs';
 import { settingsTitle, type SettingsTab } from './canvas/settingsPages';
 import { checkAppUpdate, copyToClipboard, openDevtools, rescueWindows } from '../overlay';
 import {
@@ -332,6 +332,17 @@ function General({ prefs, setPrefs, layerStatus }: Props['overlay']) {
 					onChange={(e) => setPrefs({ respectWorkArea: e.currentTarget.checked })}
 				/>
 			</Field>
+			{!onMac && (
+				<Field
+					label="Hide widgets behind full-screen apps"
+					help="While a game or video fills a monitor, the widgets on it hide and stop using the computer."
+				>
+					<Switch
+						checked={hidesInFullscreen(prefs)}
+						onChange={(e) => setPrefs({ hideInFullscreen: e.currentTarget.checked })}
+					/>
+				</Field>
+			)}
 			<EditHotkeySetting />
 			<Label>Startup</Label>
 			<LaunchAtLogin />

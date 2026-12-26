@@ -186,6 +186,8 @@ describe('overlay', () => {
 		const { setPrefs } = props.overlay;
 		await toggle('Keep clear of the taskbar');
 		expect(setPrefs).toHaveBeenLastCalledWith({ respectWorkArea: false });
+		await toggle(/Hide widgets behind full-screen apps/);
+		expect(setPrefs).toHaveBeenLastCalledWith({ hideInFullscreen: false });
 		await toggle('Behind desktop icons (experimental)');
 		expect(setPrefs).toHaveBeenLastCalledWith({ overlayLayer: 'wallpaper' });
 		await toggle('On desktop');

@@ -15,6 +15,7 @@ import {
 } from 'react';
 import '../windowSetup';
 import { toggleOverlayEdit } from '../../bridge/editMode';
+import { followCovered, restingStore } from '../../bridge/resting';
 import { connectTrayItems } from '../../bridge/trayItems';
 import { currentWindowLabel } from '../../bridge/studioWindow';
 import { disposalScope } from '../../core/disposalScope';
@@ -34,7 +35,7 @@ import { trayRegistry } from '../../tray/useTrayItem';
 import DragSnapLayer from '../DragSnapLayer';
 import ErrorBoundary from '../ErrorBoundary';
 import StyleLayer from '../StyleLayer';
-import { useOverlayPrefs } from '../canvas/overlayPrefs';
+import { hidesInFullscreen, useOverlayPrefs } from '../canvas/overlayPrefs';
 import { useControls } from '../canvas/useControls';
 import { useEditorState } from '../canvas/useEditorState';
 import { useKeyboard } from '../canvas/useKeyboard';
@@ -118,6 +119,18 @@ export default function Overlay() {
 		nudge: () => undefined
 	});
 
+	// --- behind a full-screen app --------------------------------------------------------------------
+	const [covered, setCovered] = useState(false);
+	useEffect(() => {
+		const scope = disposalScope((err) => console.warn('full-screen cleanup failed', err));
+		followCovered(currentWindowLabel(), setCovered).then(scope.add, (err) =>
+			console.warn('full-screen watch failed', err)
+		);
+		return () => scope.dispose();
+	}, []);
+	const resting = covered && hidesInFullscreen(prefs) && !editMode && !prefs.debugWindowed;
+	useEffect(() => restingStore.set(resting), [resting]);
+
 	// --- the stage ---------------------------------------------------------------------------------
 	const surfaceRef = useRef<HTMLDivElement | null>(null);
 	const worldRef = useRef<HTMLDivElement | null>(null);
@@ -143,7 +156,7 @@ export default function Overlay() {
 	});
 	const [nativeGlass, setNativeGlass] = useState(() => isMacWebview(navigator.userAgent));
 	const styled = useMemo(() => styledMonitor(state.mode, monitor), [state.mode, monitor]);
-	const look = useStageLook({
+	const fullLook = useStageLook({
 		monitor: styled,
 		library,
 		selectedTheme,
@@ -153,6 +166,10 @@ export default function Overlay() {
 		showBackground: prefs.overlayLayer !== 'top',
 		nativeGlass
 	});
+	const look = useMemo(
+		() => (resting ? { ...fullLook, gpu: null, glass: [] } : fullLook),
+		[fullLook, resting]
+	);
 	useEffect(() => {
 		const scope = disposalScope((err) => console.warn('tray items cleanup failed', err));
 		connectTrayItems(trayRegistry).then(scope.add, (err) => console.warn('tray items failed', err));
@@ -172,6 +189,7 @@ export default function Overlay() {
 		prefs,
 		layout,
 		worldRef,
+		resting,
 		themeCss
 	});
 	const setEdit = useCallback(
@@ -212,7 +230,7 @@ export default function Overlay() {
 	return (
 		<TelemetryHubContext.Provider value={hub}>
 			<div
-				className={editMode ? 'canvas edit' : 'canvas'}
+				className={editMode ? 'canvas edit' : resting ? 'canvas resting' : 'canvas'}
 				ref={surfaceRef}
 				style={
 					editMode

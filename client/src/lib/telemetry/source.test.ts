@@ -12,6 +12,7 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
 	getCurrentWebviewWindow: () => ({ label: 'main' })
 }));
 vi.mock('../overlay', () => ({ isStudioWindow: () => mocks.studio }));
+import { restingStore } from '../bridge/resting';
 import { startTelemetrySource, systemSource } from './source';
 afterEach(() => {
 	vi.useRealTimers();
@@ -59,5 +60,18 @@ describe('system sensor discovery and demand', () => {
 			ids: ['recyclebin.items']
 		});
 		stopOverlay();
+	});
+	it('asks for nothing while the overlay rests behind a full-screen app', async () => {
+		mocks.studio = false;
+		const hub = createTelemetryHub();
+		hub.sensor('gpu.util').subscribe(() => {});
+		const stop = await startTelemetrySource(hub);
+		restingStore.set(true);
+		expect(mocks.invoke).toHaveBeenLastCalledWith(COMMANDS.setActiveSensors, { ids: [] });
+		restingStore.set(false);
+		expect(mocks.invoke).toHaveBeenLastCalledWith(COMMANDS.setActiveSensors, {
+			ids: ['gpu.util']
+		});
+		stop();
 	});
 });

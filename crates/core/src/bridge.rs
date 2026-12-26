@@ -61,6 +61,10 @@ pub const MENUBAR_SENSORS_EVENT: &str = "menubar_sensors";
 /// Settings changed what it adds to the tray itself (tray_items.rs). No payload: the main overlay asks again.
 pub const TRAY_WIDGETS_EVENT: &str = "tray_widgets";
 
+/// A full-screen app came in front of an overlay, or left (fullscreen.rs). Payload: the labels of the
+/// overlays that are covered now, as `covered_overlays` returns them.
+pub const COVERED_CHANGED_EVENT: &str = "covered_changed";
+
 /// Foreign-window drag watcher (windowmgr.rs → DragSnapLayer.tsx).
 pub const WIN_DRAG_START_EVENT: &str = "win_drag_start";
 pub const WIN_DRAG_END_EVENT: &str = "win_drag_end";

@@ -9,6 +9,7 @@
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { COMMANDS } from '../bridge/contract';
+import { restingStore } from '../bridge/resting';
 import {
 	createSpectrumMux,
 	type SoundView,
@@ -80,11 +81,13 @@ function hookWindow(): void {
 	// A hidden window (minimised / occluded studio) can't show the bars, yet its subscriptions would
 	// keep the WASAPI loopback + FFT threads busy and push 60 Hz frames into a webview nobody sees.
 	// Pause the streams while hidden and resume (fresh start) when it's visible again.
-	if (typeof document !== 'undefined')
-		document.addEventListener('visibilitychange', () => {
-			if (document.visibilityState === 'hidden') mux.pause();
-			else mux.resume();
-		});
+	// So does a full-screen app over this overlay.
+	const seen = () => {
+		if (document.visibilityState === 'hidden' || restingStore.getSnapshot()) mux.pause();
+		else mux.resume();
+	};
+	restingStore.subscribe(seen);
+	if (typeof document !== 'undefined') document.addEventListener('visibilitychange', seen);
 }
 
 /** The process-wide spectrum source for this window. */

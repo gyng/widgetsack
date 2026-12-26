@@ -3,6 +3,13 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## Unreleased
+
+### Added
+
+- Widgets hide and stop using the computer while a game or video fills their monitor. Widgets that are always on top
+  stay, unless you turn on **Hide widgets behind full-screen apps**. Windows only.
+
 ## 0.0.83
 
 **Studio's recovery from a crash is more reliable.**

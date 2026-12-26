@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
+	hidesInFullscreen,
 	OVERLAY_PREF_DEFAULTS,
 	readOverlayPrefs,
 	useOverlayPrefs,
@@ -177,5 +178,14 @@ describe('useOverlayPrefs', () => {
 		});
 		// No throw / no update after unmount; the captured snapshot is still the default.
 		expect(result.current[0]).toEqual(OVERLAY_PREF_DEFAULTS);
+	});
+});
+
+describe('hidesInFullscreen', () => {
+	it('keeps only widgets that are on top, unless told otherwise', () => {
+		expect(hidesInFullscreen({ overlayLayer: 'desktop' })).toBe(true);
+		expect(hidesInFullscreen({ overlayLayer: 'top' })).toBe(false);
+		expect(hidesInFullscreen({ overlayLayer: 'top', hideInFullscreen: true })).toBe(true);
+		expect(hidesInFullscreen({ overlayLayer: 'desktop', hideInFullscreen: false })).toBe(false);
 	});
 });

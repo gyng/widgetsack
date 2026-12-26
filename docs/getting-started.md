@@ -56,6 +56,7 @@ To use it on another computer, put it in the `layouts` folder beside widgetsack'
 
 - **Widget layer** puts widgets on the desktop, below windows, above them, or behind the desktop icons.
   **On desktop** keeps them visible and clickable during Show Desktop (Win+D). It is what a new install uses.
+- **Hide widgets behind full-screen apps** rests the widgets on a monitor while a game or video fills it. Windows only.
 - **Open at login** starts the widgets without opening Studio.
 - **Check for updates automatically** asks GitHub for a newer version. Studio tells you when there is one, with a link
   to download it. **Skip** hides that version for good.

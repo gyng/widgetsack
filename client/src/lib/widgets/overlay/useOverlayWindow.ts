@@ -53,21 +53,25 @@ type Options = {
 	prefs: OverlayPrefs;
 	layout: StageLayout;
 	worldRef: RefObject<HTMLElement | null>;
+	/** Hidden behind a full-screen app: it takes no clicks. */
+	resting: boolean;
 	/** A theme can show or hide a widget's controls. */
 	themeCss: string;
 };
 
 export function useOverlayWindow(options: Options) {
-	const { editMode, editModeRef, prefs, worldRef, themeCss } = options;
+	const { editMode, editModeRef, prefs, worldRef, resting, themeCss } = options;
 	const { renderables, measured, measuredRef, hiddenIds } = options.layout;
 	const { debugWindowed: windowed, overlayLayer: layer } = prefs;
-	const live = useLatest({ renderables, windowed, layer });
+	const live = useLatest({ renderables, windowed, layer, resting });
 
 	// --- where it takes clicks ---------------------------------------------------------------------
 	const syncRects = useCallback(() => {
 		const now = live.current;
 		const whole = isWholeWindowInteractive({ ...now, editMode: editModeRef.current });
-		const rects = clickRects(worldRef.current, now.renderables, measuredRef.current);
+		const rects = now.resting
+			? []
+			: clickRects(worldRef.current, now.renderables, measuredRef.current);
 		syncInteractiveRects(rects, whole).catch((err) =>
 			console.warn('set_interactive_rects failed', err)
 		);
@@ -83,7 +87,7 @@ export function useOverlayWindow(options: Options) {
 		clearTimeout(timer.current);
 		timer.current = setTimeout(syncRects, 120);
 	}, [syncRects]);
-	useEffect(() => syncSoon(), [themeCss, hiddenIds, syncSoon]);
+	useEffect(() => syncSoon(), [themeCss, hiddenIds, resting, syncSoon]);
 	useEffect(() => {
 		const world = worldRef.current;
 		if (!world) return;

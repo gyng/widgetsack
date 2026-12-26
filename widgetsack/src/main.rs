@@ -42,6 +42,7 @@ pub mod diag;
 pub mod display;
 pub mod displaywatch;
 pub mod event;
+mod fullscreen;
 pub mod hotkey;
 mod icon_image;
 pub mod keepalive;
@@ -418,6 +419,7 @@ async fn main() -> Result<(), ()> {
         .manage(clickthrough::InteractiveRects::default())
         .manage(command::windows::OverlayEditState::default())
         .manage(hotkey::EditHotkeyState::default())
+        .manage(fullscreen::Covered::default())
         .manage(command::windows::QuitFlush::default())
         .manage(control::ControlState::default())
         .manage(mcp::McpState::new(browser_port))
@@ -524,6 +526,7 @@ async fn main() -> Result<(), ()> {
             ddc::list_monitor_inputs,
             ddc::set_monitor_input,
             ddc::set_monitor_volume,
+            fullscreen::covered_overlays,
             clickthrough::set_interactive_rects,
             clickthrough::current_work_area,
             clickthrough::set_overlay_wallpaper,
@@ -680,6 +683,7 @@ async fn main() -> Result<(), ()> {
             }
 
             clickthrough::run_clickthrough_watcher(app.handle().clone());
+            fullscreen::run_watcher(app.handle().clone());
 
             // Live drag-to-zone (MVP2): a SetWinEventHook message-pump thread emitting
             // win_drag_start / win_drag_end; the overlay highlights + snaps. Own thread (the
