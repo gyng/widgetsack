@@ -5,7 +5,7 @@ Live widgets on your desktop: system readings, clocks, music, weather and your h
 <p align="center">
   <a href="https://github.com/gyng/widgetsack/issues/85"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/readme/reel.jpg">
-    <img src="https://github.com/user-attachments/assets/a71693e1-70f8-4c07-a27b-29af36ba7690" width="900" alt="A desktop with a clock, dials, music and weather. In Studio, a weather widget is dragged beside the clock, a vector display is added and the theme is changed. Then the same desktop in glass, with effects, and four glowing vector displays">
+    <img src="https://github.com/user-attachments/assets/3a6cc54b-98ad-43dd-8c77-7d40ffb78b5e" width="900" alt="A desktop with a clock, dials, music and weather. In Studio, a weather widget is dragged beside the clock, a vector display is added and the theme is changed. Then the same desktop in glass, with effects, and four glowing vector displays">
   </picture></a>
 </p>
 
@@ -46,7 +46,7 @@ or switch to **Grid** or **Flow** to have them line up. Add more from the list, 
   </picture>
 </p>
 
-Changes show on your desktop as you make them. **Save** keeps them and **Revert** goes back. Each monitor has
+Changes show on your desktop as you make them. They are saved, and **Revert** goes back. Each monitor has
 its own layout: Studio shows them side by side, and you can drag widgets from one to another. To edit right on the desktop, press **Ctrl+Alt+E**, or **Ctrl+Option+W** on a Mac.
 
 ## Change the look
@@ -90,7 +90,7 @@ Describe what you want, and your own agent, such as Claude Code or Codex, builds
 > Put a system panel in the top right: CPU, memory and GPU, with a small clock above it.
 
 Select **MCP** in Studio, turn on **Enable MCP**, then **Copy setup prompt** and paste it into your agent's chat.
-You can undo what it does to your layout, and it is kept only when you save. Anything that runs a command on your
+You can undo what it does to your layout. Anything that runs a command on your
 computer waits in Studio's **Inbox** until you allow it. See [MCP](docs/mcp.md).
 
 ## Help
