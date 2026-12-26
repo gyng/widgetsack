@@ -12,7 +12,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { coreCellRects } from './cpuCoresMath';
 import { sparklineBars, sparklinePoints } from './sparklineMath';
-import { nextScroll, scrollAt, pixelScrollOffset, type ScrollClock } from './scrollClock';
+import {
+	frameTime,
+	nextScroll,
+	playScroll,
+	pixelScrollOffset,
+	type ScrollClock
+} from './scrollClock';
 import './Cpu.css';
 
 type Props = {
@@ -40,6 +46,8 @@ export default function CpuCoresCanvas(props: Props) {
 	const propsRef = useRef(props);
 	const displayed = useRef(props.cores);
 	const scroll = useRef(0);
+	/** How wide one second is, in pixels of the canvas. */
+	const slotWidth = useRef(0);
 	const playback = useRef(false);
 	const sample = useRef(props.cores);
 	const clock = useRef<ScrollClock | null>(null);
@@ -71,6 +79,7 @@ export default function CpuCoresCanvas(props: Props) {
 		const colCount = p.cols && p.cols > 0 ? Math.round(p.cols) : displayed.current.length;
 		const cells = coreCellRects(displayed.current.length, colCount, w, h, gap);
 		const windowSlots = Math.max(1, Math.round(p.seconds));
+		slotWidth.current = (cells[0]?.w ?? 0) / windowSlots;
 		const lw = Math.max(1, (p.lineWidth || 1.5) * dpr);
 
 		displayed.current.forEach((history, i) => {
@@ -154,12 +163,8 @@ export default function CpuCoresCanvas(props: Props) {
 			sample.current = props.cores;
 		}
 		displayed.current = props.cores;
-		let frame: number | null = null;
+		let cancel = () => {};
 		const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-		const cancel = () => {
-			if (frame !== null) cancelAnimationFrame(frame);
-			frame = null;
-		};
 		const stop = () => {
 			cancel();
 			playback.current = false;
@@ -167,11 +172,6 @@ export default function CpuCoresCanvas(props: Props) {
 			draw();
 		};
 		const start = clock.current;
-		const animate = (now: number) => {
-			scroll.current = scrollAt(start, now);
-			draw();
-			frame = scroll.current < 1 ? requestAnimationFrame(animate) : null;
-		};
 		if (
 			props.smooth &&
 			props.cores.some((history) => history.length > 1) &&
@@ -179,7 +179,14 @@ export default function CpuCoresCanvas(props: Props) {
 			document.visibilityState !== 'hidden'
 		) {
 			playback.current = true;
-			animate(performance.now());
+			cancel = playScroll(
+				start,
+				() => frameTime(slotWidth.current, 1),
+				(phase) => {
+					scroll.current = phase;
+					draw();
+				}
+			);
 		} else stop();
 		motion.addEventListener('change', stop);
 		document.addEventListener('visibilitychange', stop);

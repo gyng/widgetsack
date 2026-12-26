@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { nextScroll, scrollAt, pixelScrollOffset } from './scrollClock';
+import { afterEach, expect, it, vi } from 'vitest';
+import { frameTime, nextScroll, playScroll, scrollAt, pixelScrollOffset } from './scrollClock';
 import { sparklinePoints } from './sparklineMath';
 
 it('preserves the position of recorded points across early, on-time and late arrivals', () => {
@@ -48,4 +48,46 @@ it('moves narrow core traces by whole physical pixels without changing alignment
 	expect(after).toBeCloseTo(previous);
 	const next = 9 * slot + pixelScrollOffset(clock, scrollAt(clock, 1100), slot);
 	expect(next - after).toBeCloseTo(Math.round(next - after));
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
+
+it('keeps a frame until the picture has moved', () => {
+	expect(frameTime(2, 4)).toBe(125);
+	expect(frameTime(100, 1)).toBe(10);
+	expect(frameTime(0, 4)).toBe(0);
+});
+
+const paints = (wait: number, stopAt?: number) => {
+	vi.useFakeTimers();
+	vi.stubGlobal('requestAnimationFrame', (step: FrameRequestCallback) =>
+		setTimeout(() => step(performance.now()), 16)
+	);
+	vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+	const phases: number[] = [];
+	const stop = playScroll(
+		nextScroll(null, performance.now()),
+		() => wait,
+		(p) => phases.push(p)
+	);
+	vi.advanceTimersByTime(stopAt ?? 1500);
+	stop();
+	vi.advanceTimersByTime(1500);
+	return phases;
+};
+
+it('paints a slow graph a few times a second and a fast one every frame, to the end', () => {
+	const slow = paints(125);
+	expect(slow.length).toBeGreaterThan(6);
+	expect(slow.length).toBeLessThan(11);
+	expect(slow.at(-1)).toBe(1);
+	expect(paints(10).length).toBeGreaterThan(50);
+});
+
+it('stops painting when told, whether it waits or animates', () => {
+	expect(paints(125, 300).length).toBeLessThan(5);
+	expect(paints(10, 300).at(-1)).toBeLessThan(0.5);
 });

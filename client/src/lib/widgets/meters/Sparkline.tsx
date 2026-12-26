@@ -13,7 +13,7 @@
 // work (the ticker passes `currentColor`). Props/meta are unchanged from the SVG version.
 import { useCallback, useEffect, useRef } from 'react';
 import { sparklineBars, sparklinePoints } from './sparklineMath';
-import { nextScroll, scrollAt, type ScrollClock } from './scrollClock';
+import { frameTime, nextScroll, playScroll, type ScrollClock } from './scrollClock';
 import { publishTrace } from '../shader/traces';
 import './Sparkline.css';
 
@@ -187,12 +187,8 @@ export default function Sparkline({
 			sample.current = history;
 		}
 		displayed.current = history;
-		let frame: number | null = null;
+		let cancel = () => {};
 		const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-		const cancel = () => {
-			if (frame !== null) cancelAnimationFrame(frame);
-			frame = null;
-		};
 		const stop = () => {
 			cancel();
 			playback.current = false;
@@ -200,14 +196,16 @@ export default function Sparkline({
 			draw();
 		};
 		const start = clock.current;
-		const animate = (now: number) => {
-			scroll.current = scrollAt(start, now);
-			draw();
-			frame = scroll.current < 1 ? requestAnimationFrame(animate) : null;
-		};
 		if (smooth && history.length > 1 && !motion.matches && document.visibilityState !== 'hidden') {
 			playback.current = true;
-			animate(performance.now());
+			cancel = playScroll(
+				start,
+				() => frameTime((canvasRef.current?.width ?? 0) / Math.max(1, Math.round(seconds)), 4),
+				(phase) => {
+					scroll.current = phase;
+					draw();
+				}
+			);
 		} else stop();
 		motion.addEventListener('change', stop);
 		document.addEventListener('visibilitychange', stop);

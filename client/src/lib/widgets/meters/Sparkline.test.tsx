@@ -34,8 +34,15 @@ afterEach(() => {
 	for (const v of Object.values(ctx)) if (typeof v === 'function') v.mockClear();
 });
 
+/** Wide enough that a second of it moves many pixels: every frame of the screen is drawn. */
+const wide = () => {
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+	vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+};
+
 describe('Sparkline (canvas)', () => {
 	it('scrolls samples linearly between ticks without changing their recorded heights', () => {
+		wide();
 		const frames = new Map<number, FrameRequestCallback>();
 		let next = 0;
 		vi.spyOn(performance, 'now').mockReturnValue(0);
@@ -58,18 +65,18 @@ describe('Sparkline (canvas)', () => {
 		expect(frames.size).toBe(1);
 		ctx.lineTo.mockClear();
 		frame(500);
-		expect(ctx.lineTo).toHaveBeenLastCalledWith(0.5, 0.8);
+		expect(ctx.lineTo).toHaveBeenLastCalledWith(100, 160);
 		frame(1000);
-		expect(ctx.lineTo).toHaveBeenLastCalledWith(0.25, 0.8);
+		expect(ctx.lineTo).toHaveBeenLastCalledWith(50, 160);
 		expect(frames.size).toBe(0);
 		vi.mocked(performance.now).mockReturnValue(1000);
 		rerender(<Sparkline history={[20, 40]} min={0} max={100} seconds={2} smooth smoothDelay={0} />);
-		expect(ctx.moveTo).toHaveBeenLastCalledWith(0.25, 0.8);
-		expect(ctx.lineTo).toHaveBeenLastCalledWith(0.75, 0.6);
+		expect(ctx.moveTo).toHaveBeenLastCalledWith(50, 160);
+		expect(ctx.lineTo).toHaveBeenLastCalledWith(150, 120);
 		frame(1500);
-		expect(ctx.lineTo).toHaveBeenLastCalledWith(0.5, 0.6);
+		expect(ctx.lineTo).toHaveBeenLastCalledWith(100, 120);
 		frame(2000);
-		expect(ctx.lineTo).toHaveBeenLastCalledWith(0.25, 0.6);
+		expect(ctx.lineTo).toHaveBeenLastCalledWith(50, 120);
 		expect(frames.size).toBe(0);
 		vi.mocked(performance.now).mockReturnValue(2000);
 		rerender(<Sparkline history={[40, 60]} min={0} max={100} seconds={2} smooth smoothDelay={0} />);
@@ -77,20 +84,22 @@ describe('Sparkline (canvas)', () => {
 		expect(frames.size).toBe(0);
 	});
 	it('finishes a transition when the window hides without leaving a queued frame', () => {
+		wide();
 		vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42);
 		const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-		const { rerender } = render(<Sparkline history={[0, 20]} smooth smoothDelay={0} />);
-		rerender(<Sparkline history={[20, 40]} smooth smoothDelay={0} />);
+		const { rerender } = render(<Sparkline history={[0, 20]} seconds={2} smooth smoothDelay={0} />);
+		rerender(<Sparkline history={[20, 40]} seconds={2} smooth smoothDelay={0} />);
 		ctx.stroke.mockClear();
 		act(() => document.dispatchEvent(new Event('visibilitychange')));
 		expect(cancel).toHaveBeenCalledWith(42);
 		expect(ctx.stroke).toHaveBeenCalledTimes(1);
 	});
 	it('cancels a pending transition when smoothing is disabled or motion is reduced', () => {
+		wide();
 		const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42);
 		const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-		const { rerender } = render(<Sparkline history={[0, 20]} smooth smoothDelay={0} />);
-		rerender(<Sparkline history={[20, 40]} smooth smoothDelay={0} />);
+		const { rerender } = render(<Sparkline history={[0, 20]} seconds={2} smooth smoothDelay={0} />);
+		rerender(<Sparkline history={[20, 40]} seconds={2} smooth smoothDelay={0} />);
 		expect(request).toHaveBeenCalledTimes(2);
 		rerender(<Sparkline history={[40, 60]} />);
 		expect(cancel).toHaveBeenCalledWith(42);
@@ -99,7 +108,7 @@ describe('Sparkline (canvas)', () => {
 			addEventListener: vi.fn(),
 			removeEventListener: vi.fn()
 		} as unknown as MediaQueryList);
-		rerender(<Sparkline history={[60, 80]} smooth smoothDelay={0} />);
+		rerender(<Sparkline history={[60, 80]} seconds={2} smooth smoothDelay={0} />);
 		expect(request).toHaveBeenCalledTimes(2);
 	});
 	it('keeps the themeable wrapper: classes, data-part/data-mode, role, and a canvas (no SVG)', () => {
