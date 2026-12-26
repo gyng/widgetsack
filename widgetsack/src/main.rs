@@ -152,31 +152,65 @@ fn open_studio_from_any_thread(app: &tauri::AppHandle) {
     });
 }
 
-/// Build the studio webview window (mirrors studioWindow.ts `openStudio`). Split out of
-/// `open_or_focus_studio` so the `--studio` startup launch can build it without the focus/restore
-/// handling or the overlay diagnostics.
 /// What Studio opened at until 0.0.86, too narrow for its list of widgets to have a column of its own.
 const OLD_STUDIO_SIZE: (f64, f64) = (980.0, 680.0);
 
 /// Studio's first size: all its columns, which need 1400 px, as far as the screen's free area allows.
 fn studio_size(free: Option<(f64, f64)>) -> (f64, f64) {
     let (width, height) = free.unwrap_or(OLD_STUDIO_SIZE);
-    (
-        (width - 32.0).clamp(720.0, 1440.0),
-        (height - 32.0).clamp(480.0, 900.0),
-    )
+    ((width - 32.0).min(1440.0), (height - 32.0).min(900.0))
 }
 
+/// A monitor's free area, without the taskbar or menu bar, in logical pixels.
+fn free_area(monitor: tauri::Monitor) -> (f64, f64) {
+    let size = monitor
+        .work_area()
+        .size
+        .to_logical::<f64>(monitor.scale_factor());
+    (size.width, size.height)
+}
+
+/// Studio gets back the size it had last time. One that nobody changed grows to the new first size, on
+/// the monitor it is on. A maximized one waits until it is restored: its old size comes back then.
+fn outgrow_old_studio_size(window: &tauri::WebviewWindow) {
+    let grow = |window: &tauri::WebviewWindow| {
+        let Ok(size) = window.inner_size() else {
+            return;
+        };
+        let now = size.to_logical::<f64>(window.scale_factor().unwrap_or(1.0));
+        if is_old_studio_size(now.width, now.height) {
+            let monitor = window.current_monitor().ok().flatten();
+            let (width, height) = studio_size(monitor.map(free_area));
+            let _ = window.set_size(tauri::LogicalSize::new(width, height));
+            let _ = window.center();
+        }
+    };
+    if !window.is_maximized().unwrap_or(false) {
+        return grow(window);
+    }
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let studio = window.clone();
+    window.on_window_event(move |event| {
+        use std::sync::atomic::Ordering::Relaxed;
+        if matches!(event, tauri::WindowEvent::Resized(_))
+            && !done.load(Relaxed)
+            && !studio.is_maximized().unwrap_or(true)
+            && !studio.is_minimized().unwrap_or(true)
+        {
+            done.store(true, Relaxed);
+            grow(&studio);
+        }
+    });
+}
+
+/// Build the studio webview window (mirrors studioWindow.ts `openStudio`). Split out of
+/// `open_or_focus_studio` so the `--studio` startup launch can build it without the focus/restore
+/// handling or the overlay diagnostics.
 fn build_studio_window(app: &tauri::AppHandle) {
     if app.get_webview_window("studio").is_some() {
         return;
     }
-    let free = app.primary_monitor().ok().flatten().map(|monitor| {
-        let size = monitor.work_area().size;
-        let scale = monitor.scale_factor();
-        (size.width as f64 / scale, size.height as f64 / scale)
-    });
-    let (width, height) = studio_size(free);
+    let (width, height) = studio_size(app.primary_monitor().ok().flatten().map(free_area));
     let built = tauri::WebviewWindowBuilder::new(app, "studio", tauri::WebviewUrl::App("/".into()))
         .title("widgetsack studio")
         .inner_size(width, height)
@@ -189,16 +223,7 @@ fn build_studio_window(app: &tauri::AppHandle) {
         .build();
     match built {
         Ok(window) => {
-            // The size it had last time is back by now. One that nobody changed grows to the new one.
-            let now = window
-                .inner_size()
-                .ok()
-                .zip(window.scale_factor().ok())
-                .map(|(size, scale)| size.to_logical::<f64>(scale));
-            if now.is_some_and(|now| is_old_studio_size(now.width, now.height)) {
-                let _ = window.set_size(tauri::LogicalSize::new(width, height));
-                let _ = window.center();
-            }
+            outgrow_old_studio_size(&window);
             #[cfg(windows)]
             shell_identity::sharpen_icon(&window);
         }
@@ -248,7 +273,7 @@ mod launch_tests {
         assert_eq!(studio_size(Some((1920.0, 1032.0))), (1440.0, 900.0));
         assert_eq!(studio_size(Some((1440.0, 860.0))), (1408.0, 828.0));
         assert_eq!(studio_size(Some((1280.0, 672.0))), (1248.0, 640.0));
-        assert_eq!(studio_size(Some((640.0, 400.0))), (720.0, 480.0));
+        assert_eq!(studio_size(Some((640.0, 400.0))), (608.0, 368.0));
         assert_eq!(studio_size(None), (948.0, 648.0));
     }
 
