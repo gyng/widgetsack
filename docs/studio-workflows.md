@@ -15,7 +15,8 @@ Both are in the list at the top of Studio's left column. Both show the same widg
 - **MCP** and **Settings**, below it. **MCP** [connects your own agent](mcp.md).
 - **Top line:** select **widgetsack** to open a small menu.
 - **Bottom line:** **Undo**, **Redo**, and zoom controls. Your changes are saved as you make them. **See changes** lists
-  them and **Revert** undoes them all. A **Save** button appears only if they could not be saved.
+  them, and **Revert** undoes them all, back to when you opened Studio or last chose **Keep changes** in that list. A
+  **Save** button appears only if they could not be saved.
 
 ## Find and add a widget
 

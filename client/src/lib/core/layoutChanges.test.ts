@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { EditorMode } from './editorMode';
+import { editorReducer, initialEditorState } from './editorReducer';
 import { layoutChanges, sameLibrary } from './layoutChanges';
 import { container, type Leaf, type Library, type MonitorLayout } from './layoutTree';
 
@@ -111,6 +112,11 @@ it('names a theme once, with the monitor it is for', () => {
 	const themed = { ...desk(), theme: 'b' };
 	const was = baseline(desk(), each);
 	expect(say(draft(desk(), { ...each, selectedTheme: 'b' }), was)).toEqual(['main Theme Changed']);
+	// The lock was only just taken off.
+	expect(say(draft(desk(), { ...each, selectedTheme: 'b' }), baseline(desk()))).toEqual([
+		'main Theme Changed',
+		'Theme Changed'
+	]);
 	expect(say(draft(themed, { ...each, selectedTheme: 'b' }), was)).toEqual(['main Theme Changed']);
 });
 
@@ -149,4 +155,19 @@ it('covers your own widgets, with the one that is open', () => {
 it('takes no library for an empty one', () => {
 	expect(sameLibrary(undefined, { version: 1, defs: [] })).toBe(true);
 	expect(sameLibrary({ version: 1, defs: [] }, undefined)).toBe(true);
+});
+
+it('has nothing to say about a widget that was only opened', () => {
+	const library = {
+		version: 1,
+		defs: [{ id: 'd', name: 'd', size: { w: 9, h: 9 }, child: widget('part') }]
+	};
+	const start = {
+		...initialEditorState(true, desk()),
+		library,
+		savedBaseline: baseline(desk(), { library, theme: '' })
+	};
+	const opened = editorReducer(start, { type: 'enterDefEdit', defId: 'd' });
+	expect(opened.monitor.root.children).toHaveLength(1);
+	expect(layoutChanges(opened, opened.savedBaseline!, 'main')).toEqual([]);
 });

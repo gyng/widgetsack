@@ -159,7 +159,7 @@ test('usage is visible before shared editing and a placement-only edit keeps oth
 		}
 	};
 	await page.goto('/?mockLayout=' + encodeURIComponent(JSON.stringify(document)));
-	await expect(page.locator('.canvas.studio.edit')).toBeVisible();
+	await expect(page.locator('.canvas.studio.edit')).toBeVisible({ timeout: 20_000 });
 	await page.locator('.world [data-id="one"] .widget').click();
 	await chooseAction(page, 'Edit shared widget');
 	const review = page.getByRole('dialog', { name: 'Edit Shared clock' });

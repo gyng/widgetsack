@@ -151,7 +151,8 @@ export function BottomBar({
 	onSave: () => void;
 	/** Show what is not saved yet. */
 	onChanges: () => void;
-	onRevert: () => void;
+	/** Absent while there is something else to answer first. */
+	onRevert?: () => void;
 }) {
 	return (
 		<footer className="st-bottom">
@@ -203,9 +204,11 @@ export function BottomBar({
 					)}
 					{stage.arrange && <ModeChoice mode={stage.arrange.mode} onChange={stage.arrange.set} />}
 					{stage.copyDebug && (
-						<Action tone="quiet" onClick={stage.copyDebug}>
-							Copy debug info
-						</Action>
+						<span className="st-spare">
+							<Action tone="quiet" onClick={stage.copyDebug}>
+								Copy debug info
+							</Action>
+						</span>
 					)}
 				</>
 			)}
@@ -213,24 +216,26 @@ export function BottomBar({
 			<span className="st-mute st-status" role="status">
 				{noSave
 					? ''
-					: dirty
-						? unwritten
-							? 'Not saved yet'
-							: 'Saved automatically'
-						: justSaved
-							? 'Layout saved'
-							: 'Saved'}
+					: unwritten
+						? 'Not saved yet'
+						: dirty
+							? 'Saved automatically'
+							: justSaved
+								? 'Layout saved'
+								: 'Saved'}
 			</span>
-			{dirty && !noSave && (
+			{(dirty || unwritten) && !noSave && (
 				<>
 					{!unwritten && (
 						<Action tone="quiet" title="List what you changed" onClick={onChanges}>
 							See changes
 						</Action>
 					)}
-					<Action tone="quiet" title="Undo these changes together" onClick={onRevert}>
-						Revert
-					</Action>
+					{dirty && onRevert && (
+						<Action tone="quiet" title="Undo these changes together" onClick={onRevert}>
+							Revert
+						</Action>
+					)}
 					{unwritten && (
 						<Action
 							tone="primary"

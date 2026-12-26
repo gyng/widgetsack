@@ -217,6 +217,22 @@ describe('editor reducer', () => {
 		expect(editingDefinitionId(s.mode)).toBe(copy.id);
 	});
 
+	it('writes a new definition at once, also when nothing follows', () => {
+		const { result } = createModel();
+		const before = result.current.state.saveSeq;
+		act(() => result.current.dispatch({ type: 'newWidget', id: 'def-5', name: 'widget' }));
+		expect(result.current.state.saveSeq).toBe(before + 1);
+	});
+
+	it('keeps a library that changed while a save ran', () => {
+		const { result } = createModel();
+		const snapshot = result.current.state;
+		act(() => result.current.dispatch({ type: 'newWidget', id: 'def-5', name: 'widget' }));
+		act(() => result.current.dispatch({ type: 'setBaseline', snapshot }));
+		expect(result.current.state.library!.defs).toHaveLength(1);
+		expect(result.current.state.savedBaseline!.library).toBe(snapshot.library);
+	});
+
 	it('cloneDef is a no-op for an unknown def id', () => {
 		const { result } = createModel();
 		const before = result.current.state;

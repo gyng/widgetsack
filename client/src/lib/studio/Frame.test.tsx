@@ -85,6 +85,11 @@ describe('BottomBar', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 		fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
 		expect(save.onSave).toHaveBeenCalledOnce();
+		// Undone again, but the undo itself did not reach the disk.
+		view.rerender(<BottomBar dirty={false} unwritten {...save} />);
+		expect(screen.getByRole('status')).toHaveTextContent('Not saved yet');
+		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Revert' })).toBeNull();
 		expect(save.onRevert).toHaveBeenCalledOnce();
 		expect(save.onChanges).toHaveBeenCalledOnce();
 	});

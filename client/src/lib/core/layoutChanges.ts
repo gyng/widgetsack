@@ -131,7 +131,7 @@ type Draft = {
 /** Everything that Save would keep and Revert would undo. `open` is the key of the monitor being edited. */
 export function layoutChanges(now: Draft, saved: Baseline, open: string): Change[] {
 	// With a theme for each monitor, the picked one is that of the open monitor.
-	const each = !now.themeLock && !saved.themeLock;
+	const each = !now.themeLock;
 	const picked = now.selectedTheme !== saved.theme;
 	const out = monitorChanges(saved.monitor, desktopMonitor(now), each && picked).map((c) => ({
 		...c,

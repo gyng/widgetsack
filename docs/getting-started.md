@@ -34,7 +34,8 @@ Weather, agenda, Home Assistant and other services need setting up once, under *
 3. Drag it to move it. Drag its handles to resize it.
 4. Change its settings beside the list.
 
-Changes are saved as you make them. **Revert** goes back to how it was when you opened Studio.
+Changes are saved as you make them. **Revert** goes back to how it was when you opened Studio, or when
+you last chose **Keep changes** under **See changes**.
 
 See [Layout and My widgets](studio-workflows.md) for rows, columns, grids and reusable widgets.
 

@@ -57,7 +57,8 @@ export default function StudioFrame(props: Props) {
 				noSave={props.welcoming}
 				onSave={session.commitSave}
 				onChanges={() => session.setAsking('see')}
-				onRevert={() => session.setAsking('revert')}
+				// The banner about another window's change offers to reload instead.
+				onRevert={externalChange ? undefined : () => session.setAsking('revert')}
 			/>
 			{externalChange && (
 				<Banner

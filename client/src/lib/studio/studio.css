@@ -1405,6 +1405,9 @@
 	.st-bottom {
 		gap: 14px;
 	}
+	.st-spare {
+		display: none;
+	}
 }
 @media (max-width: 1080px) {
 	.canvas.studio {

@@ -14,6 +14,7 @@ import {
 	type WidgetDef
 } from './layoutTree';
 import { sameContent } from './monitors';
+import { clampTreeSpacing } from './spacingGuard';
 
 /** The canvas is the active editing surface. Non-layout modes retain the desktop separately. */
 export type EditorMode =
@@ -112,6 +113,18 @@ export function desktopMonitor(state: { mode: EditorMode; monitor: MonitorLayout
 	return state.mode.kind === 'panel' ? closedPanel(state.mode, state.monitor) : state.mode.desktop;
 }
 
+/** The monitor for designing or previewing `def`: a copy of its child as the root, with any pad or gap
+ * that is too big for its canvas put right. */
+export function scopedMonitorFromDef({
+	id,
+	child,
+	size
+}: Pick<WidgetDef, 'id' | 'child' | 'size'>): MonitorLayout {
+	const copy = structuredClone(child);
+	const root = isContainer(copy) ? copy : wrapPart(panelRootId(id), copy);
+	return { root: clampTreeSpacing(root, size) as Container, floating: [] };
+}
+
 /** Fold only an editable definition into the library, preserving references when already current. */
 export function editedLibrary(state: {
 	mode: EditorMode;
@@ -121,7 +134,8 @@ export function editedLibrary(state: {
 	const { mode, monitor, library } = state;
 	if (mode.kind !== 'definition' || !library) return library;
 	const def = library.defs.find((d) => d.id === mode.defId);
-	if (!def || def.child === monitor.root) return library;
+	// Opened and left as it was: it keeps what it had, without the container it is shown in.
+	if (!def || sameContent(monitor.root, scopedMonitorFromDef(def).root)) return library;
 	return {
 		...library,
 		defs: library.defs.map((d) => (d === def ? { ...d, child: monitor.root } : d))

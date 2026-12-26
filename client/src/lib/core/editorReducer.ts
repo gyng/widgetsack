@@ -1,12 +1,9 @@
-import { desktopMonitor, editedLibrary, panelRootId, wrapPart } from './editorMode';
+import { desktopMonitor, editedLibrary, scopedMonitorFromDef } from './editorMode';
 import {
 	container,
 	emptyMonitorLayout,
-	isContainer,
 	isGroup,
 	isLeaf,
-	type Container,
-	type LayoutNode,
 	type Library,
 	type MonitorLayout,
 	type WidgetDef
@@ -15,7 +12,6 @@ import type { Rect } from './layout';
 import { findNode } from './layoutEdit';
 import { settlePairs } from './pairs';
 import { nodeName } from './nodeName';
-import { clampTreeSpacing } from './spacingGuard';
 import type { Baseline, EditorState, Snap } from './editorState';
 import { followSaved, openAnother, themeOf, type Monitors } from './monitors';
 export type Patch = Partial<EditorState>;
@@ -306,15 +302,6 @@ function reduceHistory(state: EditorState, action: HistoryAction): EditorState {
 
 // --- def-edit sub-reducer (the widget designer mode switches) ----------------------------------
 
-// The scoped monitor for designing/previewing `def`: a clone of its child as the root, with any
-// pad/gap too big for the def's canvas self-healed (see spacingGuard.clampTreeSpacing).
-function scopedMonitor(child: LayoutNode, rootId: string, size: WidgetDef['size']): MonitorLayout {
-	const rawRoot: Container = isContainer(child) ? clone(child) : wrapPart(rootId, clone(child));
-	return { root: clampTreeSpacing(rawRoot, size) as Container, floating: [] };
-}
-const scopedMonitorFromDef = (def: WidgetDef): MonitorLayout =>
-	scopedMonitor(def.child, `${def.id}__root`, def.size);
-
 // Add a freshly-built def to the library, then enter the def editor scoped to it. Shared by
 // newWidget / cloneDef / newFromTemplate. Does NOT drop an instance onto the live monitor —
 // designing a widget shouldn't place it on the layout; the whole library is persisted regardless
@@ -334,7 +321,7 @@ function enterNewDef(state: EditorState, def: WidgetDef): EditorState {
 		monitor: scopedMonitor,
 		selectedId: null
 	};
-	return syncPrimary({ ...next, ...resetHistoryPatch(next) }, false);
+	return syncPrimary({ ...next, ...resetHistoryPatch(next), saveSeq: state.saveSeq + 1 }, false);
 }
 
 type DefEditAction = Extract<
@@ -467,7 +454,7 @@ function reduceDefEdit(state: EditorState, action: DefEditAction): EditorState {
 			const { id, rect, part } = action;
 			const found = monitor.floating.find((l) => l.id === id) ?? findNode(monitor.root, id);
 			if (!found || !isLeaf(found) || !isGroup(found.unit)) return state;
-			const inside = scopedMonitor(found.unit.child, panelRootId(id), rect);
+			const inside = scopedMonitorFromDef({ id, child: found.unit.child, size: rect });
 			const history = { undoStack, redoStack, lastSnap };
 			const next: EditorState = {
 				...state,

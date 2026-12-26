@@ -321,7 +321,7 @@ export function useLayoutSession({
 		commitSave,
 		prepareClose,
 		/** Edits are not written as they are made: a write failed, or another window changed the file. */
-		unwritten: writeFailed || externalChange,
+		unwritten: writeFailed || (externalChange && dirty),
 		asking,
 		setAsking,
 		cancelEdits,
