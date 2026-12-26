@@ -31,7 +31,8 @@ fn may_look_up(target: &str) -> bool {
         .is_some_and(|start| start.eq_ignore_ascii_case("shell:"));
     !target.is_empty()
         && !target.contains(['\0', '%'])
-        && !target.starts_with(['\\', '/']) | cfg!(target_os = "macos")
+        && !target.starts_with('\\')
+        && (cfg!(target_os = "macos") || !target.starts_with('/'))
         && (shell_folder || !target.contains(':') || target.as_bytes().get(1) == Some(&b':'))
 }
 
