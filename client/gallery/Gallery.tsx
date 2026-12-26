@@ -96,6 +96,14 @@ const OVERRIDES: Record<string, { sensor?: string; h?: number; config?: Record<s
 		'ha.sensor': { sensor: 'demo.temperature' },
 		'ha.light': { sensor: 'demo.light' },
 		'ha.climate': { sensor: 'demo.climate' },
+		'ha.fan': { sensor: 'demo.fan' },
+		'ha.cover': { sensor: 'demo.cover' },
+		'ha.lock': { sensor: 'demo.lock' },
+		'ha.switch': { sensor: 'demo.switch' },
+		'ha.binary_sensor': { sensor: 'demo.door' },
+		'ha.scene': { sensor: 'demo.scene' },
+		'ha.input': { sensor: 'demo.input' },
+		'ha.media_player': { sensor: 'demo.player' },
 		monitorswitch: { config: { showStats: true } }
 	};
 

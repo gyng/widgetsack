@@ -55,6 +55,7 @@ describe('meta registry', () => {
 			'battery',
 			'gpu',
 			'disks',
+			'bluetooth',
 			'topproc',
 			'procwatch',
 			'netconn',
@@ -303,4 +304,16 @@ it('gives a world clock one row for each city, and at least one', () => {
 	const height = (places?: string) => getMeta('worldclock')!.fitHeight!({ places });
 	expect(height('Paris, Tokyo; Lima\n')).toBe(72);
 	expect(height()).toBe(24);
+});
+
+it('asks for the pace of a slideshow only when there is one', () => {
+	const { configFields } = getMeta('image')!;
+	const shown = (config: Record<string, unknown>) =>
+		configFields!.filter((field) => fieldVisible(field, config)).map((field) => field.key);
+	expect(shown({})).not.toContain('every');
+	expect(shown({ slideshow: true })).toEqual(expect.arrayContaining(['every', 'shuffle']));
+});
+
+it('reads the Bluetooth batteries as one list', () => {
+	expect(getMeta('bluetooth')!.sensors!({})).toEqual({ devices: 'bluetooth.devices' });
 });

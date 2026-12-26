@@ -28,7 +28,7 @@
 //!   (RSS); by disk I/O — `proc.disk.top.name` + `proc.disk.top.bytes` (read+write bytes/s); and by GPU
 //!   VRAM — `proc.gpu.top.name` + `proc.gpu.top.bytes` (NVML running-process VRAM). Each metric is only
 //!   sampled while its widget is mounted.
-//! - GPU (gated, NVIDIA/NVML): `gpu.util` / `gpu.mem.util` / `gpu.fan` (%), `gpu.vram` (%),
+//! - GPU (gated; NVIDIA through NVML, other cards the first ids that windows_gpu.rs can read): `gpu.util` / `gpu.mem.util` / `gpu.fan` (%), `gpu.vram` (%),
 //!   `gpu.vram.{total,used,free}` (bytes), `gpu.temp` (°C), `gpu.clock.{core,mem}` (MHz),
 //!   `gpu.power` / `gpu.power.limit` (W — NVML reports mW, divided here), `gpu.name` (text).
 //! - Battery (Windows, only when present): `battery.percent` (%), `battery.state` (text),
@@ -988,6 +988,10 @@ pub async fn run(t: Telemetry) {
         nvml,
         gpu_name,
         gpu_retry_at,
+        #[cfg(windows)]
+        windows_gpu: None,
+        #[cfg(windows)]
+        windows_gpu_retry_at: None,
         recyclebin_cadence: crate::recyclebin::PollCadence::default(),
     });
     // The sample in progress (the sampler's state travels with it and comes back on completion).
@@ -1083,6 +1087,11 @@ struct Sampler {
     gpu_name: Option<String>,
     /// Earliest time to retry acquiring the GPU while `nvml` is `None`.
     gpu_retry_at: Option<std::time::Instant>,
+    /// The card as Windows reads it, while there is no NVML and a widget shows it.
+    #[cfg(windows)]
+    windows_gpu: Option<crate::windows_gpu::WindowsGpu>,
+    #[cfg(windows)]
+    windows_gpu_retry_at: Option<std::time::Instant>,
     recyclebin_cadence: crate::recyclebin::PollCadence,
 }
 
@@ -1114,6 +1123,10 @@ impl Sampler {
             nvml,
             gpu_name,
             gpu_retry_at,
+            #[cfg(windows)]
+            windows_gpu,
+            #[cfg(windows)]
+            windows_gpu_retry_at,
             recyclebin_cadence,
         } = self;
         let logical_cores = *logical_cores;
@@ -1512,6 +1525,23 @@ impl Sampler {
             log::warn("sensors", "GPU lost; retrying NVML").emit();
             *nvml = None;
             *gpu_retry_at = Some(now + GPU_RETRY);
+        }
+
+        // Cards without NVML.
+        #[cfg(windows)]
+        if want_gpu && nvml.is_none() {
+            let _t = timings.start("sensors.gpu");
+            if windows_gpu.is_none() && gpu_retry_due(*windows_gpu_retry_at, now) {
+                *windows_gpu_retry_at = Some(now + GPU_RETRY);
+                *windows_gpu = crate::windows_gpu::WindowsGpu::open();
+            }
+            match windows_gpu.as_ref().map(|gpu| gpu.samples(ts)) {
+                Some(Some(samples)) => batch.extend(samples),
+                Some(None) => *windows_gpu = None,
+                None => {}
+            }
+        } else {
+            *windows_gpu = None;
         }
 
         #[cfg(target_os = "macos")]

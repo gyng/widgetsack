@@ -210,6 +210,7 @@ export function guessSensorFormat(id: string): string {
 }
 
 const SENSOR_UNITS: Readonly<Record<string, string>> = {
+	'cpu.temp': '°',
 	'gpu.temp': '°',
 	'gpu.power': 'W',
 	'gpu.power.limit': 'W',

@@ -62,6 +62,14 @@ windows = { version = "0.62", features = [
     "Win32_NetworkManagement_Ndis",
     # wifi.rs: SSID / signal / PHY / channel.
     "Win32_NetworkManagement_WiFi",
+    # windows_gpu.rs: GPU counters, the card and its temperature.
+    "Win32_System_Performance",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Wdk_Graphics_Direct3D",
+    # bluetooth.rs: the device tree.
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
     # recyclebin.rs: SHQueryRecycleBinW.
     "Win32_UI_Shell",
 ] }

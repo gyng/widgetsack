@@ -104,6 +104,10 @@ function seedHub(now: number): TelemetryHub {
 		hub.ingest({ sensor, ts_ms: now, value: { kind: 'text', value } });
 	}
 	const samples: Record<string, unknown> = {
+		'bluetooth.devices': [
+			{ name: 'Headphones', battery: 82, connected: true },
+			{ name: 'Mouse', battery: 14, connected: true }
+		],
 		'stocks.NVDA.series': [210, 211, 209, 213, 215],
 		'agenda.list': [
 			{

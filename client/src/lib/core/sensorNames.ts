@@ -61,6 +61,8 @@ const NAMES: Record<string, string> = {
 	'proc.disk.top.bytes': 'App using the disk most, rate',
 	'proc.gpu.top.name': 'App using the GPU most',
 	'proc.gpu.top.bytes': 'App using the GPU most, memory',
+	'cpu.temp': 'CPU temperature',
+	'bluetooth.lowest': 'Emptiest Bluetooth battery',
 	'gpu.util': 'GPU',
 	'gpu.mem.util': 'GPU memory activity',
 	'gpu.vram': 'VRAM',

@@ -11,7 +11,8 @@ use widgetsack_core::bridge::TELEMETRY_EVENT;
 use widgetsack_telemetry::samples::SensorSample;
 use widgetsack_telemetry::timings::SubsystemTiming;
 use widgetsack_telemetry::{
-    Audience, Telemetry, agenda, ai_usage, ha, mqtt, ping, rss, sensors, stocks, weather,
+    Audience, Telemetry, agenda, ai_usage, bluetooth, cpu_temp, ha, mqtt, ping, poll, rss, sensors,
+    stocks, weather,
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -42,6 +43,22 @@ pub fn init() -> TauriPlugin<Wry> {
             app.manage(telemetry.clone());
             tauri::async_runtime::spawn(sensors::run(telemetry.clone()));
             tauri::async_runtime::spawn(ping::run(telemetry.clone()));
+            #[cfg(windows)]
+            {
+                tauri::async_runtime::spawn(cpu_temp::run(telemetry.clone()));
+                let every = std::time::Duration::from_secs(20);
+                let read = || async {
+                    let ts = widgetsack_core::clock::now_ms();
+                    let read = tauri::async_runtime::spawn_blocking(move || bluetooth::samples(ts));
+                    read.await.unwrap_or_default()
+                };
+                tauri::async_runtime::spawn(poll::run(
+                    telemetry.clone(),
+                    "bluetooth.",
+                    every,
+                    read,
+                ));
+            }
             crate::app_sensors::start(app, &telemetry);
             #[cfg(target_os = "macos")]
             crate::command::claude_keychain::allow(crate::update::load_prefs(app).claude_keychain);

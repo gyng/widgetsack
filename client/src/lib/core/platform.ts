@@ -18,6 +18,7 @@ export const globalKeys = (keys: string, mac: boolean): string =>
 
 /** Widget types with no macOS backend. Remove a type when its Rust side gains one. */
 export const MAC_UNSUPPORTED_WIDGETS: ReadonlySet<string> = new Set([
+	'bluetooth',
 	'audiomixer', // macOS has no per-app volume
 	'monitorswitch',
 	'recyclebin', // reading the Trash needs Full Disk Access

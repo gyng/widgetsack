@@ -870,10 +870,10 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 	{
 		// GPU panel: card name + a prominent utilisation %, plus whatever NVML reports (temp / VRAM /
 		// power / clock / fan). Multi-sensor (binds:'none') — reads the gpu.* family via the `sensors`
-		// map. No NVIDIA/NVML → no gpu.* samples, so it shows "—".
+		// map. Cards without NVML report less (windows_gpu.rs).
 		type: 'gpu',
 		description:
-			'Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.',
+			'Show GPU usage, memory and temperature. NVIDIA cards also report power, clock and fan speed.',
 		binds: 'none',
 		sensors: () => ({
 			util: 'gpu.util',
@@ -911,7 +911,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		binds: 'none',
 		label: 'Disks',
 		category: 'System',
-		defaultSize: { w: 200, h: 80 },
+		defaultSize: { w: 240, h: 80 },
 		defaultConfig: { showBytes: true },
 		configFields: [
 			{
@@ -922,6 +922,27 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				help: 'append used/total bytes after the percent'
 			},
 			color('color', 'accent', { group: LOOK, help: 'usage bar color (blank = theme accent)' })
+		]
+	},
+	{
+		type: 'bluetooth',
+		description:
+			'Show the battery of Bluetooth headphones, mice, keyboards and controllers that report it.',
+		binds: 'none',
+		sensors: () => ({ devices: 'bluetooth.devices' }),
+		label: 'Bluetooth Batteries',
+		category: 'System',
+		defaultSize: { w: 240, h: 72 },
+		defaultConfig: { showAll: true },
+		configFields: [
+			{
+				key: 'showAll',
+				label: 'also when not connected',
+				kind: 'toggle',
+				group: DATA,
+				help: 'keep showing a device that is not connected, dimmed, with the level it had last'
+			},
+			color('color', 'accent', { group: LOOK, help: 'bar color (blank = theme accent)' })
 		]
 	},
 	{
@@ -945,7 +966,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				kind: 'select',
 				options: ['cpu', 'mem', 'disk', 'gpu'],
 				group: DATA,
-				help: 'CPU %, RAM, disk I/O, or GPU VRAM (GPU needs NVIDIA/NVML)'
+				help: 'CPU %, RAM, disk I/O, or GPU VRAM (GPU needs an NVIDIA card)'
 			},
 			text('label', 'label', { group: DATA, help: 'header (defaults to "Top CPU" etc.)' }),
 			color('color', 'accent', { group: LOOK, help: 'value color (blank = theme accent)' })
@@ -1367,7 +1388,7 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 		// (resolving a filename → asset URL) lives in ImageHost; the meter draws the <img>.
 		type: 'image',
 		description:
-			'Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.',
+			'Show an image from an HTTPS URL, data URL, or file in the wallpapers folder, or every picture in that folder in turn.',
 		binds: 'none',
 		label: 'Image',
 		category: 'Basics',
@@ -1378,6 +1399,29 @@ export const BUILTIN_METAS: WidgetMeta[] = [
 				group: DATA,
 				help: 'an image URL (https:// or data:), or a filename in your wallpapers folder'
 			}),
+			{
+				key: 'slideshow',
+				label: 'slideshow',
+				kind: 'toggle',
+				group: DATA,
+				help: 'show the pictures of your wallpapers folder in turn, instead of the source'
+			},
+			num('every', 'seconds per picture', {
+				min: 3,
+				max: 86400,
+				group: DATA,
+				default: 30,
+				showWhen: (config) => !!config.slideshow,
+				help: 'how long each picture of the slideshow stays'
+			}),
+			{
+				key: 'shuffle',
+				label: 'shuffle',
+				kind: 'toggle',
+				group: DATA,
+				showWhen: (config) => !!config.slideshow,
+				help: 'show the pictures in a random order'
+			},
 			text('alt', 'alt text', { group: DATA, help: 'accessible description (screen readers)' }),
 			{
 				key: 'fit',

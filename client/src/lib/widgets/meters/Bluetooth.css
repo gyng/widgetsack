@@ -1,0 +1,57 @@
+/* One battery bar for each Bluetooth device, on the same grid as Disks. */
+.bluetooth {
+	font-size: var(--np-text-body, 14px);
+	line-height: var(--np-line-body, 20px);
+	display: grid;
+	grid-template-columns: minmax(0, auto) minmax(25%, 1fr) auto;
+	align-content: center;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	gap: var(--np-gap, 4px) calc(var(--np-gap, 4px) * 2);
+	overflow: hidden;
+	font-family: var(--np-font-display, 'Bahnschrift', 'Arial Narrow', sans-serif);
+	color: var(--np-fg, rgb(255, 255, 255));
+}
+.bt-empty {
+	grid-column: 1 / -1;
+	color: var(--np-label, rgba(255, 255, 255, 0.5));
+	text-align: center;
+}
+.bt-row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: center;
+	min-width: 0;
+}
+.bt-row[data-off] {
+	opacity: 0.55;
+}
+.bt-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.bt-bar {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--np-track, rgba(255, 255, 255, 0.15));
+	overflow: hidden;
+}
+.bt-fill {
+	display: block;
+	height: 100%;
+	width: var(--bt-pct, 0%);
+	background: var(--bt-accent, var(--np-accent, rgb(119, 196, 211)));
+}
+.bt-row[data-level='low'] .bt-fill {
+	background: var(--np-danger, rgb(225, 95, 90));
+}
+.bt-value {
+	font-variant-numeric: tabular-nums;
+	font-size: var(--np-text-caption, 12px);
+	line-height: var(--np-line-caption, 16px);
+	color: var(--np-label, rgba(255, 255, 255, 0.6));
+	text-align: right;
+}

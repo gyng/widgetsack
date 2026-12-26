@@ -9,6 +9,8 @@
 
 pub mod agenda;
 pub mod ai_usage;
+pub mod bluetooth;
+pub mod cpu_temp;
 pub mod demand;
 mod feed;
 pub mod ha;
@@ -27,6 +29,8 @@ pub mod stocks;
 pub mod timings;
 pub mod weather;
 mod wifi;
+#[cfg(windows)]
+mod windows_gpu;
 
 use std::collections::HashSet;
 use std::ops::Deref;
@@ -66,6 +70,8 @@ pub struct Sources {
     pub agenda: Feed,
     ai_usage: SampleCache,
     shared: Shared,
+    /// What `poll::run` read last.
+    polled: SampleCache,
     /// A usage source may be readable now that was not: try again.
     pub ai_usage_changed: tokio::sync::watch::Sender<()>,
     config_root: Result<PathBuf, String>,
@@ -93,6 +99,7 @@ impl Telemetry {
             agenda: Feed::new("agenda"),
             ai_usage: Default::default(),
             shared: Default::default(),
+            polled: Default::default(),
             ai_usage_changed: Default::default(),
             config_root,
             emit,
@@ -121,6 +128,7 @@ impl Telemetry {
         batch.extend(self.stocks.primed(&added));
         batch.extend(self.ai_usage.primed(&added));
         batch.extend(self.shared.primed(&added));
+        batch.extend(self.polled.primed(&added));
         batch
     }
 

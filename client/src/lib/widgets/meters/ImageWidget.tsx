@@ -4,13 +4,18 @@
 import { imageFit } from '../../core/imageSrc';
 import './ImageWidget.css';
 
-type Props = { url?: string; fit?: string; alt?: string };
+type Props = { url?: string; fit?: string; alt?: string; empty?: string };
 
-export default function ImageWidget({ url = '', fit = 'contain', alt = '' }: Props) {
+export default function ImageWidget({
+	url = '',
+	fit = 'contain',
+	alt = '',
+	empty = 'no image'
+}: Props) {
 	if (!url) {
 		return (
 			<div className="imagew np-imagew" data-empty="true">
-				<span className="img-empty">no image</span>
+				<span className="img-empty">{empty}</span>
 			</div>
 		);
 	}

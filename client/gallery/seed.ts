@@ -285,6 +285,43 @@ export function seedHub(hub: TelemetryHub): void {
 			hvac_action: 'heating'
 		}
 	});
+	json(hub, 'demo.fan', {
+		state: 'on',
+		attributes: { friendly_name: 'Bedroom fan', percentage: 60 }
+	});
+	json(hub, 'demo.cover', {
+		state: 'open',
+		attributes: { friendly_name: 'Blinds', current_position: 70 }
+	});
+	json(hub, 'demo.lock', { state: 'locked', attributes: { friendly_name: 'Front door' } });
+	json(hub, 'demo.switch', { state: 'on', attributes: { friendly_name: 'Coffee machine' } });
+	json(hub, 'demo.door', {
+		state: 'off',
+		attributes: { friendly_name: 'Back door', device_class: 'door' }
+	});
+	json(hub, 'demo.scene', { state: 'scening', attributes: { friendly_name: 'Movie night' } });
+	json(hub, 'demo.input', {
+		entity_id: 'input_boolean.guest_mode',
+		state: 'on',
+		attributes: { friendly_name: 'Guest mode' }
+	});
+	json(hub, 'demo.player', {
+		state: 'playing',
+		attributes: {
+			friendly_name: 'Living room speaker',
+			media_title: 'Midnight Drive',
+			media_artist: 'The Violet Hour',
+			volume_level: 0.4
+		}
+	});
+
+	// Bluetooth batteries.
+	json(hub, 'bluetooth.devices', [
+		{ name: 'Headphones', battery: 82, connected: true },
+		{ name: 'Mouse', battery: 14, connected: true },
+		{ name: 'Controller', battery: 55, connected: false }
+	]);
+	scalar(hub, 'cpu.temp', 58);
 }
 
 /** A static, nice-looking FFT frame so the Spectrum meter renders a frozen spectrum. */

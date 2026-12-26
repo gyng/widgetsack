@@ -69,7 +69,7 @@ See the [showcase](docs/showcase.md) for these and how to turn them on.
   one for Übersicht and GeekTool on a Mac. Use it on your main monitor, an ultrawide, or as a sensor panel on a small
   second screen such as the Corsair Xeneon Edge.
 - **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps, and a switch that keeps it awake.
-  GPU readings need an NVIDIA card.
+  NVIDIA cards also show their power, clock and fan. CPU temperature needs [LibreHardwareMonitor](docs/sensors.md#cpu-temperature).
 - **Your day:** clocks, calendar, weather, agenda, tasks, timers and news.
 - **Your music:** what is playing in Spotify and other players, with controls, volume and audio outputs.
 - **Your home:** Home Assistant sensors, lights and climate, and MQTT.

@@ -33,6 +33,7 @@ import Readings from './meters/Readings';
 import SystemMonitor from './meters/SystemMonitor';
 import Battery from './meters/Battery';
 import GpuPanel from './meters/GpuPanel';
+import Bluetooth from './meters/Bluetooth';
 import Disks from './meters/Disks';
 import TopProcess from './meters/TopProcess';
 import ProcessWatch from './meters/ProcessWatch';
@@ -81,6 +82,7 @@ const components: Record<string, MeterComponent> = {
 	battery: asMeter(Battery),
 	gpu: asMeter(GpuPanel),
 	disks: asMeter(Disks),
+	bluetooth: asMeter(Bluetooth),
 	topproc: asMeter(TopProcess),
 	procwatch: asMeter(ProcessWatch),
 	netconn: asMeter(NetConnections),

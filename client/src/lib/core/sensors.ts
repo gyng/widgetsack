@@ -93,7 +93,10 @@ export const KNOWN_SENSORS = [
 	'audio.output',
 	'awake.on',
 	'awake.left',
-	// GPU (NVIDIA / NVML)
+	// CPU temperature: from LibreHardwareMonitor, when its web server is on
+	'cpu.temp',
+	'bluetooth.lowest',
+	// GPU (without an NVIDIA card: load, memory, temperature and name)
 	'gpu.util',
 	'gpu.mem.util',
 	'gpu.vram',

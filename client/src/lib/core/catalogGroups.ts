@@ -33,7 +33,7 @@ const groupRank = (name: string): number => {
 
 /** The order inside the groups, most useful first. Types not named here follow as registered. */
 const TYPES = (
-	'readings history gpu disks battery topproc procwatch recyclebin alerts ' +
+	'readings history gpu disks battery bluetooth topproc procwatch recyclebin alerts ' +
 	'clock analogclock calendar agenda countdown timer sunmoon checklist note ' +
 	'nowplaying volume audioswitch audiomixer spectrum weather airquality rss ticker ' +
 	'netconn ping wifi servicehealth aiusage aichat assistant transcribe ' +

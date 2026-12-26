@@ -5,11 +5,54 @@
 import { useEffect, useState } from 'react';
 import ImageWidget from './meters/ImageWidget';
 import { isDirectUrl } from '../core/imageSrc';
-import { wallpaperAssetUrl } from '../overlay';
+import { pictureAt, pictures, slideMs } from '../core/slideshow';
+import { listWallpapers, wallpaperAssetUrl } from '../overlay';
+import { useNow } from './useNow';
 
-type Props = { src?: string; fit?: string; alt?: string };
+type Props = {
+	src?: string;
+	fit?: string;
+	alt?: string;
+	/** Show the pictures of the wallpapers folder in turn instead of `src`. */
+	slideshow?: boolean;
+	every?: number;
+	shuffle?: boolean;
+};
 
-export default function ImageHost({ src = '', fit = 'contain', alt = '' }: Props) {
+export default function ImageHost({ slideshow, every, shuffle = false, ...image }: Props) {
+	return slideshow ? (
+		<Slideshow every={slideMs(every)} shuffle={shuffle} {...image} />
+	) : (
+		<Picture {...image} />
+	);
+}
+
+function Slideshow({ every, shuffle, ...image }: Props & { every: number; shuffle: boolean }) {
+	const [names, setNames] = useState<string[] | null>(null);
+	const now = useNow(every);
+	// Read again with each picture, so that a new file joins in.
+	useEffect(() => {
+		let alive = true;
+		void listWallpapers().then((files) => {
+			if (!alive) return;
+			const next = pictures(files);
+			setNames((before) => (String(before) === String(next) ? before : next));
+		});
+		return () => {
+			alive = false;
+		};
+	}, [now]);
+	if (names === null) return null;
+	const src = pictureAt(names, now, every, shuffle);
+	return <Picture {...image} src={src} empty="No pictures in the wallpapers folder" />;
+}
+
+function Picture({
+	src = '',
+	fit = 'contain',
+	alt = '',
+	empty
+}: Pick<Props, 'src' | 'fit' | 'alt'> & { empty?: string }) {
 	const s = (src ?? '').trim();
 	// The synchronous cases (empty, or a direct URL) resolve during render; `null` means the source is
 	// a bare filename that needs the async wallpapers/ lookup below.
@@ -29,6 +72,11 @@ export default function ImageHost({ src = '', fit = 'contain', alt = '' }: Props
 	}, [direct, s]);
 
 	return (
-		<ImageWidget url={direct ?? (resolved?.src === s ? resolved.url : '')} fit={fit} alt={alt} />
+		<ImageWidget
+			url={direct ?? (resolved?.src === s ? resolved.url : '')}
+			fit={fit}
+			alt={alt}
+			empty={empty}
+		/>
 	);
 }

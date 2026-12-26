@@ -56,7 +56,7 @@ Compare sensor histories on one scale, with a threshold band and min/average/max
 
 <img src="img/widgets/gpu.png" width="260" alt="GPU widget">
 
-Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, memory, power, clock, and fan readings. Unavailable readings show “—”.
+Show GPU usage, memory and temperature. NVIDIA cards also report power, clock and fan speed.
 
 - **Default size:** 260×144
 
@@ -72,7 +72,7 @@ Show GPU usage (NVIDIA, or Apple silicon on macOS) and available temperature, me
 
 Show used space for each detected drive. Nearly full drives show a warning.
 
-- **Default size:** 200×80
+- **Default size:** 240×80
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
@@ -92,6 +92,19 @@ Show battery charge and charging status or remaining time. A computer without a 
 | `showStatus` | toggle | true |  | show charging / time-remaining under the percent |
 | `color` | color |  |  | battery icon fill (blank = theme accent) |
 
+### Bluetooth Batteries — `bluetooth`
+
+<img src="img/widgets/bluetooth.png" width="260" alt="Bluetooth Batteries widget">
+
+Show the battery of Bluetooth headphones, mice, keyboards and controllers that report it.
+
+- **Default size:** 240×72
+
+| key | type | default | options / range | description |
+| --- | --- | --- | --- | --- |
+| `showAll` | toggle | true |  | keep showing a device that is not connected, dimmed, with the level it had last |
+| `color` | color |  |  | bar color (blank = theme accent) |
+
 ### Top Process — `topproc`
 
 <img src="img/widgets/topproc.png" width="260" alt="Top Process widget">
@@ -102,7 +115,7 @@ Show the process with the highest CPU, memory, disk activity, or GPU memory usag
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
-| `by` | select | "cpu" | `cpu`, `mem`, `disk`, `gpu` | CPU %, RAM, disk I/O, or GPU VRAM (GPU needs NVIDIA/NVML) |
+| `by` | select | "cpu" | `cpu`, `mem`, `disk`, `gpu` | CPU %, RAM, disk I/O, or GPU VRAM (GPU needs an NVIDIA card) |
 | `label` | text |  |  | header (defaults to "Top CPU" etc.) |
 | `color` | color |  |  | value color (blank = theme accent) |
 
@@ -263,6 +276,8 @@ Enter a note on the overlay. The widget keeps the text across restarts.
 | `color` | color |  |  | the note’s left edge accent |
 
 ### World Clock — `worldclock`
+
+<img src="img/widgets/worldclock.png" width="260" alt="World Clock widget">
 
 Show the time in several cities, and how far ahead or behind they are.
 
@@ -722,13 +737,16 @@ Show a formatted sensor value with an optional label and inline history sparklin
 
 <img src="img/widgets/image.png" width="260" alt="Image widget">
 
-Show an image from an HTTPS URL, data URL, or file in the wallpapers folder. Choose how it fits the widget.
+Show an image from an HTTPS URL, data URL, or file in the wallpapers folder, or every picture in that folder in turn.
 
 - **Default size:** 200×150
 
 | key | type | default | options / range | description |
 | --- | --- | --- | --- | --- |
 | `src` | text | "" |  | an image URL (https:// or data:), or a filename in your wallpapers folder |
+| `slideshow` | toggle |  |  | show the pictures of your wallpapers folder in turn, instead of the source |
+| `every` | number | 30 | min 3, max 86400 | how long each picture of the slideshow stays |
+| `shuffle` | toggle |  |  | show the pictures in a random order |
 | `alt` | text | "" |  | accessible description (screen readers) |
 | `fit` | select | "contain" | `contain`, `cover`, `fill`, `none` | how the image fills the box (contain = whole image, cover = fill + crop) |
 
@@ -1028,7 +1046,7 @@ Show CPU, memory, swap, GPU and VRAM use together, with optional history graphs 
 | `graphs` | toggle | false |  | Show recent history beside each reading instead of a bar. |
 | `showSwap` | toggle | false |  | Show swap use. |
 | `showGpu` | toggle | true |  | Show GPU load. |
-| `showVram` | toggle | false |  | Show graphics memory use. NVIDIA only. |
+| `showVram` | toggle | false |  | Show graphics memory use. |
 | `smooth` | toggle | false |  | Scroll charts smoothly between samples; respects reduced motion. |
 | `seconds` | number | 30 | min 5, step 5 | Seconds of history to show. |
 | `cols` | number | 8 | min 1 | How many core charts to put side by side. |

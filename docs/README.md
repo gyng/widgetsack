@@ -7,6 +7,7 @@ Use these guides to configure Widgetsack and arrange widgets in Studio.
 - [Layout and My widgets](studio-workflows.md): arrange widgets and create your own.
 - [Widget reference](widgets.md): widget settings and sensor bindings.
 - [Dashboard widgets](dashboard-widgets.md): alerts, audio controls, tasks, and sensor history.
+- [Where readings come from](sensors.md): GPUs, CPU temperature and Bluetooth batteries.
 - [Themes](theming.md): colors, fonts, spacing, and CSS.
 - [Design presets](design-presets.md): ready-made spacing and type for widgets.
 - [GPU effects](effects.md): write a shader that draws behind the widgets.

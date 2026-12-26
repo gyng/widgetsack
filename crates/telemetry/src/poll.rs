@@ -18,6 +18,7 @@ where
             .await;
         let batch = read().await;
         if !batch.is_empty() {
+            t.polled.remember(&batch);
             t.emit(&batch);
         }
         tokio::time::sleep(every).await;

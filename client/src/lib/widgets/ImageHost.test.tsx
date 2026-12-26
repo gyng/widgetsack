@@ -4,7 +4,11 @@ import { render, waitFor, cleanup, act } from '@testing-library/react';
 // Mock the Tauri asset resolver (outer ring). The pure direct-URL classifier (core/imageSrc) is left
 // REAL — it's already unit-tested — so we verify the host routes each src kind correctly.
 const wallpaperAssetUrl = vi.fn();
-vi.mock('../overlay', () => ({ wallpaperAssetUrl: (n: string) => wallpaperAssetUrl(n) }));
+const listWallpapers = vi.fn();
+vi.mock('../overlay', () => ({
+	wallpaperAssetUrl: (n: string) => wallpaperAssetUrl(n),
+	listWallpapers: () => listWallpapers()
+}));
 
 import ImageHost from './ImageHost';
 
@@ -81,5 +85,35 @@ describe('ImageHost', () => {
 
 		await act(async () => resolveSecond('asset://localhost/second.png'));
 		expect(imgSrc(container)).toBe('asset://localhost/second.png');
+	});
+});
+
+describe('a slideshow', () => {
+	afterEach(() => vi.useRealTimers());
+	const settle = () => act(async () => undefined);
+
+	it('shows the pictures of the wallpapers folder in turn', async () => {
+		vi.useFakeTimers({ now: 0 });
+		listWallpapers.mockResolvedValue(['a.png', 'b.png', 'film.mp4']);
+		wallpaperAssetUrl.mockImplementation(async (name) => `asset://localhost/${name}`);
+		const { container } = render(<ImageHost slideshow every={10} src="other.png" />);
+		await settle();
+		expect(imgSrc(container)).toBe('asset://localhost/a.png');
+		await act(() => vi.advanceTimersByTimeAsync(10_000));
+		expect(imgSrc(container)).toBe('asset://localhost/b.png');
+		await act(() => vi.advanceTimersByTimeAsync(10_000));
+		expect(imgSrc(container)).toBe('asset://localhost/a.png');
+	});
+
+	it('says when the folder has none, and ignores an answer that comes too late', async () => {
+		listWallpapers.mockResolvedValueOnce([]);
+		const { container, unmount } = render(<ImageHost slideshow />);
+		await settle();
+		expect(container.textContent).toBe('No pictures in the wallpapers folder');
+		unmount();
+		listWallpapers.mockResolvedValueOnce(['a.png']);
+		render(<ImageHost slideshow />).unmount();
+		await settle();
+		expect(wallpaperAssetUrl).not.toHaveBeenCalled();
 	});
 });

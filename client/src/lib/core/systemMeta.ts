@@ -94,7 +94,7 @@ export const SYSTEM_META: WidgetMeta = {
 			label: 'VRAM',
 			kind: 'toggle',
 			group: 'Data',
-			help: 'Show graphics memory use. NVIDIA only.'
+			help: 'Show graphics memory use.'
 		},
 		{
 			key: 'smooth',
