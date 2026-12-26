@@ -32,3 +32,15 @@ never do. A device that is not connected shows the level it had last, dimmed. No
 
 **Emptiest Bluetooth battery** is the lowest level among the connected devices. Use it in **Status / Alerts** to be told
 when one runs low.
+
+## Sound
+
+**BPM and Key**, **Note and Pitch**, **Level Meter** and **Spectrum** listen to what the computer plays, not to the
+microphone, and only while they are on screen. The volume you listen at makes no difference to the first two.
+
+- **Tempo and key** are estimates. They need some seconds of music, and a clear beat gives the best tempo. It can be half
+  or double what you would tap.
+- **Note and pitch** follow one voice or instrument. A chord shows its strongest note.
+
+**Music tempo**, **Music key**, **Note playing**, **Pitch playing** and **Loudness** are also under **Sensors**,
+for your own readings and conditions. Not available on a Mac.

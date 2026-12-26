@@ -71,7 +71,8 @@ See the [showcase](docs/showcase.md) for these and how to turn them on.
 - **Your computer:** CPU, memory, GPU, disks, network, battery and busy apps, and a switch that keeps it awake.
   NVIDIA cards also show their power, clock and fan. CPU temperature needs [LibreHardwareMonitor](docs/sensors.md#cpu-temperature).
 - **Your day:** clocks, calendar, weather, agenda, tasks, timers and news.
-- **Your music:** what is playing in Spotify and other players, with controls, volume and audio outputs.
+- **Your music:** what is playing in Spotify and other players, with controls, volume and audio outputs. A
+  spectrum, tempo, key and pitch for [anything that plays](docs/sensors.md#sound).
 - **Your home:** Home Assistant sensors, lights and climate, and MQTT.
 - **Anything else:** stocks, AI usage, web pages, or [your own HTML](docs/custom-html.md).
 

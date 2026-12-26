@@ -3,6 +3,29 @@
 Notable changes per release. Older releases are described by their auto-generated notes on the
 [GitHub releases page](https://github.com/gyng/widgetsack/releases).
 
+## 0.0.81
+
+**Widgets for sound, more sensors, and far less work for your PC.** An overlay with smooth graphs and a monitor switch went
+from about 45% to 7% of one processor core.
+
+### Added
+
+- **BPM and Key**, **Note and Pitch** and **Level Meter**, for whatever the computer plays. Also as sensors. Windows only.
+- **Spectrum** can be mirrored, a line, a ring, a wave or a spectrogram, with peaks, and fills its height at any volume.
+- **World Clock**, for several places at once. **Clock** and **Analog Clock** can show another city.
+- **Bluetooth Batteries**, and [CPU temperature](docs/sensors.md#cpu-temperature) through LibreHardwareMonitor. Windows only.
+- Readings of AMD and Intel GPUs on Windows.
+- **Image** can be a slideshow of your wallpapers folder.
+- A **Button** opens an app, folder or website, and a headline opens its article.
+- **News** and **Agenda** read several feeds and calendars, and **Weather** can show other places.
+
+### Changed
+
+- Smooth graphs draw only when they move, and **Monitor Switch** checks quietly, without a turning spinner.
+- The overlay and Studio show sooner.
+- **Timer** sounds when it ends, finished tasks clear in one go, and an empty widget says what to set up.
+- **MCP:** agents get better suggestions for a wrong name, and hear about unknown sensors and cities.
+
 ## 0.0.80
 
 **Starting out is simpler.** The starter sets are rebuilt from common widgets that need no account, each with a picture, and
